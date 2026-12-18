@@ -1,0 +1,123 @@
+{
+ "updated": "2026-12-18T22:35:07.059Z",
+ "rules": {
+  "volCalm": 15,
+  "volHigh": 25,
+  "targetVol": 15,
+  "minSize": 0.25
+ },
+ "assets": [
+  {
+   "key": "spx",
+   "name": "S&P 500",
+   "tv": "FOREXCOM:SPXUSD",
+   "symbol": "SPX500",
+   "asOf": "2026-12-19T00:00:00Z",
+   "last": 7292.9,
+   "chg1d": -0.14472572626437197,
+   "ret1m": 0.13180838356239288,
+   "ret12m": 6.5934499597327445,
+   "distSma200": -2.9078434557155974,
+   "vol20": 20.822097766686248,
+   "points": 420,
+   "perYear": 252,
+   "light": "yellow"
+  },
+  {
+   "key": "ndx",
+   "name": "Nasdaq 100",
+   "tv": "FOREXCOM:NSXUSD",
+   "symbol": "NSDQ100",
+   "asOf": "2026-12-19T00:00:00Z",
+   "last": 27825,
+   "chg1d": -0.02946121897590137,
+   "ret1m": 4.562023223479006,
+   "ret12m": 11.90257297495554,
+   "distSma200": -3.787561608247425,
+   "vol20": 27.778125057675428,
+   "points": 420,
+   "perYear": 252,
+   "light": "yellow"
+  },
+  {
+   "key": "dax",
+   "name": "DAX",
+   "tv": "XETR:DAX",
+   "symbol": "GER40",
+   "asOf": "2026-12-18T00:00:00Z",
+   "last": 25493.95,
+   "chg1d": 1.0571500828865377,
+   "ret1m": 0.902000906354572,
+   "ret12m": 5.032843942657417,
+   "distSma200": 1.6584702387126615,
+   "vol20": 16.84872350737767,
+   "points": 420,
+   "perYear": 252,
+   "light": "green"
+  },
+  {
+   "key": "gold",
+   "name": "Gold",
+   "tv": "TVC:GOLD",
+   "symbol": "GOLD",
+   "asOf": "2026-12-19T00:00:00Z",
+   "last": 3651.1,
+   "chg1d": -0.18016835762462158,
+   "ret1m": 0.07345645512304433,
+   "ret12m": -25.14264742968092,
+   "distSma200": -12.126406661016176,
+   "vol20": 22.512106777625178,
+   "points": 420,
+   "perYear": 252,
+   "light": "red"
+  },
+  {
+   "key": "oil",
+   "name": "Öl (WTI)",
+   "tv": "TVC:USOIL",
+   "symbol": "OIL",
+   "asOf": "2026-12-19T00:00:00Z",
+   "last": 80.87,
+   "chg1d": -0.283600493218239,
+   "ret1m": -2.2364603481624723,
+   "ret12m": 24.857186969275922,
+   "distSma200": -7.755359502583814,
+   "vol20": 36.693548308869836,
+   "points": 420,
+   "perYear": 252,
+   "light": "yellow"
+  },
+  {
+   "key": "btc",
+   "name": "Bitcoin",
+   "tv": "BITSTAMP:BTCUSD",
+   "symbol": "BTC",
+   "asOf": "2026-12-19T00:00:00Z",
+   "last": 45648.4,
+   "chg1d": -0.7352805267107465,
+   "ret1m": -25.737236280673304,
+   "ret12m": -47.99263919093079,
+   "distSma200": -33.762764839623614,
+   "vol20": 78.85502043582675,
+   "points": 420,
+   "perYear": 365,
+   "light": "red"
+  }
+ ],
+ "macro": {},
+ "errors": [
+  "Zinskurve 10 J. − 3 M.: FRED T10Y3M: HTTP 403",
+  "Finanzbedingungen (NFCI): FRED NFCI: HTTP 403",
+  "US-Dollar (breiter Index): FRED DTWEXBGS: HTTP 403"
+ ],
+ "sources": [
+  "eToro-Marktdaten (Tageskerzen)",
+  "FRED, Federal Reserve Bank of St. Louis: T10Y3M (US-Finanzministerium/Fed), NFCI (Chicago Fed), DTWEXBGS (Fed)"
+ ],
+ "overall": {
+  "light": "red",
+  "score": -1,
+  "parts": 2,
+  "sizeFactor": 0.720388510709946
+ }
+}
