@@ -1,11 +1,11 @@
 {
-  "updated": "2026-12-23T19:21:48.673Z",
+  "updated": "2026-12-24T11:58:00.867Z",
   "source": "/v2/portfolios/rankings",
   "totalAvailable": null,
   "screened": 150,
   "evaluated": 148,
   "avgCorrelation": 0.4984,
-  "nEff": 74.7348,
+  "nEff": 74.7349,
   "qualifiedCount": 0,
   "config": {
     "universe": 150,
@@ -25,7 +25,7 @@
   "dataCheck": {
     "variant": "23 abgeschlossene Monate + laufender Monat",
     "etoroScale": 100,
-    "medianDeviationPp": 1.0579,
+    "medianDeviationPp": 1.5762,
     "traders": 148,
     "drawdownScale": 1
   },
@@ -60,7 +60,7 @@
       "userName": "TiuBuletaire2",
       "cid": 32250055,
       "risk": 2,
-      "copiers": 1315,
+      "copiers": 1323,
       "avgHoldHours": null,
       "profitableMonthsPct": 77.78,
       "months": 48,
@@ -113,7 +113,7 @@
       "weight": 0.2862,
       "score": 0.3646,
       "pDay": 0.5317,
-      "breakEvenDays": 3.7022
+      "breakEvenDays": 3.7023
     },
     {
       "rank": 3,
@@ -150,7 +150,7 @@
       "userName": "Space-Investor",
       "cid": 23593769,
       "risk": 4,
-      "copiers": 1921,
+      "copiers": 1920,
       "avgHoldHours": null,
       "profitableMonthsPct": 69.44,
       "months": 60,
@@ -167,7 +167,7 @@
       "csl": 23,
       "amountPct": 0.2,
       "bind": "share",
-      "postMean": 1.5458,
+      "postMean": 1.5457,
       "postSd": 0.2976,
       "sdMonthly": 5.0607,
       "weight": 0.4137,
@@ -180,7 +180,7 @@
       "userName": "MCGINTYE",
       "cid": 19382022,
       "risk": 4,
-      "copiers": 3808,
+      "copiers": 3809,
       "avgHoldHours": null,
       "profitableMonthsPct": 77.78,
       "months": 60,
@@ -197,10 +197,10 @@
       "csl": 15,
       "amountPct": 0.2,
       "bind": "share",
-      "postMean": 1.3837,
+      "postMean": 1.3836,
       "postSd": 0.2578,
       "sdMonthly": 3.7663,
-      "weight": 0.5603,
+      "weight": 0.5602,
       "score": 0.3674,
       "pDay": 0.5319,
       "breakEvenDays": 4.5532
@@ -210,7 +210,7 @@
       "userName": "Drcmart",
       "cid": 14164031,
       "risk": 3,
-      "copiers": 1609,
+      "copiers": 1608,
       "avgHoldHours": null,
       "profitableMonthsPct": 66.67,
       "months": 60,
@@ -230,10 +230,10 @@
       "postMean": 1.4321,
       "postSd": 0.2741,
       "sdMonthly": 4.2295,
-      "weight": 0.5026,
+      "weight": 0.5025,
       "score": 0.3386,
       "pDay": 0.5294,
-      "breakEvenDays": 4.399
+      "breakEvenDays": 4.3991
     },
     {
       "rank": 7,
@@ -242,7 +242,7 @@
       "risk": 4,
       "copiers": 963,
       "avgHoldHours": null,
-      "profitableMonthsPct": 66.67,
+      "profitableMonthsPct": 69.44,
       "months": 54,
       "lastMonth": "2026-11",
       "cagr": 26.7509,
@@ -257,20 +257,20 @@
       "csl": 24,
       "amountPct": 0.2,
       "bind": "share",
-      "postMean": 1.4924,
+      "postMean": 1.4923,
       "postSd": 0.3088,
       "sdMonthly": 5.2752,
       "weight": 0.3689,
       "score": 0.2829,
       "pDay": 0.5246,
-      "breakEvenDays": 4.2215
+      "breakEvenDays": 4.2216
     },
     {
       "rank": 8,
       "userName": "mick_repo",
       "cid": 26776168,
       "risk": 4,
-      "copiers": 5767,
+      "copiers": 5774,
       "avgHoldHours": null,
       "profitableMonthsPct": 69.44,
       "months": 60,
@@ -300,7 +300,7 @@
       "userName": "defense_investor",
       "cid": 32769280,
       "risk": 4,
-      "copiers": 6996,
+      "copiers": 6992,
       "avgHoldHours": null,
       "profitableMonthsPct": 61.11,
       "months": 46,
@@ -320,7 +320,7 @@
       "postMean": 1.3755,
       "postSd": 0.2732,
       "sdMonthly": 3.6783,
-      "weight": 0.506,
+      "weight": 0.5059,
       "score": 0.374,
       "pDay": 0.5325,
       "breakEvenDays": 4.5801
@@ -332,7 +332,7 @@
       "risk": 3,
       "copiers": 292,
       "avgHoldHours": null,
-      "profitableMonthsPct": 61.11,
+      "profitableMonthsPct": 63.89,
       "months": 50,
       "lastMonth": "2026-11",
       "cagr": 17.1364,
@@ -348,19 +348,19 @@
       "amountPct": 0.2,
       "bind": "share",
       "postMean": 1.2708,
-      "postSd": 0.2516,
+      "postSd": 0.2515,
       "sdMonthly": 3.2944,
       "weight": 0.5812,
       "score": 0.3858,
       "pDay": 0.5335,
-      "breakEvenDays": 4.9573
+      "breakEvenDays": 4.9574
     },
     {
       "rank": 11,
       "userName": "Hedgindex",
       "cid": 31497859,
       "risk": 3,
-      "copiers": 287,
+      "copiers": 288,
       "avgHoldHours": null,
       "profitableMonthsPct": 75,
       "months": 51,
@@ -390,7 +390,7 @@
       "userName": "ChristopheNour",
       "cid": 31499069,
       "risk": 4,
-      "copiers": 607,
+      "copiers": 608,
       "avgHoldHours": null,
       "profitableMonthsPct": 58.33,
       "months": 51,
@@ -438,12 +438,12 @@
       "amountPct": 0.2,
       "bind": "share",
       "postMean": 1.3585,
-      "postSd": 0.2852,
+      "postSd": 0.2851,
       "sdMonthly": 4.5892,
       "weight": 0.4618,
       "score": 0.296,
       "pDay": 0.5258,
-      "breakEvenDays": 4.6373
+      "breakEvenDays": 4.6374
     },
     {
       "rank": 14,
@@ -471,16 +471,16 @@
       "postSd": 0.2456,
       "sdMonthly": 3.4655,
       "weight": 0.6008,
-      "score": 0.3426,
+      "score": 0.3425,
       "pDay": 0.5298,
-      "breakEvenDays": 5.3069
+      "breakEvenDays": 5.307
     },
     {
       "rank": 15,
       "userName": "ValueBuddy",
       "cid": 30374002,
       "risk": 4,
-      "copiers": 458,
+      "copiers": 457,
       "avgHoldHours": null,
       "profitableMonthsPct": 66.67,
       "months": 55,
@@ -533,7 +533,7 @@
       "weight": 0.1815,
       "score": 0.165,
       "pDay": 0.5144,
-      "breakEvenDays": 4.3789
+      "breakEvenDays": 4.379
     },
     {
       "rank": 17,
@@ -563,14 +563,14 @@
       "weight": 0.4104,
       "score": 0.2634,
       "pDay": 0.5229,
-      "breakEvenDays": 4.6933
+      "breakEvenDays": 4.6934
     },
     {
       "rank": 18,
       "userName": "triangulacapital",
       "cid": 18291105,
       "risk": 4,
-      "copiers": 20891,
+      "copiers": 20884,
       "avgHoldHours": null,
       "profitableMonthsPct": 69.44,
       "months": 60,
@@ -593,7 +593,7 @@
       "weight": 0.4409,
       "score": 0.2748,
       "pDay": 0.5239,
-      "breakEvenDays": 4.7894
+      "breakEvenDays": 4.7895
     },
     {
       "rank": 19,
@@ -602,7 +602,7 @@
       "risk": 4,
       "copiers": 1124,
       "avgHoldHours": null,
-      "profitableMonthsPct": 66.67,
+      "profitableMonthsPct": 69.44,
       "months": 44,
       "lastMonth": "2026-11",
       "cagr": 18.5124,
@@ -620,17 +620,17 @@
       "postMean": 1.2975,
       "postSd": 0.2833,
       "sdMonthly": 3.8749,
-      "weight": 0.4689,
+      "weight": 0.4688,
       "score": 0.3349,
       "pDay": 0.5291,
-      "breakEvenDays": 4.8554
+      "breakEvenDays": 4.8555
     },
     {
       "rank": 20,
       "userName": "ingruc",
       "cid": 13623994,
       "risk": 5,
-      "copiers": 4746,
+      "copiers": 4747,
       "avgHoldHours": null,
       "profitableMonthsPct": 66.67,
       "months": 60,
@@ -662,7 +662,7 @@
       "risk": 4,
       "copiers": 904,
       "avgHoldHours": null,
-      "profitableMonthsPct": 63.89,
+      "profitableMonthsPct": 66.67,
       "months": 60,
       "lastMonth": "2026-11",
       "cagr": 15.5318,
@@ -707,13 +707,13 @@
       "csl": 21,
       "amountPct": 0.2,
       "bind": "share",
-      "postMean": 1.2691,
+      "postMean": 1.269,
       "postSd": 0.3036,
       "sdMonthly": 4.5538,
       "weight": 0.3899,
       "score": 0.2787,
       "pDay": 0.5242,
-      "breakEvenDays": 4.9643
+      "breakEvenDays": 4.9644
     },
     {
       "rank": 23,
@@ -743,7 +743,7 @@
       "weight": 0.4627,
       "score": 0.2607,
       "pDay": 0.5227,
-      "breakEvenDays": 5.2758
+      "breakEvenDays": 5.2759
     },
     {
       "rank": 24,
@@ -782,7 +782,7 @@
       "risk": 4,
       "copiers": 1141,
       "avgHoldHours": null,
-      "profitableMonthsPct": 69.44,
+      "profitableMonthsPct": 72.22,
       "months": 60,
       "lastMonth": "2026-11",
       "cagr": 10.7065,
@@ -800,7 +800,7 @@
       "postMean": 0.9834,
       "postSd": 0.2359,
       "sdMonthly": 3.2471,
-      "weight": 0.6316,
+      "weight": 0.6315,
       "score": 0.3029,
       "pDay": 0.5263,
       "breakEvenDays": 6.4061
@@ -1028,6 +1028,12 @@
       "userName": null,
       "pick": "TiuBuletaire2",
       "light": "yellow"
+    },
+    {
+      "date": "2026-12-24",
+      "userName": null,
+      "pick": "TiuBuletaire2",
+      "light": "yellow"
     }
   ],
   "shrinkage": {
@@ -1044,7 +1050,7 @@
       "dsr": 0.1452,
       "sharpe": 0.6122,
       "risk": 5,
-      "copiers": 24526,
+      "copiers": 24519,
       "months": 60,
       "qualified": false,
       "inLimits": false,
@@ -1066,7 +1072,7 @@
       "dsr": 0.1881,
       "sharpe": 0.6827,
       "risk": 5,
-      "copiers": 21968,
+      "copiers": 21948,
       "months": 60,
       "qualified": false,
       "inLimits": false,
@@ -1078,7 +1084,7 @@
       "pDay": 0.5172,
       "csl": 38,
       "amountPct": 0.1316,
-      "breakEvenDays": 5.2481
+      "breakEvenDays": 5.2482
     },
     {
       "userName": "triangulacapital",
@@ -1088,7 +1094,7 @@
       "dsr": 0.4294,
       "sharpe": 1.0101,
       "risk": 4,
-      "copiers": 20891,
+      "copiers": 20884,
       "months": 60,
       "qualified": false,
       "inLimits": true,
@@ -1100,7 +1106,7 @@
       "pDay": 0.5239,
       "csl": 21,
       "amountPct": 0.2,
-      "breakEvenDays": 4.7894
+      "breakEvenDays": 4.7895
     },
     {
       "userName": "Smudliczek",
@@ -1110,19 +1116,19 @@
       "dsr": 0.2551,
       "sharpe": 0.7914,
       "risk": 5,
-      "copiers": 16098,
+      "copiers": 16111,
       "months": 60,
       "qualified": false,
       "inLimits": false,
       "reason": "Drawdown 38,7 % > 20 %",
-      "postMean": 1.2977,
+      "postMean": 1.2976,
       "postSd": 0.3337,
       "sdMonthly": 7.1165,
       "score": 0.1823,
       "pDay": 0.5159,
       "csl": 49,
       "amountPct": 0.102,
-      "breakEvenDays": 4.8549
+      "breakEvenDays": 4.855
     },
     {
       "userName": "CPHequities",
@@ -1132,7 +1138,7 @@
       "dsr": 0.0652,
       "sharpe": 0.4027,
       "risk": 4,
-      "copiers": 15866,
+      "copiers": 15864,
       "months": 60,
       "qualified": false,
       "inLimits": false,
@@ -1154,7 +1160,7 @@
       "dsr": 0.1434,
       "sharpe": 0.6231,
       "risk": 4,
-      "copiers": 10722,
+      "copiers": 10716,
       "months": 60,
       "qualified": false,
       "inLimits": true,
@@ -1176,19 +1182,19 @@
       "dsr": 0.2567,
       "sharpe": 0.8137,
       "risk": 5,
-      "copiers": 9277,
+      "copiers": 9275,
       "months": 60,
       "qualified": false,
       "inLimits": false,
       "reason": "Drawdown 44,6 % > 20 %",
       "postMean": 1.3302,
-      "postSd": 0.3657,
+      "postSd": 0.3656,
       "sdMonthly": 11.7898,
       "score": 0.1128,
       "pDay": 0.5098,
       "csl": 56,
       "amountPct": 0.0893,
-      "breakEvenDays": 4.7361
+      "breakEvenDays": 4.7362
     },
     {
       "userName": "jaynemesis",
@@ -1213,6 +1219,28 @@
       "breakEvenDays": 7.7018
     },
     {
+      "userName": "KeshavLohiya",
+      "cid": 3425491,
+      "cagr": 33.159,
+      "mdd": 27.24,
+      "dsr": 0.4767,
+      "sharpe": 1.0708,
+      "risk": 4,
+      "copiers": 6996,
+      "months": 60,
+      "qualified": false,
+      "inLimits": false,
+      "reason": "Drawdown 27,2 % > 20 %",
+      "postMean": 1.456,
+      "postSd": 0.346,
+      "sdMonthly": 8.3054,
+      "score": 0.1753,
+      "pDay": 0.5153,
+      "csl": 35,
+      "amountPct": 0.1429,
+      "breakEvenDays": 4.3269
+    },
+    {
       "userName": "defense_investor",
       "cid": 32769280,
       "cagr": 20.3932,
@@ -1220,7 +1248,7 @@
       "dsr": 0.5943,
       "sharpe": 1.3734,
       "risk": 4,
-      "copiers": 6996,
+      "copiers": 6992,
       "months": 46,
       "qualified": false,
       "inLimits": true,
@@ -1235,28 +1263,6 @@
       "breakEvenDays": 4.5801
     },
     {
-      "userName": "KeshavLohiya",
-      "cid": 3425491,
-      "cagr": 33.159,
-      "mdd": 27.24,
-      "dsr": 0.4767,
-      "sharpe": 1.0708,
-      "risk": 4,
-      "copiers": 6991,
-      "months": 60,
-      "qualified": false,
-      "inLimits": false,
-      "reason": "Drawdown 27,2 % > 20 %",
-      "postMean": 1.456,
-      "postSd": 0.346,
-      "sdMonthly": 8.3054,
-      "score": 0.1753,
-      "pDay": 0.5153,
-      "csl": 35,
-      "amountPct": 0.1429,
-      "breakEvenDays": 4.3268
-    },
-    {
       "userName": "mick_repo",
       "cid": 26776168,
       "cagr": 22.4688,
@@ -1264,7 +1270,7 @@
       "dsr": 0.5975,
       "sharpe": 1.2202,
       "risk": 4,
-      "copiers": 5767,
+      "copiers": 5774,
       "months": 60,
       "qualified": false,
       "inLimits": true,
@@ -1298,7 +1304,7 @@
       "pDay": 0.5121,
       "csl": 42,
       "amountPct": 0,
-      "breakEvenDays": 9.5629
+      "breakEvenDays": 9.5627
     },
     {
       "userName": "GreenbullInvest",
@@ -1317,7 +1323,7 @@
       "postSd": 0.3503,
       "sdMonthly": 8.8459,
       "score": 0.1247,
-      "pDay": 0.5109,
+      "pDay": 0.5108,
       "csl": 40,
       "amountPct": 0.125,
       "breakEvenDays": 5.7135
@@ -1330,7 +1336,7 @@
       "dsr": 0.359,
       "sharpe": 0.9277,
       "risk": 5,
-      "copiers": 4746,
+      "copiers": 4747,
       "months": 60,
       "qualified": false,
       "inLimits": true,
@@ -1352,7 +1358,7 @@
       "dsr": 0.3102,
       "sharpe": 0.8752,
       "risk": 5,
-      "copiers": 3940,
+      "copiers": 3939,
       "months": 60,
       "qualified": false,
       "inLimits": false,
@@ -1374,12 +1380,12 @@
       "dsr": 0.6655,
       "sharpe": 1.3099,
       "risk": 4,
-      "copiers": 3808,
+      "copiers": 3809,
       "months": 60,
       "qualified": false,
       "inLimits": true,
       "reason": "Können-Sicherheit 67 % < 90 %",
-      "postMean": 1.3837,
+      "postMean": 1.3836,
       "postSd": 0.2578,
       "sdMonthly": 3.7663,
       "score": 0.3674,
@@ -1396,7 +1402,7 @@
       "dsr": 0.082,
       "sharpe": 0.4665,
       "risk": 4,
-      "copiers": 3340,
+      "copiers": 3343,
       "months": 60,
       "qualified": false,
       "inLimits": false,
@@ -1430,7 +1436,7 @@
       "pDay": 0.5227,
       "csl": 17,
       "amountPct": 0.2,
-      "breakEvenDays": 5.2758
+      "breakEvenDays": 5.2759
     },
     {
       "userName": "IlMatematico",
@@ -1440,7 +1446,7 @@
       "dsr": 0.0915,
       "sharpe": 0.4997,
       "risk": 4,
-      "copiers": 2740,
+      "copiers": 2741,
       "months": 60,
       "qualified": false,
       "inLimits": false,
@@ -1452,7 +1458,7 @@
       "pDay": 0.5161,
       "csl": 41,
       "amountPct": 0.122,
-      "breakEvenDays": 5.8127
+      "breakEvenDays": 5.8128
     },
     {
       "userName": "Richardstroud",
@@ -1462,7 +1468,7 @@
       "dsr": 0.0171,
       "sharpe": 0.1383,
       "risk": 3,
-      "copiers": 2522,
+      "copiers": 2523,
       "months": 60,
       "qualified": false,
       "inLimits": false,
@@ -1474,7 +1480,7 @@
       "pDay": 0.5163,
       "csl": 28,
       "amountPct": 0.1786,
-      "breakEvenDays": 11.0849
+      "breakEvenDays": 11.0847
     },
     {
       "userName": "Wesl3y",
@@ -1536,11 +1542,11 @@
       "postMean": 1.1871,
       "postSd": 0.2456,
       "sdMonthly": 3.4655,
-      "score": 0.3426,
+      "score": 0.3425,
       "pDay": 0.5298,
       "csl": 16,
       "amountPct": 0.2,
-      "breakEvenDays": 5.3069
+      "breakEvenDays": 5.307
     },
     {
       "userName": "GeorgeFatouros",
@@ -1550,7 +1556,7 @@
       "dsr": 0.5478,
       "sharpe": 1.267,
       "risk": 5,
-      "copiers": 1937,
+      "copiers": 1936,
       "months": 49,
       "qualified": false,
       "inLimits": false,
@@ -1572,12 +1578,12 @@
       "dsr": 0.7134,
       "sharpe": 1.3565,
       "risk": 4,
-      "copiers": 1921,
+      "copiers": 1920,
       "months": 60,
       "qualified": false,
       "inLimits": true,
       "reason": "Können-Sicherheit 71 % < 90 %",
-      "postMean": 1.5458,
+      "postMean": 1.5457,
       "postSd": 0.2976,
       "sdMonthly": 5.0607,
       "score": 0.3054,
@@ -1606,7 +1612,7 @@
       "pDay": 0.5196,
       "csl": 34,
       "amountPct": 0.1471,
-      "breakEvenDays": 5.3873
+      "breakEvenDays": 5.3874
     },
     {
       "userName": "SimoneRizzetto88",
@@ -1616,7 +1622,7 @@
       "dsr": 0.1661,
       "sharpe": 0.6392,
       "risk": 4,
-      "copiers": 1787,
+      "copiers": 1788,
       "months": 60,
       "qualified": false,
       "inLimits": false,
@@ -1638,7 +1644,7 @@
       "dsr": 0.029,
       "sharpe": 0.249,
       "risk": 2,
-      "copiers": 1775,
+      "copiers": 1778,
       "months": 60,
       "qualified": false,
       "inLimits": false,
@@ -1668,7 +1674,7 @@
       "postMean": 1.3059,
       "postSd": 0.3072,
       "sdMonthly": 5.4837,
-      "score": 0.2382,
+      "score": 0.2381,
       "pDay": 0.5207,
       "csl": 27,
       "amountPct": 0.1852,
@@ -1694,7 +1700,7 @@
       "pDay": 0.5317,
       "csl": 15,
       "amountPct": 0.2,
-      "breakEvenDays": 3.7022
+      "breakEvenDays": 3.7023
     },
     {
       "userName": "CCalle",
@@ -1726,7 +1732,7 @@
       "dsr": 0.3603,
       "sharpe": 1.0676,
       "risk": 5,
-      "copiers": 1617,
+      "copiers": 1616,
       "months": 47,
       "qualified": false,
       "inLimits": false,
@@ -1738,7 +1744,7 @@
       "pDay": 0.5197,
       "csl": 35,
       "amountPct": 0.1429,
-      "breakEvenDays": 4.5794
+      "breakEvenDays": 4.5795
     },
     {
       "userName": "Drcmart",
@@ -1748,7 +1754,7 @@
       "dsr": 0.6576,
       "sharpe": 1.2894,
       "risk": 3,
-      "copiers": 1609,
+      "copiers": 1608,
       "months": 60,
       "qualified": false,
       "inLimits": true,
@@ -1760,7 +1766,7 @@
       "pDay": 0.5294,
       "csl": 15,
       "amountPct": 0.2,
-      "breakEvenDays": 4.399
+      "breakEvenDays": 4.3991
     },
     {
       "userName": "Wise_woman",
@@ -1770,7 +1776,7 @@
       "dsr": 0.1972,
       "sharpe": 0.6804,
       "risk": 2,
-      "copiers": 1515,
+      "copiers": 1517,
       "months": 60,
       "qualified": false,
       "inLimits": true,
@@ -1797,14 +1803,14 @@
       "qualified": false,
       "inLimits": false,
       "reason": "Drawdown 41,4 % > 20 %",
-      "postMean": 1.3286,
+      "postMean": 1.3285,
       "postSd": 0.3449,
       "sdMonthly": 8.1821,
       "score": 0.1624,
       "pDay": 0.5141,
       "csl": 52,
       "amountPct": 0.0962,
-      "breakEvenDays": 4.742
+      "breakEvenDays": 4.7421
     },
     {
       "userName": "knw500",
@@ -1826,7 +1832,7 @@
       "pDay": 0.5233,
       "csl": 23,
       "amountPct": 0.2,
-      "breakEvenDays": 8.5733
+      "breakEvenDays": 8.5732
     },
     {
       "userName": "StefanULS",
@@ -1848,7 +1854,7 @@
       "pDay": 0.5235,
       "csl": 27,
       "amountPct": 0.1852,
-      "breakEvenDays": 3.959
+      "breakEvenDays": 3.9591
     },
     {
       "userName": "Sergius95",
@@ -1864,13 +1870,13 @@
       "inLimits": true,
       "reason": "Können-Sicherheit 51 % < 90 %",
       "postMean": 1.3585,
-      "postSd": 0.2852,
+      "postSd": 0.2851,
       "sdMonthly": 4.5892,
       "score": 0.296,
       "pDay": 0.5258,
       "csl": 25,
       "amountPct": 0.2,
-      "breakEvenDays": 4.6373
+      "breakEvenDays": 4.6374
     },
     {
       "userName": "MrMagoon",
@@ -1885,14 +1891,14 @@
       "qualified": false,
       "inLimits": false,
       "reason": "Drawdown 51,2 % > 20 %",
-      "postMean": 1.2824,
+      "postMean": 1.2823,
       "postSd": 0.3669,
       "sdMonthly": 12.1639,
       "score": 0.1054,
       "pDay": 0.5092,
       "csl": 64,
       "amountPct": 0.0781,
-      "breakEvenDays": 4.9128
+      "breakEvenDays": 4.9129
     },
     {
       "userName": "oceantan007",
@@ -1924,7 +1930,7 @@
       "dsr": 0.8857,
       "sharpe": 1.9244,
       "risk": 2,
-      "copiers": 1315,
+      "copiers": 1323,
       "months": 48,
       "qualified": false,
       "inLimits": true,
@@ -1945,8 +1951,8 @@
       "mdd": 13.2918,
       "dsr": 0.1706,
       "sharpe": 0.6361,
-      "risk": 3,
-      "copiers": 1314,
+      "risk": 2,
+      "copiers": 1312,
       "months": 60,
       "qualified": false,
       "inLimits": true,
@@ -1980,7 +1986,7 @@
       "pDay": 0.5146,
       "csl": 44,
       "amountPct": 0.1136,
-      "breakEvenDays": 8.5575
+      "breakEvenDays": 8.5574
     },
     {
       "userName": "liborvasa",
@@ -2012,7 +2018,7 @@
       "dsr": 0.0084,
       "sharpe": 0.014,
       "risk": 5,
-      "copiers": 1223,
+      "copiers": 1222,
       "months": 60,
       "qualified": false,
       "inLimits": false,
@@ -2027,28 +2033,6 @@
       "breakEvenDays": 6.0426
     },
     {
-      "userName": "NabilSifo",
-      "cid": 30373965,
-      "cagr": 17.2611,
-      "mdd": 32.67,
-      "dsr": 0.1391,
-      "sharpe": 0.6368,
-      "risk": 5,
-      "copiers": 1218,
-      "months": 55,
-      "qualified": false,
-      "inLimits": false,
-      "reason": "Drawdown 32,7 % > 20 %",
-      "postMean": 1.2286,
-      "postSd": 0.3471,
-      "sdMonthly": 8.0782,
-      "score": 0.1521,
-      "pDay": 0.5132,
-      "csl": 41,
-      "amountPct": 0.122,
-      "breakEvenDays": 5.1277
-    },
-    {
       "userName": "Social-Investor",
       "cid": 10920229,
       "cagr": 15.1407,
@@ -2056,7 +2040,7 @@
       "dsr": 0.1573,
       "sharpe": 0.6472,
       "risk": 5,
-      "copiers": 1216,
+      "copiers": 1218,
       "months": 60,
       "qualified": false,
       "inLimits": false,
@@ -2068,7 +2052,29 @@
       "pDay": 0.516,
       "csl": 42,
       "amountPct": 0.119,
-      "breakEvenDays": 5.2466
+      "breakEvenDays": 5.2467
+    },
+    {
+      "userName": "NabilSifo",
+      "cid": 30373965,
+      "cagr": 17.2611,
+      "mdd": 32.67,
+      "dsr": 0.1391,
+      "sharpe": 0.6368,
+      "risk": 5,
+      "copiers": 1217,
+      "months": 55,
+      "qualified": false,
+      "inLimits": false,
+      "reason": "Drawdown 32,7 % > 20 %",
+      "postMean": 1.2286,
+      "postSd": 0.3471,
+      "sdMonthly": 8.0782,
+      "score": 0.1521,
+      "pDay": 0.5132,
+      "csl": 41,
+      "amountPct": 0.122,
+      "breakEvenDays": 5.1278
     },
     {
       "userName": "Moonwater",
@@ -2078,7 +2084,7 @@
       "dsr": 0.105,
       "sharpe": 0.5062,
       "risk": 3,
-      "copiers": 1211,
+      "copiers": 1210,
       "months": 60,
       "qualified": false,
       "inLimits": false,
@@ -2134,7 +2140,7 @@
       "pDay": 0.5225,
       "csl": 18,
       "amountPct": 0.2,
-      "breakEvenDays": 5.6923
+      "breakEvenDays": 5.6924
     },
     {
       "userName": "TheDividendFund",
@@ -2222,7 +2228,7 @@
       "pDay": 0.5143,
       "csl": 29,
       "amountPct": 0.1724,
-      "breakEvenDays": 9.4775
+      "breakEvenDays": 9.4774
     },
     {
       "userName": "plessas",
@@ -2244,7 +2250,7 @@
       "pDay": 0.5291,
       "csl": 22,
       "amountPct": 0.2,
-      "breakEvenDays": 4.8554
+      "breakEvenDays": 4.8555
     },
     {
       "userName": "Gserdan",
@@ -2276,7 +2282,7 @@
       "dsr": 0.2466,
       "sharpe": 1.2836,
       "risk": 4,
-      "copiers": 1085,
+      "copiers": 1086,
       "months": 30,
       "qualified": false,
       "inLimits": false,
@@ -2303,7 +2309,7 @@
       "qualified": false,
       "inLimits": false,
       "reason": "Drawdown 35,3 % > 20 %",
-      "postMean": 1.1145,
+      "postMean": 1.1144,
       "postSd": 0.3079,
       "sdMonthly": 5.2348,
       "score": 0.2129,
@@ -2315,24 +2321,24 @@
     {
       "userName": "Chrochtik",
       "cid": 14216872,
-      "cagr": 18.6657,
+      "cagr": 18.642,
       "mdd": 32.8852,
-      "dsr": 0.2507,
-      "sharpe": 0.7964,
+      "dsr": 0.25,
+      "sharpe": 0.7954,
       "risk": 5,
       "copiers": 1021,
       "months": 60,
       "qualified": false,
       "inLimits": false,
       "reason": "Drawdown 32,9 % > 20 %",
-      "postMean": 1.2785,
+      "postMean": 1.278,
       "postSd": 0.3235,
-      "sdMonthly": 6.3813,
-      "score": 0.2004,
+      "sdMonthly": 6.3817,
+      "score": 0.2003,
       "pDay": 0.5174,
       "csl": 42,
       "amountPct": 0.119,
-      "breakEvenDays": 4.9275
+      "breakEvenDays": 4.9296
     },
     {
       "userName": "pino428",
@@ -2354,7 +2360,7 @@
       "pDay": 0.515,
       "csl": 21,
       "amountPct": 0.2,
-      "breakEvenDays": 11.3364
+      "breakEvenDays": 11.3362
     },
     {
       "userName": "Jenelleb123",
@@ -2369,14 +2375,14 @@
       "qualified": false,
       "inLimits": true,
       "reason": "Können-Sicherheit 62 % < 90 %",
-      "postMean": 1.4924,
+      "postMean": 1.4923,
       "postSd": 0.3088,
       "sdMonthly": 5.2752,
       "score": 0.2829,
       "pDay": 0.5246,
       "csl": 24,
       "amountPct": 0.2,
-      "breakEvenDays": 4.2215
+      "breakEvenDays": 4.2216
     },
     {
       "userName": "TradingInvest890",
@@ -2386,7 +2392,7 @@
       "dsr": 0.3138,
       "sharpe": 0.8852,
       "risk": 4,
-      "copiers": 928,
+      "copiers": 927,
       "months": 60,
       "qualified": false,
       "inLimits": false,
@@ -2398,7 +2404,7 @@
       "pDay": 0.5155,
       "csl": 40,
       "amountPct": 0.125,
-      "breakEvenDays": 4.6439
+      "breakEvenDays": 4.644
     },
     {
       "userName": "2BSmart",
@@ -2420,7 +2426,7 @@
       "pDay": 0.5163,
       "csl": 34,
       "amountPct": 0.1471,
-      "breakEvenDays": 5.1691
+      "breakEvenDays": 5.1692
     },
     {
       "userName": "Danielovic135",
@@ -2464,7 +2470,7 @@
       "pDay": 0.5144,
       "csl": 20,
       "amountPct": 0.2,
-      "breakEvenDays": 4.3789
+      "breakEvenDays": 4.379
     },
     {
       "userName": "ReturnInvest",
@@ -2486,7 +2492,7 @@
       "pDay": 0.5148,
       "csl": 39,
       "amountPct": 0.1282,
-      "breakEvenDays": 7.9734
+      "breakEvenDays": 7.9733
     },
     {
       "userName": "brayladen",
@@ -2496,7 +2502,7 @@
       "dsr": 0.6034,
       "sharpe": 1.2034,
       "risk": 5,
-      "copiers": 891,
+      "copiers": 892,
       "months": 60,
       "qualified": false,
       "inLimits": false,
@@ -2552,7 +2558,7 @@
       "pDay": 0.5172,
       "csl": 40,
       "amountPct": 0.125,
-      "breakEvenDays": 5.6314
+      "breakEvenDays": 5.6315
     },
     {
       "userName": "Aguero1010",
@@ -2562,7 +2568,7 @@
       "dsr": 0.0985,
       "sharpe": 0.5116,
       "risk": 4,
-      "copiers": 871,
+      "copiers": 870,
       "months": 60,
       "qualified": false,
       "inLimits": false,
@@ -2584,7 +2590,7 @@
       "dsr": 0.0428,
       "sharpe": 0.3337,
       "risk": 5,
-      "copiers": 849,
+      "copiers": 850,
       "months": 60,
       "qualified": false,
       "inLimits": false,
@@ -2596,7 +2602,7 @@
       "pDay": 0.5099,
       "csl": 70,
       "amountPct": 0.0714,
-      "breakEvenDays": 5.619
+      "breakEvenDays": 5.6191
     },
     {
       "userName": "Onegirl",
@@ -2618,7 +2624,7 @@
       "pDay": 0.5115,
       "csl": 67,
       "amountPct": 0.0746,
-      "breakEvenDays": 5.6142
+      "breakEvenDays": 5.6143
     },
     {
       "userName": "ThomasRoddy",
@@ -2650,7 +2656,7 @@
       "dsr": 0.2964,
       "sharpe": 0.8387,
       "risk": 3,
-      "copiers": 798,
+      "copiers": 796,
       "months": 60,
       "qualified": false,
       "inLimits": false,
@@ -2662,7 +2668,7 @@
       "pDay": 0.5212,
       "csl": 34,
       "amountPct": 0.1471,
-      "breakEvenDays": 5.1146
+      "breakEvenDays": 5.1147
     },
     {
       "userName": "DemonicoLag",
@@ -2672,7 +2678,7 @@
       "dsr": 0.1275,
       "sharpe": 0.5839,
       "risk": 4,
-      "copiers": 769,
+      "copiers": 768,
       "months": 60,
       "qualified": false,
       "inLimits": false,
@@ -2694,7 +2700,7 @@
       "dsr": 0.1156,
       "sharpe": 0.587,
       "risk": 5,
-      "copiers": 744,
+      "copiers": 742,
       "months": 60,
       "qualified": false,
       "inLimits": false,
@@ -2716,7 +2722,7 @@
       "dsr": 0.0885,
       "sharpe": 0.5,
       "risk": 4,
-      "copiers": 732,
+      "copiers": 731,
       "months": 60,
       "qualified": false,
       "inLimits": false,
@@ -2750,7 +2756,7 @@
       "pDay": 0.5186,
       "csl": 30,
       "amountPct": 0.1667,
-      "breakEvenDays": 8.2707
+      "breakEvenDays": 8.2706
     },
     {
       "userName": "Cfranklin89",
@@ -2772,7 +2778,7 @@
       "pDay": 0.5178,
       "csl": 37,
       "amountPct": 0.1351,
-      "breakEvenDays": 4.9146
+      "breakEvenDays": 4.9147
     },
     {
       "userName": "ioatri",
@@ -2860,7 +2866,7 @@
       "pDay": 0.5175,
       "csl": 23,
       "amountPct": 0.2,
-      "breakEvenDays": 11.0693
+      "breakEvenDays": 11.0692
     },
     {
       "userName": "reinhardtcoetzee",
@@ -2870,7 +2876,7 @@
       "dsr": 0.0193,
       "sharpe": 0.1543,
       "risk": 3,
-      "copiers": 619,
+      "copiers": 618,
       "months": 60,
       "qualified": false,
       "inLimits": false,
@@ -2882,7 +2888,7 @@
       "pDay": 0.5134,
       "csl": 57,
       "amountPct": 0.0877,
-      "breakEvenDays": 7.2798
+      "breakEvenDays": 7.2797
     },
     {
       "userName": "emge2116",
@@ -2936,7 +2942,7 @@
       "dsr": 0.5123,
       "sharpe": 1.2029,
       "risk": 4,
-      "copiers": 607,
+      "copiers": 608,
       "months": 51,
       "qualified": false,
       "inLimits": true,
@@ -2963,7 +2969,7 @@
       "qualified": false,
       "inLimits": false,
       "reason": "Drawdown 29,9 % > 20 %",
-      "postMean": 1.3084,
+      "postMean": 1.3083,
       "postSd": 0.3207,
       "sdMonthly": 6.2084,
       "score": 0.2107,
@@ -2980,7 +2986,7 @@
       "dsr": 0.2482,
       "sharpe": 0.7656,
       "risk": 3,
-      "copiers": 597,
+      "copiers": 598,
       "months": 60,
       "qualified": false,
       "inLimits": false,
@@ -3029,7 +3035,7 @@
       "qualified": false,
       "inLimits": false,
       "reason": "Drawdown 21,9 % > 20 %",
-      "postMean": 1.344,
+      "postMean": 1.3439,
       "postSd": 0.3268,
       "sdMonthly": 5.9663,
       "score": 0.2253,
@@ -3046,7 +3052,7 @@
       "dsr": 0.0219,
       "sharpe": 0.1948,
       "risk": 4,
-      "copiers": 568,
+      "copiers": 567,
       "months": 60,
       "qualified": false,
       "inLimits": false,
@@ -3068,7 +3074,7 @@
       "dsr": 0.0347,
       "sharpe": 0.2637,
       "risk": 4,
-      "copiers": 545,
+      "copiers": 544,
       "months": 60,
       "qualified": false,
       "inLimits": false,
@@ -3190,7 +3196,7 @@
       "pDay": 0.5124,
       "csl": 31,
       "amountPct": 0,
-      "breakEvenDays": 9.5359
+      "breakEvenDays": 9.5357
     },
     {
       "userName": "B3130jim",
@@ -3212,7 +3218,7 @@
       "pDay": 0.5104,
       "csl": 57,
       "amountPct": 0,
-      "breakEvenDays": 8.0451
+      "breakEvenDays": 8.045
     },
     {
       "userName": "Mexploder",
@@ -3296,7 +3302,7 @@
       "postMean": 1.4429,
       "postSd": 0.351,
       "sdMonthly": 7.6527,
-      "score": 0.1886,
+      "score": 0.1885,
       "pDay": 0.5164,
       "csl": 38,
       "amountPct": 0.1316,
@@ -3315,14 +3321,14 @@
       "qualified": false,
       "inLimits": true,
       "reason": "Können-Sicherheit 29 % < 90 %",
-      "postMean": 1.2691,
+      "postMean": 1.269,
       "postSd": 0.3036,
       "sdMonthly": 4.5538,
       "score": 0.2787,
       "pDay": 0.5242,
       "csl": 21,
       "amountPct": 0.2,
-      "breakEvenDays": 4.9643
+      "breakEvenDays": 4.9644
     },
     {
       "userName": "LiamDavies",
@@ -3344,7 +3350,7 @@
       "pDay": 0.511,
       "csl": 31,
       "amountPct": 0,
-      "breakEvenDays": 13.293
+      "breakEvenDays": 13.2926
     },
     {
       "userName": "Cheetah26",
@@ -3354,7 +3360,7 @@
       "dsr": 0.0468,
       "sharpe": 0.3242,
       "risk": 5,
-      "copiers": 463,
+      "copiers": 462,
       "months": 60,
       "qualified": false,
       "inLimits": false,
@@ -3376,7 +3382,7 @@
       "dsr": 0.464,
       "sharpe": 1.098,
       "risk": 4,
-      "copiers": 458,
+      "copiers": 457,
       "months": 55,
       "qualified": false,
       "inLimits": true,
@@ -3404,13 +3410,13 @@
       "inLimits": false,
       "reason": "Drawdown 22,3 % > 20 %",
       "postMean": 1.2196,
-      "postSd": 0.2888,
+      "postSd": 0.2887,
       "sdMonthly": 4.7175,
       "score": 0.2585,
       "pDay": 0.5225,
       "csl": 28,
       "amountPct": 0.1786,
-      "breakEvenDays": 5.1655
+      "breakEvenDays": 5.1656
     },
     {
       "userName": "Finanzzyklen",
@@ -3432,7 +3438,7 @@
       "pDay": 0.514,
       "csl": 34,
       "amountPct": 0.1471,
-      "breakEvenDays": 9.0542
+      "breakEvenDays": 9.0541
     },
     {
       "userName": "PierreN2023",
@@ -3454,7 +3460,7 @@
       "pDay": 0.5225,
       "csl": 35,
       "amountPct": 0.1429,
-      "breakEvenDays": 4.6517
+      "breakEvenDays": 4.6518
     },
     {
       "userName": "nonvisedarte",
@@ -3486,7 +3492,7 @@
       "dsr": 0.0663,
       "sharpe": 0.4102,
       "risk": 4,
-      "copiers": 432,
+      "copiers": 431,
       "months": 60,
       "qualified": false,
       "inLimits": false,
@@ -3499,6 +3505,28 @@
       "csl": 30,
       "amountPct": 0.1667,
       "breakEvenDays": 6.4109
+    },
+    {
+      "userName": "RainbirdFx",
+      "cid": 6512511,
+      "cagr": 9.8104,
+      "mdd": 13.58,
+      "dsr": 0.1552,
+      "sharpe": 0.6373,
+      "risk": 4,
+      "copiers": 424,
+      "months": 60,
+      "qualified": false,
+      "inLimits": true,
+      "reason": "Können-Sicherheit 16 % < 90 %",
+      "postMean": 0.9683,
+      "postSd": 0.2562,
+      "sdMonthly": 3.7254,
+      "score": 0.2599,
+      "pDay": 0.5226,
+      "csl": 17,
+      "amountPct": 0.2,
+      "breakEvenDays": 6.5066
     },
     {
       "userName": "booker03",
@@ -3520,29 +3548,7 @@
       "pDay": 0.5118,
       "csl": 61,
       "amountPct": 0.082,
-      "breakEvenDays": 5.2909
-    },
-    {
-      "userName": "RainbirdFx",
-      "cid": 6512511,
-      "cagr": 9.8104,
-      "mdd": 13.58,
-      "dsr": 0.1552,
-      "sharpe": 0.6373,
-      "risk": 4,
-      "copiers": 423,
-      "months": 60,
-      "qualified": false,
-      "inLimits": true,
-      "reason": "Können-Sicherheit 16 % < 90 %",
-      "postMean": 0.9683,
-      "postSd": 0.2562,
-      "sdMonthly": 3.7254,
-      "score": 0.2599,
-      "pDay": 0.5226,
-      "csl": 17,
-      "amountPct": 0.2,
-      "breakEvenDays": 6.5066
+      "breakEvenDays": 5.291
     },
     {
       "userName": "MIURATRADER",
@@ -3564,7 +3570,7 @@
       "pDay": 0.518,
       "csl": 22,
       "amountPct": 0.2,
-      "breakEvenDays": 4.8852
+      "breakEvenDays": 4.8853
     },
     {
       "userName": "Demtheo27",
@@ -3586,7 +3592,7 @@
       "pDay": 0.5162,
       "csl": 34,
       "amountPct": 0.1471,
-      "breakEvenDays": 5.3976
+      "breakEvenDays": 5.3977
     },
     {
       "userName": "hech123",
@@ -3611,28 +3617,6 @@
       "breakEvenDays": 6.2764
     },
     {
-      "userName": "Akatri",
-      "cid": 23427788,
-      "cagr": 19.8331,
-      "mdd": 24,
-      "dsr": 0.3939,
-      "sharpe": 1.0938,
-      "risk": 5,
-      "copiers": 410,
-      "months": 47,
-      "qualified": false,
-      "inLimits": false,
-      "reason": "Drawdown 24,0 % > 20 %",
-      "postMean": 1.3217,
-      "postSd": 0.3013,
-      "sdMonthly": 4.6161,
-      "score": 0.2863,
-      "pDay": 0.5249,
-      "csl": 30,
-      "amountPct": 0.1667,
-      "breakEvenDays": 4.7668
-    },
-    {
       "userName": "Haukro",
       "cid": 13719372,
       "cagr": 7.4932,
@@ -3640,7 +3624,7 @@
       "dsr": 0.0755,
       "sharpe": 0.4289,
       "risk": 3,
-      "copiers": 409,
+      "copiers": 410,
       "months": 60,
       "qualified": false,
       "inLimits": false,
@@ -3653,6 +3637,28 @@
       "csl": 43,
       "amountPct": 0.1163,
       "breakEvenDays": 6.9298
+    },
+    {
+      "userName": "Akatri",
+      "cid": 23427788,
+      "cagr": 19.8331,
+      "mdd": 24,
+      "dsr": 0.3939,
+      "sharpe": 1.0938,
+      "risk": 5,
+      "copiers": 410,
+      "months": 47,
+      "qualified": false,
+      "inLimits": false,
+      "reason": "Drawdown 24,0 % > 20 %",
+      "postMean": 1.3216,
+      "postSd": 0.3013,
+      "sdMonthly": 4.6161,
+      "score": 0.2863,
+      "pDay": 0.5249,
+      "csl": 30,
+      "amountPct": 0.1667,
+      "breakEvenDays": 4.7668
     },
     {
       "userName": "Matteospaggiari",
@@ -3674,7 +3680,7 @@
       "pDay": 0.5196,
       "csl": 34,
       "amountPct": 0.1471,
-      "breakEvenDays": 4.3026
+      "breakEvenDays": 4.3027
     },
     {
       "userName": "JonasBarrelov",
@@ -3750,7 +3756,7 @@
       "dsr": 0.2134,
       "sharpe": 0.7723,
       "risk": 5,
-      "copiers": 378,
+      "copiers": 379,
       "months": 60,
       "qualified": false,
       "inLimits": false,
@@ -3762,29 +3768,7 @@
       "pDay": 0.5121,
       "csl": 48,
       "amountPct": 0.1042,
-      "breakEvenDays": 4.7904
-    },
-    {
-      "userName": "Robier89",
-      "cid": 12937583,
-      "cagr": 12.8267,
-      "mdd": 28.84,
-      "dsr": 0.1376,
-      "sharpe": 0.5956,
-      "risk": 5,
-      "copiers": 377,
-      "months": 60,
-      "qualified": false,
-      "inLimits": false,
-      "reason": "Drawdown 28,8 % > 20 %",
-      "postMean": 1.1421,
-      "postSd": 0.3156,
-      "sdMonthly": 5.9131,
-      "score": 0.1932,
-      "pDay": 0.5168,
-      "csl": 37,
-      "amountPct": 0.1351,
-      "breakEvenDays": 5.516
+      "breakEvenDays": 4.7905
     },
     {
       "userName": "alexvanl",
@@ -3809,6 +3793,28 @@
       "breakEvenDays": 5.626
     },
     {
+      "userName": "Robier89",
+      "cid": 12937583,
+      "cagr": 12.8267,
+      "mdd": 28.84,
+      "dsr": 0.1376,
+      "sharpe": 0.5956,
+      "risk": 5,
+      "copiers": 376,
+      "months": 60,
+      "qualified": false,
+      "inLimits": false,
+      "reason": "Drawdown 28,8 % > 20 %",
+      "postMean": 1.1421,
+      "postSd": 0.3156,
+      "sdMonthly": 5.9131,
+      "score": 0.1932,
+      "pDay": 0.5168,
+      "csl": 37,
+      "amountPct": 0.1351,
+      "breakEvenDays": 5.5161
+    },
+    {
       "userName": "Michal454",
       "cid": 9403438,
       "cagr": 18.3816,
@@ -3822,13 +3828,13 @@
       "inLimits": false,
       "reason": "Drawdown 23,3 % > 20 %",
       "postMean": 1.2558,
-      "postSd": 0.3339,
+      "postSd": 0.3338,
       "sdMonthly": 6.7636,
       "score": 0.1857,
       "pDay": 0.5162,
       "csl": 30,
       "amountPct": 0.1667,
-      "breakEvenDays": 5.0166
+      "breakEvenDays": 5.0167
     },
     {
       "userName": "techiemetal",
@@ -3838,7 +3844,7 @@
       "dsr": 0.054,
       "sharpe": 0.3872,
       "risk": 5,
-      "copiers": 375,
+      "copiers": 373,
       "months": 60,
       "qualified": false,
       "inLimits": false,
@@ -3850,7 +3856,7 @@
       "pDay": 0.5098,
       "csl": 55,
       "amountPct": 0.0909,
-      "breakEvenDays": 5.4853
+      "breakEvenDays": 5.4854
     },
     {
       "userName": "avfwwltd",
@@ -3872,7 +3878,7 @@
       "pDay": 0.5193,
       "csl": 11,
       "amountPct": 0.2,
-      "breakEvenDays": 5.0176
+      "breakEvenDays": 5.0177
     },
     {
       "userName": "walterev",
@@ -3882,13 +3888,13 @@
       "dsr": 0.0127,
       "sharpe": 0.1096,
       "risk": 4,
-      "copiers": 359,
+      "copiers": 358,
       "months": 60,
       "qualified": false,
       "inLimits": false,
       "reason": "Drawdown 61,3 % > 20 %",
       "postMean": 1.0218,
-      "postSd": 0.3573,
+      "postSd": 0.3572,
       "sdMonthly": 9.9164,
       "score": 0.103,
       "pDay": 0.509,
@@ -3903,7 +3909,7 @@
       "mdd": 47.4935,
       "dsr": 0.0193,
       "sharpe": 0.1573,
-      "risk": 4,
+      "risk": 5,
       "copiers": 356,
       "months": 60,
       "qualified": false,
@@ -3926,7 +3932,7 @@
       "dsr": 0.1796,
       "sharpe": 0.6909,
       "risk": 4,
-      "copiers": 355,
+      "copiers": 354,
       "months": 60,
       "qualified": false,
       "inLimits": false,
@@ -3938,7 +3944,7 @@
       "pDay": 0.5199,
       "csl": 28,
       "amountPct": 0.1786,
-      "breakEvenDays": 5.5444
+      "breakEvenDays": 5.5445
     },
     {
       "userName": "Dafne17",
@@ -3948,7 +3954,7 @@
       "dsr": 0.0428,
       "sharpe": 0.3223,
       "risk": 5,
-      "copiers": 344,
+      "copiers": 343,
       "months": 60,
       "qualified": false,
       "inLimits": false,
@@ -3960,7 +3966,7 @@
       "pDay": 0.5117,
       "csl": 59,
       "amountPct": 0.0847,
-      "breakEvenDays": 5.8621
+      "breakEvenDays": 5.8622
     },
     {
       "userName": "Bees84",
@@ -3970,7 +3976,7 @@
       "dsr": 0.0085,
       "sharpe": 0.0189,
       "risk": 5,
-      "copiers": 342,
+      "copiers": 341,
       "months": 60,
       "qualified": false,
       "inLimits": false,
@@ -4048,7 +4054,7 @@
       "pDay": 0.5229,
       "csl": 25,
       "amountPct": 0.2,
-      "breakEvenDays": 4.6933
+      "breakEvenDays": 4.6934
     },
     {
       "userName": "Kokokis",
@@ -4070,7 +4076,7 @@
       "pDay": 0.5185,
       "csl": 37,
       "amountPct": 0.1351,
-      "breakEvenDays": 3.7963
+      "breakEvenDays": 3.7964
     },
     {
       "userName": "jrotllant",
@@ -4092,7 +4098,7 @@
       "pDay": 0.5237,
       "csl": 22,
       "amountPct": 0.2,
-      "breakEvenDays": 8.3447
+      "breakEvenDays": 8.3446
     },
     {
       "userName": "AnoKam",
@@ -4136,7 +4142,7 @@
       "pDay": 0.5036,
       "csl": 67,
       "amountPct": 0.0746,
-      "breakEvenDays": 5.1025
+      "breakEvenDays": 5.1026
     },
     {
       "userName": "lukasko81",
@@ -4161,6 +4167,28 @@
       "breakEvenDays": 5.1457
     },
     {
+      "userName": "DiogoCostaRocha",
+      "cid": 25490122,
+      "cagr": 21.6301,
+      "mdd": 44.1999,
+      "dsr": 0.2118,
+      "sharpe": 0.7292,
+      "risk": 5,
+      "copiers": 294,
+      "months": 60,
+      "qualified": false,
+      "inLimits": false,
+      "reason": "Drawdown 44,2 % > 20 %",
+      "postMean": 1.2914,
+      "postSd": 0.3502,
+      "sdMonthly": 8.834,
+      "score": 0.1462,
+      "pDay": 0.5127,
+      "csl": 56,
+      "amountPct": 0.0893,
+      "breakEvenDays": 4.8783
+    },
+    {
       "userName": "mgds1x07",
       "cid": 8133913,
       "cagr": 11.3271,
@@ -4180,29 +4208,7 @@
       "pDay": 0.5104,
       "csl": 56,
       "amountPct": 0.0893,
-      "breakEvenDays": 5.4431
-    },
-    {
-      "userName": "DiogoCostaRocha",
-      "cid": 25490122,
-      "cagr": 21.6301,
-      "mdd": 44.1999,
-      "dsr": 0.2118,
-      "sharpe": 0.7292,
-      "risk": 5,
-      "copiers": 294,
-      "months": 60,
-      "qualified": false,
-      "inLimits": false,
-      "reason": "Drawdown 44,2 % > 20 %",
-      "postMean": 1.2914,
-      "postSd": 0.3503,
-      "sdMonthly": 8.834,
-      "score": 0.1462,
-      "pDay": 0.5127,
-      "csl": 56,
-      "amountPct": 0.0893,
-      "breakEvenDays": 4.8783
+      "breakEvenDays": 5.4432
     },
     {
       "userName": "BrandasD",
@@ -4218,13 +4224,13 @@
       "inLimits": true,
       "reason": "Können-Sicherheit 57 % < 90 %",
       "postMean": 1.2708,
-      "postSd": 0.2516,
+      "postSd": 0.2515,
       "sdMonthly": 3.2944,
       "score": 0.3858,
       "pDay": 0.5335,
       "csl": 15,
       "amountPct": 0.2,
-      "breakEvenDays": 4.9573
+      "breakEvenDays": 4.9574
     },
     {
       "userName": "Hedgindex",
@@ -4234,7 +4240,7 @@
       "dsr": 0.5561,
       "sharpe": 1.2637,
       "risk": 3,
-      "copiers": 287,
+      "copiers": 288,
       "months": 51,
       "qualified": false,
       "inLimits": true,
@@ -4268,7 +4274,7 @@
       "pDay": 0.5122,
       "csl": 55,
       "amountPct": 0.0215,
-      "breakEvenDays": 8.2534
+      "breakEvenDays": 8.2533
     },
     {
       "userName": "denmark442",
@@ -4278,7 +4284,7 @@
       "dsr": 0.1498,
       "sharpe": 0.6239,
       "risk": 5,
-      "copiers": 276,
+      "copiers": 275,
       "months": 60,
       "qualified": false,
       "inLimits": false,
@@ -4290,7 +4296,7 @@
       "pDay": 0.5191,
       "csl": 27,
       "amountPct": 0.1852,
-      "breakEvenDays": 5.7425
+      "breakEvenDays": 5.7426
     }
   ]
 }
