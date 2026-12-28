@@ -1,5 +1,5 @@
 {
- "asOf": "2026-11-30",
+ "asOf": "2026-12-28",
  "note": "Firmen-Steckbriefe für die Theorie-Seite: Fakten aus Firmenangaben und Presse, Stand siehe asOf. Rollen: leader = Marktführer, supplier = Zulieferer (verdient, egal wer gewinnt), challenger = Herausforderer, spec = spekulativ. Auch Firmen von Börsen außerhalb von eToro (listing = Börse, tv = TradingView-Symbol für den Kurs-Link). Keine Kaufempfehlung. Alle Kürzel kommen automatisch in die Aktien-Daten (scripts/stock-universe.mjs).",
  "firms": {
   "NVDA": {
@@ -53,12 +53,16 @@
    "name": "Micron",
    "role": "supplier",
    "what": "Einer von nur drei großen Herstellern von Speicherchips – auch des schnellen Stapelspeichers HBM, den jeder KI-Beschleuniger braucht.",
-   "why": "KI-Chips brauchen riesige Mengen schnellen Speicher, und der ist knapp: Micron hat laut eigenen Angaben den Großteil seiner HBM-Produktion für das nächste Jahr schon zu höheren Preisen verkauft. Umsatz im Geschäftsjahr 2026: 133 Mrd. $ (+256 %).",
-   "watch": "Speicher ist der zyklischste Teil der Chipbranche: Auf Engpässe folgten bisher immer Preisstürze, dann fiel die Aktie oft um mehr als die Hälfte.",
+   "why": "KI-Chips brauchen riesige Mengen schnellen Speicher, und der ist knapp: Micron hat laut eigenen Angaben den Großteil seiner HBM-Produktion für das nächste Jahr schon zu höheren Preisen verkauft. Umsatz im Geschäftsjahr 2026: 133 Mrd. $ (+256 %). Im 1. Quartal des Geschäftsjahrs 2027 (bis 3. Dezember, gemeldet am 17. Dezember 2026) erreichte der Umsatz einen Rekord von 63,6 Mrd. $ (+366 %); für das 2. Quartal erwartet Micron rund 68 Mrd. $ bei einer Bruttomarge von etwa 87 % und kündigte ein neues Rückkaufprogramm über 36 Mrd. $ an.",
+   "watch": "Speicher ist der zyklischste Teil der Chipbranche: Auf Engpässe folgten bisher immer Preisstürze, dann fiel die Aktie oft um mehr als die Hälfte. Trotz der Rekordzahlen gab die Aktie nach dem Bericht vom 17. Dezember nach – die Erwartungen sind sehr hoch.",
    "src": [
     [
      "https://thenextweb.com/news/micron-record-quarter-memory-shortage-2028",
      "The Next Web: Micron sieht Engpass bis 2028 (2026)"
+    ],
+    [
+     "https://investors.micron.com/news/press-release/2026/Micron-Technology-Inc--Reports-Record-Results-for-the-First-Quarter-of-Fiscal-2027/",
+     "Micron: Rekordzahlen im 1. Quartal 2027 (Dez. 2026)"
     ]
    ]
   },
@@ -79,12 +83,20 @@
    "name": "Broadcom",
    "role": "supplier",
    "what": "Entwirft maßgeschneiderte KI-Chips für einzelne Großkunden (etwa Googles TPU) und liefert die Netzwerkchips für KI-Rechenzentren; dazu Software (VMware).",
-   "why": "Wer eigene Chips will, um NVIDIA-Kosten zu sparen, geht oft zu Broadcom – das Unternehmen gewinnt also auch dann, wenn sich Kunden von NVIDIA lösen. Die Netzwerktechnik wächst mit jedem neuen Rechenzentrum.",
-   "watch": "Wenige sehr große Kunden – fällt einer weg, fehlt viel Umsatz; hohe Schulden aus der VMware-Übernahme.",
+   "why": "Wer eigene Chips will, um NVIDIA-Kosten zu sparen, geht oft zu Broadcom – das Unternehmen gewinnt also auch dann, wenn sich Kunden von NVIDIA lösen. Die Netzwerktechnik wächst mit jedem neuen Rechenzentrum. Im 4. Quartal des Geschäftsjahrs 2026 (gemeldet am 9. Dezember) stieg der Umsatz um 97 % auf 35,4 Mrd. $, der Umsatz mit KI-Chips um 245 % auf 22,3 Mrd. $; Broadcom hob die Erwartung für den KI-Umsatz im Geschäftsjahr 2027 auf 125 Mrd. $ (zuvor 115 Mrd. $) und erhöhte die Dividende um 11 %.",
+   "watch": "Wenige sehr große Kunden – fällt einer weg, fehlt viel Umsatz; die Bruttomarge soll im 1. Quartal auf rund 71 % sinken (zuvor 73 %), weil maßgeschneiderte KI-Chips mehr teuren Speicher enthalten; Konzernchef Hock Tan schloss Verzögerungen bei Auslieferungen 2027 nicht aus; hohe Schulden aus der VMware-Übernahme.",
    "src": [
     [
      "https://investors.broadcom.com",
      "Broadcom Investors"
+    ],
+    [
+     "https://stockanalysis.com/news/avgo-q4-fy2026-earnings-beat/",
+     "StockAnalysis: Broadcom im 4. Quartal 2026 (Dez. 2026)"
+    ],
+    [
+     "https://www.sdxcentral.com/news/broadcom-posts-record-q4-revenue-driven-by-booming-ai-chip-and-software-demand/",
+     "SDxCentral: Rekordumsatz dank KI-Chips (Dez. 2026)"
     ]
    ]
   },
@@ -187,8 +199,8 @@
    "name": "Rheinmetall",
    "role": "leader",
    "what": "Größter Munitionshersteller Europas; dazu Panzer, Militär-Lkw und Flugabwehr.",
-   "why": "Europa muss Munitions- und Fahrzeugbestände nach Jahrzehnten der Abrüstung wieder auffüllen, und Rheinmetall baut seine Werke am schnellsten aus. Auftragsbestand Mitte 2026: über 80 Mrd. €.",
-   "watch": "Die Aktie hat sich vom Hoch im Herbst 2025 mehr als halbiert – sehr hohe Bewertung, schwacher Cashflow wegen des Ausbaus, verfehlte Umsatzziele. Ein Waffenstillstand in der Ukraine würde die Stimmung belasten.",
+   "why": "Europa muss Munitions- und Fahrzeugbestände nach Jahrzehnten der Abrüstung wieder auffüllen, und Rheinmetall baut seine Werke am schnellsten aus. Auftragsbestand Mitte 2026: über 80 Mrd. €. In den ersten neun Monaten 2026 stieg der Umsatz um 38 % auf 8,4 Mrd. €, das operative Ergebnis um 69 % auf 1,34 Mrd. €; im Dezember kamen weitere Bundeswehr-Aufträge hinzu, etwa für Munition.",
+   "watch": "Am 5. November 2026 senkte Rheinmetall die Umsatzprognose für 2026 zum zweiten Mal, auf rund 13,2 Mrd. € (zuvor 13,7 bis 14,2 Mrd. €), weil sich Projekte verschieben; der operative freie Mittelzufluss lag nach neun Monaten bei minus 1,7 Mrd. €, weil das Lager für das geplante Wachstum aufgebaut wird; der Boxer-Großauftrag lässt auf sich warten. Die Aktie hat sich vom Hoch im Herbst 2025 mehr als halbiert; ein Waffenstillstand in der Ukraine würde die Stimmung belasten.",
    "src": [
     [
      "https://www.rheinmetall.com/de/investor-relations/ueberblick",
@@ -197,6 +209,18 @@
     [
      "https://www.boerse-express.com/news/articles/rheinmetall-aktie-80-milliarden-euro-auftragspolster-934881",
      "Börse Express: 80 Mrd. € Auftragsbestand (2026)"
+    ],
+    [
+     "https://www.rheinmetall.com/de/media/news-watch/news/2026/11/2026-11-05-rheinmetall-pressemitteilung-quartalsmitteilung-q3",
+     "Rheinmetall: Quartalsmitteilung Q3 2026 (Nov. 2026)"
+    ],
+    [
+     "https://www.boersen-zeitung.de/unternehmen-branchen/rheinmetall-senkt-erneut-die-prognose",
+     "Börsen-Zeitung: Rheinmetall senkt erneut die Prognose (Nov. 2026)"
+    ],
+    [
+     "https://ms-aktuell.de/welt/rheinmetall-aktie-bundeswehrauftrag-04-12-2026/",
+     "MS Aktuell: Bundeswehr-Auftrag für Rheinmetall (Dez. 2026)"
     ]
    ]
   },
@@ -243,12 +267,20 @@
    "name": "CrowdStrike",
    "role": "leader",
    "what": "Cybersicherheit aus der Cloud: Schutz für Computer, Server, Cloud-Konten und Identitäten (Falcon-Plattform).",
-   "why": "Ein einziger kleiner Software-Agent, auf den Kunden immer neue Module buchen – das macht das Wachstum planbar. Angriffe nehmen mit KI zu, und Sicherheit ist eines der letzten Budgets, die gekürzt werden.",
-   "watch": "Sehr hohe Bewertung; der weltweite IT-Ausfall durch ein fehlerhaftes Update im Juli 2024 zeigte das Klumpenrisiko.",
+   "why": "Ein einziger kleiner Software-Agent, auf den Kunden immer neue Module buchen – das macht das Wachstum planbar. Angriffe nehmen mit KI zu, und Sicherheit ist eines der letzten Budgets, die gekürzt werden. Im 3. Quartal des Geschäftsjahrs 2027 (bis Ende Oktober 2026, gemeldet am 23. November) wuchsen die wiederkehrenden Jahreserlöse (ARR) um 27 % auf 6,26 Mrd. $ – das fünfte Quartal in Folge mit schnellerem Wachstum –, der Umsatz um 28 % auf 1,58 Mrd. $. Am selben Tag kündigte CrowdStrike an, Zscaler für rund 43,9 Mrd. $ in eigenen Aktien zu übernehmen (rund 34 % Aufschlag), um auch Netzwerksicherheit anzubieten.",
+   "watch": "Sehr hohe Bewertung; die Zscaler-Übernahme braucht noch die Zustimmung der Zscaler-Aktionäre und der Behörden und soll erst im 2. Halbjahr des Geschäftsjahrs 2028 abgeschlossen werden – die Integration ist ein Risiko, und die neuen Aktien verwässern (Zscaler-Aktionäre erhalten rund 16 % der gemeinsamen Firma); der weltweite IT-Ausfall durch ein fehlerhaftes Update im Juli 2024 zeigte das Klumpenrisiko.",
    "src": [
     [
      "https://ir.crowdstrike.com",
      "CrowdStrike Investor Relations"
+    ],
+    [
+     "https://helpnetsecurity.com/2026/11/23/crowdstrike-zscaler-43-9-billion-acquisition",
+     "Help Net Security: CrowdStrike kauft Zscaler (Nov. 2026)"
+    ],
+    [
+     "https://www.vermoegenszentrum.ch/en/stock-exchange-and-markets/news/crowdstrike-swings-q3-fy27-net-profit-usd-2486-million-q3-fy27",
+     "AWP/VZ: CrowdStrike im 3. Quartal (Nov. 2026)"
     ]
    ]
   },
@@ -262,6 +294,28 @@
     [
      "https://investors.paloaltonetworks.com",
      "Palo Alto Networks Investors"
+    ]
+   ]
+  },
+  "S.US": {
+   "name": "SentinelOne",
+   "role": "challenger",
+   "added": "2026-12-28",
+   "what": "US-Anbieter für Cybersicherheit: Die KI-gestützte Plattform Singularity schützt Computer, Server, Cloud-Konten und Zugänge von Firmen und erkennt Angriffe automatisch; konkurriert direkt mit CrowdStrike, Palo Alto Networks und Microsoft.",
+   "why": "Im 3. Quartal des Geschäftsjahrs 2027 (bis 31. Oktober 2026, gemeldet am 3. Dezember) stieg der Umsatz um 22 % auf 314,7 Mio. $, die wiederkehrenden Jahreserlöse (ARR) um 21 % auf 1,28 Mrd. $; mit 58 Mio. $ kamen so viele neue ARR hinzu wie noch nie in einem dritten Quartal. Die bereinigte operative Marge erreichte mit rund 14 % einen Rekord. SentinelOne hob die Umsatzprognose für das Geschäftsjahr auf rund 1,21 Mrd. $ an (etwa +21 %) und beschloss Aktienrückkäufe von bis zu 300 Mio. $; die Aktie stieg am Folgetag um rund 16 %.",
+   "watch": "Deutlich kleiner als CrowdStrike und Palo Alto Networks, die mit großen Übernahmen weiter wachsen (CrowdStrike will Zscaler kaufen); die Aktie hat sich seit dem Tief im April 2026 mehr als verdoppelt, im Dezember auch im Sog der ganzen Branche – dreht die Stimmung für Cyber-Aktien, drohen starke Rücksetzer.",
+   "src": [
+    [
+     "https://www.proactiveinvestors.com/companies/news/1103011/sentinelone-jumps-16-after-earnings-beat-and-raised-outlook-1103011.html",
+     "Proactive: SentinelOne steigt nach Zahlen um 16 % (Dez. 2026)"
+    ],
+    [
+     "https://www.financialcontent.com/article/optimistfi-2026-12-4-sentinelone-nyse-s-widens-adjusted-operating-margin-and-lifts-outlook",
+     "FinancialContent: Marge erweitert, Prognose angehoben (Dez. 2026)"
+    ],
+    [
+     "https://247wallst.com/investing/2026/12/04/sentinelone-stock-has-more-than-doubled-since-april-time-to-take-profits/",
+     "24/7 Wall St.: Aktie seit April mehr als verdoppelt (Dez. 2026)"
     ]
    ]
   },
@@ -377,12 +431,20 @@
    "name": "Symbotic",
    "role": "challenger",
    "what": "Automatisierte Lager mit Robotern für Handelsketten – Hauptkunde ist Walmart.",
-   "why": "Hat Anfang 2025 die Robotik-Sparte von Walmart übernommen und dazu einen Großauftrag erhalten; Lagerlogistik ist einer der Bereiche, in denen Roboter schon heute Geld verdienen.",
+   "why": "Hat Anfang 2025 die Robotik-Sparte von Walmart übernommen und dazu einen Großauftrag erhalten; Lagerlogistik ist einer der Bereiche, in denen Roboter schon heute Geld verdienen. Im Geschäftsjahr 2026 (bis Ende September, gemeldet im November) stieg der Umsatz um 25 % auf 2,8 Mrd. $, und Symbotic verdiente erstmals über ein ganzes Geschäftsjahr Geld (Nettogewinn 133 Mio. $); der Auftragsbestand lag bei 22,3 Mrd. $, und Walmart erweiterte den Vertrag um Arbeiten im Wert von rund 7 Mrd. $.",
    "watch": "Sehr abhängig von Walmart; Bilanzkorrekturen 2024 haben Vertrauen gekostet.",
    "src": [
     [
      "https://ir.symbotic.com",
      "Symbotic Investor Relations"
+    ],
+    [
+     "https://www.sec.gov/Archives/edgar/data/0001837240/000183724026000047/q4268-k_ex991.htm",
+     "Symbotic: Zahlen zum Geschäftsjahr 2026 (Nov. 2026)"
+    ],
+    [
+     "https://www.benzinga.com/node/63581922",
+     "Benzinga: erweiterter Walmart-Vertrag (Nov. 2026)"
     ]
    ]
   },
@@ -485,12 +547,20 @@
    "name": "Planet Labs",
    "role": "challenger",
    "what": "Betreibt die größte Flotte von Erdbeobachtungs-Satelliten und fotografiert fast täglich die gesamte Landfläche der Erde.",
-   "why": "Daten für Verteidigung, Landwirtschaft und Versicherungen – Staaten, auch in Europa, kaufen zunehmend eigene Aufklärung aus dem All, und KI macht die Bilderflut auswertbar.",
-   "watch": "Lange mit Verlust; Konkurrenz durch staatliche Programme und andere Anbieter.",
+   "why": "Daten für Verteidigung, Landwirtschaft und Versicherungen – Staaten, auch in Europa, kaufen zunehmend eigene Aufklärung aus dem All, und KI macht die Bilderflut auswertbar. Am 10. Dezember 2026 meldete Planet den größten Auftrag der Firmengeschichte: Ein europäischer Verteidigungs- und Geheimdienstkunde erweitert seinen Vertrag um 450,8 Mio. € über mehrere Jahre (eigene Kapazität auf Pelican-Satelliten, Daten und KI-Auswertung). Im 3. Quartal des Geschäftsjahrs 2027 (bis 31. Oktober 2026) stieg der Umsatz um 32 % auf 107,1 Mio. $; mit dem neuen Auftrag soll der Auftragsbestand bis Ende des Geschäftsjahrs deutlich über 1 Mrd. $ steigen.",
+   "watch": "Lange mit Verlust; der Ausblick für das 4. Quartal (113 bis 118 Mio. $ Umsatz) blieb unter den Erwartungen, und der Großauftrag bringt erst in den kommenden Jahren nennenswerten Umsatz; Konkurrenz durch staatliche Programme und andere Anbieter.",
    "src": [
     [
      "https://investors.planet.com",
      "Planet Labs Investors"
+    ],
+    [
+     "https://www.satellitetoday.com/government-military/2026/12/11/planet-wins-huge-european-defense-deal/",
+     "Via Satellite: Planet gewinnt großen Verteidigungsauftrag (Dez. 2026)"
+    ],
+    [
+     "https://stockstory.org/us/stocks/nyse/pl/news/earnings-call/planet-labs-q3-cy2026-deep-dive-large-european-defense-contract-boosts-backlog-guidance-disappoints",
+     "StockStory: Planet im 3. Quartal (Dez. 2026)"
     ]
    ]
   },
@@ -545,12 +615,24 @@
    "name": "IBM",
    "role": "leader",
    "what": "IT-Konzern (Software, Beratung, Großrechner) mit einem der größten Quantencomputer-Programme.",
-   "why": "Hat einen öffentlichen Fahrplan bis zu einem großen, fehlerkorrigierten Quantencomputer (bis 2029) und betreibt viele Quantenrechner für Kunden in der Cloud. Das übrige Geschäft verdient das Geld – Quanten sind eine Zusatz-Chance mit begrenztem Risiko.",
-   "watch": "Quanten sind bisher ein winziger Teil des Umsatzes; der Kurs hängt am Software- und Beratungsgeschäft.",
+   "why": "Hat einen öffentlichen Fahrplan bis zu einem großen, fehlerkorrigierten Quantencomputer (bis 2029) und betreibt viele Quantenrechner für Kunden in der Cloud; im Juni 2026 sagte IBM mehr als 10 Mrd. $ für Quantencomputer zu. Am 10. Dezember 2026 bezifferte IBM das jährliche Umsatzpotenzial seines Quantengeschäfts auf rund 30 Mrd. $ innerhalb eines Jahrzehnts. Das übrige Geschäft verdient das Geld – Quanten sind eine Zusatz-Chance mit begrenztem Risiko.",
+   "watch": "Quanten sind bisher ein winziger Teil des Umsatzes, und Analysten sind über die 30-Mrd.-Schätzung uneins; der Kurs hängt am Software- und Beratungsgeschäft.",
    "src": [
     [
      "https://www.ibm.com/investor",
      "IBM Investor Relations"
+    ],
+    [
+     "https://technode.global/prnasia/ibm-showcases-scale-of-its-quantum-business-projects-annual-revenue-potential-of-30-billion-within-a-decade/",
+     "IBM: 30 Mrd. $ Umsatzpotenzial mit Quanten (Dez. 2026)"
+    ],
+    [
+     "https://proactiveinvestors.com/companies/news/1103422",
+     "Proactive: Analysten nach IBMs Quantum Day (Dez. 2026)"
+    ],
+    [
+     "https://newsroom.ibm.com/2026-06-02-ibm-commits-more-than-10-billion-to-quantum-computing,-funding-its-roadmap-from-todays-leading-systems-to-the-worlds-first-fault-tolerant-quantum-computers",
+     "IBM: über 10 Mrd. $ für Quantencomputer (Juni 2026)"
     ]
    ]
   },
@@ -571,12 +653,16 @@
    "name": "IonQ",
    "role": "spec",
    "what": "Größter reiner Quantencomputer-Anbieter; baut Rechner mit Ionenfallen (einzelne geladene Atome als Qubits).",
-   "why": "Kauft sich mit dem Geld aus Kapitalerhöhungen eine komplette Kette zusammen – Netzwerk-, Sensor- und Chipfirmen, seit Juli 2026 auch die Chipfabrik SkyWater. Umsatz 2025: 130 Mio. $ (+202 %); für 2026 erwartet IonQ 450–460 Mio. $ (mit SkyWater).",
-   "watch": "Viel Wachstum ist zugekauft; ein nützlicher, fehlerkorrigierter Rechner ist noch weit weg; die Bewertung ist ein Vielfaches des Umsatzes.",
+   "why": "Kauft sich mit dem Geld aus Kapitalerhöhungen eine komplette Kette zusammen – Netzwerk-, Sensor- und Chipfirmen, seit Juli 2026 auch die Chipfabrik SkyWater; im Oktober 2026 vereinbarte IonQ zudem die Übernahme des Sicherheitsspezialisten Elisity für bis zu 1,3 Mrd. $ in eigenen Aktien (Zero-Trust-Sicherheit für die Zeit der Quantenrechner). Umsatz 2025: 130 Mio. $ (+202 %); für 2026 erwartet IonQ 450–460 Mio. $ (mit SkyWater).",
+   "watch": "Viel Wachstum ist zugekauft, und jede Übernahme in Aktien verwässert; ein nützlicher, fehlerkorrigierter Rechner ist noch weit weg; die Bewertung ist ein Vielfaches des Umsatzes.",
    "src": [
     [
      "https://thequantuminsider.com/2026/09/08/ionq-announces-increased-full-year-2026-financial-outlook-following-skywater-acquisition/",
      "The Quantum Insider: Prognose 2026 (Sept. 2026)"
+    ],
+    [
+     "https://quantumcomputingreport.com/ionq-to-acquire-elisity-for-up-to-1-3-billion-to-integrate-zero-trust-with-post-quantum-cybersecurity/",
+     "Quantum Computing Report: IonQ kauft Elisity (Okt. 2026)"
     ]
    ]
   },
@@ -670,12 +756,20 @@
    "name": "XPeng",
    "role": "spec",
    "what": "Chinesischer Elektroauto-Hersteller mit eigener Robotik-Sparte: dem humanoiden Roboter IRON.",
-   "why": "Nutzt Chips und Software aus dem autonomen Fahren auch für Roboter; die Serienfertigung von IRON soll Ende 2026 beginnen, Auslieferungen sind für 2027 geplant.",
-   "watch": "Harte Konkurrenz und Preiskrieg im chinesischen Automarkt; Roboter-Umsätze sind noch Zukunftsmusik; politische Risiken chinesischer Aktien.",
+   "why": "Nutzt Chips und Software aus dem autonomen Fahren auch für Roboter; im September 2026 liefen die ersten Humanoiden vom Typ IRON von einer eigenen Fertigungslinie, Ende November 2026 empfingen IRON-Roboter Besucher auf der Automesse in Guangzhou. Die Serienfertigung soll im Januar 2027 beginnen, erste kommerzielle Einsätze sind für das 1. Quartal 2027 geplant.",
+   "watch": "Der Start der Serienfertigung rutschte von Ende 2026 auf Januar 2027; harte Konkurrenz und Preiskrieg im chinesischen Automarkt; Roboter-Umsätze sind noch Zukunftsmusik; politische Risiken chinesischer Aktien.",
    "src": [
     [
      "https://emag.directindustry.com/2026/03/17/china-humanoid-robots-market-unitree-robotics-agibot-ubtech-leju-xpeng/",
      "DirectIndustry: Chinas Humanoiden-Markt (März 2026)"
+    ],
+    [
+     "https://carnewschina.com/2026/12/03/xpengs-iron-robot-heads-for-mass-production-in-january-2027/",
+     "CarNewsChina: IRON ab Januar 2027 in Serie (Dez. 2026)"
+    ],
+    [
+     "https://electrek.co/2026/09/07/xpeng-iron-humanoid-robot-production-line/",
+     "Electrek: Fertigungslinie für IRON (Sept. 2026)"
     ]
    ]
   },
@@ -698,12 +792,20 @@
    "name": "SoundHound AI",
    "role": "spec",
    "what": "Sprach-KI für Autos, Restaurants (Bestellannahme am Telefon und im Drive-in), Kundenservice und Banken.",
-   "why": "Wächst schnell (Umsatz im 2. Quartal 2026: 61,9 Mio. $, +45 %; Prognose 2026: 230–260 Mio. $) und ist über viele Branchen verteilt; die geplante Übernahme von LivePerson soll den Kundenservice stärken.",
-   "watch": "Hohe Verluste, Wachstum zum Teil zugekauft; große Plattformen (OpenAI, Google) bieten Sprach-KI günstig an.",
+   "why": "Wächst schnell und ist über viele Branchen verteilt; am 5. November 2026 grenzte SoundHound die Umsatzprognose für 2026 auf 250 bis 260 Mio. $ ein (zuvor 230 bis 260 Mio. $) und erwartet für 2027 350 bis 400 Mio. $ sowie ab dem 2. Halbjahr 2027 dauerhaft ein positives bereinigtes EBITDA. Die Übernahme von LivePerson ist seit 4. September 2026 abgeschlossen und stärkt den Kundenservice.",
+   "watch": "Hohe Verluste, Wachstum zum Teil zugekauft; die Kasse lag Ende September 2026 bei 207,6 Mio. $; große Plattformen (OpenAI, Google) bieten Sprach-KI günstig an.",
    "src": [
     [
      "https://www.barchart.com/story/news/3678894/soundhound-ai-nasdaqsoun-reports-bullish-q2-cy2026-stock-jumps-23-4",
      "Barchart: Zahlen 2. Quartal 2026"
+    ],
+    [
+     "https://finviz.com/news/417613/soundhound-ai-reports-record-q3-revenue-and-guides-to-sustained-adjusted-ebitda-profitability-within-2h-2027",
+     "SoundHound: Rekordumsatz im 3. Quartal (Nov. 2026)"
+    ],
+    [
+     "https://www.tikr.com/blog/soundhound-ai-guides-to-up-to-400-million-in-2027-sales-take-profits-or-buy-more",
+     "TIKR: Prognose bis 400 Mio. $ für 2027 (Nov. 2026)"
     ]
    ]
   },
@@ -711,12 +813,20 @@
    "name": "UiPath",
    "role": "challenger",
    "what": "Software-Roboter, die Büroarbeit am Computer automatisieren – inzwischen mit KI-Agenten, die ganze Abläufe selbst erledigen.",
-   "why": "Kennt die Arbeitsabläufe Tausender Firmenkunden – ein guter Ausgangspunkt für KI-Agenten; wiederkehrende Erlöse von 1,85 Mrd. $ im Jahr.",
-   "watch": "Wächst nur noch moderat (rund 10–17 %); KI-Agenten der großen Plattformen könnten das klassische Geschäft ersetzen.",
+   "why": "Kennt die Arbeitsabläufe Tausender Firmenkunden – ein guter Ausgangspunkt für KI-Agenten. Im 3. Quartal des Geschäftsjahrs 2027 (gemeldet am 3. Dezember 2026) stiegen die wiederkehrenden Jahreserlöse (ARR) um 12 % auf rund 2,0 Mrd. $, der Umsatz um 12 % auf 461 Mio. $; UiPath verdiente auch nach GAAP Geld (Betriebsgewinn 80 Mio. $), hat keine Schulden und 1,4 Mrd. $ in der Kasse.",
+   "watch": "Wächst nur noch moderat (rund 12 %); der Ausblick für das 4. Quartal blieb am 3. Dezember 2026 unter den Erwartungen – KI-Abschlüsse dauern länger, dazu belastet der Dollar –, die Aktie fiel nachbörslich um rund 12 % unter 10 $; KI-Agenten der großen Plattformen könnten das klassische Geschäft ersetzen.",
    "src": [
     [
      "https://ir.uipath.com",
      "UiPath Investor Relations"
+    ],
+    [
+     "https://thenextweb.com/news/uipath-q3-fy27-arr-2-billion-results",
+     "The Next Web: UiPath vor 2 Mrd. $ ARR (Dez. 2026)"
+    ],
+    [
+     "https://247wallst.com/investing/2026/12/04/uipath-stock-crashes-12-despite-beating-earnings/",
+     "24/7 Wall St.: Aktie fällt trotz guter Zahlen (Dez. 2026)"
     ]
    ]
   },
@@ -724,12 +834,24 @@
    "name": "Hims & Hers Health",
    "role": "spec",
    "what": "Telemedizin-Plattform: Behandlung per App (Haarausfall, Potenz, Haut, Abnehmen) mit Lieferung nach Hause.",
-   "why": "Starke Marke bei jüngeren Kunden und viele zahlende Abonnenten; verkauft inzwischen auch Original-Abnehmmittel wie Wegovy statt nachgemischter Kopien.",
-   "watch": "2026 schwer getroffen: Die US-Arzneimittelbehörde geht gegen nachgemischte Abnehmmittel vor, es gab eine Klage (inzwischen Einigung) mit Novo Nordisk und neue Konkurrenz durch Amazon; die Marge sinkt.",
+   "why": "Starke Marke bei jüngeren Kunden und viele zahlende Abonnenten (Ende September 2026: 2,79 Mio., +13 %); verkauft inzwischen Original-Abnehmmittel statt nachgemischter Kopien – seit März 2026 Wegovy und Ozempic von Novo Nordisk, seit einer Vereinbarung vom 6. November 2026 auch Lillys Zepbound und die Abnehm-Pille Foundayo zu Lillys Direktpreisen. Im 3. Quartal 2026 stieg der Umsatz um 49 % auf 890 Mio. $, außerhalb der USA um 321 %.",
+   "watch": "Der Umsatz wächst, der Gewinn nicht: Im 3. Quartal (gemeldet am 9. November 2026) schrieb Hims einen Verlust von 33 Mio. $, die Bruttomarge fiel auf 57 % (Vorjahr 74 %), und die Prognose für das bereinigte EBITDA 2026 sank auf 257 bis 277 Mio. $ – die dritte Senkung der Gewinnerwartung in diesem Jahr. Die Aktie verlor binnen eines Jahres rund zwei Drittel; Konkurrenz durch Amazon und die Direktverkäufe der Hersteller.",
    "src": [
     [
      "https://www.fool.com/investing/2026/02/09/hims-hers-collapses-after-fda-vows-to-restrict-cop",
      "The Motley Fool: FDA gegen Kopien (Feb. 2026)"
+    ],
+    [
+     "https://www.fiercehealthcare.com/finance/hims-hers-reports-8904m-q3-revenue-tightens-2026-outlook",
+     "Fierce Healthcare: Hims im 3. Quartal (Nov. 2026)"
+    ],
+    [
+     "https://www.pharmexec.com/view/hims-hers-partners-eli-lilly-sell-obesity-medicines",
+     "PharmExec: Hims verkauft Lilly-Abnehmmittel (Nov. 2026)"
+    ],
+    [
+     "https://www.trefis.com/stock/hims/articles/635115/what-just-happened-to-hims-hers-stock/2026-12-15",
+     "Trefis: Hims-Aktie im Dezember (Dez. 2026)"
     ]
    ]
   },
@@ -846,6 +968,28 @@
     [
      "https://medcitynews.com/2026/03/roche-zealand-pharma-obesity-drug-petrelintide-amylin-weight-loss-zeal-rhhby/",
      "MedCity News: Petrelintid Phase 2 (März 2026)"
+    ]
+   ]
+  },
+  "SOON.ZU": {
+   "name": "Sonova",
+   "role": "leader",
+   "added": "2026-12-28",
+   "what": "Schweizer Hörgeräte-Konzern, einer der größten der Welt: Hörgeräte der Marken Phonak und Unitron, Cochlea-Implantate von Advanced Bionics und eigene Hörakustik-Geschäfte in vielen Ländern; die Kopfhörer-Sparte (Consumer Hearing) wird verkauft.",
+   "why": "Im ersten Halbjahr des Geschäftsjahrs 2026/27 (bis Ende September, gemeldet am 12. November 2026) stieg der Umsatz um 6,7 % auf 1,83 Mrd. Franken, in Lokalwährungen um 7,5 %; das bereinigte Betriebsergebnis wuchs um 21 % auf 384 Mio. Franken, die Marge auf 20,9 % (Vorjahr 18,4 %). Sonova gewann Marktanteile und hob die Jahresprognose an: Umsatzplus 6 bis 8 % in Lokalwährungen (zuvor 5 bis 8 %), Gewinnplus 10 bis 13 % (zuvor 7 bis 10 %). Mit der alternden Bevölkerung brauchen immer mehr Menschen ein Hörgerät.",
+   "watch": "Hörgeräte sind teuer, in schwachen Zeiten wird der Kauf oft verschoben; die Konkurrenz (Demant, WS Audiology, GN) bringt laufend neue Geräte; im Mai 2026 nannte Sonova China als Bremse; der Verkauf der Kopfhörer-Sparte soll im Lauf des Geschäftsjahrs 2026/27 abgeschlossen werden; nach dem Kursanstieg ist viel Gutes im Kurs.",
+   "src": [
+    [
+     "https://www.vermoegenszentrum.ch/boersen-und-maerkte/news/sonova-erhoeht-nach-dynamischem-ersten-halbjahr-jahresprognose",
+     "AWP/VZ: Sonova erhöht Jahresprognose (Nov. 2026)"
+    ],
+    [
+     "https://www.cash.ch/news/top-news/sonova-gewinnt-marktanteile-und-erhoht-ausblick-984738",
+     "cash.ch: Sonova gewinnt Marktanteile (Nov. 2026)"
+    ],
+    [
+     "https://goldesel.de/aktien/news/sonova-steigert-dividende-auf-rekordniveau-und-peilt-202627-umsatzwachstum-an-trotz-china-bremse",
+     "Goldesel: Jahreszahlen und China-Bremse (Mai 2026)"
     ]
    ]
   },
@@ -1052,8 +1196,8 @@
    "theme": "Osteuropa-Bank: mehr Gewinn ohne Russland",
    "added": "2026-11-16",
    "what": "Österreichische Bankengruppe mit Töchtern in Mittel- und Osteuropa, etwa in Tschechien, der Slowakei, Rumänien und der Ukraine – dazu eine Tochter in Russland, die verkauft werden soll.",
-   "why": "Nach neun Monaten 2026 (gemeldet am 3. November) stieg das Konzernergebnis ohne Russland um 9,8 % auf rund 1,13 Mrd. €, getragen von höheren Kernerträgen und mehr Krediten. Die RBI hob die Prognose für den Zinsüberschuss 2026 auf über 4,5 Mrd. € (zuvor 4,4 Mrd. €) und hat die Übernahme von Garanti BBVA in Rumänien abgeschlossen.",
-   "watch": "Die russische Tochter ist weiter nicht verkauft – politisch, regulatorisch und praktisch schwierig; die Rumänien-Übernahme senkt die harte Kernkapitalquote im 4. Quartal um rund 0,6 Prozentpunkte; Kursbewegungen hängen stark an Nachrichten zum Krieg in der Ukraine; Strategie-Details erst beim Kapitalmarkttag am 10. Februar 2027.",
+   "why": "Nach neun Monaten 2026 (gemeldet am 3. November) stieg das Konzernergebnis ohne Russland um 9,8 % auf rund 1,13 Mrd. €, getragen von höheren Kernerträgen und mehr Krediten. Die RBI hob die Prognose für den Zinsüberschuss 2026 auf über 4,5 Mrd. € (zuvor 4,4 Mrd. €) und hat die Übernahme von Garanti BBVA in Rumänien abgeschlossen. Im Streit mit dem russischen Strabag-Aktionär Rasperia sprach ein Wiener Gericht der RBI im September 2026 rund 3,15 Mrd. € Schadenersatz zu; am 21. Dezember 2026 gab die Finanzmarktaufsicht 28,5 Mio. eingefrorene Strabag-Aktien von Rasperia zur Verwertung durch die RBI frei.",
+   "watch": "Die russische Tochter ist weiter nicht verkauft – politisch, regulatorisch und praktisch schwierig; die Rumänien-Übernahme senkt die harte Kernkapitalquote im 4. Quartal um rund 0,6 Prozentpunkte; Kursbewegungen hängen stark an Nachrichten zum Krieg in der Ukraine; Strategie-Details erst beim Kapitalmarkttag am 10. Februar 2027; wann und zu welchem Preis die Strabag-Aktien verkauft werden, ist offen.",
    "src": [
     [
      "https://www.trend.at/news/rbi-schrieb-nach-neun-monaten-10-prozent-mehr-gewinn",
@@ -1062,6 +1206,14 @@
     [
      "https://www.boersen-zeitung.de/banken-finanzen/raiffeisen-bank-international-verdient-mehr-im-kerngeschaeft",
      "Börsen-Zeitung: RBI verdient mehr im Kerngeschäft (Nov. 2026)"
+    ],
+    [
+     "https://www.trend.at/news/fma-gibt-strabag-aktien-von-rasperia-zur-verwertung-frei",
+     "trend: FMA gibt Strabag-Aktien von Rasperia frei (Dez. 2026)"
+    ],
+    [
+     "https://orf.at/stories/3442947/",
+     "ORF: Gericht spricht RBI Schadenersatz zu (Sept. 2026)"
     ]
    ]
   },
@@ -1197,8 +1349,8 @@
    "theme": "US-Stahl: Zölle stützen Preise, Absatz wächst",
    "added": "2026-11-30",
    "what": "Größter Stahlhersteller der USA: erzeugt Stahl in Elektrolichtbogenöfen aus Schrott, verarbeitet ihn zu Trägern, Blechen, Bewehrungsstahl und Bauteilen und besitzt eigene Rohstoffbetriebe für Schrott und Eisenschwamm.",
-   "why": "Im 3. Quartal 2026 (gemeldet am 26. Oktober) verdiente Nucor 1,32 Mrd. $ bzw. 5,80 $ je Aktie bei 11,25 Mrd. $ Umsatz, der Gewinn stieg um rund 14 % zum Vorjahr. Die Auslieferungen an Kunden stiegen gegenüber dem Vorjahr um 11,2 % auf 7,53 Mio. Short Tons, der Durchschnittspreis gegenüber dem Vorquartal um 9,2 % auf 1.493 $ je Short Ton. Für das 4. Quartal erwartet Nucor einen Gewinn auf gleicher Höhe oder leicht darüber; die Nachfrage aus Infrastruktur, Rückverlagerung von Fabriken, Rechenzentren und Energie sei sehr gesund, und die US-Zölle nach Section 232 bremsen Importe.",
-   "watch": "Stahl ist stark konjunkturabhängig; die hohen US-Preise hängen an den Zöllen – werden sie gelockert, fallen die Margen; trotz Zöllen stiegen zuletzt Importe, etwa aus Südkorea; neue Werke in den USA können Überkapazität bringen; im 4. Quartal saisonal weniger Absatz.",
+   "why": "Im 3. Quartal 2026 (gemeldet am 26. Oktober) verdiente Nucor 1,32 Mrd. $ bzw. 5,80 $ je Aktie bei 11,25 Mrd. $ Umsatz, der Gewinn stieg um rund 14 % zum Vorjahr. Die Auslieferungen an Kunden stiegen gegenüber dem Vorjahr um 11,2 % auf 7,53 Mio. Short Tons, der Durchschnittspreis gegenüber dem Vorquartal um 9,2 % auf 1.493 $ je Short Ton. Am 17. Dezember 2026 kündigte Nucor für das 4. Quartal 6,70 bis 6,80 $ Gewinn je Aktie an – mehr als im 3. Quartal (5,80 $) und ein Vielfaches des Vorjahresquartals (1,64 $), vor allem dank höherer Durchschnittspreise im Stahlgeschäft. Die Nachfrage aus Infrastruktur, Rückverlagerung von Fabriken, Rechenzentren und Energie sei sehr gesund, und die US-Zölle nach Section 232 bremsen Importe.",
+   "watch": "Stahl ist stark konjunkturabhängig; die hohen US-Preise hängen an den Zöllen – werden sie gelockert, fallen die Margen; trotz Zöllen stiegen zuletzt Importe, etwa aus Südkorea; neue Werke in den USA können Überkapazität bringen; im 4. Quartal sinken die Absatzmengen, den Gewinn tragen die höheren Preise.",
    "src": [
     [
      "https://finviz.com/news/408148/nucor-reports-results-for-the-third-quarter-of-2026",
@@ -1211,6 +1363,10 @@
     [
      "https://gmk.center/en/news/nucor-s-profit-beat-forecasts-thanks-to-rising-steel-prices/",
      "GMK Center: Gewinn dank höherer Stahlpreise (Okt. 2026)"
+    ],
+    [
+     "https://prnewswire.com/news-releases/nucor-announces-guidance-for-the-fourth-quarter-of-2026-earnings-302970114.html",
+     "Nucor: Ausblick auf das 4. Quartal 2026 (Dez. 2026)"
     ]
    ]
   },
@@ -1230,6 +1386,79 @@
     [
      "https://www.sec.gov/Archives/edgar/data/0001434265/000143426526000146/genmabinterimreportq32026.htm",
      "Genmab: Zwischenbericht 3. Quartal 2026 (Nov. 2026)"
+    ]
+   ]
+  },
+  "BIIB": {
+   "name": "Biogen",
+   "role": "challenger",
+   "theme": "Biotech: Lupus-Mittel besteht Phase 3",
+   "added": "2026-12-28",
+   "what": "US-Biotechkonzern mit Medikamenten gegen Multiple Sklerose, spinale Muskelatrophie (Spinraza) und Alzheimer (Leqembi, zusammen mit Eisai); neuere Mittel wie Skyclarys (Friedreich-Ataxie) und Zurzuvae (Wochenbettdepression) sollen die schrumpfenden MS-Umsätze ersetzen.",
+   "why": "Am 3. Dezember 2026 meldete Biogen, dass der Antikörper Litifilimab in der Phase-3-Studie AMETHYST mit 455 Patienten bei kutanem Lupus (Lupus der Haut) das Hauptziel erreichte: Nach 24 Wochen besserte sich die Krankheitsaktivität der Haut bei signifikant mehr Patienten um mindestens 70 % als unter Placebo; laut Biogen wurden auch alle wichtigen Nebenziele erreicht. Litifilimab hat dafür seit Januar 2026 den Status Therapiedurchbruch der US-Arzneimittelbehörde FDA, Biogen will nun mit den Behörden über eine Zulassung sprechen. Die Aktie stieg an dem Tag um rund 19 %.",
+   "watch": "In den beiden Phase-3-Studien bei systemischem Lupus (TOPAZ-1 und TOPAZ-2) verfehlte Litifilimab das Hauptziel, weil die Placebo-Gruppen besser abschnitten als in Phase 2; genaue Zahlen zu AMETHYST stehen noch aus, ein Zulassungsantrag ist erst geplant; die älteren MS-Mittel verlieren durch Nachahmer weiter Umsatz.",
+   "src": [
+    [
+     "https://www.biopharminternational.com/view/biogen-s-litifilimab-hits-phase-3-goal-in-cutaneous-lupus-misses-in-systemic-lupus",
+     "BioPharm International: Litifilimab bei Haut-Lupus erfolgreich (Dez. 2026)"
+    ],
+    [
+     "https://www.hcplive.com/view/litifilimab-meets-primary-end-point-in-cle-misses-in-sle-phase-3-trials",
+     "HCPLive: AMETHYST erreicht, TOPAZ verfehlt (Dez. 2026)"
+    ],
+    [
+     "https://www.trefis.com/stock/biib/articles/631456/what-just-happened-to-biogen-stock/2026-12-04",
+     "Trefis: Biogen-Aktie nach den Studiendaten (Dez. 2026)"
+    ]
+   ]
+  },
+  "TRMD-A.CO": {
+   "name": "TORM",
+   "role": "leader",
+   "theme": "Produkttanker: knappe Ölprodukte treiben Frachtraten",
+   "added": "2026-12-28",
+   "what": "Eine der größten Reedereien für Produkttanker, notiert in Kopenhagen und New York: transportiert raffinierte Ölprodukte wie Diesel, Benzin, Kerosin und Naphtha mit Schiffen der Klassen LR2, LR1 und MR und verdient überwiegend zu aktuellen Frachtraten am Spotmarkt.",
+   "why": "Im 3. Quartal 2026 (gemeldet am 4. November) verdiente TORM 199 Mio. $ nach 78 Mio. $ im Vorjahr. Für das 4. Quartal war bis Ende Oktober mehr als die Hälfte der Tage der großen LR2-Tanker zu über 112.000 $ pro Tag vergeben (im 3. Quartal verdienten sie im Schnitt rund 52.600 $), über alle Schiffsklassen im Schnitt zu rund 78.000 $. TORM hob das untere Ende der Jahresprognose um 50 Mio. $ an und beschloss eine Zwischendividende von 1,35 $ je Aktie. Treiber sind knappere Exporte von Ölprodukten aus dem Nahen Osten und Russland und der Wechsel vieler LR2-Tanker in den Rohöltransport.",
+   "watch": "Die hohen Raten hängen an Krisen und Sanktionen – entspannt sich die Lage, können sie schnell fallen; S&P Global nannte das Ratenniveau im Dezember 2026 hoch, aber auf fragilem Fundament: Die Raffineriemargen in Singapur sanken, und laut BIMCO wächst die Flotte der Produkttanker in den nächsten Jahren deutlich, mehr als die Hälfte der bestellten Tonnage sind LR2-Schiffe; die Dividende schwankt mit dem Gewinn.",
+   "src": [
+    [
+     "https://www.bairdmaritime.com/shipping/tankers/torm-third-quarter-profit-rises",
+     "Baird Maritime: TORM-Gewinn steigt im 3. Quartal (Nov. 2026)"
+    ],
+    [
+     "https://www.rttnews.com/3709486/torm-q3-earnings-soar-lifts-fy26-outlook.aspx",
+     "RTTNews: TORM hebt Jahresprognose an (Nov. 2026)"
+    ],
+    [
+     "https://www.spglobal.com/energy/en/news-research/latest-news/shipping/122226-commodities-2027-clean-tanker-freight-remains-elevated-on-fragile-foundations",
+     "S&P Global: Produkttanker-Raten hoch, aber fragil (Dez. 2026)"
+    ]
+   ]
+  },
+  "BAVA.CO": {
+   "name": "Bavarian Nordic",
+   "role": "challenger",
+   "theme": "Impfstoffe: Tollwut-Nachfrage, Prognose dreimal erhöht",
+   "added": "2026-12-28",
+   "what": "Dänischer Impfstoffhersteller: Reiseimpfstoffe gegen Tollwut (Rabipur/RabAvert), FSME (Encepur), Typhus, Cholera und Chikungunya (Vimkunya) sowie Impfstoffe für staatliche Vorräte, vor allem gegen Mpox und Pocken (Jynneos).",
+   "why": "Am 8. Oktober 2026 hob Bavarian Nordic die Jahresprognose zum dritten Mal in diesem Jahr an: Umsatz rund 6,1 Mrd. Kronen (zuvor 5,7 Mrd.), EBITDA-Marge rund 32 % (zuvor 30 %) – vor allem wegen der Nachfrage nach Tollwut-Impfstoff in den USA, wo mehr Tollwut bei Tieren auftritt. Im 3. Quartal (gemeldet am 13. November) wuchs der Umsatz mit Reiseimpfstoffen um 22 % auf 1,14 Mrd. Kronen, davon 886 Mio. Kronen mit Tollwut-Impfstoff. Zusätzlich kauft die Firma eigene Aktien zurück (Programm über bis zu 750 Mio. Kronen).",
+   "watch": "Das Geschäft mit staatlichen Vorräten schrumpfte nach neun Monaten 2026 um 20 % und schwankt mit einzelnen Großaufträgen, deshalb lag der Gesamtumsatz im 3. Quartal nur auf Vorjahreshöhe; der neue Chikungunya-Impfstoff Vimkunya verkauft sich in den USA schwächer als geplant – im August senkte die Firma die Erwartung auf 200 Mio. Kronen, weil die Impfempfehlung der US-Behörden auf sich warten ließ; der Tollwut-Schub in den USA muss nicht anhalten.",
+   "src": [
+    [
+     "https://www.inderes.dk/en/releases/bavarian-nordic-upgrades-full-year-2026-financial-guidance-after-strong-travel-health-performance",
+     "Bavarian Nordic: Jahresprognose erhöht (Okt. 2026)"
+    ],
+    [
+     "https://efn.se/bavarian-nordic-hojer-helarsprognosen-for-tredje-gangen-i-ar",
+     "EFN: Prognose zum dritten Mal erhöht (Okt. 2026)"
+    ],
+    [
+     "https://www.inderes.dk/en/releases/bavarian-nordic-reports-strong-travel-health-growth-in-the-third-quarter-and-confirms-solid-momentum-for-the-rest-of-the-year",
+     "Bavarian Nordic: 3. Quartal 2026 (Nov. 2026)"
+    ],
+    [
+     "https://nordiclifescience.org/?p=99995",
+     "Nordic Life Science: Prognose, Rückkauf und Vimkunya (Aug. 2026)"
     ]
    ]
   }
@@ -1262,6 +1491,7 @@
    "LMT",
    "CRWD",
    "PANW",
+   "S.US",
    "PLTR",
    "SAAB-B.ST",
    "KOG.OL"
@@ -1271,7 +1501,8 @@
    "NOVO-B.CO",
    "ISRG",
    "VRTX",
-   "ZEAL.CO"
+   "ZEAL.CO",
+   "SOON.ZU"
   ],
   "robots": [
    "SIE.DE",
@@ -1407,6 +1638,9 @@
   "SPM.MI",
   "KNIN.ZU",
   "NUE",
-  "GMAB.CO"
+  "GMAB.CO",
+  "BIIB",
+  "TRMD-A.CO",
+  "BAVA.CO"
  ]
 }
