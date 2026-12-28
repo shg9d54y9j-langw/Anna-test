@@ -7,7 +7,7 @@
 (() => {
   const KEY = "dtd-portfolio", SEEN = "dtd-portfolio-seen";
   const sign = (x, d = 1) => (Number.isFinite(x) ? (x > 0 ? "+" : "") + fmt(x, d) : "–");
-  const pc = (x, d = 1) => (Number.isFinite(x) ? `<span class="${x < 0 ? "down" : "up"}">${sign(x, d)} %</span>` : "–");
+  const pc = pcHtml;
   const price = x => (!Number.isFinite(x) ? "–" : x >= 1000 ? fmt(x, 0) : x >= 1 ? fmt(x, 2) : fmt(x, 4));
   const px = x => (!Number.isFinite(x) ? null : x >= 1 ? Math.round(x * 100) / 100 : Math.round(x * 10000) / 10000);
   const dDate = iso => (iso ? new Date(`${String(iso).slice(0, 10)}T12:00:00Z`).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" }) : "–");
@@ -201,7 +201,7 @@
     // Zeile: Name, Einschätzung und heutige Bewegung links, Wert und Ergebnis rechts – alles Weitere erst beim Antippen
     return `<details class="pf-card" data-id="${esc(h.id)}" data-keep="pos-${esc(h.id)}">
       <summary class="pf-row">
-        <span class="pf-who"><b>${esc(name || h.sym)}</b>${n ? `<i class="pf-n" title="${n} ${n === 1 ? "Hinweis" : "Hinweise"}">${n}<span class="sr-only"> ${n === 1 ? "Hinweis" : "Hinweise"}</span></i>` : ""}<small>${esc(h.sym)}${qty ? ` · ${qty}` : ""}</small></span>
+        <span class="pf-who"><b>${esc(nameOf(h.sym, name))}</b>${n ? `<i class="pf-n" title="${n} ${n === 1 ? "Hinweis" : "Hinweise"}">${n}<span class="sr-only"> ${n === 1 ? "Hinweis" : "Hinweise"}</span></i>` : ""}<small>${esc(h.sym)}${qty ? ` · ${qty}` : ""}</small></span>
         <span class="pf-state">${v ? `<span class="light ${v.cls}">${v.label}</span>` : `<span class="light">Keine Daten</span>`}</span>
         <span class="pf-day">${x && Number.isFinite(x.chg1d) ? `${dayWord(x.asOf)} ${pc(x.chg1d)}` : ""}</span>
         <span class="pf-worth"><b class="num">${e ? eur(e.value) : x ? price(x.last) : "–"}</b><small class="num">${x ? pc(pl) : "–"}</small></span>
@@ -265,7 +265,7 @@
     const h = editId ? list.find(x => x.id === editId) : null;
     const v = (k, d = "") => (h && h[k] !== null && h[k] !== undefined ? esc(String(h[k]).replace(".", ",")) : d);
     return `<article class="card" data-section="Eintragen"${list.length && !h ? ' data-fold="pfForm"' : ""}>
-      <div class="card-head"><h2 class="card-title">${h ? `${esc(h.sym)} bearbeiten` : "Aktie eintragen"}</h2>${h ? "" : `<span class="muted small">Kürzel, Kaufpreis, Stückzahl</span>`}</div>
+      <div class="card-head"><h2 class="card-title">${h ? `${esc(h.sym)} bearbeiten` : "Aktie eintragen"}</h2>${h ? "" : `<span class="muted small">von Hand</span>`}</div>
       <form id="pfForm" class="calc" autocomplete="off" data-key="${h ? esc(h.id) : "neu"}">
         <label>Kürzel wie bei eToro<input id="pfSym" required placeholder="Name oder Kürzel, z. B. Nvidia" value="${h ? esc(h.sym) : ""}" style="text-transform:uppercase"></label>
         <label>Kaufpreis je Stück<input id="pfBuy" inputmode="decimal" required placeholder="in der Währung bei eToro" value="${v("buy")}"${h && h.lots && h.lots.length > 1 ? " readonly" : ""}></label>
@@ -362,7 +362,7 @@
       <p class="small" style="margin-top:8px">${hit.length ? `Am stärksten trifft es bei −20 %: ${hit.map(o => `${esc(o.r.h.sym)} <span class="down">−${fmt(o.c, 1)} Punkte</span> <span class="muted">(Beta ${Number.isFinite(o.r.x.beta) ? fmt(o.r.x.beta, 2) : "unbekannt, 1 angenommen"}, ${fmt(share(o.r), 0)} % Anteil)</span>`).join(" · ")}.` : ""}${Number.isFinite(mddW) ? ` Im letzten Jahr fielen Ihre Aktien zeitweise um durchschnittlich ${fmt(mddW, 0)} % (gewichtet).` : ""}</p>
       <p class="hint">Grobe Schätzung aus dem Beta der letzten 12 Monate. In echten Krisen laufen Aktien stärker im Gleichschritt – rechnen Sie mit mehr. Währungen bleiben außen vor.</p>`;
     return `<article class="card" id="pfMix" data-section="Aufteilung" data-fold="pfMix">
-      <div class="card-head"><h2 class="card-title">Depot-Analyse</h2><span class="muted small">${Number.isFinite(note) ? `Note ${fmt(note, 0)} · ` : ""}größte Position ${fmt(share(big), 0)} %${warn.length ? ` · <span class="warn-t">${warn.length} ${warn.length === 1 ? "Hinweis" : "Hinweise"}</span>` : ""}</span></div>
+      <div class="card-head"><h2 class="card-title">Depot-Analyse</h2><span class="muted small">${[Number.isFinite(note) ? `Note ${fmt(note, 0)}` : "", warn.length ? `<span class="warn-t">${warn.length} ${warn.length === 1 ? "Hinweis" : "Hinweise"}</span>` : ""].filter(Boolean).join(", ") || `größte Position ${fmt(share(big), 0)}\u00a0%`}</span></div>
       <div class="stats">${kpi("Depot-Note", Number.isFinite(note) ? `<span class="${window.DTD.scoreTone(note)}">${fmt(note, 0)}</span>` : "–")}${kpi("Ø Beta", Number.isFinite(beta) ? fmt(beta, 2) : "–")}${kpi("Branchen", dims[0][1].length)}${kpi("Größte Position", `${fmt(share(big), 0)} %`)}</div>
       ${warn.length ? `<ul class="checklist mix-warn">${warn.map(t => `<li>${t}</li>`).join("")}</ul>` : `<p class="small up" style="margin-top:10px">Gut gestreut: keine Aktie über 25 %, keine Branche über 40 %.</p>`}
       <div class="mix-grid">${dims.map(([t, l]) => `<div><h3 class="swing-h3">${t}</h3>${l.slice(0, 6).map(row).join("")}${l.length > 6 ? `<p class="muted small">+ ${l.length - 6} weitere</p>` : ""}</div>`).join("")}</div>
@@ -424,7 +424,7 @@
       <td class="num opt">${Number.isFinite(r.loss) && share(r.loss) !== null ? `${fmt(share(r.loss), 1)} %` : "–"}</td>
       <td class="wrap">${advice(r)}</td></tr>`).join("");
     return `<article class="card" id="pfRisk" data-section="Risiko" data-fold="pfRisk">
-      <div class="card-head"><h2 class="card-title">Risiko-Check</h2><span class="muted small">${without.length ? `<span class="warn-t">${without.length} ohne Stop</span>` : "alle mit Stop"} · Budget ${fmt(b, b % 1 ? 1 : 0)} % je Aktie</span>
+      <div class="card-head"><h2 class="card-title">Risiko-Check</h2><span class="muted small">${without.length ? `<span class="warn-t">${without.length} ohne Stop</span>` : "alle mit Stop"}</span>
         <div class="seg" role="group" aria-label="Risikobudget je Aktie">${BUDGETS.map(x => `<button type="button" data-risk-budget="${x}" aria-pressed="${x === b}">${fmt(x, x % 1 ? 1 : 0)} %</button>`).join("")}</div></div>
       <div class="stats">
         ${kpi("Verlust, wenn alle Stops greifen", total > 0 && withStop.length ? `<span class="down">${eur(lossSum, true)}</span>` : "–")}
@@ -449,7 +449,7 @@
     const counts = `${c.d.length} im Depot, ${c.w.length} auf der Watchlist, ${c.a.length} ${c.a.length === 1 ? "Kursalarm" : "Kursalarme"}, ${Object.keys(c.s).length} ${Object.keys(c.s).length === 1 ? "Stop" : "Stops"}`;
     const ext = (url, text) => `<a href="${url}" target="_blank" rel="noopener noreferrer">${text}</a>`;
     return `<article class="card" id="pfPush" data-section="Benachrichtigungen" data-fold="pfPush">
-      <div class="card-head"><h2 class="card-title">Benachrichtigungen</h2>${changed ? `<span class="pill-due">Push-Liste geändert</span>` : `<span class="muted small">im Browser und aufs Handy</span>`}</div>
+      <div class="card-head"><h2 class="card-title">Benachrichtigungen</h2>${changed ? `<span class="pill-due">Liste geändert</span>` : `<span class="muted small">aufs Handy</span>`}</div>
       <ul class="checklist">
         <li><b>Hier auf der Seite:</b> Jede Aktie zeigt Hinweise – Kurssturz, Trendbruch, Ihr Stop, Quartalszahlen, Abstufungen. Die Zahl der wichtigen Hinweise steht am Reiter „Portfolio“ (am Handy an „Depot“ in der Leiste unten).</li>
         <li><b>Im Browser:</b> ${perm === "granted" ? "eingeschaltet – neue Hinweise kommen als Meldung, solange die Seite offen ist." : perm === "denied" ? "im Browser blockiert – in den Website-Einstellungen erlauben." : can ? `<button type="button" class="btn ghost" data-act="notify">Hinweise als Meldung erlauben</button> – kommt, solange die Seite offen ist.` : "von diesem Browser nicht unterstützt (auf dem iPhone nur, wenn die Seite zum Home-Bildschirm hinzugefügt ist)."}</li>
@@ -602,7 +602,7 @@
     const last = age === null ? "Noch keine Sicherung gemacht." : `Letzte Sicherung: ${age === 0 ? "heute" : age === 1 ? "gestern" : `vor ${fmt(age, 0)} Tagen`}.`;
     const keep = persisted === true ? "Dieser Browser hält die Daten dauerhaft." : persisted === false ? "Der Browser darf die Daten von selbst löschen – Safari z. B. nach 7 Tagen ohne Besuch der Seite, außer sie ist zum Home-Bildschirm hinzugefügt. Eine Sicherung schützt davor." : "";
     return `<article class="card" id="pfBackup" data-section="Sichern" data-fold="pfBackup">
-      <div class="card-head"><h2 class="card-title">Sichern und übertragen</h2>${due ? `<span class="pill-due">Sicherung empfohlen</span>` : `<span class="muted small">Datei, Depot-Link, Import aus Trade Republic und Scalable</span>`}</div>
+      <div class="card-head"><h2 class="card-title">Sichern und übertragen</h2>${due ? `<span class="pill-due">fällig</span>` : `<span class="muted small">Datei, Link, Import</span>`}</div>
       <h3 class="swing-h3">Alles als Datei</h3>
       <p class="small">Depot, Watchlist, Journal, Kursalarme, smarte Alarme, Vergleich und Einstellungen in einer Datei – für ein neues Handy, einen anderen Browser oder falls der Browser-Speicher gelöscht wird. Die Datei bleibt bei Ihnen; nichts wird hochgeladen.</p>
       <p class="small"><b>${last}</b> ${mine.length ? `Gespeichert sind ${mine.join(", ")}.` : "In diesem Browser ist noch nichts gespeichert."} ${keep}</p>
@@ -646,7 +646,7 @@
     const Y = years.get(thisYear), netNow = Y ? Y.gain + Y.loss : 0;
     const losers = stocks ? list.map(h => ({ h, x: item(h.sym) })).filter(r => r.x && r.h.qty && r.x.last < r.h.buy).map(r => ({ sym: r.h.sym, loss: (r.x.last - r.h.buy) * r.h.qty })) : [];
     return `<article class="card" id="pfTax" data-section="Steuer" data-fold="pfTax">
-      <div class="card-head"><h2 class="card-title">Steuer-Schätzer</h2><span class="muted small">Österreich, 27,5 % KESt</span></div>
+      <div class="card-head"><h2 class="card-title">Steuer-Schätzer</h2><span class="muted small">27,5\u00a0% KESt</span></div>
       ${inEur ? `<p class="small" style="margin:-6px 0 10px"><span class="light green">in Euro</span> umgerechnet zum EZB-Referenzkurs am Verkaufstag.</p>` : ""}
       <p class="muted small" style="margin:-6px 0 12px">Aus den abgeschlossenen Trades im Journal oben: Gewinne und Verluste je Kalenderjahr und die geschätzte Kapitalertragsteuer, die bei einem nicht steuereinfachen Broker wie eToro über die Beilage E1kv fällig wird.</p>
       ${rows ? `<div class="table-wrap"><table class="scr"><thead><tr><th>Jahr</th><th class="num opt">Gewinne</th><th class="num opt">Verluste</th><th class="num">Saldo</th><th class="num">KESt ca.</th></tr></thead><tbody>${rows}</tbody></table></div>` : `<p class="muted">Noch keine abgeschlossenen Trades im <a href="#journal">Journal</a>.</p>`}
@@ -656,7 +656,7 @@
   }
   function methodCard() {
     return `<article class="card" data-section="Regeln" data-fold="pfRules">
-      <div class="card-head"><h2 class="card-title">Wie die Einschätzung entsteht</h2><span class="muted small">Regeln und Grenzen</span></div>
+      <div class="card-head"><h2 class="card-title">Wie die Einschätzung entsteht</h2></div>
       <ul class="checklist">
         <li><b>Halten oder raus</b> nach denselben Regeln wie der Swing-Planer: Aufwärtstrend heißt Kurs über dem 200-Tage-Schnitt, 50er darüber, Momentum (12 bis 1 Monat) positiv – dann halten. Unter dem 200-Tage-Schnitt mit fallendem Trend: Verkauf prüfen. Der Stop-Vorschlag liegt 3 Tagesspannen (ATR) unter dem Kurs – oder knapp unter dem 200-Tage-Schnitt, wenn der näher liegt – und wandert bei eToro mit dem „Trailing Stop Loss“ nach oben.</li>
         <li><b>Riskant oder solide</b> aus drei Messungen: wie stark die Aktie im Jahr schwankt, wie tief sie in 12 Monaten gefallen ist und wie stark sie mit dem Gesamtmarkt mitgeht (Beta); spekulative Firmen der Theorie-Seite zählen riskanter.</li>

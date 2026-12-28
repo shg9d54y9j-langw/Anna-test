@@ -14,7 +14,7 @@
   const dDate = iso => new Date(`${iso}T12:00:00Z`).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" });
   const qty = v => fmt(v, v % 1 ? Math.min(4, Math.max(2, (String(v).split(".")[1] || "").length)) : 0);   // Anzeige; übernommen wird genau
   const eur = v => (Number.isFinite(v) ? `${v < 0 ? "−" : ""}${fmt(Math.abs(v), Math.abs(v) >= 1000 ? 0 : 2)} €` : "–");
-  const pct = v => (Number.isFinite(v) ? `<span class="${v < 0 ? "down" : "up"}">${v > 0 ? "+" : v < 0 ? "−" : "±"}${fmt(Math.abs(v), 1)} %</span>` : "");
+  const pct = v => (Number.isFinite(v) ? pcHtml(v) : "");
 
   // ---------- Lesen ----------
   // Text mit „#depot=…“ (ganzer Link oder nur der Teil) → { src, cur, recs: [{ sym, lots: [{ q, p, d }] }], bad: [...] }

@@ -7,7 +7,7 @@
   const list = () => { const l = store.get(KEY, []); return Array.isArray(l) ? l.filter(s => typeof s === "string" && SYM.test(s)).slice(0, 80) : []; };
   const has = sym => list().includes(sym);
   const sign = (x, d = 1) => (Number.isFinite(x) ? (x > 0 ? "+" : "") + fmt(x, d) : "–");
-  const pc = (x, d = 1) => (Number.isFinite(x) ? `<span class="${x < 0 ? "down" : "up"}">${sign(x, d)} %</span>` : "–");
+  const pc = pcHtml;
   const price = x => (!Number.isFinite(x) ? "–" : x >= 1000 ? fmt(x, 0) : x >= 1 ? fmt(x, 2) : fmt(x, 4));
   const dDate = iso => new Date(`${String(iso).slice(0, 10)}T12:00:00Z`).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" });
   const starTitle = on => (on ? "Von der Watchlist nehmen" : "Auf die Watchlist setzen");
@@ -38,7 +38,7 @@
     const P = window.DTD.plan, z = plan && plan.size, amt = z && !z.need && /^(buy|wait|alert)$/.test(plan.state) ? ` · ca. ${fmt(z.eur, 0)} €` : "";
     const cur = x && window.DTD.pfCurrency ? window.DTD.pfCurrency(sym) : "";
     const days = x && x.earn && x.earn.date ? Math.round((Date.parse(`${x.earn.date}T12:00:00Z`) - Date.now()) / 864e5) : null;
-    return `<span class="pf-who"><b>${esc(x ? x.name : sym)}</b>${days !== null && days >= 0 && days <= 14 ? `<i class="pf-n">Zahlen ${days === 0 ? "heute" : dDate(x.earn.date)}</i>` : ""}<small>${esc(sym)}</small></span>
+    return `<span class="pf-who"><b>${esc(nameOf(sym))}</b>${days !== null && days >= 0 && days <= 14 ? `<i class="pf-n">Zahlen ${days === 0 ? "heute" : dDate(x.earn.date)}</i>` : ""}<small>${esc(sym)}</small></span>
       <span class="pf-state">${plan && P ? `<span class="light ${P.label(plan)[1]}">${SHORT[plan.state] || SHORT.nodata}${amt}</span>` : `<span class="light">Noch keine Daten</span>`}</span>
       <span class="pf-worth"><b class="num">${x ? `${price(x.last)}${cur ? ` <i>${esc(CUR[cur] || cur)}</i>` : ""}` : "–"}</b><small class="num">${x && fin(x.chg1d) ? pc(x.chg1d) : ""}</small></span>`;
   }

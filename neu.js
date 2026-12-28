@@ -63,7 +63,7 @@
   const unseen = () => { const s = store.get(SEEN, ""); const i = NEW.findIndex(n => n.id === s); return i < 0 ? NEW : NEW.slice(0, i); };
   const item = n => `<li>${n.href ? `<a href="${n.href}">` : n.act ? `<button type="button" class="link-btn" data-wn-act="${n.act}">` : "<span>"}<b>${esc(n.t)}</b>${n.href ? " →" : ""}${n.href ? "</a>" : n.act ? "</button>" : "</span>"}<span class="wn-d">${esc(n.d)}</span></li>`;
   function card() {
-    const fresh = unseen();
+    const fresh = unseen().slice(0, 10);   // wer lange nicht „Gelesen“ getippt hat, sieht nur das Neueste; der Rest steht unter „Früher neu“
     if (!fresh.length) return "";
     // die vier neuesten offen, der Rest aufklappbar – sonst schiebt die Karte das Depot weit nach unten
     const top = fresh.slice(0, 4), more = fresh.slice(4), older = NEW.slice(fresh.length).concat(BEFORE);

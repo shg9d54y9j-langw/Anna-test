@@ -67,12 +67,12 @@
     if (!holdings().length) return "";
     const sr = series();
     if (!sr || sr.dates.length < 2) {
-      return `<article class="card" id="pfHist" data-section="Verlauf" data-fold="pfHist"><div class="card-head"><h2 class="card-title">Depot-Verlauf</h2><span class="muted small">gegen S&amp;P 500 und MSCI World</span></div>
+      return `<article class="card" id="pfHist" data-section="Verlauf" data-fold="pfHist"><div class="card-head"><h2 class="card-title">Depot-Verlauf</h2><span class="muted small">gegen den Markt</span></div>
         <p class="small">Der Verlauf beginnt${sr ? ` am ${dLong(sr.dates[0])}` : " mit dem nächsten Datenstand"}: Bei jedem neuen Stand der Aktien-Daten (an Börsentagen zweimal) merkt sich die Seite die Kurse Ihrer Aktien – nur in diesem Browser. Ab dem nächsten Stand sehen Sie hier eine Linie im Vergleich mit dem S&amp;P 500 und dem MSCI World.</p></article>`;
     }
     const dep = lastOf(sr.dep), spx = lastOf(sr.spx), world = lastOf(sr.world);
     const lead = fin(dep) && fin(world) ? dep - world : fin(dep) && fin(spx) ? dep - spx : null;
-    return `<article class="card" id="pfHist" data-section="Verlauf" data-fold="pfHist"><div class="card-head"><h2 class="card-title">Depot-Verlauf</h2><span class="muted small">seit ${dLong(sr.dates[0])} · ${sr.dates.length} Tage</span></div>
+    return `<article class="card" id="pfHist" data-section="Verlauf" data-fold="pfHist"><div class="card-head"><h2 class="card-title">Depot-Verlauf</h2><span class="muted small">${sr.dates.length} Tage</span></div>
       <div class="stats">${kpi("Ihr Depot", `<span class="${dep < 0 ? "down" : "up"}">${pct(dep)}</span>`)}${kpi("S&amp;P 500", pct(spx))}${kpi("MSCI World", pct(world))}${kpi(fin(world) ? "Vorsprung zum MSCI World" : "Vorsprung zum S&amp;P 500", fin(lead) ? `<span class="${lead < 0 ? "down" : "up"}">${pct(lead).replace(" %", " Pkt.")}</span>` : "–")}</div>
       <div class="legend-row" style="margin-top:12px"><span class="legend-item"><span class="lkey" style="background:${PAL.series1}"></span>Ihr Depot</span><span class="legend-item"><span class="lkey dash" style="color:${PAL.gray}"></span>S&amp;P 500</span><span class="legend-item"><span class="lkey dot" style="color:${PAL.series2}"></span>MSCI World</span></div>
       <div class="chart-host" id="pfHistChart"></div>

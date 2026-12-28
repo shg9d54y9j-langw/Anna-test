@@ -5,7 +5,7 @@
   const fin = v => Number.isFinite(v);
   const SYM = /^[A-Z0-9][A-Z0-9.\-_:]{0,24}$/;
   const sign = (x, d = 1) => (fin(x) ? (x > 0 ? "+" : "") + fmt(x, d) : "–");
-  const pc = (x, d = 1) => (fin(x) ? `<span class="${x < 0 ? "down" : "up"}">${sign(x, d)} %</span>` : "–");
+  const pc = pcHtml;
   const dDate = iso => new Date(`${String(iso).slice(0, 10)}T12:00:00Z`).toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit" });
   const chip = (x, extra = "") => nameChip(x.sym, x.name, extra.trim());
   const depot = () => { const l = store.get("dtd-portfolio", []); return Array.isArray(l) ? l.filter(h => h && typeof h.sym === "string" && SYM.test(h.sym) && fin(h.buy) && h.buy > 0) : []; };
@@ -48,7 +48,7 @@
     if (highs.length) lines.push(["Neues Jahreshoch", highs.map(o => chip(o.x)).join(" "), "#screener"]);
     return `<article class="card" data-fold="homeNew"><div class="card-head"><h2 class="card-title">Neu heute</h2><span class="muted small">${lines.length ? `${lines[0][0]}${lines.length > 1 ? ` +${lines.length - 1}` : ""}` : "nichts Auffälliges"}</span></div>
       ${lines.length ? `<div class="nh-list">${lines.map(([l, c, href]) => `<div class="nh-row"><a class="nh-l" href="${href}">${l}</a><div class="nh-c">${c}</div></div>`).join("")}</div>` : `<p class="muted small">Heute nichts Auffälliges in den Daten.</p>`}
-      <p class="hint">Aus den Aktien-Daten (2× pro Börsentag), dem Swing-Planer und den nächtlichen Insider-Daten. Kürzel antippen öffnet den Aktien-Check.</p></article>`;
+      <p class="hint">Aus den Aktien-Daten (2× pro Börsentag), dem Swing-Planer und den nächtlichen Insider-Daten. Antippen öffnet den Aktien-Check.</p></article>`;
   }
   // ---------- Seit Ihrem letzten Besuch: Kurse und Noten von Depot und Watchlist gegenüber dem letzten Besuch ----------
   // Momentaufnahme (Kurse, Noten, Datenstand) nur in diesem Browser (dtd-visit). Sie wird beim Verlassen der Seite gespeichert –

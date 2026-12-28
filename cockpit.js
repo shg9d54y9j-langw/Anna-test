@@ -22,7 +22,7 @@
       <summary class="pf-row"><span class="pf-who"><b>${name}</b></span><span class="pf-state"><span class="light ${light}">${txt}</span></span><span class="mk-mid">${mid}</span><span class="pf-worth"><b class="num">${val}</b><small class="num">${small}</small></span></summary>
       <div class="pf-body">${body}</div></details>`;
   const num = (l, v) => `<div><span>${l}</span> <span class="num">${v}</span></div>`;
-  const pct = x => (Number.isFinite(x) ? `<span class="${x < 0 ? "down" : "up"}">${sign1(x)} %</span>` : "–");
+  const pct = x => pcHtml(x);
   function assetRow(a) {
     const has = Number.isFinite(a.last);
     const trendTxt = a.light === "green" ? "Aufwärtstrend" : a.light === "red" ? "Abwärtstrend" : a.light === "yellow" ? "Uneinheitlich" : "Keine Daten";
@@ -60,10 +60,9 @@
       <p><a class="btn ghost" href="#markt">Marktlage im Detail</a></p></article>`;
     return `<section class="hero ${o.light}">
       <div class="hero-top">
-        <span class="light big ${o.light}">${LIGHT_TEXT[o.light]}</span>
-        <span class="muted small">Marktlage · Stand ${new Date(d.updated).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" })} Uhr${age > 90 ? " (außerhalb der Börsenzeit normal)" : ""}</span>
+        <h2 class="hero-title light ${o.light}">${title}</h2>
+        <span class="muted small">Stand ${new Date(d.updated).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" })} Uhr${age > 90 && !marketsNow().some(m => m.open) ? ", Börsen zu" : ""}</span>
       </div>
-      <div class="hero-title" style="margin-top:14px">${title}</div>
       <p class="hero-sub">${reason.join(" · ") || "Die Werte erscheinen nach der nächsten Runde des Live-Wächters."}</p>
       <div class="hero-grid">
         ${kpi("Empfohlene Positionsgröße", size !== null ? `${size} %` : "–")}

@@ -27,7 +27,7 @@
   const VOID = /cancel|storn|reject|abgelehnt|fail|expired|pending|declined|revert|vorgemerkt|offen/i;
   // Umbuchungen zwischen eigenen Konten sind keine Ausgabe
   const OWN = /\b(umbuchung|eigenubertrag|ubertrag|kontoubertrag|eigenes konto|eigene konten|top-?up|aufladung|exchanged to|to pocket|from pocket|kreditkartenabrechnung|kreditkarten-?abrechnung|abrechnung kreditkarte)\b/;
-  const eur = (v, d = 0) => `${fmt(v, d)} €`;
+  const eur = (v, d = 0) => `${fmt(v, d)}\u00a0€`;
   const words = (n, one, many) => `${fmt(n, 0)} ${n === 1 ? one : many}`;
   const day = iso => new Date(`${iso}T12:00:00`).toLocaleDateString("de-AT", { day: "numeric", month: "short", year: "numeric" });
 

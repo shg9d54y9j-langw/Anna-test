@@ -30,7 +30,7 @@
   const today = () => F_DAY.format(new Date());
   const hourVienna = () => Number(new Intl.DateTimeFormat("de-AT", { timeZone: "Europe/Vienna", hour: "numeric", hourCycle: "h23" }).format(new Date()));
   const dShort = iso => (iso ? new Date(`${String(iso).slice(0, 10)}T12:00:00Z`).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" }) : "");
-  const eur = (v, sign = false, dec = Math.abs(v) >= 1000 ? 0 : 2) => (fin(v) ? `${sign ? (v < 0 ? "−" : v > 0 ? "+" : "±") : v < 0 ? "−" : ""}${fmt(Math.abs(v), dec)} €` : "–");
+  const eur = (v, sign = false, dec = Math.abs(v) >= 1000 ? 0 : 2) => (fin(v) ? `${sign ? (v < 0 ? "−" : v > 0 ? "+" : "±") : v < 0 ? "−" : ""}${fmt(Math.abs(v), dec)}\u00a0€` : "–");
   const pc = (v, d = 1) => (fin(v) ? `${v > 0 ? "+" : v < 0 ? "−" : "±"}${fmt(Math.abs(v), d)} %` : "–");
   const price = v => (!fin(v) ? "–" : v >= 1000 ? fmt(v, 0) : v >= 1 ? fmt(v, 2) : fmt(v, 4));
   const CUR_SIGN = { EUR: "€", USD: "$", CHF: "CHF", GBP: "£", DKK: "DKK", SEK: "SEK", NOK: "NOK", HKD: "HKD", JPY: "¥" };
@@ -173,7 +173,7 @@
   }
   // Fürs Vorlesen: ohne Zeichen der Formatierung, Belege-Kennungen, Adressen und Kürzel-Klammern
   const spoken = t => String(t || "").replace(/\s*\[\[[^\]]*\]\]/g, "").replace(/\*\*|__|`/g, "").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/https?:\/\/\S+/g, "").replace(/^\s*[-•*]\s+/gm, "")
-    .replace(/\(([A-Z0-9]{1,6})(\.[A-Z]{1,3})?\)/g, "").replace(/\s*·\s*/g, ", ").replace(/\s*&\s*/g, " und ").replace(/[ \t]+/g, " ").trim();
+    .replace(/\(([A-Z0-9]{1,6})(\.[A-Z]{1,3})?\)/g, "").replace(/\s*·\s*/g, ", ").replace(/\s*&\s*/g, " und ").replace(/[ \t\u00a0]+/g, " ").trim();
   // Sätze einzeln sprechen (lange Texte bricht manche Stimme ab) – nicht trennen bei „1.234 €“, „z. B.“, „am 3. Dezember“ oder „22.12.“
   const ABBR = /(^|[\s(„])(z|b|d|h|u|a|s|o|ca|bzw|bzgl|inkl|evtl|ggf|usw|etc|mio|mrd|nr|st|dr|max|min|vgl|jan|feb|mär|apr|jun|jul|aug|sep|sept|okt|nov|dez)$/i, MONTH = /^(januar|jänner|februar|feber|märz|april|mai|juni|juli|august|september|oktober|november|dezember)/i;
   function sentences(t) {
@@ -802,7 +802,7 @@
       : { s: "Und das Wichtigste zum Schluss: erst drei bis sechs Monatsausgaben als Reserve, dann die Börse. So muss im Sturm nichts verkauft werden.", ev: ["reserve"] });
     return scene(out.slice(0, 5), { ask: [["Was ist heute zu tun?", "todo"], ["Mein Risiko", "risk"], ["Frag mich etwas", "know"]] });
   }
-  const eur0 = v => `${v < 0 ? "−" : ""}${fmt(Math.abs(Math.round(v / 10) * 10), 0)} €`;
+  const eur0 = v => `${v < 0 ? "−" : ""}${fmt(Math.abs(Math.round(v / 10) * 10), 0)}\u00a0€`;
   const weightBars = (R, n = 6) => PR.bars(R.filter(r => fin(r.weight)).sort((a, b) => b.weight - a.weight).slice(0, n).map(r => ({ sym: r.sym, name: nm(r), v: r.weight, t: `${fmt(r.weight, 0)} %`, over: r.weight >= 25 })), { ref: 10, refText: "Strich = 10 %, die übliche Obergrenze für eine einzelne Aktie (Faustregel)" });
   // Ausgaben eines ganzen Monats aus dem Haushaltsbuch (letzter voller Monat, sonst der laufende ab Tag 20)
   function spend() {

@@ -85,7 +85,7 @@
             <li>Kein Trade 5 Minuten vor und nach wichtigen Wirtschaftsdaten (siehe Markt → Wirtschaftskalender).</li>
             <li>Stop-Loss <strong>immer</strong> direkt mit der Order setzen und nie nachträglich vergrößern.</li>
             <li>Alle Positionen spätestens 15 Minuten vor Börsenschluss schließen – keine Übernacht-Positionen.</li>
-            <li>Tageslimit: nach 3 Verlusttrades oder −3 % des Kontos ist Schluss für heute.</li>
+            <li>Tageslimit: nach 3 Verlusttrades oder −3&nbsp;% des Kontos ist Schluss für heute.</li>
           </ul>
         </article>
       </div>
@@ -113,7 +113,7 @@
       </div>
       <div id="jToday"></div>
       <article class="card" data-section="Trade eintragen" data-fold="jForm">
-        <div class="card-head"><h2 class="card-title">Trade eintragen</h2><span class="muted small">abgeschlossene Trades für Auswertung und Steuer</span></div>
+        <div class="card-head"><h2 class="card-title">Trade eintragen</h2><span class="muted small">für die Steuer</span></div>
         <form id="jForm" class="calc">
           <label>Symbol<input id="jSym" required placeholder="AAPL" maxlength="20"></label>
           <label>Richtung<select id="jDir"><option>Long</option><option>Short</option></select></label>
@@ -144,16 +144,16 @@
     <section id="markt" class="view" role="tabpanel" aria-labelledby="tab-markt" hidden>
       <div class="view-head">
         <div><p class="eyebrow">Markt · Ampeln aus belegten Regeln</p><h1>Marktlage</h1></div>
-        <p class="lead">Rückenwind oder Gegenwind: Trend, Schwankung und Finanzbedingungen in einer Ampel.</p>
+        <p class="lead">Rückenwind oder Gegenwind für Käufer, aus Trend und Schwankung berechnet.</p>
       </div>
       <div id="cockpit" class="stack" data-section="Marktlage"></div>
       <article class="card" data-section="Live-Kurse" data-fold="livequotes">
-        <div class="card-head"><h2 class="card-title">Live-Kurse</h2><span class="muted small">Diagramme von TradingView</span></div>
+        <div class="card-head"><h2 class="card-title">Live-Kurse</h2><span class="muted small">Diagramme</span></div>
         <div id="marketOverview" class="widget mini"></div>
       </article>
       <article class="card" data-section="Heatmap" data-fold="heatmap">
         <div class="card-head">
-          <h2 class="card-title">Heatmap</h2><span class="muted small">welche Branchen steigen und fallen</span>
+          <h2 class="card-title">Heatmap</h2><span class="muted small">nach Branchen</span>
           <select id="heatmapSource" aria-label="Index für die Heatmap">
             <option value="SPX500">S&amp;P 500</option>
             <option value="NASDAQ100">Nasdaq 100</option>
@@ -164,7 +164,7 @@
         <div id="heatmapWidget" class="widget tall"></div>
       </article>
       <article class="card" data-section="Bewegungen" data-fold="hotlist">
-        <div class="card-head"><h2 class="card-title">Gewinner und Verlierer</h2><span class="muted small">USA, dazu die meistgehandelten Aktien</span></div>
+        <div class="card-head"><h2 class="card-title">Gewinner und Verlierer</h2><span class="muted small">USA</span></div>
         <div id="hotlistWidget" class="widget tall"></div>
       </article>
 
@@ -177,15 +177,15 @@
         <div id="newsBody"><p class="muted small">Lade die Nachrichten …</p></div>
       </article>
       <article class="card" data-section="News" data-fold="topnews">
-        <div class="card-head"><h2 class="card-title">Top-News Aktienmarkt</h2><span class="muted small">laufend von TradingView, auf Englisch</span></div>
+        <div class="card-head"><h2 class="card-title">Top-News Aktienmarkt</h2><span class="muted small">auf Englisch</span></div>
         <div id="newsWidget" class="widget tall"></div>
       </article>
       <article class="card" data-section="Wirtschaftskalender" data-fold="calendar">
-        <div class="card-head"><h2 class="card-title">Wirtschaftskalender</h2><span class="muted small">wichtige Termine in USA und Europa</span></div>
+        <div class="card-head"><h2 class="card-title">Wirtschaftskalender</h2><span class="muted small">USA, Europa</span></div>
         <div id="calendarWidget" class="widget tall"></div>
       </article>
       <article class="card" data-section="Termine erklärt" id="econ" data-fold="econ">
-        <div class="card-head"><h2 class="card-title">Wirtschaftstermine erklärt</h2><span class="muted small">was sie bedeuten und wen sie treffen</span></div>
+        <div class="card-head"><h2 class="card-title">Wirtschaftstermine erklärt</h2></div>
         <p class="muted small" style="margin:-6px 0 12px">Antippen: was gemessen wird, wann, warum es die Kurse bewegt und welche Branchen betroffen sind.</p>
         <div id="econBody"></div>
       </article>

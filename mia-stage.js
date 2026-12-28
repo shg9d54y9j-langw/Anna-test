@@ -7,7 +7,7 @@
 (() => {
   const fin = Number.isFinite;
   const W = () => window.DTD.miaWissen;
-  const eur0 = v => `${v < 0 ? "−" : ""}${fmt(Math.abs(v), 0)} €`;
+  const eur0 = v => `${v < 0 ? "−" : ""}${fmt(Math.abs(v), 0)}\u00a0€`;
   const pc0 = (v, d = 0) => `${v < 0 ? "−" : v > 0 ? "+" : ""}${fmt(Math.abs(v), d)} %`;
   const px = v => (!fin(v) ? "–" : v >= 1000 ? fmt(v, 0) : v >= 1 ? fmt(v, 2) : fmt(v, 4));
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));

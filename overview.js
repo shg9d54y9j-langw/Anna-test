@@ -119,9 +119,9 @@
     const pctUse = Math.min(100, Math.round(s.usage * 100));
     $("ovJournal").innerHTML = `
       <p class="big-number ${s.todayPl < 0 ? "down" : s.todayPl > 0 ? "up" : ""}">${s.todayPl > 0 ? "+" : ""}${fmt(s.todayPl)} ${cur}</p>
-      <p class="muted">${s.trades} Trade(s) heute · ${s.losses} Verlusttrade(s)</p>
+      <p class="muted">${s.trades} ${s.trades === 1 ? "Trade" : "Trades"} heute · ${s.losses} ${s.losses === 1 ? "Verlusttrade" : "Verlusttrades"}</p>
       <div class="meter ${s.stop ? "stop" : s.usage >= 0.66 ? "warn-bar" : ""}"><span style="width:${pctUse}%"></span></div>
-      <p class="small ${s.stop ? "down" : "muted"}">${s.stop ? "Tageslimit erreicht – heute nicht mehr handeln." : `Tageslimit zu ${pctUse} % ausgeschöpft (3 Verlusttrades oder −3 % des Kontos).`}</p>
+      <p class="small ${s.stop ? "down" : "muted"}">${s.stop ? "Tageslimit erreicht – heute nicht mehr handeln." : `Tageslimit zu ${pctUse} % ausgeschöpft (3 Verlusttrades oder −3\u00a0% des Kontos).`}</p>
       ${goto("journal", "Trade eintragen")}`;
   }
 

@@ -44,7 +44,7 @@
   // Zeilen der Vergleichstabelle: Wert, Darstellung und Richtung (1 = höher besser, -1 = niedriger besser, 0 = neutral)
   const total = r => (r ? r.sb + r.b + r.h + r.s + r.ss : 0);
   const buyPct = x => (x.rec && total(x.rec) >= 5 ? (x.rec.sb + x.rec.b) / total(x.rec) * 100 : null);
-  const pc = (v, d = 1) => (fin(v) ? `<span class="${v < 0 ? "down" : "up"}">${v > 0 ? "+" : ""}${fmt(v, d)} %</span>` : `<span class="muted">–</span>`);
+  const pc = (v, d = 1) => (fin(v) ? pcHtml(v, d) : `<span class="muted">–</span>`);
   const price = v => (!fin(v) ? "–" : v >= 1000 ? fmt(v, 0) : v >= 1 ? fmt(v, 2) : fmt(v, 4));
   const avgOf = (x, d) => (fin(x.last) && fin(d) ? x.last / (1 + d / 100) : null);
   const trendOf = x => { const s50 = avgOf(x, x.d50), s200 = avgOf(x, x.d200); if (s50 === null || s200 === null) return null; return x.d200 > 0 && s50 > s200 && x.mom > 0 ? 2 : x.d200 < 0 && (s50 < s200 || x.mom < 0) ? 0 : 1; };

@@ -76,7 +76,7 @@
     if (!x) return `<div class="nw-stock">${whoBtn(sym)} <span class="muted small">nicht in den Aktien-Daten dieser Seite</span></div>`;
     const s = window.DTD.score ? window.DTD.score(sym) : null, b = buy(x.rec), bp = buy(x.recPrev), p = S.setup(sym);
     const trend = x.d200 > 0 && x.mom > 0 ? ["Aufwärtstrend", "green"] : x.d200 < 0 ? ["unter dem 200-Tage-Schnitt", "red"] : ["Trend offen", "yellow"];
-    const pc = v => (fin(v) ? `<span class="${v < 0 ? "down" : "up"}">${v > 0 ? "+" : ""}${fmt(v, 1)} %</span>` : "–");
+    const pc = v => pcHtml(v);
     return `<div class="nw-stock">
       <div class="nw-stock-head">${whoBtn(sym, x.name)}${window.DTD.watch ? window.DTD.watch.star(sym, "sm") : ""}</div>
       <p class="small">Kurs ${fmt(x.last, x.last >= 1000 ? 0 : 2)} · heute ${pc(x.chg1d)} · 3 Monate ${pc(x.ret3m)} · <span class="light ${trend[1]}">${trend[0]}</span>${s && fin(s.note) ? ` · Gesamtnote <b class="${window.DTD.scoreTone(s.note)}">${s.note}</b>` : ""}</p>

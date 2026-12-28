@@ -6,7 +6,7 @@
   const B = window.DTD.budget;
   const UI = { month: B.thisMonth(), all: false, pick: {}, undo: null, fresh: "" };
   const fin = Number.isFinite;
-  const eur = (v, d = 0) => `${fmt(v, d)} €`, eur2 = v => eur(v, 2);
+  const eur = (v, d = 0) => `${fmt(v, d)}\u00a0€`, eur2 = v => eur(v, 2);
   const pad = n => String(n).padStart(2, "0");
   const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
   const shortDay = iso => new Date(`${iso}T12:00:00`).toLocaleDateString("de-AT", { day: "numeric", month: "short" }).replace(/\.$/, "");
@@ -140,7 +140,7 @@
     if (H.filter(m => m.n).length < 2) return "";
     const max = Math.max(...H.map(m => Math.max(m.out, m.income)), 1), full = H.filter(m => m.n && m.m !== B.thisMonth()), avg = full.length ? full.reduce((a, m) => a + m.out, 0) / full.length : 0;
     return `<article class="card" id="bdMonate" data-fold="bdMonate"><div class="card-head"><h2 class="card-title">Monate im Vergleich</h2><span class="muted small">${avg ? `Schnitt ${eur(avg)}` : ""}</span></div>
-      <div class="bd-cols" role="group" aria-label="Ausgaben je Monat">${H.map(m => `<button type="button" class="bd-col${m.m === UI.month ? " on" : ""}" data-bd-go="${m.m}" aria-label="${esc(B.monthName(m.m))}: Ausgaben ${eur(m.out)}${m.income ? `, Einnahmen ${eur(m.income)}` : ""}"><small class="num">${m.out >= 1e5 ? `${fmt(m.out / 1e3, 0)} T` : fmt(m.out, 0)}</small><span class="bd-colbar"><i style="height:${(m.out / max * 100).toFixed(1)}%"></i>${m.income ? `<u style="bottom:${(m.income / max * 100).toFixed(1)}%"></u>` : ""}</span><span>${esc(monthShort(m.m))}</span></button>`).join("")}</div>
+      <div class="bd-cols" role="group" aria-label="Ausgaben je Monat">${H.map(m => `<button type="button" class="bd-col${m.m === UI.month ? " on" : ""}" data-bd-go="${m.m}" aria-label="${esc(B.monthName(m.m))}: Ausgaben ${eur(m.out)}${m.income ? `, Einnahmen ${eur(m.income)}` : ""}"><span class="bd-colbar"><i style="height:${(m.out / max * 100).toFixed(1)}%"></i>${m.income ? `<u style="bottom:${(m.income / max * 100).toFixed(1)}%"></u>` : ""}</span><span>${esc(monthShort(m.m))}</span><small class="num">${m.out >= 1e5 ? `${fmt(m.out / 1e3, 0)} T` : fmt(m.out, 0)}</small></button>`).join("")}</div>
       <p class="hint">Balken: Ausgaben in Euro, goldener Strich: Einnahmen. Antippen öffnet den Monat.</p></article>`;
   }
 
@@ -153,7 +153,7 @@
         <div class="bd-edit" data-bd-gedit="${esc(g.id)}"><label>Ziel (€)<input type="text" inputmode="decimal" data-ed="goal" value="${fmt(g.goal, 0)}"></label><label>Bis<input type="month" data-ed="by" value="${g.by || ""}" min="${B.thisMonth()}"></label><div class="btn-row"><button type="button" class="btn ghost bd-x" data-bd-gdel="${esc(g.id)}">Ziel löschen</button></div></div></div></details>`;
     return `<article class="card" id="bdZiele" data-fold="bdZiele"><div class="card-head"><h2 class="card-title">Sparziele</h2><span class="muted small">${!G.length ? "noch keines" : open.length ? (open.length === 1 ? `${esc(open[0].n)} ${fmt(open[0].pct, 0)} %` : `${open.length} offen`) : "alle geschafft"}</span></div>
       ${G.length ? `<div class="bd-cats">${G.map(row).join("")}</div>` : `<p class="small muted">Ein Ziel mit Betrag und Termin – die App rechnet aus, was dafür im Monat nötig ist, und zieht es bei „noch frei“ gleich ab.</p>`}
-      <form class="bd-new" id="bdGoalForm" autocomplete="off"><label>Wofür<input type="text" id="bdGoalN" maxlength="40" placeholder="Urlaub" required></label><label>Wie viel (€)<input type="text" id="bdGoalA" inputmode="decimal" placeholder="2.000" required></label><label>Bis (wenn es einen Termin gibt)<input type="month" id="bdGoalBy" min="${B.thisMonth()}"></label><button type="submit" class="btn">Ziel anlegen</button></form></article>`;
+      <form class="bd-new" id="bdGoalForm" autocomplete="off"><label>Wofür<input type="text" id="bdGoalN" maxlength="40" placeholder="Urlaub" required></label><label>Wie viel (€)<input type="text" id="bdGoalA" inputmode="decimal" placeholder="2.000" required></label><label>Bis (freiwillig)<input type="month" id="bdGoalBy" min="${B.thisMonth()}"></label><button type="submit" class="btn">Ziel anlegen</button></form></article>`;
   }
 
   // ---------- Fixkosten und Abos ----------
@@ -179,7 +179,8 @@
   function render() {
     const host = $("budgetBody");
     if (!host || $("budget").hidden) return;
-    if (!$("bdTopHost")) host.innerHTML = `<div id="bdTopHost"></div>${quick()}<div id="bdRest" class="stack"></div>`;
+    const first = !$("bdTopHost");
+    if (first) host.innerHTML = `<div id="bdTopHost"></div>${quick()}<div id="bdRest" class="stack"></div>`;
     const an = B.analyze(UI.month), a = document.activeElement, rest = $("bdRest"), key = a && rest.contains(a) ? a.dataset.bdLim || "" : "";
     host.classList.toggle("bd-new-user", !B.list().length && !B.fixed().length);
     redraw($("bdTopHost"), top(an));
@@ -187,6 +188,7 @@
     redraw(rest, `${flagsCard(an)}${catsCard(an)}${monthsCard()}${goalsCard()}${fixCard()}${listCard(an)}${window.DTD.budgetImport ? window.DTD.budgetImport.card() : ""}`);
     rest.querySelectorAll('input[type="range"]').forEach(rangeFill);
     if (key) { const el = rest.querySelector(`[data-bd-lim="${key}"]`); if (el) el.focus({ preventScroll: true }); }
+    if (first) window.dispatchEvent(new Event("dtd:sections"));
   }
   const fill = t => { const i = $("bdLine"); if (!i) return; UI.pick = {}; i.value = t.replace(/ {2}/, " "); picks(); i.focus(); const p = t.indexOf("  "); if (p >= 0) i.setSelectionRange(p + 1, p + 1); };
   const amountOf = s => { const a = B.amounts(/€|euro/i.test(s) ? s : `${s} €`)[0]; return a ? a.v : null; };

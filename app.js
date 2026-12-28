@@ -56,6 +56,8 @@ const foldRow = ({ key, name, sub = "", tag = "", state = "", mid = "", val = "�
 // Firmenname ohne Rechtsform und Börsenzusatz: „NVIDIA Corporation“ → „NVIDIA“
 const KNOWN = { "Advanced Micro Devices": "AMD", "Taiwan Semiconductor Manufacturing": "TSMC", "International Business Machines": "IBM", "Deutsche Boerse": "Deutsche Börse", "Hims & Hers Health": "Hims & Hers" };
 const shortName = n => { const t = String(n || "").replace(/\s*\((?:The|ADR|NEW|Class [A-C])\)|\s+-?\s*ADR$|\s+Ser\.?\s?[A-C]$|\s+in München$/gi, "").replace(/,?\s+(?:Inc|Incorporated|Corp|Corporation|PLC|Ltd|Limited|AG|SE|N\.?V|S\.?A|S\.?p\.?A|SpA|AB|ASA|A\/S|Co|Company|Holdings?|Group|KGaA|GmbH|Aktiengesellschaft)\b\.?(?=\s|,|$)/gi, "").replace(/\s+(?:&|and)$/i, "").replace(/[,.\s]+$/, "").trim(); return KNOWN[t] || (t.length >= 2 ? t : String(n || "")); };
+// Prozent mit Vorzeichen und Farbe: was gerundet null ist, bleibt neutral; Zahl und Zeichen bleiben in einer Zeile (.pc)
+const pcHtml = (x, d = 1) => { if (!Number.isFinite(x)) return "–"; const r = Number(x.toFixed(d)); return `<span class="pc${r < 0 ? " down" : r > 0 ? " up" : ""}">${r > 0 ? "+" : ""}${fmt(x, d)} %</span>`; };
 // Branchen von Finnhub auf Deutsch
 const IND_DE = { "Technology": "Software und IT", "Media": "Medien", "Financial Services": "Finanzdienste", "Semiconductors": "Halbleiter", "Biotechnology": "Biotechnologie", "Retail": "Handel", "Pharmaceuticals": "Pharma", "Energy": "Energie", "Health Care": "Gesundheit", "Real Estate": "Immobilien", "Metals & Mining": "Metalle und Bergbau", "Automobiles": "Autobauer", "Aerospace & Defense": "Luftfahrt und Rüstung", "Electrical Equipment": "Elektrotechnik", "Hotels, Restaurants & Leisure": "Hotels und Gastronomie", "Textiles, Apparel & Luxury Goods": "Mode und Luxus", "Food Products": "Lebensmittel", "Banking": "Banken", "Machinery": "Maschinenbau", "Telecommunication": "Telekom", "Life Sciences Tools & Services": "Labortechnik", "Consumer products": "Konsumgüter", "Beverages": "Getränke", "Airlines": "Fluglinien", "Professional Services": "Beratung und Dienste", "Chemicals": "Chemie", "Road & Rail": "Bahn und Straße", "Utilities": "Versorger", "Industrial Conglomerates": "Mischkonzerne", "Insurance": "Versicherungen", "Tobacco": "Tabak", "Communications": "Kommunikation", "Marine": "Schifffahrt", "Auto Components": "Autozulieferer", "Diversified Consumer Services": "Dienste für Verbraucher", "Leisure Products": "Freizeitprodukte", "Logistics & Transportation": "Logistik", "Commercial Services & Supplies": "Firmendienste", "Distributors": "Großhandel" };
 const indName = i => IND_DE[i] || i;
@@ -781,7 +783,7 @@ function limitHtml(s) {
   const cls = s.stop ? "stop" : s.usage >= 0.66 ? "warn-bar" : "";
   const text = s.stop
     ? `<b class="down">Tageslimit erreicht – heute nicht mehr handeln.</b>`
-    : `Noch ${Math.max(0, DAY_LIMIT_LOSSES - s.losses)} Verlusttrade(s)${s.acc ? ` bzw. ${fmt(Math.max(0, DAY_LIMIT_PCT - s.lossPct), 1)} % des Kontos` : ""} bis zum Tageslimit.`;
+    : `Noch ${Math.max(0, DAY_LIMIT_LOSSES - s.losses)} ${DAY_LIMIT_LOSSES - s.losses === 1 ? "Verlusttrade" : "Verlusttrades"}${s.acc ? ` bzw. ${fmt(Math.max(0, DAY_LIMIT_PCT - s.lossPct), 1)} % des Kontos` : ""} bis zum Tageslimit.`;
   return `<div class="meter ${cls}"><span style="width:${pct}%"></span></div><p class="small muted">${text}</p>`;
 }
 

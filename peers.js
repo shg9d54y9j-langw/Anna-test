@@ -6,7 +6,7 @@
   const fin = v => Number.isFinite(v);
   const total = r => (r ? r.sb + r.b + r.h + r.s + r.ss : 0);
   const buyPct = x => (x && x.rec && total(x.rec) >= 5 ? (x.rec.sb + x.rec.b) / total(x.rec) * 100 : null);
-  const pc = (v, d = 0) => (fin(v) ? `<span class="${v < 0 ? "down" : "up"}">${v > 0 ? "+" : ""}${fmt(v, d)} %</span>` : `<span class="muted">–</span>`);
+  const pc = (v, d = 0) => (fin(v) ? pcHtml(v, d) : `<span class="muted">–</span>`);
   const num = (v, d = 1) => (fin(v) ? fmt(v, d) : `<span class="muted">–</span>`);
   // Kennzahlen des Vergleichs: Richtung (1 = höher besser, -1 = niedriger besser)
   const METRICS = [

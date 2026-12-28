@@ -7,7 +7,7 @@
   const median = a => { const v = a.filter(fin).sort((x, y) => x - y), n = v.length; return n ? (n % 2 ? v[(n - 1) / 2] : (v[n / 2 - 1] + v[n / 2]) / 2) : null; };
   const ui = Object.assign({ mode: "ind", sort: "r3" }, store.get("dtd-sectors", {}) || {});
   const save = () => store.set("dtd-sectors", { mode: ui.mode, sort: ui.sort });
-  const pc = (v, d = 1) => (fin(v) ? `<span class="${v < 0 ? "down" : "up"}">${v > 0 ? "+" : ""}${fmt(v, d)} %</span>` : `<span class="muted">–</span>`);
+  const pc = (v, d = 1) => (fin(v) ? pcHtml(v, d) : `<span class="muted">–</span>`);
   function groups() {
     const st = S.get("stocks"), fu = S.get("fund"), fi = S.get("firms");
     if (!st) return [];

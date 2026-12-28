@@ -25,7 +25,7 @@
     const out = [];
     if (s) {
       out.push({ ok: s.trades < 4, text: `Trades heute: <b>${s.trades}</b>`, why: `Wer am meisten handelt, verdient am wenigsten: 11,4 % statt 17,9 % pro Jahr (${DOI("10.1111/0022-1082.00226", "Barber &amp; Odean 2000")}).`, fail: "Schon 4 oder mehr Trades heute – jeder weitere kostet Spread und Konzentration." });
-      out.push({ ok: !s.stop, text: s.stop ? "<b>Tageslimit erreicht</b>" : `Tageslimit: noch ${Math.max(0, 3 - s.losses)} Verlusttrade(s)`, why: "Feste Tagesgrenze laut Ihren Tagesregeln (3 Verlusttrades oder −3 % des Kontos).", fail: "Heute nicht mehr handeln." });
+      out.push({ ok: !s.stop, text: s.stop ? "<b>Tageslimit erreicht</b>" : `Tageslimit: noch ${Math.max(0, 3 - s.losses)} ${s.losses === 2 ? "Verlusttrade" : "Verlusttrades"}`, why: "Feste Tagesgrenze laut Ihren Tagesregeln (3 Verlusttrades oder −3 % des Kontos).", fail: "Heute nicht mehr handeln." });
     }
     if (spx && Number.isFinite(spx.vol20)) {
       const size = m.overall && Number.isFinite(m.overall.sizeFactor) ? Math.round(m.overall.sizeFactor * 100) : null;

@@ -9,7 +9,7 @@
   let W = null, M = null, loading = false, started = false, answered = !!store.get(KEY, null);
   const st = Object.assign({ horizon: "10to20", reserve: "yes", income: "mid", reaction: "hold", loss: 30, rebal: {} }, store.get(KEY, {}) || {});
   const save = () => store.set(KEY, st);
-  const eur = v => (fin(v) ? `${v < 0 ? "−" : ""}${fmt(Math.abs(Math.round(v)), 0)} €` : "–");
+  const eur = v => (fin(v) ? `${v < 0 ? "−" : ""}${fmt(Math.abs(Math.round(v)), 0)}\u00a0€` : "–");
   const pc = (v, d = 1) => (fin(v) ? `${v < 0 ? "−" : ""}${fmt(Math.abs(v), d)} %` : "–");
   const short = v => (v >= 1e6 ? `${fmt(v / 1e6, 2)} Mio. €` : v >= 1e5 ? `${fmt(v / 1e3, 0)} Tsd. €` : v >= 1e3 ? `${fmt(v / 1e3, 1)} Tsd. €` : `${fmt(v, 0)} €`);
   const tickFmt = v => (v >= 1e6 ? `${fmt(v / 1e6, v % 1e6 ? 1 : 0)} Mio. €` : v >= 1e3 ? `${fmt(v / 1e3, v % 1e3 ? 1 : 0)} Tsd. €` : `${fmt(v, 0)} €`);
