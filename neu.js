@@ -5,6 +5,7 @@
   const NEW_USER = !store.get(SEEN, "") && window.DTD.isNewUser && window.DTD.isNewUser();   // erster Besuch: Liste gilt als gelesen
   // neueste zuerst; href = Sprungziel (Bereich oder Abschnitt), act = besondere Aktion
   const NEW = [
+    { id: "2026-12-28-mia", t: "Mia, Ihre Depot-Assistentin", d: "Unten rechts (und im Portfolio): Mia gibt Ihnen den Tagesüberblick zu Ihrem Depot, zeigt Nachrichten und gibt Tipps nach den Regeln der Seite – auf Wunsch vorgelesen, und sie hört zu, wenn Sie aufs Mikrofon tippen. Mit eigenem KI-Schlüssel (Claude von Anthropic) beantwortet sie auch freie Fragen und sucht aktuelle Nachrichten im Netz; der Schlüssel bleibt in Ihrem Browser. Dazu neu: Depot-Links übernehmen Positionen direkt aus einer Adresse – nur in Ihrem Browser.", act: "mia" },
     { id: "2026-11-16-einfacher", t: "Einfacher bedienen", d: "Oben auf der Startseite vier Kacheln für den schnellen Einstieg: Aktie prüfen, Mein Depot, Marktlage, Ideen. Am Handy unten nur noch Start, Depot, Aktie, Markt und „Mehr“ – dort stehen Vermögen, Werkzeuge, Ideen, Bots, die Einstellungen und eine kurze Anleitung. Hinweise lassen sich antippen und schließen; neue Nutzer bekommen eine Willkommenskarte mit den ersten Schritten.", act: "guide" },
     { id: "2026-11-11-tr-import", t: "Import aus Trade Republic und Scalable", d: "Die Umsatzliste aus Trade Republic (App: Profil → Kontoauszüge → Transaktionsexport) oder Scalable Capital (Web-Broker: Transaktionen → CSV-Export) im Portfolio unter „Sichern und übertragen“ wählen: Die Seite liest die Datei nur im Browser, zeigt Stück und Ø Kaufkurs je Wert, schlägt das Kürzel vor und übernimmt nach Ihrer Bestätigung. Werte in beiden Depots werden zusammengeführt, US-Aktien zum EZB-Kurs des Kauftags in Dollar umgerechnet.", href: "#portfolio" },
     { id: "2026-11-11-ohne-etoro", t: "OMV, Post, EVN & Co. in der Suche", d: "Österreichische und andere europäische Aktien, die eToro gar nicht führt (OMV, Österreichische Post, EVN, DO & CO, Palfinger …), finden Sie jetzt in der Suche – markiert mit „nicht bei eToro“. Der Aktien-Check zeigt dazu Kurs und Diagramm der Heimatbörse von TradingView, aber keine Note und keine Kauf-Marken.", href: "#aktie" },
@@ -81,6 +82,7 @@
     if (a && a.dataset.wnAct === "status" && window.DTD.openDataStatus) return window.DTD.openDataStatus();
     if (a && a.dataset.wnAct === "account" && window.DTD.openAccount) return window.DTD.openAccount();
     if (a && a.dataset.wnAct === "guide" && window.DTD.showGuide) return window.DTD.showGuide();
+    if (a && a.dataset.wnAct === "mia" && window.DTD.openMia) return window.DTD.openMia();
     if (a && a.dataset.wnAct === "search") {
       const box = document.querySelector(".qs"), input = document.getElementById("qsInput");
       if (box) box.classList.add("open");

@@ -103,6 +103,7 @@ window.DTD.showGuide = () => openDrawer("Kurze Anleitung", `<ol class="guide">
   <li><b>Aktie</b> – Namen oder Kürzel eintippen: Note, Trend, Termine, Analysten und Nachrichten. Mit dem Stern kommt sie auf die Merkliste.</li>
   <li><b>Markt</b> – Ampel für neue Käufe, Heatmap, Nachrichten und Wirtschaftstermine.</li>
   <li><b>Mehr</b> – Vermögensaufbau, Werkzeuge (Screener, Kalender, Kursalarme), Ideen und Bots.</li>
+  <li><b>Mia</b> – das Gesicht unten rechts: Tagesüberblick, Nachrichten und Tipps zu Ihrem Depot, auf Wunsch vorgelesen; aufs Mikrofon tippen und fragen.</li>
   </ol><p class="small muted">Tipps: Die Lupe oben sucht auf jeder Seite. Fachbegriffe mit gepunkteter Linie antippen – dann kommt die Erklärung. Am Handy wechselt Wischen nach links oder rechts den Bereich. Ihre Daten bleiben in diesem Browser.</p>`);
 let drawerReturn = null;
 function openDrawer(title, html, after) {
@@ -489,6 +490,7 @@ window.addEventListener("load", () => { const h = decodeURIComponent(location.ha
 function route() {
   const h = decodeURIComponent(location.hash.slice(1));
   if (VIEWS.includes(h)) return showView(h);
+  if (/^depot=/.test(h)) return showView("portfolio");   // Depot-Link (depotlink.js): Adresse bleibt bis zur Bestätigung stehen
   if (GROUPS[h]) return showView(lastOf(h));
   const el = h && document.getElementById(h);
   const view = el && el.closest(".view");

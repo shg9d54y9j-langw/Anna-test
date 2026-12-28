@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://s3.tradingview.com; frame-src https://*.tradingview.com https://*.tradingview-widget.com; connect-src 'self' https://raw.githubusercontent.com https://*.tradingview.com https://*.supabase.co; img-src 'self' data: https://*.tradingview.com; style-src 'self' 'unsafe-inline'; font-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://s3.tradingview.com; frame-src https://*.tradingview.com https://*.tradingview-widget.com; connect-src 'self' https://raw.githubusercontent.com https://*.tradingview.com https://*.supabase.co https://api.anthropic.com; img-src 'self' data: https://*.tradingview.com; style-src 'self' 'unsafe-inline'; font-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#07070a">
@@ -553,12 +553,14 @@
   <script src="verlauf.js"></script>
   <script src="portfolio.js"></script>
   <script src="trimport.js"></script>
+  <script src="depotlink.js"></script>
   <script src="journal-stats.js"></script>
   <script src="tools.js"></script>
   <script src="sparplan.js"></script>
   <script src="wealth.js"></script>
   <script src="bot.js"></script>
   <script src="live.js"></script>
+  <script src="assistant.js"></script>
   <script src="status.js"></script>
   <script src="quicksearch.js"></script>
   <script src="nav.js"></script>

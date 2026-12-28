@@ -22,9 +22,9 @@
 
   const scroller = () => document.scrollingElement || document.documentElement;
   const atTop = () => scroller().scrollTop <= 0;
-  const overlayOpen = () => [...document.querySelectorAll("#drawer, .navsheet")].some(el => !el.hidden);
+  const overlayOpen = () => [...document.querySelectorAll("#drawer, .navsheet, .mia-panel")].some(el => !el.hidden);
   // Geste in Leiste unten, Menü, Detail-Fenster oder Eingabefeld: nicht aktualisieren
-  const excluded = t => !t || !t.closest || Boolean(t.closest(".bottomnav, .drawer, .drawer-backdrop, .navsheet, input, textarea, select, [contenteditable]"));
+  const excluded = t => !t || !t.closest || Boolean(t.closest(".bottomnav, .drawer, .drawer-backdrop, .navsheet, .mia-panel, .mia-fab, input, textarea, select, [contenteditable]"));
   // Beginnt die Geste in einem eigenen Scrollbereich, der nicht ganz oben steht, gehört sie diesem Bereich
   const innerScrolled = el => {
     for (; el && el.nodeType === 1 && el !== document.body && el !== document.documentElement; el = el.parentElement) {

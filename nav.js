@@ -38,7 +38,7 @@
     const util = (act, label, sub) => `<button type="button" class="navsheet-row util" data-more-act="${act}"><span><b>${label}</b><small>${sub}</small></span></button>`;
     openDrawer("Mehr", `<nav class="navsheet" aria-label="Weitere Bereiche">${moreGroups().map(row).join("")}</nav>
       <h3 class="swing-h3">Einstellungen</h3>
-      <div class="navsheet">${util("layout", "Seite anpassen", "Bereiche und Startseiten-Karten ein- oder ausblenden")}${util("account", "Konto und App teilen", "Link an Freunde schicken, anmelden")}${util("theme", "Farbschema", "Hell, dunkel oder wie das Gerät")}${util("help", "Kurze Anleitung", "Wie die App aufgebaut ist")}</div>`);
+      <div class="navsheet">${util("mia", "Mia – Ihre Depot-Assistentin", "Tagesüberblick, Nachrichten und Tipps; spricht und hört zu")}${util("layout", "Seite anpassen", "Bereiche und Startseiten-Karten ein- oder ausblenden")}${util("account", "Konto und App teilen", "Link an Freunde schicken, anmelden")}${util("theme", "Farbschema", "Hell, dunkel oder wie das Gerät")}${util("help", "Kurze Anleitung", "Wie die App aufgebaut ist")}</div>`);
   }
   bar.addEventListener("click", e => {
     if (e.target.closest("[data-more]")) return openMore();
@@ -52,6 +52,7 @@
     if (!u) return;
     const act = u.dataset.moreAct;
     closeDrawer();
+    if (act === "mia" && window.DTD.openMia) window.DTD.openMia();
     if (act === "layout" && window.DTD.layout) window.DTD.layout.open();
     if (act === "account" && window.DTD.openAccount) window.DTD.openAccount();
     if (act === "theme" && window.RojkoTheme) { window.RojkoTheme.next(); toast("Farbschema", `Jetzt: ${({ auto: "wie das Gerät", light: "hell", dark: "dunkel" })[window.RojkoTheme.get()]} – nochmals antippen zum Wechseln.`, 3500); }

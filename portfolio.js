@@ -456,7 +456,7 @@
   // Alles, was die Seite in diesem Browser speichert (Schlüssel dtd-… und daytrade-…): Depot, Merkliste, Journal, Kursalarme,
   // smarte Alarme, Vergleich, Trader, Einstellungen. Die Datei bleibt beim Nutzer – nichts wird hochgeladen. Beim Laden wird der
   // bisherige Stand 7 Tage aufgehoben und lässt sich zurückholen.
-  const BK = /^(dtd|daytrade)-[a-z0-9-]{1,40}$/, BK_AT = "dtd-backup-at", BK_UNDO = "dtd-restore-undo", BK_SKIP = new Set([BK_AT, BK_UNDO, "dtd-auth", "dtd-auth-pending", "dtd-auth-req", "dtd-sync", "dtd-login"]);   // Anmeldung nie in die Datei
+  const BK = /^(dtd|daytrade)-[a-z0-9-]{1,40}$/, BK_AT = "dtd-backup-at", BK_UNDO = "dtd-restore-undo", BK_SKIP = new Set([BK_AT, BK_UNDO, "dtd-auth", "dtd-auth-pending", "dtd-auth-req", "dtd-sync", "dtd-login", "dtd-ai-key"]);   // Anmeldung und KI-Schlüssel nie in die Datei
   const BK_APP = "RojkoMoney", WEEK = 7 * 864e5;
   let persisted = null;
   if (navigator.storage && navigator.storage.persisted) navigator.storage.persisted().then(v => { persisted = v; }).catch(() => {});
@@ -583,6 +583,9 @@
       <p class="small muted">Die Seite liest die Datei nur in diesem Browser, zeigt Stück und Ø Kaufkurs je Wert und übernimmt erst nach Ihrer Bestätigung.</p>
       <input type="file" id="trFile" accept=".csv,text/csv,text/plain" hidden>
       <div class="btn-row"><button type="button" class="btn ghost" data-act="tr-import">Umsatzliste (CSV) wählen</button></div>
+      <h3 class="swing-h3" style="margin-top:18px">Depot-Link einfügen</h3>
+      <p class="small">Ein Depot-Link (Adresse mit <code>#depot=</code>) trägt Stück und Einstandskurs je Wert. Ging er in einem anderen Browser auf – etwa in Safari statt in der App vom Home-Bildschirm –, hier einfügen; übernommen wird erst nach Ihrer Bestätigung.</p>
+      <div class="btn-row"><button type="button" class="btn ghost" data-act="depot-link">Depot-Link einfügen</button></div>
     </details>`;
   }
   window.DTD.backupDue = backupDue;
@@ -784,6 +787,7 @@
       return;
     }
     if (act === "tr-import") { const f = $("trFile"); if (f) f.click(); return; }
+    if (act === "depot-link") { if (window.DTD.openDepotLink) window.DTD.openDepotLink(); return; }
     if (act === "backup") return downloadBackup();
     if (act === "restore") return pickBackup();
     if (act === "undo-restore") return undoRestore();
@@ -875,6 +879,22 @@
     list = out;
     save(); render();
     return { added, merged, replaced };
+  };
+  // Für die Assistentin (assistant.js): Stand jeder Position nach denselben Regeln wie auf dieser Seite – Euro-Werte, Anteil am
+  // Depot, Signal (halten, Stop, Verkauf prüfen), Risiko und Hinweise. Bleibt im Browser; was davon an die KI geht, regelt Mia.
+  window.DTD.pfSnapshot = () => {
+    const S = window.DTD.shared;
+    const rows = list.map(h => {
+      const x = S ? S.item(h.sym) : null, e = x ? euro(h, x) : null, v = x ? verdict(h, x) : null, r = x ? risk(x, profile(h.sym)) : null;
+      return { sym: h.sym, name: (x && x.name) || h.sym, cur: currency(h.sym), qty: h.qty, buy: h.buy, stop: h.stop, x, eur: e,
+        pl: x && Number.isFinite(x.last) ? (x.last / h.buy - 1) * 100 : null,
+        verdict: v ? { key: v.key, label: v.label, text: v.text, stop: v.stop } : null, risk: r ? { label: r.label, plain: r.plain } : null,
+        alerts: alerts(h, x).map(a => ({ level: a.level, text: a.text })), depots: [...new Set((h.lots || []).map(l => DEPOT[l.s]).filter(Boolean))] };
+    });
+    const E = rows.filter(r => r.eur), value = E.reduce((a, r) => a + r.eur.value, 0), cost = E.reduce((a, r) => a + r.eur.cost, 0);
+    for (const r of rows) r.weight = r.eur && value > 0 ? r.eur.value / value * 100 : null;
+    return { rows, value: E.length ? value : null, cost: E.length ? cost : null, gain: E.length ? value - cost : null, pct: E.length && cost > 0 ? (value / cost - 1) * 100 : null,
+      missing: rows.length - E.length, fx: fxData() ? fxData().last : null };
   };
   window.DTD.startPortfolio = () => load(false);
   window.DTD.reloadPortfolio = () => load(true);

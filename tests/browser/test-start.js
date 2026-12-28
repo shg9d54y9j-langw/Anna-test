@@ -52,7 +52,7 @@ const stocks = fs.readFileSync(path.join(__dirname, 'fixtures', 'stocks.json'), 
   await m.click('.bottomnav [data-more]'); await m.waitForTimeout(300);
   const sheet = await m.$$eval('.navsheet [data-go]', l => l.map(e => e.dataset.go).join());
   const utils = await m.$$eval('[data-more-act]', l => l.map(e => e.dataset.moreAct).join());
-  check(sheet === 'vermoegen,tools,ideas,bots' && utils === 'layout,account,theme,help', `„Mehr“: weitere Bereiche mit Erklärung und Einstellungen (${sheet} · ${utils})`);
+  check(sheet === 'vermoegen,tools,ideas,bots' && utils === 'mia,layout,account,theme,help', `„Mehr“: weitere Bereiche mit Erklärung und Einstellungen (${sheet} · ${utils})`);
   try { await m.screenshot({ path: `${out}/start-mehr.png` }); } catch { /* Bildschirmfoto nur zur Ansicht */ }
   await m.click('.navsheet [data-go="tools"]'); await m.waitForTimeout(500);
   const inTools = await m.evaluate(() => ({ hash: location.hash, drawer: document.getElementById('drawer').hidden, more: document.querySelector('.bottomnav [data-more]').classList.contains('on'), anyGo: !!document.querySelector('.bottomnav [data-go].on') }));

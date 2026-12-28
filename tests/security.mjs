@@ -124,7 +124,30 @@ for (const f of scripts) {
   ok(/asked \|\| confirm\(/.test(lj), "login.js: Anmelde-Link ohne eigene Anforderung nur nach Rückfrage (untergeschobenes Konto)");
   ok(!/console\.(log|info|debug)\([^)]*(token|pass|key)/i.test(lj), "login.js: Protokoll mit Zugang, Passwort oder Schlüssel");
   const connect = dir("connect-src").split(/\s+/).filter(Boolean);
-  ok(connect.every(s => ["'self'", "https://raw.githubusercontent.com", "https://*.tradingview.com", "https://*.supabase.co"].includes(s)), `Schutzregel: unerwartete Verbindung in connect-src (${connect.join(" ")})`);
+  ok(connect.every(s => ["'self'", "https://raw.githubusercontent.com", "https://*.tradingview.com", "https://*.supabase.co", "https://api.anthropic.com"].includes(s)), `Schutzregel: unerwartete Verbindung in connect-src (${connect.join(" ")})`);
+}
+// ---------- 4c. Assistentin (assistant.js) und Depot-Link (depotlink.js) ----------
+// Der KI-Schlüssel des Nutzers geht nur an api.anthropic.com (feste Adresse, Prüfung des Ziels, ohne Weiterleitungen, mit Zeitlimit),
+// nie ins Protokoll, nie in die Sicherungsdatei, nie in den Sync. Der Depot-Link liest Positionen nur aus der Adresse und sendet nichts.
+{
+  const strip = t => t.replace(/(^|[^:"'`\\])\/\/[^\n]*/gm, "$1");   // Kommentare weg, Adressen (https://…) bleiben
+  const aj = read("assistant.js"), code = strip(aj);
+  const fetches = [...code.matchAll(/\bfetch\(([^,)]*)/g)].map(m => m[1].trim());
+  ok(fetches.length === 1 && fetches[0] === "API", `assistant.js: fetch nur an die feste Adresse API (${fetches.join(" | ")})`);
+  ok(/const API = "https:\/\/api\.anthropic\.com\/v1\/messages", API_HOST = "api\.anthropic\.com"/.test(aj), "assistant.js: Adresse muss https://api.anthropic.com/v1/messages sein");
+  ok(/u\.protocol !== "https:" \|\| u\.hostname !== API_HOST/.test(aj), "assistant.js: Zieladresse wird vor dem Senden nicht geprüft");
+  ok(/redirect: "error"/.test(aj) && /credentials: "omit"/.test(aj) && /AbortSignal\.timeout/.test(aj), "assistant.js: Anfrage mit Schlüssel ohne redirect: \"error\", credentials: \"omit\" oder Zeitlimit");
+  ok(!/console\.(log|info|debug|warn|error)\(/.test(code), "assistant.js: keine Protokollzeilen (Schlüssel, Depot)");
+  ok(!/XMLHttpRequest|sendBeacon|WebSocket|EventSource|navigator\.share|\.submit\(|new Image\(/.test(code), "assistant.js: sendet nur über die geprüfte Anfrage");
+  ok(!/temperature|top_p|top_k/.test(code), "assistant.js: keine Sampling-Parameter (API-Version 2026-10-21 lehnt sie ab)");
+  ok(/innerHTML = `<div class="mia-bubble">\$\{html\}/.test(aj) && /esc\(String\(text \|\| ""\)\)/.test(aj), "assistant.js: Text der KI muss vor dem Anzeigen maskiert werden (md)");
+  const skip = /BK_SKIP = new Set\(\[([^\]]*)\]\)/.exec(read("portfolio.js"));
+  ok(skip && skip[1].includes('"dtd-ai-key"') && /KEY = "dtd-ai-key"/.test(aj), "Sicherungsdatei: KI-Schlüssel (dtd-ai-key) muss ausgenommen sein");
+  ok(!((/SYNC_KEYS = \[([^\]]*)\]/.exec(read("login.js")) || [])[1] || "").includes("dtd-ai-key"), "Sync: KI-Schlüssel darf nicht mitwandern");
+  const dj = strip(read("depotlink.js"));
+  ok(!/\bfetch\(|XMLHttpRequest|sendBeacon|WebSocket|EventSource|navigator\.share|\.submit\(|new Image\(/.test(dj), "depotlink.js: der Depot-Link darf nichts senden – Positionen bleiben im Browser");
+  ok(!/console\./.test(dj), "depotlink.js: keine Protokollzeilen (Positionen)");
+  ok(/history\.replaceState/.test(dj), "depotlink.js: Positionen müssen nach dem Übernehmen aus der Adresse verschwinden");
 }
 
 // ---------- 4. Keine Schlüssel im Repository ----------
