@@ -34,7 +34,7 @@
   function html(sym) {
     const g = group(sym);
     if (!g) return `<p class="muted small">Für diese Aktie gibt es keine Branchendaten – sie kommen von Finnhub nur für US-Aktien.</p>`;
-    if (g.rows.length < 3) return `<p class="muted small">In der Branche ${esc(g.ind)} gibt es in den Daten dieser Seite zu wenige Vergleichsfirmen.</p>`;
+    if (g.rows.length < 3) return `<p class="muted small">In der Branche ${esc(indName(g.ind))} gibt es in den Daten dieser Seite zu wenige Vergleichsfirmen.</p>`;
     const me = g.rows[0], n = g.rows.length;
     const T = (k, l) => (k && window.DTD.term ? window.DTD.term(k, l, sym) : l);
     // Sätze: wie viele Konkurrenten die Aktie bei jeder Kennzahl schlägt
@@ -50,10 +50,10 @@
     const good = lines.filter(l => l.m.good && l.wins / l.of >= 0.6), bad = lines.filter(l => l.m.bad && l.losses / l.of >= 0.6);
     const nl = lines.find(l => l.k === "note");
     const cmp = window.DTD.compare;
-    return `<p class="small">${esc(sym)} gegen ${g.named ? `${g.named} direkte Konkurrenten laut Finnhub${n - 1 > g.named ? ` und ${n - 1 - g.named} weitere Firmen` : ""}` : `die ${n - 1} Firmen mit dem ähnlichsten Börsenwert`} aus der Branche <b>${esc(g.ind)}</b> (${g.size} Firmen in den Daten).${nl ? ` Gesamtnote: Platz ${nl.losses + 1} von ${nl.of + 1}.` : ""}</p>
-      ${good.length || bad.length ? `<ul class="checklist peer-says">${good.map(l => `<li><span class="up">▲</span> ${esc(sym)} ${l.m.good(l.wins, l.of)}</li>`).join("")}${bad.map(l => `<li><span class="down">▼</span> ${esc(sym)} ${l.m.bad(l.losses, l.of)}</li>`).join("")}</ul>` : ""}
+    return `<p class="small">${esc(nameOf(sym))} gegen ${g.named ? `${g.named} direkte Konkurrenten laut Finnhub${n - 1 > g.named ? ` und ${n - 1 - g.named} weitere Firmen` : ""}` : `die ${n - 1} Firmen mit dem ähnlichsten Börsenwert`} aus der Branche <b>${esc(indName(g.ind))}</b> (${g.size} Firmen in den Daten).${nl ? ` Gesamtnote: Platz ${nl.losses + 1} von ${nl.of + 1}.` : ""}</p>
+      ${good.length || bad.length ? `<ul class="checklist peer-says">${good.map(l => `<li><span class="up">▲</span> ${esc(nameOf(sym))} ${l.m.good(l.wins, l.of)}</li>`).join("")}${bad.map(l => `<li><span class="down">▼</span> ${esc(nameOf(sym))} ${l.m.bad(l.losses, l.of)}</li>`).join("")}</ul>` : ""}
       <div class="table-wrap"><table class="scr peers"><thead><tr><th>Aktie</th>${METRICS.map(m => `<th class="num${["netM", "buy", "ret12m"].includes(m.k) ? " opt" : ""}">${T(m.term, m.label)}</th>`).join("")}${cmp ? `<th class="opt"></th>` : ""}</tr></thead>
-        <tbody>${g.rows.map((r, i) => `<tr${i === 0 ? ` class="me"` : ""}><td><button type="button" class="chip-btn" data-open="${esc(r.sym)}">${esc(r.sym)}</button><button type="button" class="name-link muted small scr-name" data-open="${esc(r.sym)}">${esc(r.x.name || "")}</button></td>
+        <tbody>${g.rows.map((r, i) => `<tr${i === 0 ? ` class="me"` : ""}><td>${whoBtn(r.sym, r.x.name, "scr-name")}</td>
           ${METRICS.map(m => `<td class="num${["netM", "buy", "ret12m"].includes(m.k) ? " opt" : ""}">${m.cell(r)}</td>`).join("")}${cmp ? `<td class="opt">${cmp.button(r.sym, true)}</td>` : ""}</tr>`).join("")}</tbody></table></div>
       <div class="btn-row" style="margin-top:10px"><button type="button" class="btn ghost" data-industry="${esc(g.ind)}">Alle ${g.size} der Branche im Screener →</button>${cmp ? cmp.button(sym) : ""}</div>`;
   }
@@ -89,8 +89,8 @@
     const myInd = (S.fund(sym) || {}).ind;
     const cmp = window.DTD.compare;
     return `<p class="small">Aktien mit dem ähnlichsten Profil aus Trend, Qualität, Bewertung, Wachstum, Experten und Sicherheit – oft aus anderen Branchen. Gut, um Alternativen zu finden.</p>
-      <div class="sim-list">${L.map(r => { const ind = (S.fund(r.sym) || {}).ind; return `<div class="sim-row"><button type="button" class="chip-btn" data-open="${esc(r.sym)}">${esc(r.sym)}</button>
-        <div class="sim-main"><button type="button" class="name-link" data-open="${esc(r.sym)}">${esc(r.y.name || r.sym)}</button><div class="muted small">${ind ? esc(ind) : r.y.type}${ind && myInd && ind === myInd ? " · gleiche Branche" : ""} · ${r.sim} % ähnlich</div></div>
+      <div class="sim-list">${L.map(r => { const ind = (S.fund(r.sym) || {}).ind; return `<div class="sim-row">
+        <div class="sim-main">${whoBtn(r.sym, r.y.name)}<div class="muted small">${ind ? esc(indName(ind)) : r.y.type}${ind && myInd && ind === myInd ? " · gleiche Branche" : ""} · ${r.sim} % ähnlich</div></div>
         <b class="num ${window.DTD.scoreTone(r.o.note)}" title="Gesamtnote">${fin(r.o.note) ? r.o.note : "–"}</b>${cmp ? cmp.button(r.sym, true) : ""}</div>`; }).join("")}</div>`;
   }
   window.DTD.similar = similar;

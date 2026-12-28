@@ -92,7 +92,7 @@
     const host = $("stockQuick");
     if (!host) return;
     const top = data ? data.items.filter(x => x.type === "Aktie").slice(0, 8).concat(data.items.filter(x => x.type === "ETF").slice(0, 3)) : [];
-    host.innerHTML = top.length ? `<span class="muted small">Beliebt bei eToro:</span> ${top.map(x => `<button type="button" class="chip-btn" data-sym="${esc(x.sym)}">${esc(x.sym)}</button>`).join("")}` : "";
+    host.innerHTML = top.length ? `<span class="muted small">Beliebt bei eToro:</span> ${top.map(x => `<button type="button" class="chip-btn" data-sym="${esc(x.sym)}" title="${esc(x.name || x.sym)} (${esc(x.sym)})">${esc(nameOf(x.sym, x.name))}</button>`).join("")}` : "";
     host.querySelectorAll("[data-sym]").forEach(b => b.addEventListener("click", () => { $("stockInput").value = b.dataset.sym; show(b.dataset.sym); }));
   }
 
@@ -201,7 +201,7 @@
     el.innerHTML = `<div class="stats-grid">
         ${kpi(T("kgv", "KGV"), n(it.pe))}${kpi(T("kuv", "KUV"), n(it.ps))}${kpi(T("kbv", "Kurs/Buchwert"), n(it.pb))}${kpi(T("umsatz", "Umsatzwachstum"), n(it.revG, 1, " %"), it.revG < 0 ? "down" : "up")}
         ${kpi(T("gewinn", "Gewinnwachstum"), n(it.epsG, 1, " %"), it.epsG < 0 ? "down" : "up")}${kpi(T("marge", "Nettomarge"), n(it.netM, 1, " %"))}${kpi(T("ekr", "Eigenkapitalrendite"), n(it.roe, 1, " %"))}${kpi(T("schulden", "Schulden/Eigenkapital"), n(it.de, 2))}
-        ${kpi(T("dividende", "Dividendenrendite"), n(it.div, 2, " %"))}${kpi(T("boersenwert", "Börsenwert"), mcap)}${kpi("Branche", esc(it.ind || "–"))}
+        ${kpi(T("dividende", "Dividendenrendite"), n(it.div, 2, " %"))}${kpi(T("boersenwert", "Börsenwert"), mcap)}${kpi("Branche", esc(it.ind ? indName(it.ind) : "–"))}
         ${kpi(T("insider", "Insider (90 Tage)"), ins ? `${ins.buyers} kaufen · ${ins.sellers} verkaufen` : "–")}
       </div>
       <p class="hint">KGV = Kurs geteilt durch den Gewinn je Aktie der letzten 12 Monate: unter 15 gilt meist als günstig, über 30 als teuer – je nach Branche sehr verschieden. Insider-Käufe am Markt haben mehr Aussagekraft als Verkäufe.${abroad ? ` <b>Sitz außerhalb der USA (${esc(it.cty)}):</b> Die Firma meldet meist nicht nach SEC-Formular 4, die Insider-Zahlen sind nur eingeschränkt vergleichbar; Finnhub rechnet hier teils in der Heimatwährung – Bewertungen mit Vorsicht lesen.` : ""} Stand ${new Date(f.updated).toLocaleDateString("de-DE")}, Quelle Finnhub.</p>

@@ -88,11 +88,11 @@
   }
   function card() {
     const a = analyse();
-    if (a.n < MIN) return `<article class="card" id="jInsights" data-section="Auswertung"><h2 class="card-title">Auswertung: Was funktioniert bei Ihnen?</h2>
+    if (a.n < MIN) return `<article class="card" id="jInsights" data-section="Auswertung" data-fold="jInsights"><div class="card-head"><h2 class="card-title">Auswertung</h2><span class="muted small">was bei Ihnen funktioniert – ab ${MIN} Trades</span></div>
       <p class="muted small">Ab ${MIN} abgeschlossenen Trades zeigt die Auswertung Erwartungswert, Serien, die besten und schlechtesten Wochentage, Tageszeiten und Muster (bisher ${a.n}). Tipp: Schlagwörter in die Notiz schreiben, z. B. #breakout oder #fomo.</p></article>`;
     const A = a.all, DORDER = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
-    return `<article class="card" id="jInsights" data-section="Auswertung">
-      <div class="card-head"><h2 class="card-title">Auswertung: Was funktioniert bei Ihnen?</h2><span class="muted small">${a.n} Trades</span></div>
+    return `<article class="card" id="jInsights" data-section="Auswertung" data-fold="jInsights">
+      <div class="card-head"><h2 class="card-title">Auswertung</h2><span class="muted small">was bei Ihnen funktioniert · ${a.n} Trades</span></div>
       <div class="stats">
         ${kpi("Erwartungswert je Trade", `<span class="${A.exp < 0 ? "down" : "up"}">${money(A.exp)}</span>`)}
         ${kpi("Ø Gewinn : Ø Verlust", A.payoff === null ? "–" : `1 : ${fmt(1 / A.payoff, 2)}`)}

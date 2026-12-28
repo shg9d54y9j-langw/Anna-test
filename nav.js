@@ -6,7 +6,7 @@
   const tabs = [...document.querySelectorAll(".tabs .tab")];
   const ALL = tabs.map(t => t.dataset.tab), PRIMARY = ["home", "portfolio", "aktie", "markt"];
   const SHORT = { home: "Start", portfolio: "Depot", vermoegen: "Vermögen", aktie: "Aktie", markt: "Markt", tools: "Werkzeuge", ideas: "Ideen", bots: "Bots" };
-  const WHAT = { home: "Heute wichtig, Hinweise und Termine", portfolio: "Ihre Aktien, Journal, Import und Steuer", vermoegen: "Anlegerprofil, Musterportfolio, Sparplan", aktie: "Eine Aktie prüfen oder einen Trade planen",
+  const WHAT = { home: "Heute wichtig, Hinweise und Termine", portfolio: "Ihre Aktien, Journal, Import und Steuer", vermoegen: "Musterportfolio, Sparplan, Haushaltsbuch", aktie: "Eine Aktie prüfen oder einen Trade planen",
     markt: "Marktlage, Heatmap und Nachrichten", tools: "Screener, Kalender, Insider, Kursalarme", ideas: "Experten-Favoriten, Swing-Planer, Muster, Theorie", bots: "Trend-Bot, Copy-Trading und Tagesempfehlung" };
   const icon = id => { const t = id === "bots" ? $("botsBtn") : $(`tab-${id}`); const svg = t && t.querySelector("svg"); return svg ? svg.outerHTML : ""; };
   const MORE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>';
@@ -61,7 +61,7 @@
   window.addEventListener("dtd:layout", () => { paintBar(); sync(); });
   window.addEventListener("dtd:access", () => { paintBar(); sync(); });
 
-  // Farbschema-Schalter in der Kopfzeile: automatisch → hell → dunkel
+  // Farbschema-Schalter in der Kopfzeile (am Handy unter „Mehr“): hell → dunkel → wie das Gerät
   const THEME_ICON = {
     auto: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor" stroke="none"/></svg>',
     light: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></svg>',
@@ -84,7 +84,9 @@
     if (!view) return;
     let nav = view.querySelector(":scope > .subnav");
     const sections = [...view.querySelectorAll("[data-section]")].filter(s => s.offsetParent !== null);
-    if (sections.length < 2) { if (nav) nav.remove(); return; }
+    // Zusammengeklappte Karten sind selbst das Verzeichnis der Seite – die Sprungleiste gibt es nur bei „Alles offen“
+    const compact = window.DTD.folds && !window.DTD.folds.all() && view.querySelectorAll("[data-fold]").length > 1;
+    if (compact || sections.length < 2) { if (nav) nav.remove(); return; }
     if (!nav) {
       nav = document.createElement("div");
       nav.className = "subnav";
@@ -94,7 +96,11 @@
       if (head) head.after(nav); else view.prepend(nav);
     }
     nav.innerHTML = `<span class="label">Springen zu</span>` + sections.map((s, i) => `<button type="button" data-i="${i}">${s.dataset.section}</button>`).join("");
-    nav.querySelectorAll("button").forEach(b => b.addEventListener("click", () => sections[+b.dataset.i].scrollIntoView({ behavior: "smooth", block: "start" })));
+    nav.querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
+      const s = sections[+b.dataset.i];
+      if (window.DTD.folds) window.DTD.folds.open(s);
+      s.scrollIntoView({ behavior: "smooth", block: "start" });
+    }));
     // läuft die Leiste nach rechts weiter, blendet sie dort weich aus
     const edge = () => nav.classList.toggle("more-right", nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 4);
     if (!nav.dataset.edge) { nav.dataset.edge = "1"; nav.addEventListener("scroll", edge, { passive: true }); window.addEventListener("resize", edge); }

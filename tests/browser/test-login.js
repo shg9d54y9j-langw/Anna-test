@@ -130,7 +130,7 @@ async function supabase(route) {
   await B.fill('#accPass', 'Geheim-Passwort-123'); await B.press('#accPass', 'Enter');
   await B.waitForTimeout(3000);   // Abgleich, dann lädt die Seite neu
   const gotB = await B.evaluate(() => ({ pf: JSON.parse(localStorage.getItem('dtd-portfolio') || 'null'), j: JSON.parse(localStorage.getItem('daytrade-journal-v1') || 'null'), w: JSON.parse(localStorage.getItem('dtd-watch') || 'null') }));
-  check(gotB.pf && gotB.pf[0].sym === 'NVDA' && gotB.pf[0].note === 'Langfristig halten' && gotB.j && gotB.j[0].note === 'Ausbruch gekauft' && gotB.w.includes('AAPL'), 'zweites Gerät: Portfolio, Journal und Merkliste angekommen');
+  check(gotB.pf && gotB.pf[0].sym === 'NVDA' && gotB.pf[0].note === 'Langfristig halten' && gotB.j && gotB.j[0].note === 'Ausbruch gekauft' && gotB.w.includes('AAPL'), 'zweites Gerät: Portfolio, Journal und Watchlist angekommen');
   check(await B.evaluate(() => !!JSON.parse(localStorage.getItem('dtd-auth') || 'null')) && await acc(B) === 'on', 'zweites Gerät: angemeldet und abgeglichen (Schlüssel bleibt nach dem Neuladen)');
   // Änderung auf B wandert ins Konto, dann zu A
   await B.evaluate(() => { store.set('dtd-watch', ['AAPL', 'MSFT']); });

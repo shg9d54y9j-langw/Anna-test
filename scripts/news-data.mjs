@@ -2,7 +2,7 @@
 // aus den Aktien-Daten, von Finnhub (Secret FINNHUB_API_KEY, kostenloser Tarif). Jede Meldung bekommt einen Nachrichtentyp
 // (Zahlen über/unter Erwartung, Prognose, Hoch-/Herabstufung, Übernahme, Rückkauf, Kapitalerhöhung, Klage, Zulassung, Zinsen,
 // Inflation …) – die Website erklärt damit, was die Meldung bedeutet. Geholt wird für alle US-Aktien, nicht nur für ein Depot:
-// Depot und Merkliste bleiben im Browser. Veröffentlicht werden Schlagzeile, Quelle, Zeit, Link und die Kurzfassung der Quelle.
+// Depot und Watchlist bleiben im Browser. Veröffentlicht werden Schlagzeile, Quelle, Zeit, Link und die Kurzfassung der Quelle.
 // Der Schlüssel geht nur an finnhub.io.
 import { readFile, writeFile, mkdir, rm } from "node:fs/promises";
 import { fileURLToPath } from "node:url";

@@ -15,7 +15,7 @@ const texts = l => l.map(e => e.text).join("\n");
 
 // 1) Push-Liste aus der Seite
 const cfg = parseWatch(JSON.stringify({ v: 1, d: ["NVDA", "KO", "AMD", "bad sym", "NVDA"], w: ["AAPL", "KO", "MSFT"], a: [["AAPL", ">", 200], ["TSLA", "<", 150], ["X", "=", 1], ["MSFT", ">", -5]], s: { NVDA: 100, AAPL: 150, KO: "x" } }));
-check(cfg && cfg.d.join() === "NVDA,KO,AMD" && cfg.w.join() === "AAPL,MSFT", `Depot und Merkliste ohne Doppelte und ungültige Kürzel: ${cfg && cfg.d}/${cfg && cfg.w}`);
+check(cfg && cfg.d.join() === "NVDA,KO,AMD" && cfg.w.join() === "AAPL,MSFT", `Depot und Watchlist ohne Doppelte und ungültige Kürzel: ${cfg && cfg.d}/${cfg && cfg.w}`);
 check(cfg && cfg.a.length === 2 && cfg.a[1].sym === "TSLA" && cfg.a[1].dir === "<", "nur gültige Kursalarme");
 check(cfg && JSON.stringify(cfg.s) === '{"NVDA":100}', `Stops nur für Depot-Aktien mit Zahl: ${cfg && JSON.stringify(cfg.s)}`);
 check(parseWatch("{kaputt") === null && parseWatch("") === null && parseWatch("[]") === null && parseWatch('{"d":[],"w":[]}') === null, "kaputte oder leere Liste: keine Meldungen");
@@ -46,13 +46,13 @@ const recent = { n: { KO: [38, 45, 50], AAPL: [82, 79, 75], NVDA: [70, 70] } };
 let ev = events(cfg, prev, next, recent, now);
 const t = texts(ev);
 check(/▼ NVDA \(Depot\): Ihr Stop 100,00 wurde erreicht – zuletzt 102,00/.test(t), "Stop erreicht (Depot)");
-check(/▲ AAPL \(Merkliste\): Kursalarm über 200,00 erreicht/.test(t), "Kursalarm nach oben");
-check(/▼ TSLA \(Kursalarm\): Kursalarm unter 150,00 erreicht/.test(t) && !/TSLA.*200-Tage/.test(t), "Kursalarm für eine Aktie außerhalb von Depot und Merkliste – sonst nichts zu ihr");
+check(/▲ AAPL \(Watchlist\): Kursalarm über 200,00 erreicht/.test(t), "Kursalarm nach oben");
+check(/▼ TSLA \(Kursalarm\): Kursalarm unter 150,00 erreicht/.test(t) && !/TSLA.*200-Tage/.test(t), "Kursalarm für eine Aktie außerhalb von Depot und Watchlist – sonst nichts zu ihr");
 check(/▼ KO \(Depot\): fiel unter den 200-Tage-Schnitt \(−0,3 %\).*Halten prüfen/.test(t), "200-Tage-Schnitt gebrochen (Depot)");
 check(/▼ AMD \(Depot\): −7,2 % am Handelstag Di\., 10\.11\./.test(t), "große Tagesbewegung");
-check(/▲ MSFT \(Merkliste\): Analysten optimistischer: \+15 Punkte bei den Kaufempfehlungen \(jetzt 65 %\)/.test(t), `Analysten-Umschwung: ${t.split("\n").find(l => /MSFT/.test(l))}`);
-check(/• AAPL \(Merkliste\): meldet morgen Quartalszahlen \(nach Börsenschluss\)/.test(t), "Zahlen morgen (erster Lauf des Tages)");
-check(/▼ KO \(Depot\): Gesamtnote fiel unter 40 \(45 → 38\)/.test(t) && /▲ AAPL \(Merkliste\): Gesamtnote stieg über 80 \(79 → 82\)/.test(t) && !/NVDA.*Gesamtnote/.test(t), "Notenwechsel unter 40 und über 80");
+check(/▲ MSFT \(Watchlist\): Analysten optimistischer: \+15 Punkte bei den Kaufempfehlungen \(jetzt 65 %\)/.test(t), `Analysten-Umschwung: ${t.split("\n").find(l => /MSFT/.test(l))}`);
+check(/• AAPL \(Watchlist\): meldet morgen Quartalszahlen \(nach Börsenschluss\)/.test(t), "Zahlen morgen (erster Lauf des Tages)");
+check(/▼ KO \(Depot\): Gesamtnote fiel unter 40 \(45 → 38\)/.test(t) && /▲ AAPL \(Watchlist\): Gesamtnote stieg über 80 \(79 → 82\)/.test(t) && !/NVDA.*Gesamtnote/.test(t), "Notenwechsel unter 40 und über 80");
 check(ev.length === 9 && ev.filter(e => e.depot && e.level === "down").length === 4, `9 Meldungen, 4 davon Warnungen fürs Depot: ${ev.length}`);
 check(!/SPY/.test(t), "Aktien außerhalb der Liste: nichts");
 // zweiter Lauf am selben Tag mit derselben Kerze: nichts doppelt, keine Zahlen und Noten mehr
@@ -85,7 +85,7 @@ const old = { NVDA: [n("old", "earnings_beat", "pos")], AAPL: [], KO: [] };   //
 const nv = newsEvents(cfg, fresh, old, now), nt = texts(nv);
 check(/▼ NVDA \(Depot\): Herabstufung – „downgrade headline a1“/.test(nt) && !/a2/.test(nt), "je Art und Aktie nur die neueste");
 check(!/a3|a4|a5|a6|old/.test(nt), "ohne Kursziele, ältere als 36 Stunden, bloße Erwähnungen, neutrale Dividenden und schon Bekanntes");
-check(/▲ AAPL \(Merkliste\): Prognose angehoben/.test(nt) && (nt.match(/a1/g) || []).length === 1, "gleiche Meldung bei zwei Aktien nur einmal");
+check(/▲ AAPL \(Watchlist\): Prognose angehoben/.test(nt) && (nt.match(/a1/g) || []).length === 1, "gleiche Meldung bei zwei Aktien nur einmal");
 check(/▲ KO \(Depot\): Dividende – „Coca-Cola raises dividend“/.test(nt), "Dividendenerhöhung");
 check(!/AMD/.test(nt), "ohne bisherigen Stand (erster Lauf): kein Vergleich, keine Flut");
 check(nv.length === 3 && nv.filter(e => e.depot && e.level === "down").length === 1, `3 neue Nachrichten, 1 Warnung fürs Depot (${nv.length})`);
@@ -95,7 +95,7 @@ const wk = weekly(cfg, { items: [base("NVDA", { ret1w: 4.26, d200: -1, earn: { d
   { n: { NVDA: [72, 70, 65], KO: [55, 55, 55] } }, now).join("\n");
 check(/^Ihr Depot, letzte 5 Handelstage: Ø \+1,6 % \(S&P 500 \+1,0 %\)/.test(wk), `Depot im Schnitt gegen den S&P 500: ${wk.split("\n")[0]}`);
 check(/• NVDA \+4,3 % · Note 72 \(▲7\)\n• KO −1,0 % · Note 55\n• AMD –/.test(wk), "Depot sortiert, mit Note und Wochenänderung");
-check(/Merkliste:\n• AAPL \+2,5 %\n• MSFT ±0,0 %/.test(wk), "Merkliste");
+check(/Watchlist:\n• AAPL \+2,5 %\n• MSFT ±0,0 %/.test(wk), "Watchlist");
 check(/Zahlen in den nächsten 7 Tagen: NVDA Di\., 17\.11\.$/m.test(wk) && !/MSFT Mo/.test(wk), "Termine der nächsten 7 Tage");
 check(/Unter dem 200-Tage-Schnitt: NVDA – Halten prüfen\./.test(wk), "Depot-Aktien unter dem 200-Tage-Schnitt");
 
@@ -106,7 +106,7 @@ const bStocks = { items: [base("NVDA", { last: 99, lo1d: 98 }), base("KO", { las
 const bl = briefing(bCfg, bStocks, { overall: { light: "red", sizeFactor: 0.5 } }, now).join("\n");
 check(/▼ NVDA: Stop 100,00 erreicht/.test(bl) && /! KO: nur 2,6 % über Ihrem Stop 97,00/.test(bl) && !/AMD/.test(bl), `Stops: erreicht und nah, weit weg nicht (${bl.split("\n").length} Zeilen)`);
 check(/• AAPL: noch 1,5 % bis zu Ihrem Kursalarm 203,00/.test(bl) && !/MSFT/.test(bl), "Kursalarm in Reichweite, weit entfernte nicht");
-check(/• AAPL: Quartalszahlen heute vor Börsenbeginn\./.test(bl), "Zahlen heute (Merkliste ohne Stop-Hinweis)");
+check(/• AAPL: Quartalszahlen heute vor Börsenbeginn\./.test(bl), "Zahlen heute (Watchlist ohne Stop-Hinweis)");
 check(/Marktlage: Gegenwind – neue Positionen mit 50 % der üblichen Größe\./.test(bl), "Marktlage");
 check(briefing({ d: ["AMD"], w: [], a: [], s: {} }, bStocks, null, now).join() === "Heute nichts Dringendes bei Ihren Aktien.", "ruhiger Tag: kurze Meldung");
 
@@ -169,7 +169,7 @@ const tm = got.length === 1 ? JSON.parse(got[0].body) : {};
 check(got.length === 1 && /Probe-Meldung/.test(tm.title) && /fehlt noch das Secret PUSH_WATCH/.test(tm.message), "Probe-Meldung ohne Push-Liste");
 got.length = 0;
 r = await run({ NOTIFY_MODE: "test" });
-check(got.length === 1 && /3 im Depot, 2 auf der Merkliste, 2 Kursalarme, 1 Stops/.test(JSON.parse(got[0].body).message), "Probe-Meldung mit Push-Liste");
+check(got.length === 1 && /3 im Depot, 2 auf der Watchlist, 2 Kursalarme, 1 Stops/.test(JSON.parse(got[0].body).message), "Probe-Meldung mit Push-Liste");
 got.length = 0;
 // Morgen-Briefing: nur wenn eingeschaltet
 writeFileSync(f("market.json"), JSON.stringify({ overall: { light: "green", sizeFactor: 1 } }));
@@ -216,7 +216,7 @@ const prevReal = { updated: "2000-01-01T00:00:00Z", items: real.items.map(x => (
 const evReal = events(cfgReal, prevReal, real, null, now);
 check(evReal.some(e => e.sym === a1.sym && /Ihr Stop/.test(e.text)), `echte Aktien-Daten: Stop erkannt (${texts(evReal)})`);
 const wkReal = weekly(cfgReal, real, null, now);
-check(/^Ihr Depot, letzte 5 Handelstage/.test(wkReal[0] || "") && wkReal.some(l => l.includes(a1.sym)) && wkReal.includes("Merkliste:"), "echte Aktien-Daten: Wochenbericht");
+check(/^Ihr Depot, letzte 5 Handelstage/.test(wkReal[0] || "") && wkReal.some(l => l.includes(a1.sym)) && wkReal.includes("Watchlist:"), "echte Aktien-Daten: Wochenbericht");
 if (process.env.NOTIFY_REAL_NEWS) {
   const nd = process.env.NOTIFY_REAL_NEWS, idx = JSON.parse(readFileSync(join(nd, "news.json"), "utf8"));
   const sym = idx.syms.find(x => { try { return JSON.parse(readFileSync(join(nd, "co", `${x}.json`), "utf8")).items.some(i => i.m && i.type !== "general"); } catch { return false; } });

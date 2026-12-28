@@ -37,7 +37,7 @@ ok(/NVDA \(Depot\): Ihr Stop 100,00 wurde erreicht – zuletzt 101,00, Tagestief
 ok(t({ NVDA: k("2026-11-10", 101, 99, 104) }, { NVDA: k("2026-11-10", 100.5, 99, 104) }) === "", "dieselbe Kerze ohne neues Tief: nicht noch einmal");
 ok(/Stop 100,00/.test(t({ NVDA: k("2026-11-10", 101, 99, 104) }, { NVDA: k("2026-11-11", 100.5, 98, 102) })), "neuer Tag, wieder darunter: neue Meldung");
 ok(/MSFT \(Kursalarm\): Kursalarm über 305,00 erreicht/.test(t({ MSFT: k("2026-11-10", 300, 298, 302) }, { MSFT: k("2026-11-10", 304, 298, 306) })), "Kursalarm nach oben (Tageshoch)");
-ok(/AAPL \(Merkliste\): Kursalarm unter 200,00/.test(t({ AAPL: k("2026-11-10", 205, 203, 206) }, { AAPL: k("2026-11-10", 201, 199.5, 206) })), "Kursalarm nach unten auf der Merkliste");
+ok(/AAPL \(Watchlist\): Kursalarm unter 200,00/.test(t({ AAPL: k("2026-11-10", 205, 203, 206) }, { AAPL: k("2026-11-10", 201, 199.5, 206) })), "Kursalarm nach unten auf der Watchlist");
 // 3) Tageskerze aus der Antwort: neueste Kerze, Hoch/Tief mindestens bis zum Schlusskurs
 const snap = snapshotOf({ candles: [{ instrumentId: 7, candles: [{ fromDate: "2026-11-10T00:00:00Z", high: 110, low: 104, close: 105 }, { fromDate: "2026-11-11T00:00:00Z", high: 106, low: 99, close: 107 }] }] }, 7);
 ok(JSON.stringify(snap) === JSON.stringify({ asOf: "2026-11-11", last: 107, lo1d: 99, hi1d: 107 }), `neueste Kerze, Hoch mindestens Schluss (${JSON.stringify(snap)})`);

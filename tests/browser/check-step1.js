@@ -1,5 +1,5 @@
 // Browser-Test (Playwright) – läuft in der Rechenkontrolle über tests/browser/run.sh
-// Schritt 1: Merkliste, Gesamtnote, Erklärung per Antippen – node check-step1.js <port> <ausgabe>
+// Schritt 1: Watchlist, Gesamtnote, Erklärung per Antippen – node check-step1.js <port> <ausgabe>
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
@@ -63,15 +63,15 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
     await p.click('#drawerClose');
     try { if (name !== 'small') await (await p.$('#lexikon')).screenshot({ path: `${out}/${name}-lexikon.png` }); } catch { /* Bildschirmfoto nur zur Ansicht */ }
 
-    // Merkliste im Portfolio
+    // Watchlist im Portfolio
     await p.goto(`http://localhost:${port}/#merkliste`, { waitUntil: 'load' });
     await p.waitForSelector('#watchBody .w-row', { timeout: 15000 });
     const wl = await p.$$eval('#watchBody .w-row', r => r.map(x => x.innerText.replace(/\s+/g, ' ').slice(0, 80)));
-    console.log(`${name} Merkliste: ${JSON.stringify(wl)}`);
-    check(wl.length === 2 && wl.some(t => t.startsWith('NVDA')) && wl.some(t => t.startsWith(starredSym)), `${name}: Merkliste ${JSON.stringify(wl)}`);
+    console.log(`${name} Watchlist: ${JSON.stringify(wl)}`);
+    check(wl.length === 2 && wl.some(t => t.startsWith('NVDA')) && wl.some(t => t.startsWith(starredSym)), `${name}: Watchlist ${JSON.stringify(wl)}`);
     try { if (name !== 'small') await (await p.$('#watchBody')).screenshot({ path: `${out}/${name}-watch.png` }); } catch { /* Bildschirmfoto nur zur Ansicht */ }
     await p.click('#watchBody .w-row:first-child .star'); await p.waitForTimeout(200);
-    check((await p.$$('#watchBody .w-row')).length === 1, `${name}: Entfernen aus der Merkliste`);
+    check((await p.$$('#watchBody .w-row')).length === 1, `${name}: Entfernen aus der Watchlist`);
     await width('Portfolio');
 
     // Sterne in HotStuff und Swing-Planer

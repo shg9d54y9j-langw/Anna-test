@@ -77,12 +77,12 @@
   ];
   function card() {
     const syms = list();
-    if (!syms.length) return `<article class="card" data-section="Vergleich" id="vergleich"><div class="card-head"><h2 class="card-title">Aktien vergleichen</h2></div>
+    if (!syms.length) return `<article class="card" data-section="Vergleich" id="vergleich" data-fold="vergleich"><div class="card-head"><h2 class="card-title">Aktien vergleichen</h2><span class="muted small">bis zu vier</span></div>
       <p class="small">Bis zu vier Aktien nebeneinander: Gesamtnote, Bewertung, Wachstum, Marge, Trend, Risiko und Analysten – die bessere Zahl je Zeile ist hervorgehoben. Hinzufügen im Aktien-Check oder bei den Konkurrenten mit „⇄ Vergleichen“, im Screener mit „+ vergleichen“.</p></article>`;
     const cols = syms.map(sym => ({ sym, x: S.item(sym), f: S.fund(sym) || {}, s: window.DTD.score ? window.DTD.score(sym) : null }));
     const ok = cols.filter(c => c.x);
     const T = (k, l, sym) => (k && window.DTD.term ? window.DTD.term(k, l, sym) : l);
-    const head = cols.map(c => `<th class="cmp-col"><button type="button" class="chip-btn" data-open="${esc(c.sym)}">${esc(c.sym)}</button><button type="button" class="icon-btn cmp-x" data-cmp="${esc(c.sym)}" aria-label="${esc(c.sym)} aus dem Vergleich nehmen" title="Entfernen">✕</button><div class="muted small cmp-name">${esc(c.x ? c.x.name : "ohne Kennzahlen")}</div></th>`).join("");
+    const head = cols.map(c => `<th class="cmp-col">${whoBtn(c.sym, c.x && c.x.name, "cmp-name")}<button type="button" class="icon-btn cmp-x" data-cmp="${esc(c.sym)}" aria-label="${esc(nameOf(c.sym))} aus dem Vergleich nehmen" title="Entfernen">✕</button>${c.x ? "" : `<div class="muted small">ohne Kennzahlen</div>`}</th>`).join("");
     const body = ROWS.map(([label, term, dir, get, cell, kind]) => {
       const vals = ok.map(get).filter(fin);
       const best = dir && vals.length >= 2 ? (dir > 0 ? Math.max(...vals) : Math.min(...vals)) : null;
@@ -95,11 +95,11 @@
       }).join("")}</tr>`;
     }).join("");
     return `<article class="card" data-section="Vergleich" id="vergleich">
-      <div class="card-head"><h2 class="card-title">Vergleich: ${syms.map(esc).join(" · ")}</h2><button type="button" class="btn ghost small-btn" data-cmp-clear>Alle entfernen</button></div>
+      <div class="card-head"><h2 class="card-title">Vergleich</h2><button type="button" class="btn ghost small-btn" data-cmp-clear>Alle entfernen</button></div>
       ${syms.length < 2 ? `<p class="small">Noch eine Aktie hinzufügen: im Aktien-Check oder bei den Konkurrenten auf „Vergleichen“ tippen.</p>` : ""}
       <div class="table-wrap cmp-wrap"><table class="cmp" style="min-width:${100 + cols.length * 105}px"><thead><tr><th><span class="sr-only">Kennzahl</span></th>${head}</tr></thead><tbody>${body}</tbody></table></div>
       <p class="hint">Hervorgehoben: der beste Wert je Zeile. Teilnoten und Bilanz-Kennzahlen gibt es nur für US-Aktien. Unterstrichene Begriffe antippen für die Erklärung.</p>
-      <div class="cmp-charts">${ok.map(c => `<div class="cmp-chart"><p class="small"><b>${esc(c.sym)}</b> · 12 Monate</p><div class="widget" id="cmpChart-${esc(c.sym.replace(/[^A-Za-z0-9]/g, "_"))}" data-tv="${esc(c.x.tv || c.sym)}" style="height:220px"></div></div>`).join("")}</div>
+      <div class="cmp-charts">${ok.map(c => `<div class="cmp-chart"><p class="small"><b>${esc(nameOf(c.sym))}</b> · 12 Monate</p><div class="widget" id="cmpChart-${esc(c.sym.replace(/[^A-Za-z0-9]/g, "_"))}" data-tv="${esc(c.x.tv || c.sym)}" style="height:220px"></div></div>`).join("")}</div>
     </article>`;
   }
   // Nach dem Zeichnen: Kursdiagramme laden

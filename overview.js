@@ -28,7 +28,8 @@
 
   function renderHead() {
     const now = new Date(), h = parseInt(F_HOUR.format(now), 10);   // „14 Uhr“ – Number() ergab NaN, die Begrüßung war immer „Guten Abend“
-    setText("ovGreeting", h >= 5 && h < 11 ? "Guten Morgen" : h >= 11 && h < 18 ? "Guten Tag" : "Guten Abend");
+    const addr = window.DTD.mia ? window.DTD.mia.addr() : "";   // „, mein Herr“, wenn in Mias Einstellungen so gewählt
+    setText("ovGreeting", (h >= 5 && h < 11 ? "Guten Morgen" : h >= 11 && h < 18 ? "Guten Tag" : "Guten Abend") + addr);
     setText("ovDate", F_DATE.format(now));
   }
 
@@ -42,7 +43,10 @@
         <div class="when">${mk.open ? "schließt" : "öffnet"} um ${at} Uhr · in <b>${duration(mk.ms)}</b></div>
       </div>`;
     }).join("");
-    if (html !== sessHtml) { $("ovSessions").innerHTML = html; sessHtml = html; }   // ändert sich nur jede Minute
+    if (html === sessHtml) return;   // ändert sich nur jede Minute
+    $("ovSessions").innerHTML = html; sessHtml = html;
+    const open = marketsNow().filter(m => m.open).map(m => m.name);
+    setText("ovSessSum", open.length ? `offen: ${open.join(", ")}` : "alle geschlossen");
   }
 
   function renderReco() {
@@ -111,6 +115,7 @@
 
   function renderJournal() {
     const s = window.DTD.journalSummary(), cur = $("cCur").value || "$";
+    setText("ovJourSum", s.stop ? "Tageslimit erreicht" : s.trades ? `${s.trades} ${s.trades === 1 ? "Trade" : "Trades"} heute` : "heute kein Trade");
     const pctUse = Math.min(100, Math.round(s.usage * 100));
     $("ovJournal").innerHTML = `
       <p class="big-number ${s.todayPl < 0 ? "down" : s.todayPl > 0 ? "up" : ""}">${s.todayPl > 0 ? "+" : ""}${fmt(s.todayPl)} ${cur}</p>

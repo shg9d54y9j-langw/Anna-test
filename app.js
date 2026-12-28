@@ -5,15 +5,15 @@
 
 // ---------- Hilfsfunktionen (auch von compare.js, daily.js, overview.js genutzt) ----------
 const $ = id => document.getElementById(id);
-// Farben für Diagramme und Widgets (gleiche Werte wie in style.css; Reihenfarben gegen die schwarze Fläche geprüft)
-// Grün und Rot nur für Gewinn und Verlust; Linien sonst in Weiß und Grau (unterschieden durch Strichart und Beschriftung)
+// Farben für Diagramme und Widgets (gleiche Werte wie in style.css; Reihenfarben gegen beide Flächen und auf Farbfehlsichtigkeit geprüft)
+// Grün und Rot nur für Gewinn und Verlust; Linien sonst in Tintenblau, Gold und Grau (dazu Strichart und Beschriftung)
 // Farbschema (theme.js setzt es vor dem ersten Zeichnen): Diagramme und TradingView-Fenster in passenden Farben
-const LIGHT_THEME = document.documentElement.dataset.theme === "light";
+const LIGHT_THEME = document.documentElement.dataset.theme !== "dark";
 const PAL = LIGHT_THEME
-  ? { up: "#0d7343", down: "#b5262e", surface: "#ffffff", series1: "#4f56e8", series2: "#2b2b36", gray: "#8c8c99", ink: "#121218" }
-  : { up: "#3fd98a", down: "#ff6b72", surface: "#0f0f14", series1: "#8f95ff", series2: "#d4d4de", gray: "#70707f", ink: "#f3f3f6" };
-const TV = LIGHT_THEME ? { theme: "light", bg: "#ffffff", grid: "rgba(0,0,0,0.06)", muted: "#676776", hover: "rgba(0,0,0,0.05)" }
-  : { theme: "dark", bg: "#0f0f14", grid: "rgba(255,255,255,0.06)", muted: "#8d8d96", hover: "rgba(255,255,255,0.08)" };
+  ? { up: "#17734a", down: "#b3263a", surface: "#ffffff", series1: "#2b5c98", series2: "#b0803a", gray: "#87919c", ink: "#17222e" }
+  : { up: "#56c794", down: "#f0808c", surface: "#171f28", series1: "#6f9fd8", series2: "#c9a052", gray: "#7f8b97", ink: "#eef1f4" };
+const TV = LIGHT_THEME ? { theme: "light", bg: "#ffffff", grid: "rgba(23,34,46,0.07)", muted: "#5d6976", hover: "rgba(23,34,46,0.05)" }
+  : { theme: "dark", bg: "#171f28", grid: "rgba(214,224,235,0.08)", muted: "#98a4b0", hover: "rgba(214,224,235,0.08)" };
 // Zahlen deutsch formatiert; je Nachkommastellen ein Formatierer (toLocaleString mit Optionen baut sonst bei jedem Aufruf einen
 // neuen – in großen Tabellen war das der teuerste Teil beim Zeichnen)
 const NUMF = new Map();
@@ -21,17 +21,53 @@ const fmt = (n, d = 2) => {
   if (!Number.isFinite(n)) return "–";
   let f = NUMF.get(d);
   if (!f) { f = new Intl.NumberFormat("de-DE", { minimumFractionDigits: d, maximumFractionDigits: d }); NUMF.set(d, f); }
-  return f.format(n);
+  const t = f.format(n);
+  return t[0] === "-" ? (/[1-9]/.test(t) ? `−${t.slice(1)}` : t.slice(1)) : t;   // echtes Minuszeichen, kein „-0,0“
 };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const kpi = (lbl, val, cls = "") => `<div class="kpi"><div class="lbl">${lbl}</div><div class="val ${cls}">${val}</div></div>`;
 const v = x => `<span class="v">${x}</span>`;
+// Tag der letzten Kursbewegung in Worten: „heute“, „gestern“, der Wochentag (am Wochenende stammt der Kurs vom Freitag) oder das Datum
+const DAY_VIENNA = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Vienna", year: "numeric", month: "2-digit", day: "2-digit" });
+const dayWord = (iso, long = false) => {
+  const d = String(iso || "").slice(0, 10), t = Date.parse(`${d}T12:00:00Z`);
+  if (!Number.isFinite(t)) return "zuletzt";
+  const n = Math.round((Date.parse(`${DAY_VIENNA.format(new Date())}T12:00:00Z`) - t) / 864e5);
+  if (n <= 0) return "heute";
+  if (n === 1) return "gestern";
+  return n < 7 ? new Date(t).toLocaleDateString("de-DE", { weekday: long ? "long" : "short", timeZone: "UTC" }) : new Date(t).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", timeZone: "UTC" });
+};
 const warnBox = list => list.map(w => `<div class="warn">⚠ ${w}</div>`).join("");
 const store = {
   get(k, d = null) { try { const x = localStorage.getItem(k); return x === null ? d : JSON.parse(x); } catch { return d; } },
   set(k, val) { try { localStorage.setItem(k, JSON.stringify(val)); } catch {} },
 };
 window.DTD = window.DTD || {};
+// Neu zeichnen, ohne dass aufgeklappte Zeilen (details mit data-keep) wieder zufallen
+const redraw = (host, html) => {
+  const open = new Set([...host.querySelectorAll("details[open][data-keep]")].map(d => d.dataset.keep));
+  host.innerHTML = html;
+  if (open.size) host.querySelectorAll("details[data-keep]").forEach(d => { if (open.has(d.dataset.keep)) d.open = true; });
+};
+// Zeile zum Aufklappen, überall gleich (Depot, Watchlist, Markt, Ideen): links Name und Lage, rechts Wert, beim Antippen die Details
+const foldRow = ({ key, name, sub = "", tag = "", state = "", mid = "", val = "–", small = "", cls = "", attrs = "", body = "" }) => `<details class="pf-card ${cls}" data-keep="${esc(key)}"${attrs}>
+    <summary class="pf-row"><span class="pf-who"><b>${esc(name)}</b>${tag}${sub ? `<small>${esc(sub)}</small>` : ""}</span><span class="pf-state">${state}</span>${mid ? `<span class="pf-mid">${mid}</span>` : ""}<span class="pf-worth"><b class="num">${val}</b><small class="num">${small}</small></span></summary>
+    <div class="pf-body">${body}</div></details>`;
+// Firmenname ohne Rechtsform und Börsenzusatz: „NVIDIA Corporation“ → „NVIDIA“
+const KNOWN = { "Advanced Micro Devices": "AMD", "Taiwan Semiconductor Manufacturing": "TSMC", "International Business Machines": "IBM", "Deutsche Boerse": "Deutsche Börse", "Hims & Hers Health": "Hims & Hers" };
+const shortName = n => { const t = String(n || "").replace(/\s*\((?:The|ADR|NEW|Class [A-C])\)|\s+-?\s*ADR$|\s+Ser\.?\s?[A-C]$|\s+in München$/gi, "").replace(/,?\s+(?:Inc|Incorporated|Corp|Corporation|PLC|Ltd|Limited|AG|SE|N\.?V|S\.?A|S\.?p\.?A|SpA|AB|ASA|A\/S|Co|Company|Holdings?|Group|KGaA|GmbH|Aktiengesellschaft)\b\.?(?=\s|,|$)/gi, "").replace(/\s+(?:&|and)$/i, "").replace(/[,.\s]+$/, "").trim(); return KNOWN[t] || (t.length >= 2 ? t : String(n || "")); };
+// Branchen von Finnhub auf Deutsch
+const IND_DE = { "Technology": "Software und IT", "Media": "Medien", "Financial Services": "Finanzdienste", "Semiconductors": "Halbleiter", "Biotechnology": "Biotechnologie", "Retail": "Handel", "Pharmaceuticals": "Pharma", "Energy": "Energie", "Health Care": "Gesundheit", "Real Estate": "Immobilien", "Metals & Mining": "Metalle und Bergbau", "Automobiles": "Autobauer", "Aerospace & Defense": "Luftfahrt und Rüstung", "Electrical Equipment": "Elektrotechnik", "Hotels, Restaurants & Leisure": "Hotels und Gastronomie", "Textiles, Apparel & Luxury Goods": "Mode und Luxus", "Food Products": "Lebensmittel", "Banking": "Banken", "Machinery": "Maschinenbau", "Telecommunication": "Telekom", "Life Sciences Tools & Services": "Labortechnik", "Consumer products": "Konsumgüter", "Beverages": "Getränke", "Airlines": "Fluglinien", "Professional Services": "Beratung und Dienste", "Chemicals": "Chemie", "Road & Rail": "Bahn und Straße", "Utilities": "Versorger", "Industrial Conglomerates": "Mischkonzerne", "Insurance": "Versicherungen", "Tobacco": "Tabak", "Communications": "Kommunikation", "Marine": "Schifffahrt", "Auto Components": "Autozulieferer", "Diversified Consumer Services": "Dienste für Verbraucher", "Leisure Products": "Freizeitprodukte", "Logistics & Transportation": "Logistik", "Commercial Services & Supplies": "Firmendienste", "Distributors": "Großhandel" };
+const indName = i => IND_DE[i] || i;
+// Name zu einem Kürzel (ohne Daten: das Kürzel selbst), als Knopf in den Aktien-Check und als kleine Schaltfläche mit Zahl
+const nameOf = (sym, name) => { const S = window.DTD.shared, x = !name && S ? S.item(sym) : null; return shortName(name || (x && x.name) || sym); };
+const whoBtn = (sym, name, cls = "") => { const n = nameOf(sym, name); return `<button type="button" class="who-btn${cls ? ` ${cls}` : ""}" data-open="${esc(sym)}" title="${esc(name || n)}"><b>${esc(n)}</b>${n === sym ? "" : `<small>${esc(sym)}</small>`}</button>`; };
+const nameChip = (sym, name, extra = "", title = "") => `<button type="button" class="chip-btn" data-open="${esc(sym)}" title="${esc(title || `${name || nameOf(sym)} (${sym})`)}"><span class="c-n">${esc(nameOf(sym, name))}</span>${extra ? ` ${extra}` : ""}</button>`;
+// Zahl aus einem Eingabefeld: „1.234,56“, „1234.5“, „0,12“ – ein Punkt vor genau drei Ziffern ist ein Tausenderpunkt (nicht nach „0“)
+// Regler: gefüllter Teil der Leiste (Verlauf im Stylesheet über --f)
+const rangeFill = r => r.style.setProperty("--f", `${((r.value - r.min) / (r.max - r.min) * 100).toFixed(1)}%`);
+document.addEventListener("input", e => { if (e.target.type === "range" && e.target.closest(".rng")) rangeFill(e.target); });
+const parseNum = s => { const t = String(s ?? "").trim().replace(/[\s'’]/g, "").replace("−", "-"), v = parseFloat((/^[-+]?0\./.test(t) ? t : t.replace(/\.(?=\d{3}(\D|$))/g, "")).replace(",", ".")); return Number.isFinite(v) ? v : null; };
 
 // ---------- Sortierbare Tabellen ----------
 // cols: [{ key, label, get: row => wert, num: true|false, title?, sortable? }]
@@ -86,7 +122,7 @@ function toast(title, text, ms = 9000) {
   $("toasts").append(t);
   setTimeout(() => t.remove(), ms);
 }
-// Erster Besuch: noch keine eigenen Daten (Depot, Merkliste, Journal) – dann Willkommen statt Änderungsliste
+// Erster Besuch: noch keine eigenen Daten (Depot, Watchlist, Journal) – dann Willkommen statt Änderungsliste
 window.DTD.isNewUser = () => !["dtd-portfolio", "dtd-watch", "daytrade-journal-v1"].some(k => { const v = store.get(k, null); return Array.isArray(v) ? v.length > 0 : !!(v && typeof v === "object" && Object.keys(v).length); });
 // Als App installieren: Chrome und Android bieten es selbst an (beforeinstallprompt), iPhone über „Teilen → Zum Home-Bildschirm“
 let installEvt = null;
@@ -100,7 +136,7 @@ window.DTD.installApp = () => {
 window.DTD.showGuide = () => openDrawer("Kurze Anleitung", `<ol class="guide">
   <li><b>Start</b> – was heute wichtig ist: Marktlage, Hinweise zu Ihren Aktien, Termine. Oben die Kacheln für den schnellen Einstieg.</li>
   <li><b>Depot</b> – Ihre Aktien mit Gewinn, Risiko und Ausstiegs-Plan. Eintragen von Hand oder als Umsatzliste aus Trade Republic oder Scalable (unter „Sichern und übertragen“).</li>
-  <li><b>Aktie</b> – Namen oder Kürzel eintippen: Note, Trend, Termine, Analysten und Nachrichten. Mit dem Stern kommt sie auf die Merkliste.</li>
+  <li><b>Aktie</b> – Namen oder Kürzel eintippen: Note, Trend, Termine, Analysten und Nachrichten. Mit dem Stern kommt sie auf die Watchlist.</li>
   <li><b>Markt</b> – Ampel für neue Käufe, Heatmap, Nachrichten und Wirtschaftstermine.</li>
   <li><b>Mehr</b> – Vermögensaufbau, Werkzeuge (Screener, Kalender, Kursalarme), Ideen und Bots.</li>
   <li><b>Mia</b> – das Gesicht unten rechts: Tagesüberblick, Nachrichten und Tipps zu Ihrem Depot, auf Wunsch vorgelesen; aufs Mikrofon tippen und fragen.</li>
@@ -295,7 +331,7 @@ function attachSuggest(input, { source, onPick, emptyTitle = "" }) {
     list = source(text) || [];
     if (!list.length) return close();
     box.innerHTML = (!text && emptyTitle ? `<p class="sugg-title">${esc(emptyTitle)}</p>` : "") + list.map((x, i) => `<div class="sugg-opt" role="option" id="${box.id}-${i}" data-i="${i}" aria-selected="false">
-        <b class="sugg-sym">${esc(x.sym)}</b><span class="sugg-name">${esc(x.name || "")}</span>
+        <b class="sugg-name">${esc(x.name || x.sym)}</b><span class="sugg-sym">${esc(x.sym)}</span>
         <span class="sugg-meta">${x.type ? esc(x.type) : ""}${Number.isFinite(x.last) ? ` · ${price(x.last)}` : ""}${Number.isFinite(x.chg1d) ? ` <span class="${x.chg1d < 0 ? "down" : "up"}">${x.chg1d > 0 ? "+" : ""}${fmt(x.chg1d, 1)} %</span>` : ""}</span></div>`).join("");
     active = -1;
     box.hidden = false;
@@ -377,13 +413,13 @@ symIn.addEventListener("keydown", e => { if (e.key === "Enter") loadSymbol(symIn
 // ---------- Reiter-Navigation ----------
 // Zusammengelegt: News → Markt, Journal (mit Steuer) → Portfolio, Copy-Trading und Trader-Vergleich → „daily“ (Reiter Copy-Trading).
 // Alte Adressen wie #news, #journal, #copy, #compare springen zum Abschnitt im neuen Bereich.
-const VIEWS = ["home", "portfolio", "vermoegen", "aktie", "setup", "markt", "tools", "hot", "swing", "ideen", "theorie", "bot", "daily"];
+const VIEWS = ["home", "portfolio", "vermoegen", "budget", "aktie", "setup", "markt", "tools", "hot", "swing", "ideen", "theorie", "bot", "daily"];
 // Sieben Bereiche: Ähnliches ist zusammengelegt und wird oben im Bereich umgeschaltet (alte Adressen wie #swing gelten weiter)
-const GROUPS = { home: ["home"], portfolio: ["portfolio"], vermoegen: ["vermoegen"], aktie: ["aktie", "setup"], markt: ["markt"], tools: ["tools"], ideas: ["hot", "swing", "ideen", "theorie"], bots: ["bot", "daily"] };
+const GROUPS = { home: ["home"], portfolio: ["portfolio"], vermoegen: ["vermoegen", "budget"], aktie: ["aktie", "setup"], markt: ["markt"], tools: ["tools"], ideas: ["hot", "swing", "ideen", "theorie"], bots: ["bot", "daily"] };
 const GROUP_ORDER = Object.keys(GROUPS);
 const GROUP_OF = Object.fromEntries(Object.entries(GROUPS).flatMap(([g, l]) => l.map(v => [v, g])));
-const GROUP_LABEL = { aktie: "Aktien-Check", ideas: "Ideen", bots: "Bots & Copy-Trading" };
-const SUB_LABEL = { aktie: ["Aktie prüfen", "Prüfen"], setup: ["Trade planen", "Planen"], hot: ["HotStuff", "HotStuff"], swing: ["Swing-Planer", "Swing"], ideen: ["Trade-Ideen", "Muster"], theorie: ["Theorie", "Theorie"], bot: ["Trend-Bot", "Trend-Bot"], daily: ["Copy-Trading & Tagesempfehlung", "Copy-Trading"] };
+const GROUP_LABEL = { vermoegen: "Vermögen", aktie: "Aktien-Check", ideas: "Ideen", bots: "Bots & Copy-Trading" };
+const SUB_LABEL = { vermoegen: ["Vermögen aufbauen", "Vermögen"], budget: ["Haushaltsbuch", "Haushalt"], aktie: ["Aktie prüfen", "Prüfen"], setup: ["Trade planen", "Planen"], hot: ["HotStuff", "HotStuff"], swing: ["Swing-Planer", "Swing"], ideen: ["Trade-Ideen", "Muster"], theorie: ["Theorie", "Theorie"], bot: ["Trend-Bot", "Trend-Bot"], daily: ["Copy-Trading & Tagesempfehlung", "Copy-Trading"] };
 const lastOf = g => { const l = store.get("dtd-group-last", {}) || {}; return GROUPS[g].includes(l[g]) ? l[g] : GROUPS[g][0]; };
 // Umschaltleiste oben in jedem Teil eines zusammengelegten Bereichs
 for (const [g, members] of Object.entries(GROUPS)) {
@@ -409,7 +445,7 @@ document.addEventListener("keydown", e => {
   location.hash = id;
   setTimeout(() => { const f = document.querySelector(`#${id} > .viewswitch [data-view="${id}"]`); if (f) f.focus(); }, 0);
 });
-const TITLES = { home: "Übersicht", portfolio: "Portfolio", vermoegen: "Vermögen", markt: "Markt", aktie: "Aktien-Check", tools: "Werkzeuge", ideen: "Trade-Ideen", hot: "HotStuff", swing: "Swing-Planer", bot: "Trend-Bot", setup: "Trade-Setup", daily: "Copy-Trading", theorie: "Theorie" };
+const TITLES = { home: "Übersicht", portfolio: "Portfolio", vermoegen: "Vermögen", budget: "Haushaltsbuch", markt: "Markt", aktie: "Aktien-Check", tools: "Werkzeuge", ideen: "Trade-Ideen", hot: "HotStuff", swing: "Swing-Planer", bot: "Trend-Bot", setup: "Trade-Setup", daily: "Copy-Trading", theorie: "Theorie" };
 // Erst laden, wenn der Abschnitt in die Nähe kommt (TradingView-Fenster sind schwer)
 function whenNear(el, fn) {
   if (!el || !("IntersectionObserver" in window)) return fn();
@@ -418,9 +454,18 @@ function whenNear(el, fn) {
 }
 const VIEW_INIT = {
   portfolio: () => { window.DTD.startPortfolio(); window.DTD.renderWatch(); },
-  markt: () => { loadHeatmap(heatSel.value); loadHotlist(); window.DTD.loadMarketLive(); whenNear($("news"), () => { loadNews(); loadCalendar(); if (window.DTD.startNews) window.DTD.startNews(); }); },
+  // schwere Fenster erst laden, wenn sie zu sehen sind (zugeklappte Karten also erst beim Aufklappen)
+  markt: () => {
+    whenNear($("marketOverview"), () => window.DTD.loadMarketLive());
+    whenNear($("heatmapWidget"), () => loadHeatmap(heatSel.value));
+    whenNear($("hotlistWidget"), loadHotlist);
+    whenNear($("newsWidget"), loadNews);
+    whenNear($("calendarWidget"), loadCalendar);
+    whenNear($("newsExplained"), () => { if (window.DTD.startNews) window.DTD.startNews(); });
+  },
   aktie: () => window.DTD.startStock(),
   vermoegen: () => window.DTD.startWealth(),
+  budget: () => window.DTD.startBudget(),
   tools: () => window.DTD.startTools(),
   ideen: () => window.DTD.renderIdeas(),
   hot: () => window.DTD.startHot(),
@@ -436,7 +481,14 @@ function showView(id, { scrollTo = null } = {}) {
   // Bots & Copy-Trading: mit eingerichteter Anmeldung nur für den Besitzer (login.js)
   if (GROUP_OF[id] === "bots" && window.DTD.botsAllowed && !window.DTD.botsAllowed()) { id = "home"; if (location.hash !== "#home") history.replaceState(null, "", "#home"); }
   const group = GROUP_OF[id];
+  const was = VIEWS.find(name => !$(name).hidden);
   for (const name of VIEWS) $(name).hidden = name !== id;
+  // sanfter Wechsel: Karten des neuen Bereichs gleiten gestaffelt herein (nur beim Wechsel, nicht beim Neuzeichnen)
+  const el = $(id);
+  if (was !== id && !(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)) {
+    el.classList.remove("view-enter"); void el.offsetWidth; el.classList.add("view-enter");
+    clearTimeout(showView.t); showView.t = setTimeout(() => el.classList.remove("view-enter"), 750);
+  }
   for (const g of GROUP_ORDER) {
     const tab = $(`tab-${g}`), on = g === group;
     if (!tab) continue;   // „Bots & Copy-Trading“ hat keinen Reiter, sondern den eigenen Knopf oben
@@ -459,7 +511,7 @@ function showView(id, { scrollTo = null } = {}) {
   else window.scrollTo({ top: 0 });
 }
 // Abschnitte, die erst beim ersten Öffnen ihres Bereichs entstehen (Werkzeuge, Portfolio): kurz warten, dann springen
-const LAZY = { vergleich: "tools", screener: "tools", branchen: "tools", lexikon: "tools", kalender: "tools", pfTax: "portfolio", pfBackup: "portfolio", pfMix: "portfolio", pfHist: "portfolio", pfPush: "portfolio", pfRisk: "portfolio", notebilanz: "tools", sparplan: "vermoegen", wProfil: "vermoegen", wPortfolio: "vermoegen", wRebal: "vermoegen", wForschung: "vermoegen", wZinsen: "vermoegen", wSteuer: "vermoegen", hinweise: "home" };
+const LAZY = { alarme: "tools", bdAnalysis: "budget", bdZiele: "budget", bdFix: "budget", bdListe: "budget", bdImport: "budget", vergleich: "tools", screener: "tools", branchen: "tools", lexikon: "tools", kalender: "tools", pfTax: "portfolio", pfBackup: "portfolio", pfMix: "portfolio", pfHist: "portfolio", pfPush: "portfolio", pfRisk: "portfolio", notebilanz: "tools", sparplan: "vermoegen", wProfil: "vermoegen", wPortfolio: "vermoegen", wRebal: "vermoegen", wForschung: "vermoegen", wZinsen: "vermoegen", wSteuer: "vermoegen", hinweise: "home" };
 function waitAndJump(id, tries = 50) {
   if ($(id)) return jumpTo($(id));
   if (tries > 0) setTimeout(() => waitAndJump(id, tries - 1), 100);
@@ -475,7 +527,7 @@ function jumpTo(el) {
   const go = () => {
     if (done) return;
     const t = cur();
-    if (t.tagName === "DETAILS") t.open = true;   // zugeklappter Abschnitt: beim Sprung dorthin aufklappen
+    if (window.DTD.folds) window.DTD.folds.open(t);   // zugeklappte Karte oder <details>: beim Sprung dorthin aufklappen
     t.scrollIntoView({ block: "start" });
   };
   const stop = () => { done = true; if (ro) ro.disconnect(); evs.forEach(t => window.removeEventListener(t, stop, true)); };
@@ -735,6 +787,7 @@ function limitHtml(s) {
 
 function renderJ() {
   const s = journalSummary(), cur = jCur();
+  $("portfolio").classList.toggle("no-trades", !journal.length);   // leeres Journal: nur „Trade eintragen“ zeigen
   $("jToday").innerHTML = `
     <article class="card ${s.stop ? "reco no" : ""}">
       <h2 class="card-title">Heute</h2>
@@ -873,6 +926,25 @@ document.addEventListener("DOMContentLoaded", route);
   }).observe(document.body, { childList: true, subtree: true });
   window.addEventListener("resize", later);
   window.addEventListener("dtd:view", later);
+})();
+
+// Reihen zum Wischen (.wrap-seg am Handy): der gewählte Knopf bleibt nach dem Neuzeichnen im Bild
+(() => {
+  let queued = false;
+  const show = () => {
+    queued = false;
+    document.querySelectorAll("#views .wrap-seg:not([data-seen])").forEach(r => {
+      if (!r.clientWidth) return;
+      r.dataset.seen = "1";
+      const on = r.querySelector('[aria-pressed="true"]');
+      if (on && r.scrollWidth > r.clientWidth) r.scrollLeft = Math.max(0, on.offsetLeft - r.offsetLeft - 40);
+    });
+  };
+  const later = () => { if (!queued) { queued = true; requestAnimationFrame(show); } };
+  const views = document.getElementById("views");
+  if (views) new MutationObserver(l => { if (l.some(m => m.addedNodes.length)) later(); }).observe(views, { childList: true, subtree: true });
+  window.addEventListener("dtd:view", later);
+  window.addEventListener("resize", later);
 })();
 
 if ("serviceWorker" in navigator && (location.protocol === "https:" || /[?&]sw=1/.test(location.search))) {

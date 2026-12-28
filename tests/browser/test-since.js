@@ -50,7 +50,7 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
   check(/Ihr Depot im Schnitt \+2,4 %/.test(txt) && /2 Aktien/.test(txt), 'Depot-Schnitt +2,4 % (NVDA +5 %, KO −0,2 %)');
   const rows = card ? await card.$$eval('.al-row', r => r.map(x => x.innerText.replace(/\s+/g, ' '))) : [];
   check(rows.length === 3 && /^NVDA/.test(rows[0]) && /Kurs \+5,0 %/.test(rows[0]) && new RegExp(`Gesamtnote ${notes.NVDA - 8} → ${notes.NVDA} ▲`).test(rows[0]) && /DEPOT/i.test(rows[0]), `NVDA zuerst mit Kurs und Note: ${rows[0]}`);
-  check(rows.some(r => /^AAPL/.test(r) && /Kurs [−-]3,0 %/.test(r) && /MERKLISTE/i.test(r)), 'AAPL −3 % (Merkliste)');
+  check(rows.some(r => /^AAPL/.test(r) && /Kurs [−-]3,0 %/.test(r) && /MERKLISTE/i.test(r)), 'AAPL −3 % (Watchlist)');
   check(rows.some(r => /^TSLA/.test(r) && !/Kurs/.test(r) && new RegExp(`Gesamtnote ${notes.TSLA + 6} → ${notes.TSLA} ▼`).test(r)), 'TSLA: nur die Note fiel um 6 Punkte (ohne Kurszeile)');
   check(!rows.some(r => /^KO/.test(r)), 'KO (−0,2 %, Note gleich) nicht aufgeführt');
   check(await A.p.$eval('#ovSmart', e => { const c = e.querySelector('[data-section="Seit dem letzten Besuch"]'); return c && c.closest('#ovSmart > [data-home]') === [...e.children].find(k => k.dataset.home !== 'brief'); }), 'steht oben auf der Startseite (gleich nach „Heute wichtig“)');

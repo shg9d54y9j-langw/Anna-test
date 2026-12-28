@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://s3.tradingview.com; frame-src https://*.tradingview.com https://*.tradingview-widget.com; connect-src 'self' https://raw.githubusercontent.com https://*.tradingview.com https://*.supabase.co https://api.anthropic.com; img-src 'self' data: https://*.tradingview.com; style-src 'self' 'unsafe-inline'; font-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <meta name="color-scheme" content="dark">
-  <meta name="theme-color" content="#07070a">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#ffffff">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="RojkoMoney">
   <meta name="description" content="RojkoMoney – Trading-Cockpit: Marktlage, Aktien-Check mit Kauf- und Verkaufsmarken, Heatmap, News, belegte Trade-Ideen, Finanztheorie, geprüfte Copy-Trading-Empfehlung und Journal.">
   <title>RojkoMoney</title>
@@ -17,6 +17,7 @@
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="preload" href="fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/marcellus-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
   <script src="theme.js"></script>
   <script src="auth-hash.js"></script>
@@ -27,7 +28,7 @@
 
   <header class="appbar">
     <div class="brand">
-      <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect x="0.75" y="0.75" width="30.5" height="30.5" rx="8"/><path d="M7 24V8h6.2a4 4 0 0 1 0 8H7M11.5 16l5.3 7.6L26 10.4M21.8 9.6h4.8v4.8"/></svg>
+      <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect x="0.75" y="0.75" width="30.5" height="30.5" rx="8"/><path d="M7 24V8h6.2a4 4 0 0 1 0 8H7"/><path class="logo-up" d="M11.5 16l5.3 7.6L26 10.4M21.8 9.6h4.8v4.8"/></svg>
       <span class="wordmark">Rojko<b>Money</b></span>
     </div>
     <div class="sessions" id="sessions" aria-label="Börsenzeiten"></div>
@@ -63,22 +64,22 @@
           <p class="eyebrow" id="ovDate"></p>
           <h1 id="ovGreeting">Übersicht</h1>
         </div>
-        <p class="lead">Was heute wichtig ist: Hinweise zu Ihren Aktien, Termine und die Marktlage – darunter Ihr Handelstag.</p>
+        <p class="lead">Was heute wichtig ist: Ihre Aktien, Termine und die Marktlage.</p>
       </div>
       <div id="ovSmart" class="stack"></div>
-      <div class="dash" id="ovDash">
-        <div id="ovMarket" class="span-all" data-home="market"></div>
-        <article class="card" data-home="sessions">
-          <h2 class="card-title">Börsen</h2>
+      <div class="stack" id="ovDash">
+        <div id="ovMarket" data-home="market"></div>
+        <article class="card" data-home="sessions" data-fold="ovSessions">
+          <div class="card-head"><h2 class="card-title">Börsen</h2><span class="muted small" id="ovSessSum">Öffnungszeiten heute</span></div>
           <div id="ovSessions" class="session-list"></div>
           <p class="hint">Feiertage sind nicht berücksichtigt.</p>
         </article>
-        <article class="card" data-home="journal">
-          <h2 class="card-title">Mein Handelstag</h2>
+        <article class="card" data-home="journal" data-fold="ovJournal">
+          <div class="card-head"><h2 class="card-title">Mein Handelstag</h2><span class="muted small" id="ovJourSum">Trades und Tageslimit</span></div>
           <div id="ovJournal"></div>
         </article>
-        <article class="card span-2" data-home="rules">
-          <h2 class="card-title">Tagesregeln</h2>
+        <article class="card" data-home="rules" data-fold="ovRules">
+          <div class="card-head"><h2 class="card-title">Tagesregeln</h2><span class="muted small">für kurzfristige Trades</span></div>
           <ul class="checklist">
             <li>Erste 15 Minuten nach Börseneröffnung (Xetra 09:00, USA 15:30 Uhr) nur beobachten.</li>
             <li>Kein Trade 5 Minuten vor und nach wichtigen Wirtschaftsdaten (siehe Markt → Wirtschaftskalender).</li>
@@ -86,17 +87,6 @@
             <li>Alle Positionen spätestens 15 Minuten vor Börsenschluss schließen – keine Übernacht-Positionen.</li>
             <li>Tageslimit: nach 3 Verlusttrades oder −3 % des Kontos ist Schluss für heute.</li>
           </ul>
-        </article>
-        <article class="card span-2" data-home="quick">
-          <h2 class="card-title">Schnellzugriff</h2>
-          <div class="quick">
-            <a class="quick-btn" href="#setup"><span>Trade planen</span><small>Stop, Ziel und Stückzahl</small></a>
-            <a class="quick-btn" href="#markt"><span>Heatmap</span><small>Wer bewegt den Markt?</small></a>
-            <a class="quick-btn" href="#news"><span>News &amp; Termine</span><small>Was steht heute an?</small></a>
-            <a class="quick-btn" href="#journal"><span>Trade eintragen</span><small>Journal und Tageslimit</small></a>
-            <a class="quick-btn" href="#ideen"><span>Trade-Ideen</span><small>Belegte Muster und Termine</small></a>
-            <a class="quick-btn" href="#theorie"><span>Theorie</span><small>Was die Forschung weiß</small></a>
-          </div>
         </article>
       </div>
       <p class="home-custom"><button type="button" class="btn ghost" data-layout-open>Seite anpassen</button> <span class="muted small">Bereiche und Karten ausblenden oder umsortieren</span></p>
@@ -106,25 +96,24 @@
     <section id="portfolio" class="view" role="tabpanel" aria-labelledby="tab-portfolio" hidden>
       <div class="view-head">
         <div><p class="eyebrow">Portfolio · bleibt nur in diesem Browser</p><h1>Ihre Aktien: halten oder raus?</h1></div>
-        <p class="lead">Tragen Sie Ihre Aktien mit Kaufpreis ein. Die Seite zeigt Gewinn oder Verlust, wie riskant jede Aktie ist und was die Regeln sagen – halten, Stop nachziehen oder Verkauf prüfen. Auf Wunsch gibt es einen fertigen Ausstiegs-Plan für eToro, dazu Nachrichten je Aktie und Hinweise, wenn etwas Wichtiges passiert. Darunter: Ihr Trade-Journal mit Tageslimit und der Steuer-Schätzer.</p>
+        <p class="lead">Eine klare Einschätzung zu jeder Position. Antippen zeigt Gründe und Ausstiegs-Plan.</p>
       </div>
       <div id="portfolioBody" class="stack"></div>
 
-      <div class="sub-head" id="merkliste" data-section="Merkliste">
-        <div><p class="eyebrow">Merkliste · nur in diesem Browser</p><h2 class="sub-title">Aktien im Blick</h2></div>
-        <p class="lead">Gemerkte Aktien mit Kurs, Gesamtnote, Trend und Swing-Planer – Stern ☆ bei jeder Aktie setzt oder entfernt sie.</p>
+      <div class="sub-head" id="merkliste" data-section="Watchlist">
+        <div><p class="eyebrow">Wann und mit wie viel einsteigen</p><h2 class="sub-title">Watchlist</h2></div>
       </div>
       <div id="watchBody"></div>
 
       <div class="sub-head" id="journal" data-section="Journal">
-        <div><p class="eyebrow">Trade-Journal · nur in Ihrem Browser gespeichert</p><h2 class="sub-title">Journal &amp; Tageslimit</h2></div>
-        <div class="btn-row">
+        <div><p class="eyebrow">Abgeschlossene Trades · nur in diesem Browser</p><h2 class="sub-title">Journal</h2></div>
+        <div class="btn-row j-more">
           <button type="button" class="btn ghost" id="jExport">Als CSV exportieren</button>
         </div>
       </div>
       <div id="jToday"></div>
-      <article class="card" data-section="Trade eintragen">
-        <h2 class="card-title">Trade eintragen</h2>
+      <article class="card" data-section="Trade eintragen" data-fold="jForm">
+        <div class="card-head"><h2 class="card-title">Trade eintragen</h2><span class="muted small">abgeschlossene Trades für Auswertung und Steuer</span></div>
         <form id="jForm" class="calc">
           <label>Symbol<input id="jSym" required placeholder="AAPL" maxlength="20"></label>
           <label>Richtung<select id="jDir"><option>Long</option><option>Short</option></select></label>
@@ -136,14 +125,14 @@
         </form>
       </article>
       <div class="stats" id="jStats"></div>
-      <article class="card" id="jInsights" data-section="Auswertung"></article>
-      <article class="card" id="psychJournal"></article>
-      <article class="card">
-        <h2 class="card-title">Gewinn und Verlust über alle Trades</h2>
+      <article class="card" id="jInsights" data-section="Auswertung" data-fold="jInsights"></article>
+      <article class="card" id="psychJournal" data-fold="psychJournal"></article>
+      <article class="card j-more" data-fold="jChart">
+        <div class="card-head"><h2 class="card-title">Gewinn und Verlust</h2><span class="muted small">Verlauf über alle Trades</span></div>
         <div class="chart-host" id="jChart"></div>
       </article>
-      <article class="card">
-        <h2 class="card-title">Alle Trades</h2>
+      <article class="card j-more" data-fold="jTable">
+        <div class="card-head"><h2 class="card-title">Alle Trades</h2><span class="muted small">Liste zum Sortieren und Löschen</span></div>
         <div class="table-wrap">
           <table id="jTable"><thead></thead><tbody></tbody></table>
         </div>
@@ -154,17 +143,17 @@
     <!-- MARKT · mit News und Wirtschaftskalender -->
     <section id="markt" class="view" role="tabpanel" aria-labelledby="tab-markt" hidden>
       <div class="view-head">
-        <div><p class="eyebrow">Markt · Ampeln aus belegten Regeln</p><h1>Marktlage &amp; Heatmap</h1></div>
-        <p class="lead">Oben die Marktlage mit Trend, Schwankung, Zinskurve und Finanzbedingungen – darunter Live-Kurse, die Heatmap nach Sektoren, die stärksten Bewegungen in den USA und ganz unten Nachrichten und der Wirtschaftskalender.</p>
+        <div><p class="eyebrow">Markt · Ampeln aus belegten Regeln</p><h1>Marktlage</h1></div>
+        <p class="lead">Rückenwind oder Gegenwind: Trend, Schwankung und Finanzbedingungen in einer Ampel.</p>
       </div>
       <div id="cockpit" class="stack" data-section="Marktlage"></div>
-      <article class="card" data-section="Live-Kurse">
-        <div class="card-head"><h2 class="card-title">Live-Kurse</h2><span class="badge">TradingView</span></div>
+      <article class="card" data-section="Live-Kurse" data-fold="livequotes">
+        <div class="card-head"><h2 class="card-title">Live-Kurse</h2><span class="muted small">Diagramme von TradingView</span></div>
         <div id="marketOverview" class="widget mini"></div>
       </article>
-      <article class="card" data-section="Heatmap">
+      <article class="card" data-section="Heatmap" data-fold="heatmap">
         <div class="card-head">
-          <h2 class="card-title">Heatmap</h2>
+          <h2 class="card-title">Heatmap</h2><span class="muted small">welche Branchen steigen und fallen</span>
           <select id="heatmapSource" aria-label="Index für die Heatmap">
             <option value="SPX500">S&amp;P 500</option>
             <option value="NASDAQ100">Nasdaq 100</option>
@@ -174,31 +163,29 @@
         </div>
         <div id="heatmapWidget" class="widget tall"></div>
       </article>
-      <article class="card" data-section="Bewegungen">
-        <div class="card-head"><h2 class="card-title">Top-Gewinner, -Verlierer und meistgehandelt (USA)</h2></div>
+      <article class="card" data-section="Bewegungen" data-fold="hotlist">
+        <div class="card-head"><h2 class="card-title">Gewinner und Verlierer</h2><span class="muted small">USA, dazu die meistgehandelten Aktien</span></div>
         <div id="hotlistWidget" class="widget tall"></div>
       </article>
 
       <div class="sub-head" id="news">
         <div><p class="eyebrow">News</p><h2 class="sub-title">Nachrichten und Termine</h2></div>
-        <p class="lead">Wichtige Wirtschaftsdaten bewegen die Kurse – davor und danach nicht handeln.</p>
+        <p class="lead">Wichtige Wirtschaftsdaten bewegen die Kurse. Rundherum lieber nicht handeln.</p>
       </div>
       <article class="card" data-section="Nachrichten erklärt" id="newsExplained">
-        <div class="card-head"><h2 class="card-title">Nachrichten mit Erklärung</h2><span class="badge">neu</span></div>
+        <div class="card-head"><h2 class="card-title">Nachrichten mit Erklärung</h2></div>
         <div id="newsBody"><p class="muted small">Lade die Nachrichten …</p></div>
       </article>
-      <div class="grid-2">
-        <article class="card" data-section="News">
-          <div class="card-head"><h2 class="card-title">Top-News Aktienmarkt</h2></div>
-          <div id="newsWidget" class="widget tall"></div>
-        </article>
-        <article class="card" data-section="Wirtschaftskalender">
-          <div class="card-head"><h2 class="card-title">Wirtschaftskalender (wichtige Termine)</h2></div>
-          <div id="calendarWidget" class="widget tall"></div>
-        </article>
-      </div>
-      <article class="card" data-section="Termine erklärt" id="econ">
-        <div class="card-head"><h2 class="card-title">Wirtschaftstermine erklärt</h2></div>
+      <article class="card" data-section="News" data-fold="topnews">
+        <div class="card-head"><h2 class="card-title">Top-News Aktienmarkt</h2><span class="muted small">laufend von TradingView, auf Englisch</span></div>
+        <div id="newsWidget" class="widget tall"></div>
+      </article>
+      <article class="card" data-section="Wirtschaftskalender" data-fold="calendar">
+        <div class="card-head"><h2 class="card-title">Wirtschaftskalender</h2><span class="muted small">wichtige Termine in USA und Europa</span></div>
+        <div id="calendarWidget" class="widget tall"></div>
+      </article>
+      <article class="card" data-section="Termine erklärt" id="econ" data-fold="econ">
+        <div class="card-head"><h2 class="card-title">Wirtschaftstermine erklärt</h2><span class="muted small">was sie bedeuten und wen sie treffen</span></div>
         <p class="muted small" style="margin:-6px 0 12px">Antippen: was gemessen wird, wann, warum es die Kurse bewegt und welche Branchen betroffen sind.</p>
         <div id="econBody"></div>
       </article>
@@ -208,16 +195,25 @@
     <section id="vermoegen" class="view" role="tabpanel" aria-labelledby="tab-vermoegen" hidden>
       <div class="view-head">
         <div><p class="eyebrow">Vermögen · langfristig und wissenschaftlich belegt</p><h1>Langfristig Vermögen aufbauen</h1></div>
-        <p class="lead">Ihr Anlegerprofil, ein passendes Musterportfolio aus breit gestreuten ETFs, was daraus werden kann und wie Sie es im Gleichgewicht halten – dazu, was die Forschung sagt. Der Forschungsstand wird jeden Monat geprüft, Zinsen und Inflation kommen an jedem Werktag von der EZB. Allgemeine Information, keine Anlageberatung.</p>
+        <p class="lead">Ihr Profil, ein Musterportfolio aus ETFs und was daraus werden kann – mit Belegen.</p>
       </div>
       <div id="wealthBody" class="stack"><p class="muted">Lade …</p></div>
+    </section>
+
+    <!-- HAUSHALTSBUCH · Einnahmen und Ausgaben, bleibt nur in diesem Browser -->
+    <section id="budget" class="view" role="tabpanel" aria-labelledby="tab-vermoegen" hidden>
+      <div class="view-head">
+        <div><p class="eyebrow">Haushaltsbuch · bleibt nur in diesem Browser</p><h1>Einnahmen und Ausgaben</h1></div>
+        <p class="lead">Tippen oder Mia sagen: „45 Euro bei Billa“.</p>
+      </div>
+      <div id="budgetBody" class="stack"><p class="muted">Lade …</p></div>
     </section>
 
     <!-- AKTIEN-CHECK -->
     <section id="aktie" class="view" role="tabpanel" aria-labelledby="vs-aktie" hidden>
       <div class="view-head">
         <div><p class="eyebrow">Aktien-Check · Aktie oder ETF</p><h1>Wert prüfen</h1></div>
-        <p class="lead">Symbol eingeben: Termine, was Analysten, Anleger und Nachrichten sagen, was die Forschung für die Zukunft erwarten lässt – und wo Kauf, Stop und Ziel nach belegten Regeln liegen.</p>
+        <p class="lead">Note, Trend, Stimmen der Analysten und ein Plan mit Kauf, Stop und Ziel.</p>
       </div>
       <form id="stockForm" class="stock-search" role="search">
         <input id="stockInput" placeholder="Name oder Kürzel: Nvidia, SAP, Porr …" autocomplete="off" spellcheck="false" aria-label="Aktie oder ETF suchen – Name oder Kürzel">
@@ -230,8 +226,8 @@
     <!-- WERKZEUGE -->
     <section id="tools" class="view" role="tabpanel" aria-labelledby="tab-tools" hidden>
       <div class="view-head">
-        <div><p class="eyebrow">Werkzeuge · Screener, Kalender, Insider, Alarme</p><h1>Die Werkzeuge der Profis – eingebaut</h1></div>
-        <p class="lead">Aktien nach Regeln finden, Quartalszahlen im Blick behalten, sehen, wo Insider kaufen, und Kursalarme setzen – mit den Daten dieser Seite, ohne Abo. Den ETF-Sparplan-Rechner finden Sie im Bereich <a href="#sparplan">Vermögen</a>.</p>
+        <div><p class="eyebrow">Werkzeuge · Screener, Kalender, Insider, Alarme</p><h1>Aktien finden und im Blick behalten</h1></div>
+        <p class="lead">Screener, Termine, Insider-Käufe und Kursalarme – mit eigenen Daten, ohne Abo.</p>
       </div>
       <div id="toolsBody" class="stack"></div>
     </section>
@@ -240,7 +236,7 @@
     <section id="ideen" class="view" role="tabpanel" aria-labelledby="vs-ideen" hidden>
       <div class="view-head">
         <div><p class="eyebrow">Trade-Ideen · wissenschaftlich geprüft</p><h1>Ideen für die nächsten Wochen</h1></div>
-        <p class="lead">Nur Muster und Trends mit Belegen aus Fachzeitschriften oder offiziellen Berichten – jeweils mit Beweisstärke, aktuellem Signal, Umsetzung und Risiken.</p>
+        <p class="lead">Nur Muster mit wissenschaftlichen Belegen, jeweils mit aktuellem Signal und Risiken.</p>
       </div>
       <div id="ideasBody" class="stack"></div>
     </section>
@@ -311,7 +307,7 @@
 
       <div class="sub-head" id="copy" data-section="Kopie einrichten">
         <div><p class="eyebrow">Copy-Trading</p><h2 class="sub-title">Trader bei eToro kopieren</h2></div>
-        <p class="lead">eToro übernimmt automatisch die Trades eines anderen Traders, anteilig zu Ihrem Betrag. Wie lange eine Position offen bleibt, entscheidet der kopierte Trader.</p>
+        <p class="lead">eToro übernimmt die Trades eines anderen Traders, anteilig zu Ihrem Betrag.</p>
       </div>
       <div class="grid-2">
         <article class="card">
@@ -372,7 +368,7 @@
           <button type="button" class="btn ghost" id="cmpClear">Alle löschen</button>
         </div>
       </div>
-      <p class="lead">Tragen Sie bis zu 8 Trader mit den Werten aus ihrem eToro-Profil ein. Die Seite rechnet für jeden aus, wie sicher seine Rendite auf Können statt auf Glück beruht, und empfiehlt den besten – oder ehrlicherweise keinen.</p>
+      <p class="lead">Bis zu acht Trader mit den Werten aus ihrem Profil: Können oder Glück?</p>
 
       <div class="reco" id="cmpReco"></div>
 
@@ -472,8 +468,8 @@
     <!-- HOTSTUFF -->
     <section id="hot" class="view" role="tabpanel" aria-labelledby="vs-hot" hidden>
       <div class="view-head">
-        <div><p class="eyebrow">HotStuff · Experten und Kurstrend</p><h1>Was Experten und Daten gerade favorisieren</h1></div>
-        <p class="lead">Aktien, die Analysten mehrheitlich kaufen oder verkaufen würden – nur dann hervorgehoben, wenn auch der Kurstrend passt. Swing-Trades über Monate mit Kauf, Stop und Ziel stehen im Swing-Planer.</p>
+        <div><p class="eyebrow">HotStuff · Experten und Kurstrend</p><h1>Was Experten gerade favorisieren</h1></div>
+        <p class="lead">Hervorgehoben nur, wenn Analysten und Kurstrend in dieselbe Richtung zeigen.</p>
       </div>
       <div id="hotBody" class="stack"></div>
     </section>
@@ -481,8 +477,8 @@
     <!-- SWING-PLANER -->
     <section id="swing" class="view" role="tabpanel" aria-labelledby="vs-swing" hidden>
       <div class="view-head">
-        <div><p class="eyebrow">Swing-Planer · Theorie + Kurstrend · 2–12 Monate</p><h1>Welche Aktie, warum – und wie bei eToro einstellen</h1></div>
-        <p class="lead">Die Firmen der Theorie-Seite und neu entdeckte starke Aktien, geprüft nach festen Regeln: Wo der Kurstrend die Theorie bestätigt, steht der Kauf mit Stop Loss, Trailing-Stop und Teilziel – passend zu Ihrem Budget. An jedem Börsentag zweimal neu gerechnet, neue Firmen und Theorien kommen jede Woche aus der Recherche.</p>
+        <div><p class="eyebrow">Swing-Planer · Theorie + Kurstrend · 2–12 Monate</p><h1>Welche Aktie, warum und wie viel</h1></div>
+        <p class="lead">Gute Geschichte und steigender Kurs: mit Kauf, Stop, Ziel und passendem Betrag.</p>
       </div>
       <div id="swingBody" class="stack"></div>
     </section>
@@ -491,7 +487,7 @@
     <section id="bot" class="view" role="tabpanel" aria-labelledby="vs-bot" hidden>
       <div class="view-head">
         <div><p class="eyebrow">Trend-Bot · eToro-Demokonto</p><h1>Ein Bot, der täglich selbst handelt</h1></div>
-        <p class="lead">Die am besten erforschte Bot-Strategie: Trendfolge über sechs breite Märkte mit Schwankungs- und Verlustbremse. Einmal starten – er prüft jeden Börsentag, schichtet bei Bedarf um und schreibt sein Tagebuch selbst.</p>
+        <p class="lead">Trendfolge über sechs breite Märkte, mit Verlustbremse. Einmal starten genügt.</p>
       </div>
       <div id="botBody" class="stack"></div>
     </section>
@@ -500,7 +496,7 @@
     <section id="theorie" class="view" role="tabpanel" aria-labelledby="vs-theorie" hidden>
       <div class="view-head">
         <div><p class="eyebrow">Finanztheorie · Stand November 2026</p><h1>Was die Forschung über Märkte weiß</h1></div>
-        <p class="lead">Die wichtigsten und aktuell meistdiskutierten Theorien – kurz erklärt, mit Begründung, Bedeutung für Ihr Trading und Quellen aus Fachzeitschriften.</p>
+        <p class="lead">Die wichtigsten Theorien, kurz erklärt: was sie für Sie bedeuten, mit Quellen.</p>
       </div>
       <div id="theoryBody" class="stack"></div>
     </section>
@@ -508,7 +504,7 @@
 
   <footer class="disclaimer">
     <strong>Risikohinweis:</strong> Keine Anlageberatung. Alle Vorschläge sind mechanische Rechenregeln, keine Empfehlung zum Kauf oder Verkauf. Die große Mehrheit privater Daytrader verliert langfristig Geld. Handeln Sie nur mit Geld, dessen Verlust Sie verkraften können, und üben Sie zuerst mit einem Demokonto.
-    Marktdaten &amp; Widgets: TradingView, eToro. Makrodaten: FRED, Federal Reserve Bank of St. Louis. Schrift: Inter (SIL Open Font License).
+    Marktdaten &amp; Widgets: TradingView, eToro. Makrodaten: FRED, Federal Reserve Bank of St. Louis. Schriften: Inter und Marcellus (SIL Open Font License).
   </footer>
 
   <div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
@@ -522,11 +518,13 @@
   <div class="toasts" id="toasts" aria-live="polite"></div>
 
   <script src="app.js"></script>
+  <script src="fold.js"></script>
   <script src="data.js"></script>
   <script src="login.js"></script>
   <script src="glossary.js"></script>
   <script src="score.js"></script>
   <script src="bilanz.js"></script>
+  <script src="plan.js"></script>
   <script src="watch.js"></script>
   <script src="peers.js"></script>
   <script src="vergleich.js"></script>
@@ -558,8 +556,15 @@
   <script src="tools.js"></script>
   <script src="sparplan.js"></script>
   <script src="wealth.js"></script>
+  <script src="budget.js"></script>
+  <script src="budget-page.js"></script>
+  <script src="budget-import.js"></script>
+  <script src="reminders.js"></script>
   <script src="bot.js"></script>
   <script src="live.js"></script>
+  <script src="mia-face.js"></script>
+  <script src="mia-wissen.js"></script>
+  <script src="mia-stage.js"></script>
   <script src="assistant.js"></script>
   <script src="status.js"></script>
   <script src="quicksearch.js"></script>

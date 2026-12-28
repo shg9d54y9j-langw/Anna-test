@@ -11,7 +11,7 @@
   const price = x => (!Number.isFinite(x) ? "–" : x >= 1000 ? fmt(x, 0) : x >= 1 ? fmt(x, 2) : fmt(x, 4));
   const px = x => (!Number.isFinite(x) ? null : x >= 1 ? Math.round(x * 100) / 100 : Math.round(x * 10000) / 10000);
   const dDate = iso => (iso ? new Date(`${String(iso).slice(0, 10)}T12:00:00Z`).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" }) : "–");
-  const num = s => { const v = parseFloat(String(s ?? "").trim().replace(/\s/g, "").replace(/\.(?=\d{3}(\D|$))/g, "").replace(",", ".")); return Number.isFinite(v) ? v : null; };
+  const num = parseNum;   // app.js
   const SYM = /^[A-Z0-9][A-Z0-9.\-_]{0,19}$/;
   // Währung aus dem Börsenkürzel; Londoner Werte notieren teils in Pence, teils in Dollar – dort keine Angabe
   const CUR = { DE: "EUR", PA: "EUR", AS: "EUR", MI: "EUR", MC: "EUR", BR: "EUR", LS: "EUR", HE: "EUR", VI: "EUR", NV: "EUR", ZU: "CHF", SW: "CHF", CO: "DKK", ST: "SEK", OL: "NOK", HK: "HKD", T: "JPY", KS: "KRW", KQ: "KRW" };
@@ -77,7 +77,7 @@
   }
   const eur = (v, sign = false) => (Number.isFinite(v) ? `${sign ? (v < 0 ? "−" : v > 0 ? "+" : "±") : v < 0 ? "−" : ""}${fmt(Math.abs(v), Math.abs(v) >= 1000 ? 0 : 2)} €` : "–");
   let list = read(), stocks = null, swing = null, firms = null, loading = false, editId = null;
-  const open = { exit: new Set(), news: new Set(), chart: new Set() };
+  const open = { exit: new Set(), news: new Set(), chart: new Set(), more: new Set() };
   function read() {
     const raw = store.get(KEY, []);
     return (Array.isArray(raw) ? raw : []).filter(h => h && typeof h.sym === "string" && SYM.test(h.sym) && Number.isFinite(h.buy) && h.buy > 0)
@@ -197,38 +197,54 @@
       s ? `Swing-Planer: ${{ buy: "Kaufzone", wait: "Rücksetzer abwarten", alert: "Kursalarm", watch: "beobachten", avoid: "Finger weg" }[s.state] || s.state}` : null,
       f ? `Theorie-Seite: ${{ leader: "Marktführer", supplier: "Zulieferer", challenger: "Herausforderer", spec: "spekulativ" }[f.role] || ""}` : null,
     ].filter(Boolean) : [];
-    return `<article class="pf-card" data-id="${esc(h.id)}">
-      <div class="idea-head"><button type="button" class="idea-sym" data-open="${esc(h.sym)}">${esc(h.sym)}</button><button type="button" class="name-link muted small idea-name" data-open="${esc(h.sym)}">${esc(name || "Aktienübersicht")}</button>
-        ${v ? `<span class="light ${v.cls}">${v.label}</span>` : `<span class="light">Keine Daten</span>`}</div>
+    const e = euro(h, x), n = A.filter(a => a.level !== "info").length, qty = h.qty ? `${fmt(h.qty, h.qty % 1 ? 2 : 0)} Stück` : "";
+    // Zeile: Name, Einschätzung und heutige Bewegung links, Wert und Ergebnis rechts – alles Weitere erst beim Antippen
+    return `<details class="pf-card" data-id="${esc(h.id)}" data-keep="pos-${esc(h.id)}">
+      <summary class="pf-row">
+        <span class="pf-who"><b>${esc(name || h.sym)}</b>${n ? `<i class="pf-n" title="${n} ${n === 1 ? "Hinweis" : "Hinweise"}">${n}<span class="sr-only"> ${n === 1 ? "Hinweis" : "Hinweise"}</span></i>` : ""}<small>${esc(h.sym)}${qty ? ` · ${qty}` : ""}</small></span>
+        <span class="pf-state">${v ? `<span class="light ${v.cls}">${v.label}</span>` : `<span class="light">Keine Daten</span>`}</span>
+        <span class="pf-day">${x && Number.isFinite(x.chg1d) ? `${dayWord(x.asOf)} ${pc(x.chg1d)}` : ""}</span>
+        <span class="pf-worth"><b class="num">${e ? eur(e.value) : x ? price(x.last) : "–"}</b><small class="num">${x ? pc(pl) : "–"}</small></span>
+      </summary>
+      <div class="pf-body">
       <div class="pf-nums">
-        <span>${h.lots && h.lots.length > 1 ? "Ø Kauf" : "Kauf"} <b class="num">${price(h.buy)}</b>${h.qty ? ` · ${fmt(h.qty, h.qty % 1 ? 2 : 0)} Stück` : ""}${h.lots && h.lots.length > 1 ? ` <span class="muted">(${h.lots.length} Käufe)</span>` : ""}</span>
-        <span>Jetzt <b class="num">${x ? price(x.last) : "–"}</b>${x ? ` <span class="muted">(${dDate(x.asOf)})</span>` : ""}</span>
-        <span>Ergebnis <b class="num">${x ? pc(pl) : "–"}</b>${amt !== null ? ` <span class="num">${money(amt, h.sym)}</span>` : ""}</span>
-        ${r ? `<span>Risiko <span class="light ${r.cls}">${r.label}</span></span>` : ""}
-        ${(() => { const e = euro(h, x); return e ? `<span class="pf-eur">In Euro: Wert <b class="num">${eur(e.value)}</b> · Ergebnis <b class="num ${e.gain < 0 ? "down" : "up"}">${eur(e.gain, true)}</b>${e.cur !== "EUR" && e.dated ? ` <span class="muted">(Kurs ${eur(e.stock, true)}, Währung ${eur(e.fx, true)})</span>` : ""}</span>` : ""; })()}
+        <div><span>${h.lots && h.lots.length > 1 ? "Ø Kauf" : "Kauf"}</span> <span><b class="num">${price(h.buy)}</b>${qty ? ` · ${qty}` : ""}${h.lots && h.lots.length > 1 ? ` <span class="muted">(${h.lots.length} Käufe)</span>` : ""}</span></div>
+        <div><span>Jetzt</span> <span><b class="num">${x ? price(x.last) : "–"}</b>${x ? ` <span class="muted">(${dDate(x.asOf)})</span>` : ""}</span></div>
+        <div><span>Ergebnis</span> <span><b class="num">${x ? pc(pl) : "–"}</b>${amt !== null ? ` <span class="num">${money(amt, h.sym)}</span>` : ""}</span></div>
+        ${r ? `<div><span>Risiko</span> <span class="light ${r.cls}">${r.label}</span></div>` : ""}
+        ${e ? `<div class="pf-eur"><span>In Euro</span> <span>Wert <b class="num">${eur(e.value)}</b> · Ergebnis <b class="num ${e.gain < 0 ? "down" : "up"}">${eur(e.gain, true)}</b>${e.cur !== "EUR" && e.dated ? ` <span class="muted">(Kurs ${eur(e.stock, true)}, Währung ${eur(e.fx, true)})</span>` : ""}</span></div>` : ""}
       </div>
       ${A.length ? `<ul class="pf-alerts">${A.map(a => `<li class="${a.level}">${a.text}</li>`).join("")}</ul>` : ""}
       ${v ? `<p class="small"><b>Einschätzung:</b> ${v.text} ${v.key === "sell" ? "Wer trotzdem hält: Stop" : "Stop-Vorschlag:"} <b class="num">${price(v.stop)}</b> (${pc((v.stop / x.last - 1) * 100)})${v.stop > h.buy ? " – sichert schon Gewinn" : ""}, bei eToro mit „Trailing Stop Loss“.</p>` : `<p class="small muted">Für ${esc(h.sym)} gibt es keine Kennzahlen – der Wert ist nicht unter den rund 850 beliebtesten bei eToro. Nachrichten und Kurs gibt es trotzdem.</p>`}
-      ${r ? `<p class="small"><b>Wie die Aktie gesehen wird:</b> ${r.label} – ${r.plain}: ${r.why.join(", ")}.${view.length ? ` ${view.join(" · ")}.` : ""}</p>` : ""}
-      ${f ? `<p class="small muted"><b>Theorie:</b> ${esc(f.why)}</p>` : ""}
+      ${r || f ? `<details class="pf-why" data-keep="why-${esc(h.id)}"><summary>Warum? ${r ? "Risiko, Analysten" : ""}${r && f ? " und " : ""}${f ? "Theorie" : ""}</summary>
+        ${r ? `<p class="small"><b>Wie die Aktie gesehen wird:</b> ${r.label} – ${r.plain}: ${r.why.join(", ")}.${view.length ? ` ${view.join(" · ")}.` : ""}</p>` : ""}
+        ${f ? `<p class="small muted"><b>Theorie:</b> ${esc(f.why)}</p>` : ""}</details>` : ""}
       ${h.note ? `<p class="small muted">Notiz: ${esc(h.note)}</p>` : ""}
-      <div class="btn-row pf-actions">
+      ${(() => {
+        // die häufigen Knöpfe sichtbar, der Rest hinter „Mehr …“ – weniger auf einmal
+        const more = open.more.has(h.id) || !!(trade && trade.id === h.id);
+        return `<div class="btn-row pf-actions">
+        <button type="button" class="btn ghost" data-open="${esc(h.sym)}">Aktien-Check</button>
         ${x ? `<button type="button" class="btn ghost" data-act="exit" aria-expanded="${open.exit.has(h.id)}">Ich will raus – Plan</button>` : ""}
         <button type="button" class="btn ghost" data-act="chart" aria-expanded="${open.chart.has(h.id)}">Diagramm</button>
         <button type="button" class="btn ghost" data-act="news" aria-expanded="${open.news.has(h.id)}">Nachrichten</button>
-        <a class="btn ghost" href="https://www.tradingview.com/symbols/${encodeURIComponent(tv.replace(":", "-"))}/" target="_blank" rel="noopener noreferrer">Kurs live ↗</a>
+        <button type="button" class="btn ghost pf-more-btn" data-act="more" aria-expanded="${more}">${more ? "Weniger" : "Mehr …"}</button>
+      </div>${more ? `<div class="btn-row pf-actions pf-more">
         <button type="button" class="btn ghost" data-act="lotbuy" aria-expanded="${!!(trade && trade.id === h.id && trade.kind === "buy")}">Nachkauf</button>
         <button type="button" class="btn ghost" data-act="lotsell" aria-expanded="${!!(trade && trade.id === h.id && trade.kind === "sell")}">Teilverkauf</button>
         <button type="button" class="btn ghost" data-act="edit">Bearbeiten</button>
+        <a class="btn ghost" href="https://www.tradingview.com/symbols/${encodeURIComponent(tv.replace(":", "-"))}/" target="_blank" rel="noopener noreferrer">Kurs live ↗</a>
         <button type="button" class="btn ghost" data-act="del">Entfernen</button>
-      </div>
+      </div>` : ""}`;
+      })()}
       ${trade && trade.id === h.id ? tradeForm(h, x) : ""}
       ${h.lots && (h.lots.length > 1 || (h.sells && h.sells.length)) ? tradeLog(h) : ""}
       ${open.chart.has(h.id) ? chartBlock(h, x, v, tv) : ""}
       ${x && open.exit.has(h.id) ? exitPlan(h, x, v) : ""}
       ${open.news.has(h.id) ? `<div class="pf-news-list" data-news-fill="${esc(h.sym)}"></div><div class="pf-news" id="pfNews-${esc(h.id)}" data-tv="${esc(tv)}"></div>
         <p class="small muted">Mehr: <a href="https://www.tradingview.com/symbols/${encodeURIComponent(tv.replace(":", "-"))}/news/" target="_blank" rel="noopener noreferrer">alle Nachrichten bei TradingView ↗</a> · <a href="https://news.google.com/search?q=${encodeURIComponent(`${name || h.sym} Aktie`)}&hl=de&gl=AT&ceid=AT:de" target="_blank" rel="noopener noreferrer">deutsche Nachrichten bei Google News ↗</a></p>` : ""}
-    </article>`;
+      </div>
+    </details>`;
   }
   function tradeForm(h, x) {
     const sell = trade.kind === "sell", today = new Date().toISOString().slice(0, 10);
@@ -248,8 +264,8 @@
   function formCard() {
     const h = editId ? list.find(x => x.id === editId) : null;
     const v = (k, d = "") => (h && h[k] !== null && h[k] !== undefined ? esc(String(h[k]).replace(".", ",")) : d);
-    return `<article class="card" data-section="Eintragen">
-      <h2 class="card-title">${h ? `${esc(h.sym)} bearbeiten` : "Aktie eintragen"}</h2>
+    return `<article class="card" data-section="Eintragen"${list.length && !h ? ' data-fold="pfForm"' : ""}>
+      <div class="card-head"><h2 class="card-title">${h ? `${esc(h.sym)} bearbeiten` : "Aktie eintragen"}</h2>${h ? "" : `<span class="muted small">Kürzel, Kaufpreis, Stückzahl</span>`}</div>
       <form id="pfForm" class="calc" autocomplete="off" data-key="${h ? esc(h.id) : "neu"}">
         <label>Kürzel wie bei eToro<input id="pfSym" required placeholder="Name oder Kürzel, z. B. Nvidia" value="${h ? esc(h.sym) : ""}" style="text-transform:uppercase"></label>
         <label>Kaufpreis je Stück<input id="pfBuy" inputmode="decimal" required placeholder="in der Währung bei eToro" value="${v("buy")}"${h && h.lots && h.lots.length > 1 ? " readonly" : ""}></label>
@@ -272,19 +288,36 @@
     const high = rows.flatMap(r => alerts(r.h, r.x)).filter(a => a.level === "high").length;
     const kpi = (lbl, val) => `<div class="kpi"><div class="lbl">${lbl}</div><div class="val">${val}</div></div>`;
     const t = stocks ? new Date(stocks.updated).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" }) : null;
-    // in Euro: nur Positionen mit Stückzahl und bekannter Währung
-    const E = withData.map(r => euro(r.h, r.x)).filter(Boolean);
+    const E = withData.map(r => euro(r.h, r.x)).filter(Boolean);   // in Euro: nur Positionen mit Stückzahl und bekannter Währung
     const needFx = withData.some(r => currency(r.h.sym) && currency(r.h.sym) !== "EUR");
     const sum = k => E.reduce((a, e) => a + e[k], 0);
-    const eurKpis = E.length ? `${kpi("Depotwert in Euro", `<span class="num">${eur(sum("value"))}</span>`)}${kpi("Ergebnis in Euro", `<span class="${sum("gain") < 0 ? "down" : "up"}">${eur(sum("gain"), true)}</span>`)}` : "";
     const missing = withData.length - E.length;
-    const fxLine = E.length ? `<p class="small" style="margin-top:10px">In Euro: Ergebnis ${eur(sum("gain"), true)} = Kurs ${eur(sum("stock"), true)} + Währung ${eur(sum("fx"), true)}${missing ? ` · ${missing} ${missing === 1 ? "Position" : "Positionen"} ohne Stückzahl oder Währung nicht enthalten` : ""}${E.some(e => !e.dated) ? " · ohne Kaufdatum kein Währungseffekt" : ""}. <span class="muted">EZB-Referenzkurse${fxData() ? ` vom ${dDate(fxData().last)}` : ""}.</span></p>` : needFx && !fxData() ? `<p class="muted small" style="margin-top:10px">Euro-Werte erscheinen, sobald die EZB-Kurse geladen sind.</p>` : "";
-    return `<article class="card" data-section="Überblick">
-      <div class="card-head"><h2 class="card-title">Ihr Portfolio</h2><span class="muted small">${t ? `Kurse vom ${t} Uhr` : "Kurse werden geladen …"}</span></div>
-      <div class="stats">${eurKpis}${kpi("Aktien", rows.length)}${kpi("Ø Ergebnis je Aktie", pc(avg))}${kpi("Verkauf prüfen", sells)}${kpi("Wichtige Hinweise", high)}</div>
-      ${fxLine}
-      <p class="small" style="margin-top:12px">Risiko-Mischung: <b>${count("Solide")}</b> solide, <b>${count("Mittel")}</b> mittel, <b>${count("Riskant")}</b> riskant${withData.length < rows.length ? ` · ${rows.length - withData.length} ohne Kennzahlen` : ""}. ${count("Riskant") > withData.length / 2 && withData.length >= 2 ? "Mehr als die Hälfte ist riskant – ein Rückschlag trifft dann das ganze Depot." : ""}</p>
+    const fxLine = E.length ? `<p class="small">Ergebnis ${eur(sum("gain"), true)} = Kurs ${eur(sum("stock"), true)} + Währung ${eur(sum("fx"), true)}${missing ? ` · ${missing} ${missing === 1 ? "Position" : "Positionen"} ohne Stückzahl oder Währung nicht enthalten` : ""}${E.some(e => !e.dated) ? " · ohne Kaufdatum kein Währungseffekt" : ""}. <span class="muted">EZB-Referenzkurse${fxData() ? ` vom ${dDate(fxData().last)}` : ""}.</span></p>` : needFx && !fxData() ? `<p class="muted small">Euro-Werte erscheinen, sobald die EZB-Kurse geladen sind.</p>` : "";
+    return `<article class="card brief" data-section="Überblick">
+      <div class="card-head"><h2 class="card-title">Ihr Depot</h2><span class="muted small">${t ? `Kurse vom ${t} Uhr` : "Kurse werden geladen …"}</span></div>
+      ${totalHead(withData)}
+      <div class="stats">${kpi("Aktien", rows.length)}${kpi("Verkauf prüfen", `<span class="${sells ? "down" : ""}">${sells}</span>`)}${kpi("Wichtige Hinweise", high)}</div>
+      <details class="more" data-keep="pf-sum"><summary>Kurs, Währung und Risiko-Mischung</summary>
+        ${fxLine}
+        <p class="small">Risiko-Mischung: <b>${count("Solide")}</b> solide, <b>${count("Mittel")}</b> mittel, <b>${count("Riskant")}</b> riskant${withData.length < rows.length ? ` · ${rows.length - withData.length} ohne Kennzahlen` : ""}.${E.length ? ` Ø Ergebnis je Aktie ${pc(avg)}.` : ""} ${count("Riskant") > withData.length / 2 && withData.length >= 2 ? "Mehr als die Hälfte ist riskant – ein Rückschlag trifft dann das ganze Depot." : ""}</p>
+      </details>
     </article>`;
+  }
+  // Kopf der Depot-Karte (Portfolio und Startseite): Depotwert groß, darunter Ergebnis seit Kauf und die letzte Tagesbewegung;
+  // ohne Stückzahlen das mittlere Ergebnis
+  function totalHead(withData) {
+    const E = withData.map(r => euro(r.h, r.x)).filter(Boolean), sum = k => E.reduce((a, e) => a + e[k], 0), tone = v => (v < 0 ? "down" : "up");
+    if (!E.length) return `<div class="pf-total"><span>Ø Ergebnis je Aktie</span> <b class="num">${withData.length ? pc(withData.reduce((a, r) => a + (r.x.last / r.h.buy - 1) * 100, 0) / withData.length) : "–"}</b></div>`;
+    const D = dayMove(withData), day = D && (D.word === "heute" ? "Heute" : D.word === "gestern" ? "Gestern" : D.word && D.word !== "zuletzt" ? `Am ${D.word}` : "Letzter Handelstag");
+    return `<div class="pf-total"><span>Depotwert in Euro</span> <b class="num">${eur(sum("value"))}</b>
+        <p>Ergebnis in Euro <b class="num ${tone(sum("gain"))}">${eur(sum("gain"), true)}</b> (${pc(sum("gain") / sum("cost") * 100)})${D ? `<br>${day} <b class="num ${tone(D.eur)}">${eur(D.eur, true)}</b> (${pc(D.pct)})` : ""}</p></div>`;
+  }
+  // Bewegung des letzten Handelstags in Euro (Kurs, ohne Wechselkurs des Tages); word: „heute“, „gestern“, Wochentag oder null bei gemischten Tagen
+  function dayMove(rows) {
+    const l = rows.map(r => ({ e: euro(r.h, r.x), d: r.x.chg1d, w: dayWord(r.x.asOf, true) })).filter(o => o.e && Number.isFinite(o.d) && o.d > -100);
+    if (!l.length) return null;
+    const now = l.reduce((a, o) => a + o.e.value, 0), before = l.reduce((a, o) => a + o.e.value * 100 / (100 + o.d), 0);
+    return { eur: now - before, pct: (now / before - 1) * 100, word: l.every(o => o.w === l[0].w) ? l[0].w : null };
   }
   // Depot-Analyse: Aufteilung nach Branche, Region, Währung und Risiko, Klumpenrisiko, Depot-Note und Beta
   const REGION = sym => { const m = /\.([A-Z]+)$/.exec(sym); if (!m) return "USA"; return ["HK", "T", "KS", "KQ", "SS", "SZ", "TW", "SI", "AX"].includes(m[1]) ? "Asien-Pazifik" : m[1] === "L" ? "Großbritannien" : "Europa"; };
@@ -299,7 +332,7 @@
     const F = sym => (window.DTD.shared && window.DTD.shared.fund(sym)) || {};
     const groupBy = key => { const m = new Map(); for (const r of withData) { const k = key(r); m.set(k, (m.get(k) || 0) + share(r)); } return [...m.entries()].sort((a, b) => b[1] - a[1]); };
     const dims = [
-      ["Branche", groupBy(r => F(r.h.sym).ind || (r.h.sym.includes(".") ? "außerhalb USA (keine Branchendaten)" : "unbekannt"))],
+      ["Branche", groupBy(r => (F(r.h.sym).ind && indName(F(r.h.sym).ind)) || (r.h.sym.includes(".") ? "außerhalb USA (keine Branchendaten)" : "unbekannt"))],
       ["Region", groupBy(r => REGION(r.h.sym))],
       ["Währung", groupBy(r => currency(r.h.sym) || "Pence/Dollar (London)")],
       ["Risiko", groupBy(r => risk(r.x, profile(r.h.sym)).label)],
@@ -328,13 +361,13 @@
       <div class="table-wrap"><table class="scr stress"><thead><tr><th>S&amp;P 500</th><th class="num">Ihr Depot etwa</th>${byValue ? `<th class="num">in ${curName || "Währung"}</th>` : ""}</tr></thead><tbody>${[-10, -20, -30].map(stressRow).join("")}</tbody></table></div>
       <p class="small" style="margin-top:8px">${hit.length ? `Am stärksten trifft es bei −20 %: ${hit.map(o => `${esc(o.r.h.sym)} <span class="down">−${fmt(o.c, 1)} Punkte</span> <span class="muted">(Beta ${Number.isFinite(o.r.x.beta) ? fmt(o.r.x.beta, 2) : "unbekannt, 1 angenommen"}, ${fmt(share(o.r), 0)} % Anteil)</span>`).join(" · ")}.` : ""}${Number.isFinite(mddW) ? ` Im letzten Jahr fielen Ihre Aktien zeitweise um durchschnittlich ${fmt(mddW, 0)} % (gewichtet).` : ""}</p>
       <p class="hint">Grobe Schätzung aus dem Beta der letzten 12 Monate. In echten Krisen laufen Aktien stärker im Gleichschritt – rechnen Sie mit mehr. Währungen bleiben außen vor.</p>`;
-    return `<article class="card" id="pfMix" data-section="Aufteilung">
-      <div class="card-head"><h2 class="card-title">Depot-Analyse</h2><span class="muted small">${byValue ? "nach aktuellem Wert" : cur.size > 1 ? "nach Anzahl – Währungen gemischt" : "nach Anzahl – Stückzahlen fehlen"}</span></div>
+    return `<article class="card" id="pfMix" data-section="Aufteilung" data-fold="pfMix">
+      <div class="card-head"><h2 class="card-title">Depot-Analyse</h2><span class="muted small">${Number.isFinite(note) ? `Note ${fmt(note, 0)} · ` : ""}größte Position ${fmt(share(big), 0)} %${warn.length ? ` · <span class="warn-t">${warn.length} ${warn.length === 1 ? "Hinweis" : "Hinweise"}</span>` : ""}</span></div>
       <div class="stats">${kpi("Depot-Note", Number.isFinite(note) ? `<span class="${window.DTD.scoreTone(note)}">${fmt(note, 0)}</span>` : "–")}${kpi("Ø Beta", Number.isFinite(beta) ? fmt(beta, 2) : "–")}${kpi("Branchen", dims[0][1].length)}${kpi("Größte Position", `${fmt(share(big), 0)} %`)}</div>
       ${warn.length ? `<ul class="checklist mix-warn">${warn.map(t => `<li>${t}</li>`).join("")}</ul>` : `<p class="small up" style="margin-top:10px">Gut gestreut: keine Aktie über 25 %, keine Branche über 40 %.</p>`}
       <div class="mix-grid">${dims.map(([t, l]) => `<div><h3 class="swing-h3">${t}</h3>${l.slice(0, 6).map(row).join("")}${l.length > 6 ? `<p class="muted small">+ ${l.length - 6} weitere</p>` : ""}</div>`).join("")}</div>
       ${stress}
-      <p class="hint">Depot-Note = Gesamtnote der Aktien, gewichtet. Ø Beta: 1 = schwankt wie der S&P 500, 1,5 = anderthalbmal so stark. Faustregeln für Privatanleger: keine Einzelaktie über 20–25 %, mindestens 5 Branchen.</p>
+      <p class="hint">Anteile ${byValue ? "nach aktuellem Wert" : cur.size > 1 ? "nach Anzahl der Aktien (Währungen gemischt)" : "nach Anzahl der Aktien (Stückzahlen fehlen)"}. Depot-Note = Gesamtnote der Aktien, gewichtet. Ø Beta: 1 = schwankt wie der S&P 500, 1,5 = anderthalbmal so stark. Faustregeln für Privatanleger: keine Einzelaktie über 20–25 %, mindestens 5 Branchen.</p>
     </article>`;
   }
   // ---------- Meldungen aufs Handy über ntfy ----------
@@ -385,13 +418,13 @@
       const fitStop = r.x.last - limit * r.now / r.h.qty;
       return `<span class="warn-t">zu groß</span> – höchstens <b class="num">${fmt(maxQty, maxQty % 1 ? 2 : 0)}</b> Stück${fitStop > 0 ? ` oder Stop bei <b class="num">${price(fitStop)}</b>` : ""}`;
     };
-    const rowsHtml = R.map(r => `<tr><td><button type="button" class="chip-btn" data-open="${esc(r.h.sym)}">${esc(r.h.sym)}</button></td>
+    const rowsHtml = R.map(r => `<tr><td>${whoBtn(r.h.sym)}</td>
       <td class="num">${r.stop ? `${price(r.stop)} <span class="muted">(${pc(r.dist)})</span>` : "–"}</td>
       <td class="num">${Number.isFinite(r.loss) ? `<span class="down">${eur(r.loss, true)}</span>` : "–"}</td>
       <td class="num opt">${Number.isFinite(r.loss) && share(r.loss) !== null ? `${fmt(share(r.loss), 1)} %` : "–"}</td>
       <td class="wrap">${advice(r)}</td></tr>`).join("");
-    return `<article class="card" id="pfRisk" data-section="Risiko">
-      <div class="card-head"><h2 class="card-title">Risiko-Check: wenn alle Stops greifen</h2>
+    return `<article class="card" id="pfRisk" data-section="Risiko" data-fold="pfRisk">
+      <div class="card-head"><h2 class="card-title">Risiko-Check</h2><span class="muted small">${without.length ? `<span class="warn-t">${without.length} ohne Stop</span>` : "alle mit Stop"} · Budget ${fmt(b, b % 1 ? 1 : 0)} % je Aktie</span>
         <div class="seg" role="group" aria-label="Risikobudget je Aktie">${BUDGETS.map(x => `<button type="button" data-risk-budget="${x}" aria-pressed="${x === b}">${fmt(x, x % 1 ? 1 : 0)} %</button>`).join("")}</div></div>
       <div class="stats">
         ${kpi("Verlust, wenn alle Stops greifen", total > 0 && withStop.length ? `<span class="down">${eur(lossSum, true)}</span>` : "–")}
@@ -413,10 +446,10 @@
     const can = "Notification" in window, perm = can ? Notification.permission : "unsupported";
     const topic = String(store.get(NTFY_KEY, "") || ""), cur = pushList(), copied = String(store.get(PUSH_COPIED, "") || "");
     const changed = Boolean(copied) && copied !== cur, c = JSON.parse(cur);
-    const counts = `${c.d.length} im Depot, ${c.w.length} auf der Merkliste, ${c.a.length} ${c.a.length === 1 ? "Kursalarm" : "Kursalarme"}, ${Object.keys(c.s).length} ${Object.keys(c.s).length === 1 ? "Stop" : "Stops"}`;
+    const counts = `${c.d.length} im Depot, ${c.w.length} auf der Watchlist, ${c.a.length} ${c.a.length === 1 ? "Kursalarm" : "Kursalarme"}, ${Object.keys(c.s).length} ${Object.keys(c.s).length === 1 ? "Stop" : "Stops"}`;
     const ext = (url, text) => `<a href="${url}" target="_blank" rel="noopener noreferrer">${text}</a>`;
-    return `<article class="card" id="pfPush" data-section="Benachrichtigungen">
-      <h2 class="card-title">Benachrichtigungen</h2>
+    return `<article class="card" id="pfPush" data-section="Benachrichtigungen" data-fold="pfPush">
+      <div class="card-head"><h2 class="card-title">Benachrichtigungen</h2>${changed ? `<span class="pill-due">Push-Liste geändert</span>` : `<span class="muted small">im Browser und aufs Handy</span>`}</div>
       <ul class="checklist">
         <li><b>Hier auf der Seite:</b> Jede Aktie zeigt Hinweise – Kurssturz, Trendbruch, Ihr Stop, Quartalszahlen, Abstufungen. Die Zahl der wichtigen Hinweise steht am Reiter „Portfolio“ (am Handy an „Depot“ in der Leiste unten).</li>
         <li><b>Im Browser:</b> ${perm === "granted" ? "eingeschaltet – neue Hinweise kommen als Meldung, solange die Seite offen ist." : perm === "denied" ? "im Browser blockiert – in den Website-Einstellungen erlauben." : can ? `<button type="button" class="btn ghost" data-act="notify">Hinweise als Meldung erlauben</button> – kommt, solange die Seite offen ist.` : "von diesem Browser nicht unterstützt (auf dem iPhone nur, wenn die Seite zum Home-Bildschirm hinzugefügt ist)."}</li>
@@ -435,7 +468,7 @@
           <li>Auf GitHub zwei Secrets anlegen (im Browser, angemeldet): ${ext(`${REPO_URL}/settings/secrets/actions/new`, "Neues Secret")} → Name <code>NTFY_TOPIC</code>, Wert: der Kanalname. Noch einmal → Name <code>PUSH_WATCH</code>, Wert: die Push-Liste.</li>
           <li>Probe: ${ext(`${REPO_URL}/actions/workflows/weekly-push.yml`, "Ablauf „Wochenbericht aufs Handy“")} → „Run workflow“ (Probe-Meldung). Nach etwa einer Minute meldet sich das Handy.</li>
         </ol>
-        <p class="hint">Wann: an Börsentagen nach den Aktien-Daten (gegen 10 und 15 Uhr), nach den Nachrichten (viermal am Tag) und freitags gegen 18 Uhr – nur wenn es etwas zu melden gibt. Ändern Sie Depot, Merkliste, Stops oder Kursalarme, kopieren Sie die Push-Liste neu und ersetzen Sie das Secret <code>PUSH_WATCH</code> („Update secret“). Die Meldungen nennen Kürzel und Kurse, nie Beträge oder Stückzahlen; die Liste liegt nur als geheimes Secret auf GitHub, nicht im öffentlichen Repository. Der kostenlose Dienst ntfy.sh leitet die Meldungen weiter.</p>
+        <p class="hint">Wann: an Börsentagen nach den Aktien-Daten (gegen 10 und 15 Uhr), nach den Nachrichten (viermal am Tag) und freitags gegen 18 Uhr – nur wenn es etwas zu melden gibt. Ändern Sie Depot, Watchlist, Stops oder Kursalarme, kopieren Sie die Push-Liste neu und ersetzen Sie das Secret <code>PUSH_WATCH</code> („Update secret“). Die Meldungen nennen Kürzel und Kurse, nie Beträge oder Stückzahlen; die Liste liegt nur als geheimes Secret auf GitHub, nicht im öffentlichen Repository. Der kostenlose Dienst ntfy.sh leitet die Meldungen weiter.</p>
       </details>
       <p class="small" style="margin-top:10px">Lieber mit Einschätzung durch Claude? <button type="button" class="btn ghost" data-act="claude">Liste für Claude kopieren</button> und im Claude-Chat senden.</p>
     </article>`;
@@ -453,7 +486,7 @@
     else manual();
   }
   // ---------- Komplette Sicherung als Datei ----------
-  // Alles, was die Seite in diesem Browser speichert (Schlüssel dtd-… und daytrade-…): Depot, Merkliste, Journal, Kursalarme,
+  // Alles, was die Seite in diesem Browser speichert (Schlüssel dtd-… und daytrade-…): Depot, Watchlist, Journal, Kursalarme,
   // smarte Alarme, Vergleich, Trader, Einstellungen. Die Datei bleibt beim Nutzer – nichts wird hochgeladen. Beim Laden wird der
   // bisherige Stand 7 Tage aufgehoben und lässt sich zurückholen.
   const BK = /^(dtd|daytrade)-[a-z0-9-]{1,40}$/, BK_AT = "dtd-backup-at", BK_UNDO = "dtd-restore-undo", BK_SKIP = new Set([BK_AT, BK_UNDO, "dtd-auth", "dtd-auth-pending", "dtd-auth-req", "dtd-sync", "dtd-login", "dtd-ai-key"]);   // Anmeldung und KI-Schlüssel nie in die Datei
@@ -470,12 +503,12 @@
     for (const k of localKeys()) { try { data[k] = JSON.parse(localStorage.getItem(k)); } catch { /* kein JSON: auslassen */ } }
     return data;
   }
-  // „3 Aktien im Depot, 12 auf der Merkliste …“ – was in einer Sicherung (oder im Browser) steckt
+  // „3 Aktien im Depot, 12 auf der Watchlist …“ – was in einer Sicherung (oder im Browser) steckt
   function contents(data) {
     const n = k => (Array.isArray(data[k]) ? data[k].length : 0);   // die Beispiel-Trader des Copy-Vergleichs zählen nicht mit
     return [
       [n("dtd-portfolio"), "Aktie im Depot", "Aktien im Depot"],
-      [n("dtd-watch"), "Aktie auf der Merkliste", "Aktien auf der Merkliste"],
+      [n("dtd-watch"), "Aktie auf der Watchlist", "Aktien auf der Watchlist"],
       [n("daytrade-journal-v1"), "Trade im Journal", "Trades im Journal"],
       [n("dtd-alarms"), "Kursalarm", "Kursalarme"],
       [n("dtd-cmp"), "Aktie im Vergleich", "Aktien im Vergleich"],
@@ -568,10 +601,10 @@
     const age = backupAge(), due = backupDue(), u = undoInfo(), mine = contents(snapshot());
     const last = age === null ? "Noch keine Sicherung gemacht." : `Letzte Sicherung: ${age === 0 ? "heute" : age === 1 ? "gestern" : `vor ${fmt(age, 0)} Tagen`}.`;
     const keep = persisted === true ? "Dieser Browser hält die Daten dauerhaft." : persisted === false ? "Der Browser darf die Daten von selbst löschen – Safari z. B. nach 7 Tagen ohne Besuch der Seite, außer sie ist zum Home-Bildschirm hinzugefügt. Eine Sicherung schützt davor." : "";
-    return `<details class="info card" id="pfBackup" data-section="Sichern">
-      <summary>Sichern und übertragen${due ? ` <span class="pill-due">Sicherung empfohlen</span>` : ""}</summary>
+    return `<article class="card" id="pfBackup" data-section="Sichern" data-fold="pfBackup">
+      <div class="card-head"><h2 class="card-title">Sichern und übertragen</h2>${due ? `<span class="pill-due">Sicherung empfohlen</span>` : `<span class="muted small">Datei, Depot-Link, Import aus Trade Republic und Scalable</span>`}</div>
       <h3 class="swing-h3">Alles als Datei</h3>
-      <p class="small">Depot, Merkliste, Journal, Kursalarme, smarte Alarme, Vergleich und Einstellungen in einer Datei – für ein neues Handy, einen anderen Browser oder falls der Browser-Speicher gelöscht wird. Die Datei bleibt bei Ihnen; nichts wird hochgeladen.</p>
+      <p class="small">Depot, Watchlist, Journal, Kursalarme, smarte Alarme, Vergleich und Einstellungen in einer Datei – für ein neues Handy, einen anderen Browser oder falls der Browser-Speicher gelöscht wird. Die Datei bleibt bei Ihnen; nichts wird hochgeladen.</p>
       <p class="small"><b>${last}</b> ${mine.length ? `Gespeichert sind ${mine.join(", ")}.` : "In diesem Browser ist noch nichts gespeichert."} ${keep}</p>
       <div class="btn-row"><button type="button" class="btn" data-act="backup">Sicherung herunterladen</button><button type="button" class="btn ghost" data-act="restore">Sicherung laden</button>${u ? `<button type="button" class="btn ghost" data-act="undo-restore">Stand vor dem Laden zurückholen</button>` : ""}</div>
       <h3 class="swing-h3" style="margin-top:18px">Nur die Aktien als Text</h3>
@@ -586,7 +619,7 @@
       <h3 class="swing-h3" style="margin-top:18px">Depot-Link einfügen</h3>
       <p class="small">Ein Depot-Link (Adresse mit <code>#depot=</code>) trägt Stück und Einstandskurs je Wert. Ging er in einem anderen Browser auf – etwa in Safari statt in der App vom Home-Bildschirm –, hier einfügen; übernommen wird erst nach Ihrer Bestätigung.</p>
       <div class="btn-row"><button type="button" class="btn ghost" data-act="depot-link">Depot-Link einfügen</button></div>
-    </details>`;
+    </article>`;
   }
   window.DTD.backupDue = backupDue;
   window.DTD.backupAge = backupAge;
@@ -612,8 +645,8 @@
     }).join("");
     const Y = years.get(thisYear), netNow = Y ? Y.gain + Y.loss : 0;
     const losers = stocks ? list.map(h => ({ h, x: item(h.sym) })).filter(r => r.x && r.h.qty && r.x.last < r.h.buy).map(r => ({ sym: r.h.sym, loss: (r.x.last - r.h.buy) * r.h.qty })) : [];
-    return `<article class="card" id="pfTax" data-section="Steuer">
-      <h2 class="card-title">Steuer-Schätzer (Österreich, 27,5 % KESt)</h2>
+    return `<article class="card" id="pfTax" data-section="Steuer" data-fold="pfTax">
+      <div class="card-head"><h2 class="card-title">Steuer-Schätzer</h2><span class="muted small">Österreich, 27,5 % KESt</span></div>
       ${inEur ? `<p class="small" style="margin:-6px 0 10px"><span class="light green">in Euro</span> umgerechnet zum EZB-Referenzkurs am Verkaufstag.</p>` : ""}
       <p class="muted small" style="margin:-6px 0 12px">Aus den abgeschlossenen Trades im Journal oben: Gewinne und Verluste je Kalenderjahr und die geschätzte Kapitalertragsteuer, die bei einem nicht steuereinfachen Broker wie eToro über die Beilage E1kv fällig wird.</p>
       ${rows ? `<div class="table-wrap"><table class="scr"><thead><tr><th>Jahr</th><th class="num opt">Gewinne</th><th class="num opt">Verluste</th><th class="num">Saldo</th><th class="num">KESt ca.</th></tr></thead><tbody>${rows}</tbody></table></div>` : `<p class="muted">Noch keine abgeschlossenen Trades im <a href="#journal">Journal</a>.</p>`}
@@ -622,8 +655,8 @@
     </article>`;
   }
   function methodCard() {
-    return `<article class="card" data-section="Regeln">
-      <h2 class="card-title">Wie die Einschätzung entsteht</h2>
+    return `<article class="card" data-section="Regeln" data-fold="pfRules">
+      <div class="card-head"><h2 class="card-title">Wie die Einschätzung entsteht</h2><span class="muted small">Regeln und Grenzen</span></div>
       <ul class="checklist">
         <li><b>Halten oder raus</b> nach denselben Regeln wie der Swing-Planer: Aufwärtstrend heißt Kurs über dem 200-Tage-Schnitt, 50er darüber, Momentum (12 bis 1 Monat) positiv – dann halten. Unter dem 200-Tage-Schnitt mit fallendem Trend: Verkauf prüfen. Der Stop-Vorschlag liegt 3 Tagesspannen (ATR) unter dem Kurs – oder knapp unter dem 200-Tage-Schnitt, wenn der näher liegt – und wandert bei eToro mit dem „Trailing Stop Loss“ nach oben.</li>
         <li><b>Riskant oder solide</b> aus drei Messungen: wie stark die Aktie im Jahr schwankt, wie tief sie in 12 Monaten gefallen ist und wie stark sie mit dem Gesamtmarkt mitgeht (Beta); spekulative Firmen der Theorie-Seite zählen riskanter.</li>
@@ -651,18 +684,20 @@
     const tf = document.querySelector("form.pf-trade");
     const tKeep = tf ? { id: tf.dataset.id, kind: tf.dataset.kind, v: ["q", "p", "d"].map(n => tf.elements[n].value), focus: tf.contains(document.activeElement) ? document.activeElement.name : null } : null;
     const rows = list.map(h => ({ h, x: item(h.sym) }));
+    const keepOpen = new Set([...host.querySelectorAll("details[open][data-keep]")].map(d => d.dataset.keep));   // aufgeklappte „Warum?“ bleiben offen
     const order = r => (!r.x ? 3 : { sell: 0, holdstop: 1, secure: 2, hold: 2 }[(verdict(r.h, r.x) || {}).key] ?? 3);
     rows.sort((a, b) => order(a) - order(b) || alerts(b.h, b.x).length - alerts(a.h, a.x).length || a.h.sym.localeCompare(b.h.sym));
-    host.innerHTML = (list.length ? summaryCard(rows) + mixCard(rows) + riskCard(rows) + (window.DTD.depotHistoryCard ? window.DTD.depotHistoryCard() : "") : `<article class="card"><h2 class="card-title">Noch keine Aktien eingetragen</h2><p class="small">Tragen Sie unten Ihre erste Aktie mit Kaufpreis ein – die Seite zeigt dann Ergebnis, Risiko, ob Halten oder Raus und Nachrichten.</p></article>`)
-      + (list.length ? `<article class="card" data-section="Aktien"><div class="card-head"><h2 class="card-title">Ihre Aktien</h2><span class="muted small">${loading && !stocks ? "Lade Kennzahlen …" : "„Verkauf prüfen“ zuerst"}</span></div><div class="pf-list">${rows.map(r => card(r.h)).join("")}</div></article>` : "")
+    // Reihenfolge: zuerst Überblick und „halten oder raus?“ je Aktie, danach Verlauf und die tieferen Auswertungen
+    host.innerHTML = (list.length ? summaryCard(rows)
+        + `<article class="card" data-section="Aktien"><div class="card-head"><h2 class="card-title">Ihre Aktien</h2>${loading && !stocks ? `<span class="muted small">Lade Kennzahlen …</span>` : `<button type="button" class="link-btn" data-act="add">Eintragen</button>`}</div><div class="pf-list">${rows.map(r => card(r.h)).join("")}</div></article>`
+        + (window.DTD.depotHistoryCard ? window.DTD.depotHistoryCard() : "") + mixCard(rows) + riskCard(rows)
+      : `<article class="card"><h2 class="card-title">Noch keine Aktien eingetragen</h2><p class="small">Tragen Sie unten Ihre erste Aktie mit Kaufpreis ein – die Seite zeigt dann Ergebnis, Risiko, ob Halten oder Raus und Nachrichten.</p></article>`)
       + formCard() + notifyCard();
     const extra = $("portfolioExtra");
     if (extra) {
-      // aufgeklappte Abschnitte bleiben beim Neuzeichnen offen
-      const opened = new Set([...extra.querySelectorAll("details[open][data-section]")].map(d => d.dataset.section));
       extra.innerHTML = taxCard() + backupCard() + methodCard();
-      extra.querySelectorAll("details[data-section]").forEach(d => { if (opened.has(d.dataset.section)) d.open = true; });
     }
+    host.querySelectorAll("details[data-keep]").forEach(d => { if (keepOpen.has(d.dataset.keep)) d.open = true; });
     if (window.DTD.drawDepotHistory) window.DTD.drawDepotHistory();
     for (const id of open.chart) {
       const el = document.getElementById(`pfChart-${id}`);
@@ -728,6 +763,7 @@
     } else list.push({ id: `p${Date.now().toString(36)}`, ...rec });
     editId = null;
     clearForm = true;
+    if (!editId && window.DTD.folds) window.DTD.folds.remember("pfForm", true);   // gleich die nächste Aktie eintragen
     save();
     render();
     note(`${sym} gespeichert.`);
@@ -767,7 +803,9 @@
     if (act === "exit" && h) { open.exit.has(id) ? open.exit.delete(id) : open.exit.add(id); return render(); }
     if (act === "news" && h) { open.news.has(id) ? open.news.delete(id) : open.news.add(id); return render(); }
     if (act === "chart" && h) { open.chart.has(id) ? open.chart.delete(id) : open.chart.add(id); return render(); }
+    if (act === "more" && h) { if (open.more.has(id) || (trade && trade.id === id)) { open.more.delete(id); if (trade && trade.id === id) trade = null; } else open.more.add(id); return render(); }
     if (act === "edit" && h) { editId = id; render(); const f = $("pfForm"); if (f) f.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+    if (act === "add") { const f = $("pfForm"); if (!f) return; if (window.DTD.folds) window.DTD.folds.open(f); f.scrollIntoView({ behavior: "smooth", block: "center" }); $("pfSym").focus({ preventScroll: true }); return; }
     if (act === "cancel") { editId = null; return render(); }
     if ((act === "lotbuy" || act === "lotsell") && h) { const kind = act === "lotbuy" ? "buy" : "sell"; trade = trade && trade.id === id && trade.kind === kind ? null : { id, kind }; render(); const f = document.querySelector("form.pf-trade input[name=q]"); if (f) f.focus(); return; }
     if (act === "tradecancel") { trade = null; return render(); }
@@ -896,12 +934,13 @@
     return { rows, value: E.length ? value : null, cost: E.length ? cost : null, gain: E.length ? value - cost : null, pct: E.length && cost > 0 ? (value / cost - 1) * 100 : null,
       missing: rows.length - E.length, fx: fxData() ? fxData().last : null };
   };
+  window.DTD.pfTotal = () => { const S = window.DTD.shared, rows = list.map(h => ({ h, x: S.item(h.sym) })).filter(r => r.x); return rows.length ? totalHead(rows) : ""; };
   window.DTD.startPortfolio = () => load(false);
   window.DTD.reloadPortfolio = () => load(true);
   window.DTD.portfolioCount = () => list.length;
   // neuer oder gelöschter Trade im Journal: nur den Steuer-Schätzer neu rechnen
   window.addEventListener("dtd:journal", () => { const el = $("pfTax"); if (el && !$("portfolio").hidden) el.outerHTML = taxCard(); });
-  // Karte „Benachrichtigungen“ aktuell halten (Hinweis „Liste geändert“), wenn Merkliste oder Kursalarme sich ändern oder der Bereich öffnet
+  // Karte „Benachrichtigungen“ aktuell halten (Hinweis „Liste geändert“), wenn Watchlist oder Kursalarme sich ändern oder der Bereich öffnet
   const refreshPush = () => { const el = $("pfPush"); if (el && !$("portfolio").hidden) el.outerHTML = notifyCard(); };
   window.addEventListener("dtd:watch", refreshPush);
   window.addEventListener("dtd:alarms", refreshPush);

@@ -24,10 +24,10 @@ const stocks = fs.readFileSync(path.join(__dirname, 'fixtures', 'stocks.json'), 
   // ohne Wahl: wie das Gerät
   const dark = await page('dark');
   let s = await state(dark);
-  check(s.theme === 'dark' && s.pref === 'auto' && s.meta === '#07070a' && s.bg === 'rgb(7, 7, 10)', `Gerät dunkel → dunkel (${s.bg})`);
+  check(s.theme === 'dark' && s.pref === 'auto' && s.meta === '#0b0d1c' && s.bg === 'rgb(11, 13, 28)', `Gerät dunkel → dunkel (${s.bg})`);
   const light = await page('light');
   s = await state(light);
-  check(s.theme === 'light' && s.pref === 'auto' && s.meta === '#f4f4f7' && s.bg === 'rgb(244, 244, 247)' && s.series === '#4f56e8', `Gerät hell → hell, Diagrammfarben hell (${s.bg}, ${s.series})`);
+  check(s.theme === 'light' && s.pref === 'auto' && s.meta === '#f5f3fc' && s.bg === 'rgb(245, 243, 252)' && s.series === '#6656f2', `Gerät hell → hell, Diagrammfarben hell (${s.bg}, ${s.series})`);
   try { await light.screenshot({ path: `${out}/theme-light.png` }); } catch { /* Bildschirmfoto nur zur Ansicht */ }
 
   // Schalter: automatisch → hell → dunkel → automatisch (Gerät dunkel)

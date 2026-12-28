@@ -94,7 +94,7 @@
     if (!host) return;
     const r = analyze(), cur = $("cCur").value || "$";
     if (r.n < 10) {
-      host.innerHTML = `<h2 class="card-title">Verhaltens-Check Ihres Journals</h2>
+      host.innerHTML = `<div class="card-head"><h2 class="card-title">Verhaltens-Check</h2><span class="muted small">typische Anlegerfehler in Ihren Trades</span></div>
         <p class="muted">Ab 10 eingetragenen Trades prüft die Seite hier, ob typische Anlegerfehler in Ihren Zahlen auftauchen (bisher ${r.n}).</p>`;
       return;
     }
@@ -120,7 +120,7 @@
       rows.push({ bad, title: "Erste halbe Stunde nach Börsenstart", text: `Trades 9:00–9:30 bzw. 15:30–16:00 Uhr: Ø ${money(op)}, sonst Ø ${money(rs)} (Zeitpunkt des Eintrags).`,
         tip: bad ? "Zum Börsenstart schlechter – dort sind Spreads und Sprünge am größten. Die Tagesregel „erste 15 Minuten nur beobachten“ hilft." : "Kein Nachteil zum Börsenstart erkennbar." });
     }
-    host.innerHTML = `<h2 class="card-title">Verhaltens-Check Ihres Journals</h2>
+    host.innerHTML = `<div class="card-head"><h2 class="card-title">Verhaltens-Check</h2><span class="muted small">typische Anlegerfehler in Ihren Trades</span></div>
       <p class="muted small">${r.n} Trades ausgewertet. Mit wenigen Trades ist jedes Ergebnis unsicher – erst ab etwa 50 Trades werden die Muster belastbar.</p>
       <div class="q-list">${rows.map(x => `<div class="q ${x.bad ? "bad" : "ok"}"><div class="q-text"><b>${x.title}</b><span>${x.text} ${x.tip}</span></div><span class="light ${x.bad ? "red" : "green"}">${x.bad ? "Muster" : "unauffällig"}</span></div>`).join("")}</div>`;
   }

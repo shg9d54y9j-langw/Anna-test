@@ -47,7 +47,7 @@
     if (!x) return "";
     const n = (v, d = 1, suf = "") => (Number.isFinite(v) ? `${fmt(v, d)}${suf}` : null);
     const better = p => (Number.isFinite(p) ? ` – höher als bei ${fmt(p, 0)} % der Werte hier` : "");
-    const cheaper = p => (Number.isFinite(p) ? ` – niedriger als bei ${fmt(100 - p, 0)} % ${s && s.indN ? `der Branche ${esc(s.ind)}` : "der Aktien hier"}` : "");
+    const cheaper = p => (Number.isFinite(p) ? ` – niedriger als bei ${fmt(100 - p, 0)} % ${s && s.indN ? `der Branche ${esc(indName(s.ind))}` : "der Aktien hier"}` : "");
     let line = null;
     if (T.ctx === "note") line = s && Number.isFinite(s.note) ? `Gesamtnote ${s.note} von 100 (${window.DTD.scoreLabel(s.note)})` : null;
     else if (T.ctx.startsWith("part:")) { const v = s && s.parts[T.ctx.slice(5)]; line = Number.isFinite(v) ? `Teilnote ${v} von 100 – besser als ${fmt(v, 0)} % der Werte` : "keine Daten für diese Aktie"; }
@@ -83,9 +83,9 @@
   // Lexikon-Karte für die Werkzeuge: alle Begriffe nach Gruppen
   window.DTD.lexiconCard = () => {
     const groups = [...new Set(Object.values(TERMS).map(t => t.g))];
-    return `<article class="card" data-section="Lexikon" id="lexikon">
-      <h2 class="card-title">Lexikon: Kennzahlen erklärt</h2>
-      <p class="muted small" style="margin:-6px 0 12px">Antippen öffnet die Erklärung. Im Aktien-Check zeigt jede unterstrichene Kennzahl zusätzlich den Wert der Aktie im Vergleich.</p>
+    return `<article class="card" data-section="Lexikon" id="lexikon" data-fold="lexikon">
+      <div class="card-head"><h2 class="card-title">Lexikon</h2><span class="muted small">${Object.keys(TERMS).length} Begriffe erklärt</span></div>
+      <p class="muted small" style="margin:0 0 12px">Antippen öffnet die Erklärung. Im Aktien-Check zeigt jede unterstrichene Kennzahl zusätzlich den Wert der Aktie im Vergleich.</p>
       ${groups.map(g => `<div class="lex-group"><span class="tchips-lbl">${g}</span><div class="chips">${Object.entries(TERMS).filter(([, t]) => t.g === g).map(([k, t]) => `<button type="button" class="chip-btn" data-term="${k}">${t.t.split(" – ")[0].split(" (")[0]}</button>`).join("")}</div></div>`).join("")}
     </article>`;
   };

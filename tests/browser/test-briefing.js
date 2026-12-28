@@ -44,7 +44,7 @@ const stocks = fs.readFileSync(path.join(__dirname, 'fixtures', 'stocks.json'), 
   await p.click('#briefing .brief-row [data-open="KO"]'); await p.waitForTimeout(600);
   check(await p.evaluate(() => location.hash === '#aktie' && document.getElementById('stockInput').value === 'KO'), 'Antippen öffnet die Aktie im Aktien-Check');
 
-  // ohne Depot und Merkliste
+  // ohne Depot und Watchlist
   const q = await page({ 'dtd-wn-seen': 'zzz' });
   const txt = await q.$eval('#briefing', e => e.innerText.replace(/\s+/g, ' '));
   check(/Depot eintragen/.test(txt), `ohne Depot: Hinweis zum Eintragen (${txt.slice(0, 120)})`);

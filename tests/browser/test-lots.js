@@ -25,6 +25,7 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
   const card = () => p.$eval('.pf-card[data-id="p1"] .pf-nums', e => e.innerText.replace(/\s+/g, ' ')).catch(() => 'weg');
   const toastText = () => p.evaluate(() => [...document.querySelectorAll('.toast')].map(t => t.innerText.replace(/\s+/g, ' ')).join(' | '));
   async function trade(kind, q, price, d) {
+    if (!(await p.$('.pf-card[data-id="p1"] [data-act="lotbuy"]'))) await p.click('.pf-card[data-id="p1"] [data-act="more"]');   // Nachkauf/Teilverkauf stehen hinter „Mehr …“
     await p.click(`.pf-card[data-id="p1"] [data-act="${kind === 'buy' ? 'lotbuy' : 'lotsell'}"]`);
     await p.waitForSelector('form.pf-trade');
     await p.fill('form.pf-trade input[name=q]', String(q));

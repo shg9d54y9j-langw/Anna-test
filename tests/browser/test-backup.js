@@ -43,7 +43,7 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
   await A.p.waitForTimeout(1200);
   const st1 = await A.p.evaluate(() => ({ view: [...document.querySelectorAll('.view')].filter(v => !v.hidden).map(v => v.id).join(), open: !!(document.getElementById('pfBackup') || {}).open, txt: (document.getElementById('pfBackup') || {}).innerText || '', top: document.getElementById('pfBackup') ? Math.round(document.getElementById('pfBackup').getBoundingClientRect().top) : null }));
   check(st1.view === 'portfolio' && st1.open, `Link führt ins Portfolio, Abschnitt offen (Ansicht ${st1.view}, offen ${st1.open}, oben ${st1.top}px)`);
-  check(/Noch keine Sicherung gemacht/.test(st1.txt) && /2 Aktien im Depot/.test(st1.txt) && /3 Aktien auf der Merkliste/.test(st1.txt) && /1 Trade im Journal/.test(st1.txt) && /1 Kursalarm/.test(st1.txt), `Abschnitt zählt den Bestand: ${st1.txt.replace(/\s+/g, ' ').slice(0, 260)}`);
+  check(/Noch keine Sicherung gemacht/.test(st1.txt) && /2 Aktien im Depot/.test(st1.txt) && /3 Aktien auf der Watchlist/.test(st1.txt) && /1 Trade im Journal/.test(st1.txt) && /1 Kursalarm/.test(st1.txt), `Abschnitt zählt den Bestand: ${st1.txt.replace(/\s+/g, ' ').slice(0, 260)}`);
   check(/Sicherung empfohlen/i.test(await A.p.$eval('#pfBackup summary', e => e.textContent)), 'Hinweis „Sicherung empfohlen“ in der Überschrift');
   try { await A.p.screenshot({ path: `${out}/backup-card.png` }); } catch { /* Bildschirmfoto nur zur Ansicht */ }
   // Aufgeklappt bleibt aufgeklappt, wenn das Portfolio neu gezeichnet wird
@@ -75,10 +75,10 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
   B.p.on('dialog', d => { dialogText = d.message(); d.accept(); });
   const [fc] = await Promise.all([B.p.waitForEvent('filechooser'), B.p.click('#pfBackup [data-act="restore"]')]);
   await Promise.all([B.p.waitForNavigation({ waitUntil: 'load' }), fc.setFiles(file)]);
-  check(/Sicherung vom \d\d\.\d\d\.\d{4}/.test(dialogText) && /In der Datei: 2 Aktien im Depot, 3 Aktien auf der Merkliste, 1 Trade im Journal, 1 Kursalarm/.test(dialogText) && /Jetzt in diesem Browser: nichts Gespeichertes/.test(dialogText), `Rückfrage: ${dialogText.replace(/\n+/g, ' | ')}`);
+  check(/Sicherung vom \d\d\.\d\d\.\d{4}/.test(dialogText) && /In der Datei: 2 Aktien im Depot, 3 Aktien auf der Watchlist, 1 Trade im Journal, 1 Kursalarm/.test(dialogText) && /Jetzt in diesem Browser: nichts Gespeichertes/.test(dialogText), `Rückfrage: ${dialogText.replace(/\n+/g, ' | ')}`);
   await B.p.waitForTimeout(1200);
   const st3 = await B.p.evaluate(() => ({ pf: JSON.parse(localStorage.getItem('dtd-portfolio') || '[]').map(h => h.sym).join(), watch: JSON.parse(localStorage.getItem('dtd-watch') || '[]').join(), journal: JSON.parse(localStorage.getItem('daytrade-journal-v1') || '[]').length, tools: JSON.parse(localStorage.getItem('dtd-tools') || 'null'), toast: [...document.querySelectorAll('.toast')].map(t => t.innerText).join(' | '), undo: !!localStorage.getItem('dtd-restore-undo') }));
-  check(st3.pf === 'NVDA,SIE.DE' && st3.watch === 'AAPL,MSFT,TSLA' && st3.journal === 1 && st3.tools && st3.tools.preset === 'quality', `Geladen: Depot ${st3.pf}, Merkliste ${st3.watch}, Journal ${st3.journal}, Screener ${st3.tools && st3.tools.preset}`);
+  check(st3.pf === 'NVDA,SIE.DE' && st3.watch === 'AAPL,MSFT,TSLA' && st3.journal === 1 && st3.tools && st3.tools.preset === 'quality', `Geladen: Depot ${st3.pf}, Watchlist ${st3.watch}, Journal ${st3.journal}, Screener ${st3.tools && st3.tools.preset}`);
   check(/Sicherung geladen: 2 Aktien im Depot/.test(st3.toast), `Meldung nach dem Laden: ${st3.toast.replace(/\s+/g, ' ').slice(0, 160)}`);
   await B.p.goto(`http://localhost:${port}/#portfolio`); await B.p.waitForTimeout(1500);
   const cards = await B.p.$$eval('#portfolioBody .pf-list [data-id]', l => l.length).catch(() => 0);
@@ -93,7 +93,7 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
   C.p.on('dialog', d => { ctext = d.message(); d.accept(); });
   const [fc2] = await Promise.all([C.p.waitForEvent('filechooser'), C.p.click('#pfBackup [data-act="restore"]')]);
   await Promise.all([C.p.waitForNavigation({ waitUntil: 'load' }), fc2.setFiles(file)]);
-  check(/Jetzt in diesem Browser: 1 Aktie im Depot, 1 Aktie auf der Merkliste/.test(ctext), `Rückfrage nennt den jetzigen Stand: ${ctext.split('\n').filter(Boolean)[2] || ''}`);
+  check(/Jetzt in diesem Browser: 1 Aktie im Depot, 1 Aktie auf der Watchlist/.test(ctext), `Rückfrage nennt den jetzigen Stand: ${ctext.split('\n').filter(Boolean)[2] || ''}`);
   await C.p.goto(`http://localhost:${port}/#pfBackup`); await C.p.waitForTimeout(1500);
   const undoBtn = await C.p.$('#pfBackup [data-act="undo-restore"]');
   check(!!undoBtn, 'Knopf „Stand vor dem Laden zurückholen“ erscheint');
@@ -101,7 +101,7 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
     await Promise.all([C.p.waitForNavigation({ waitUntil: 'load' }), undoBtn.click()]);
     await C.p.waitForTimeout(1000);
     const st4 = await C.p.evaluate(() => ({ pf: JSON.parse(localStorage.getItem('dtd-portfolio') || '[]').map(h => h.sym).join(), watch: JSON.parse(localStorage.getItem('dtd-watch') || '[]').join(), journal: localStorage.getItem('daytrade-journal-v1'), alarms: localStorage.getItem('dtd-alarms'), undo: localStorage.getItem('dtd-restore-undo'), toast: [...document.querySelectorAll('.toast')].map(t => t.innerText).join(' | ') }));
-    check(st4.pf === 'AMZN' && st4.watch === 'META' && st4.journal === null && st4.alarms === null && st4.undo === null, `Rückgängig: Depot ${st4.pf}, Merkliste ${st4.watch}, Journal ${st4.journal}, Alarme ${st4.alarms}, Rückweg gelöscht ${st4.undo === null}`);
+    check(st4.pf === 'AMZN' && st4.watch === 'META' && st4.journal === null && st4.alarms === null && st4.undo === null, `Rückgängig: Depot ${st4.pf}, Watchlist ${st4.watch}, Journal ${st4.journal}, Alarme ${st4.alarms}, Rückweg gelöscht ${st4.undo === null}`);
     check(/Stand von vor dem Laden ist zurück/.test(st4.toast), `Meldung nach Rückgängig: ${st4.toast.replace(/\s+/g, ' ').slice(0, 100)}`);
   }
 

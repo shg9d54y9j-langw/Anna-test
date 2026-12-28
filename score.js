@@ -125,7 +125,7 @@
     if (fin(f.netM) && f.netM < 0) con.push([80, `Macht Verlust (Nettomarge ${fmt(f.netM, 1)} %)`]);
     else if (fin(f.netM) && f.netM >= 20) pro.push([s.pct.netM || 60, `Hohe Gewinnmarge (${fmt(f.netM, 0)} % vom Umsatz)`]);
     if (fin(f.de) && f.de >= 2) con.push([65, `Hoch verschuldet (Schulden das ${fmt(f.de, 1)}-Fache des Eigenkapitals)`]);
-    const peTxt = s.indN ? `in der Branche ${f.ind}` : "aller Aktien hier";
+    const peTxt = s.indN ? `in der Branche ${indName(f.ind)}` : "aller Aktien hier";
     if (fin(f.pe) && f.pe > 0 && fin(s.pct.pe) && s.pct.pe <= 25) pro.push([100 - s.pct.pe, `Günstig bewertet: KGV ${fmt(f.pe, 1)} – niedriger als bei ${fmt(100 - s.pct.pe, 0)} % ${peTxt}`]);
     if (fin(f.pe) && f.pe > 0 && fin(s.pct.pe) && s.pct.pe >= 85) con.push([s.pct.pe, `Teuer: KGV ${fmt(f.pe, 0)} – höher als bei ${fmt(s.pct.pe, 0)} % ${peTxt}`]);
     if (fin(f.revG) && f.revG >= 20) pro.push([s.pct.revG || 70, `Umsatz wächst stark (${p(f.revG, 0)})`]);
