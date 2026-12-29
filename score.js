@@ -43,7 +43,8 @@
   let key = "", table = null;
   function build(stocks, fund, W = null) {
     const wOf = p => (W ? W[p.k] : p.w);
-    const items = stocks.items.filter(x => x.type === "Aktie" || x.type === "ETF");
+    // Breite ETFs, Anleihen, Geldmarkt, Gold und gehebelte Fonds bleiben ohne Note: Trend und Ruhe sagen dort nichts über gut oder schlecht
+    const items = stocks.items.filter(S.rated);
     const F = sym => (fund && fund.items && fund.items[sym]) || {};
     const pos = v => (fin(v) && v > 0 ? v : null);
     const col = (get, list = items) => list.map(get);
@@ -150,8 +151,8 @@
 
   // Teilnoten als waagrechte Balken (je ein Wert, gleiche Skala 0–100)
   function bars(s, sym) {
-    const T = (k, l) => (window.DTD.term ? window.DTD.term(k, l, sym) : l);
-    return `<div class="nbars">${PARTS.map(p => {
+    const T = (k, l) => (window.DTD.term ? window.DTD.term(k, l, sym) : l), x = S.item(sym);
+    return `<div class="nbars">${PARTS.filter(p => s.parts[p.k] !== null || !x || x.type !== "ETF").map(p => {
       const v = s.parts[p.k];
       return `<div class="nbar"><span class="nbar-l">${T(p.term, p.label)}</span><span class="nbar-t" role="img" aria-label="${p.label}: ${v === null ? "keine Daten" : `${v} von 100`}">${v === null ? "" : `<i style="width:${Math.max(2, v)}%"></i>`}</span><b class="nbar-v num">${v === null ? `<span class="muted">–</span>` : v}</b></div>`;
     }).join("")}</div>`;

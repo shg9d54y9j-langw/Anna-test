@@ -223,6 +223,8 @@ const UNIVERSE = [
   ...Array.from({ length: 70 }, (_, i) => ({ instrumentId: 2000 + i, internalSymbolFull: ["AAPL", "MSFT", "NVDA"][i] || (i % 10 === 3 ? `DE${i}.DE` : `STK${String(i).padStart(3, "0")}`), displayname: `Testaktie ${i}`, instrumentTypeID: 5, exchangeID: i % 10 === 3 ? 6 : 4, buyHoldingPct: 60 + (i % 35), popularityUniques7Day: 100000 - i * 100, isDelisted: i === 5, isInternal: i === 7, isActiveInPlatform: i !== 8, isHiddenFromClient: false })),   // STK008: Börse gerade zu, hat aber einen Rang
   { instrumentId: 2999, internalSymbolFull: "BAD SYMBOL!", displayname: "Ungültig", instrumentTypeID: 5, exchangeID: 4, popularityUniques7Day: 99999, isDelisted: false, isActiveInPlatform: true },
   ...Array.from({ length: 15 }, (_, i) => ({ instrumentId: 3000 + i, internalSymbolFull: `ETF${String(i).padStart(2, "0")}`, displayname: `Test-ETF ${i}`, instrumentTypeID: 6, exchangeID: 5, buyHoldingPct: 90, popularityUniques7Day: 50000 - i * 100, isDelisted: false, isActiveInPlatform: true, isHiddenFromClient: false })),
+  // beliebt, aber der Handel ist eingestellt: die letzte Kerze liegt sechs Wochen zurück (zählt in keiner Rangfolge, steht in „gone“)
+  { instrumentId: 2600, internalSymbolFull: "GONE1", displayname: "Pleite Test AG", instrumentTypeID: 5, exchangeID: 4, buyHoldingPct: 20, popularityUniques7Day: 98000, isDelisted: false, isActiveInPlatform: true },
   { instrumentId: 2500, internalSymbolFull: "NOPOP", displayname: "Aktie ohne Beliebtheit", instrumentTypeID: 5, exchangeID: 4, isDelisted: false, isActiveInPlatform: true, isHiddenFromClient: false },
   // Europa (wenig beliebt, jenseits der beliebtesten): drei für die Europa-Quote (dazwischen eine US-Aktie, die nie zählt),
   // dann Werte der Europa-Liste (tests/europe-test.json): über das Kürzel, ein Kürzel mit fremdem Namen, über den Namen (Wien vor Xetra)
@@ -485,7 +487,7 @@ http.createServer(async (req, res) => {
   if (candles) {
     const id = Number(candles[1]), n = Math.min(1000, Number(candles[3]));
     if (!Object.values(INSTRUMENTS).includes(id) && ![...UNIVERSE, ...UNSEARCHED].some(u => u.instrumentId === id)) return send(404, { error: "unknown instrument" });
-    const list = series(id, n);
+    const list = id === 2600 ? series(id, n).slice(0, -30) : series(id, n);
     return send(200, { interval: "OneDay", candles: [{ instrumentId: id, candles: candles[2] === "desc" ? list.reverse() : list }] });
   }
 

@@ -9,6 +9,7 @@ import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { dirname } from "node:path";
 import vm from "node:vm";
+import { siteShared } from "./site-kind.mjs";
 
 const here = p => fileURLToPath(new URL(p, import.meta.url));
 const env = process.env;
@@ -40,7 +41,8 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 export function computeScores(stocks, fund, src, weights = null) {
   const recentData = weights ? { w: weights } : null;
   const shared = { get: k => (k === "stocks" ? stocks : k === "fund" ? fund : k === "recent" ? recentData : null), item: () => null, fund: () => null, load: () => Promise.resolve(null) };
-  const ctx = vm.createContext({ window: { DTD: { shared } } });
+  const ctx = vm.createContext({ window: { DTD: {} } });
+  Object.assign(siteShared(ctx), shared);   // data.js: welche Fonds eine Note bekommen
   vm.runInContext(src, ctx, { filename: "score.js", timeout: 20000 });
   const table = ctx.window.DTD.scoreAll();
   const defaults = JSON.parse(JSON.stringify(ctx.window.DTD.scoreParts || []));

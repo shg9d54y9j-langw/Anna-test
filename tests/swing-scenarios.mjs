@@ -212,6 +212,11 @@ section("Verkaufslinie, 12 Monate, verpasste Läufe");
   run("2026-03-03", { last: 99.8, hi1d: 100, lo1d: 99.5, o1d: 100 });
   run("2026-03-20", { last: 99, hi1d: 100, lo1d: 98.5, lo5: 93, hi5: 101 }, "2026-03-20");
   c = prev.ledger.closed[0];
+  // Handel eingestellt: der offene Trade endet zum letzten Kurs, statt für immer offen zu bleiben
+  let G = plan(day("2026-04-01", [mk("T1", { asOf: "2026-04-01" }), mk("T2", { asOf: "2026-04-01" })]), firms, null, new Date("2026-04-01T06:00:00Z"));
+  G = plan({ ...day("2026-05-04", [mk("T2", { asOf: "2026-05-04" })]), gone: [{ sym: "T1", name: "T1", type: "Aktie", last: 12.5, asOf: "2026-04-10" }] }, firms, G, new Date("2026-05-04T06:00:00Z"));
+  const g = G.ledger.closed[0];
+  ok(g && g.sym === "T1" && g.exitB.why === "Handel eingestellt" && g.exitB.price === 12.5 && g.closed === "2026-04-10" && g.ret < -80 && !G.ledger.open.some(t => t.sym === "T1"), `Handel eingestellt: zum letzten Kurs geschlossen: ${g && JSON.stringify(g.exitB)}`);
   ok(c && c.exitB.why === "Stop Loss" && c.exitB.price === 94, `verpasste Läufe: Tief der letzten 5 Kerzen (93) zählt: ${c && JSON.stringify(c.exitB)}`);
 }
 

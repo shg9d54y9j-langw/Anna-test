@@ -8,7 +8,7 @@
   const RAW = "https://raw.githubusercontent.com/shg9d54y9j-langw/Anna-test/";
   const get = url => fetch(url, { cache: "no-store" }).then(r => (r.ok ? r.json() : null)).catch(() => null);
   const SRC = {
-    stocks: t => get(`${RAW}stock-data/stocks.json?t=${t}`).then(d => (d && Array.isArray(d.items) ? d : null)),
+    stocks: t => get(`${RAW}stock-data/stocks.json?t=${t}`).then(d => (d && Array.isArray(d.items) ? current(d) : null)),
     fund: t => get(`${RAW}fund-data/fund.json?t=${t}`).then(d => (d && d.items ? d : null)),
     swing: t => get(`${RAW}stock-data/swing.json?t=${t}`).then(d => (d && Array.isArray(d.setups) ? d : null)),
     firms: t => get(`data/firms.json?t=${t}`).then(d => (d && d.firms ? d : null)),
@@ -20,6 +20,42 @@
     model: t => get(`${RAW}model-data/model.json?t=${t}`).then(d => (d && d.version === 1 && d.items && Array.isArray(d.horizons) && d.horizons.length > 1 ? d : null)),   // Rechenmodell: Schwankung, Zusammenhänge, Regel-Test (scripts/model-data.mjs, samstags)
     history: () => get("data/history.json").then(d => (d && d.version === 1 && Array.isArray(d.x) && d.x.length > 900 ? d : null)),   // US-Aktienmarkt seit 1871 (Zeitmaschine)
   };
+  // Werte, zu denen seit über zehn Tagen kein Kurs mehr kommt (Pleite, Übernahme, Handel eingestellt), gehören in keine Liste und keine
+  // Rangfolge mehr. Sie liegen in „gone“: Die Seite der Aktie und das Depot sagen damit, dass nicht mehr gehandelt wird.
+  function current(d) {
+    const day = x => Date.parse(`${x && x.asOf}T12:00:00Z`), newest = Math.max(...d.items.map(day).filter(Number.isFinite));
+    const old = x => Number.isFinite(day(x)) && newest - day(x) > 10 * 864e5;
+    const items = d.items.filter(x => !old(x));
+    return { ...d, items, count: items.length, gone: [...(Array.isArray(d.gone) ? d.gone : []), ...d.items.filter(old)] };
+  }
+  // ---------- Was für ein Papier ist das? ----------
+  // broad = breiter Aktienmarkt (viele Firmen, alle Branchen), bond und cash = Anleihen und Geldmarkt: langfristig jederzeit, zum Halten ·
+  // gold = Edelmetall: Beimischung · geared = täglich gehebelt oder umgekehrt, roll = laufend getauschte Terminkontrakte: nichts zum
+  // Halten · theme = Branche, Land oder Strategie: folgt denselben Trendregeln wie eine Aktie. Unbekannte Fonds erkennt der Name; was
+  // offen bleibt, gilt als „theme“. Note-Bilanz und Handy-Meldungen auf dem Server lesen diese Datei mit (scripts/site-kind.mjs).
+  const FUNDS = {
+    broad: "ACWI VT.US IUSQ.DE SWDA.L VEA VEU VXUS IUSN.DE VGWD.DE AOA SPY VOO IVV VTI RSP CSP1.L CSPX.L IUSA.L SPY5.L SXR8.DE IEUR VGK IMEU.L SXXPIEX.DE EEM IEMG VWO",
+    bond: "AGG BND BNDX IEF SHY TIP", cash: "BIL IB01.L", gold: "GLD GLDM IAU PPFB.DE SLV PSLV PALL",
+    geared: "DFEN LABU.US SOXL SOXS SPXL SQQQ SSO TMF TNA TQQQ UPRO UVXY YINN", roll: "USO UNG WEAT VXX",
+  };
+  const KIND = new Map(Object.entries(FUNDS).flatMap(([k, l]) => l.split(" ").map(s => [s, k])));
+  function kind(x) {
+    if (!x || x.type !== "ETF") return "share";
+    if (KIND.has(x.sym)) return KIND.get(x.sym);
+    const n = String(x.name || "");
+    if (/\b[2-5]x\b|\bultra(?:pro|short)?\b|\binverse\b|\bleveraged\b|\b(?:bull|bear)\b/i.test(n)) return "geared";
+    if (/\bVIX\b/i.test(n)) return "roll";
+    return /\b(?:MSCI (?:World|ACWI)|All[- ]World|S&P 500|STOXX Europe 600|Total (?:World|Stock Market|International Stock))\b/i.test(n)
+      && !/growth|value|dividend|covered|premium|income|sector|technology|information|health|energy|financ|utilit|staples|discretionary|small|mid|equal|volatility|momentum|quality|short|\bex\b|20\d\d/i.test(n) ? "broad" : "theme";
+  }
+  const LONG = new Set(["broad", "bond", "cash"]);                        // Kauf ohne Warten auf den Einstieg, kein Klumpen
+  const holds = x => { const k = kind(x); return LONG.has(k) || k === "gold"; };   // im Depot kein Verkauf wegen des Trends
+  const noHold = x => { const k = kind(x); return k === "geared" || k === "roll"; };
+  const rated = x => { const k = kind(x); return k === "share" || k === "theme"; };   // nur hier sagen Trend und Note etwas
+  // Fonds aus den USA dürfen Broker in der EU Privatanlegern nicht verkaufen (kein Basisinformationsblatt) – dazu das nächste Gegenstück
+  const TWIN = { SPY: "SXR8.DE", VOO: "SXR8.DE", IVV: "SXR8.DE", VTI: "SXR8.DE", ACWI: "IUSQ.DE", "VT.US": "IUSQ.DE", QQQ: "CNDX.L", VGK: "SXXPIEX.DE", IEUR: "SXXPIEX.DE",
+    XLK: "QDVE.DE", VGT: "QDVE.DE", IYW: "QDVE.DE", GLD: "PPFB.DE", GLDM: "PPFB.DE", IAU: "PPFB.DE", MCHI: "ICGA.DE", INDA: "XCX5.L", EWG: "DAXEX.DE", BIL: "IB01.L" };
+  const usFund = x => Boolean(x) && x.type === "ETF" && /^[A-Z]+(?:\.US)?$/.test(x.sym);
   const ON_DEMAND = new Set(["fx", "wealth", "macro", "status", "model", "history"]);   // nur laden, wenn ein Bereich sie braucht (Depot mit Aktien in Fremdwährung)
   const cache = {}, pending = {}, fetched = {};
   function load(name, force = false) {
@@ -51,6 +87,8 @@
     get: name => (name in cache ? cache[name] : null),
     all: () => Promise.all(Object.keys(SRC).filter(n => !ON_DEMAND.has(n)).map(n => load(n))),
     item: sym => index("stocks", "items").get(sym) || null,
+    gone: sym => (cache.stocks && cache.stocks.gone.find(x => x.sym === sym)) || null,   // früher gehandelt, seit Tagen ohne neuen Kurs
+    kind, holds, noHold, rated, isLong: x => LONG.has(kind(x)), usFund, twin: x => (usFund(x) ? (cache.stocks && cache.stocks.items.find(y => y.sym === TWIN[x.sym])) || null : null),
     fund: sym => { const f = cache.fund; return f && f.items ? f.items[sym] || null : null; },
     setup: sym => index("swing", "setups").get(sym) || null,
   };

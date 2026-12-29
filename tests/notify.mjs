@@ -91,13 +91,15 @@ check(!/AMD/.test(nt), "ohne bisherigen Stand (erster Lauf): kein Vergleich, kei
 check(nv.length === 3 && nv.filter(e => e.depot && e.level === "down").length === 1, `3 neue Nachrichten, 1 Warnung fürs Depot (${nv.length})`);
 
 // 5) Wochenbericht
-const wk = weekly(cfg, { items: [base("NVDA", { ret1w: 4.26, d200: -1.4, earn: { date: "2026-11-17" } }), base("KO", { ret1w: -1.04, d200: -0.8 }), base("AMD", { ret1w: null, d200: -9, type: "ETF" }), base("AAPL", { ret1w: 2.5 }), base("SPY", { ret1w: 1.01 }), base("MSFT", { ret1w: 0, earn: { date: "2026-11-30" } })] },
+const wk = weekly(cfg, { items: [base("NVDA", { ret1w: 4.26, d200: -1.4, earn: { date: "2026-11-17" } }), base("KO", { ret1w: -1.04, d200: -0.8 }), base("AMD", { ret1w: null, d200: -9, type: "ETF", name: "Muster MSCI World UCITS ETF" }), base("AAPL", { ret1w: 2.5 }), base("SPY", { ret1w: 1.01 }), base("MSFT", { ret1w: 0, earn: { date: "2026-11-30" } })] },
   { n: { NVDA: [72, 70, 65], KO: [55, 55, 55] } }, now).join("\n");
 check(/^Ihr Depot, letzte 5 Handelstage: Ø \+1,6 % \(S&P 500 \+1,0 %\)/.test(wk), `Depot im Schnitt gegen den S&P 500: ${wk.split("\n")[0]}`);
 check(/• NVDA \+4,3 % · Note 72 \(▲7\)\n• KO −1,0 % · Note 55\n• AMD –/.test(wk), "Depot sortiert, mit Note und Wochenänderung");
 check(/Watchlist:\n• AAPL \+2,5 %\n• MSFT ±0,0 %/.test(wk), "Watchlist");
 check(/Zahlen in den nächsten 7 Tagen: NVDA Di\., 17\.11\.$/m.test(wk) && !/MSFT Mo/.test(wk), "Termine der nächsten 7 Tage");
-check(/Unter der Verkaufslinie \(200-Tage-Schnitt\): NVDA – Verkauf prüfen\./.test(wk), "Depot-Aktien mehr als 1 % unter der Verkaufslinie, ohne ETFs");
+check(/Unter der Verkaufslinie \(200-Tage-Schnitt\): NVDA – Verkauf prüfen\./.test(wk), "Depot-Aktien mehr als 1 % unter der Verkaufslinie, ohne breite ETFs");
+const wt = weekly(cfg, { items: [base("NVDA", { d200: 4 }), base("KO", { d200: -3, type: "ETF", name: "Muster Solar ETF" }), base("AMD", { d200: -9, type: "ETF", name: "Muster Daily Bull 3X ETF" })] }, null, now).join("\n");
+check(/Unter der Verkaufslinie \(200-Tage-Schnitt\): KO, AMD – Verkauf prüfen\./.test(wt), "Themen- und gehebelte Fonds zählen wie Aktien");
 
 // 5b) Morgen-Briefing: Stop erreicht oder nah, Kursalarm in Reichweite, Zahlen heute, Marktlage
 check(parseWatch('{"d":["A1"],"b":1}').b === true && parseWatch('{"d":["A1"]}').b === false, "Briefing nur mit \"b\":1 eingeschaltet");
