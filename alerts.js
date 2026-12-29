@@ -34,8 +34,8 @@
       if (prev === null || avg === null) continue;
       if (prev < avg && x.last >= avg) add(type, "good", `steigt über den ${label}-Tage-Schnitt (${fmt(avg, 2)})${label === "200" ? " – der langfristige Trend dreht nach oben" : ""}.`);
       if (prev > avg && x.last <= avg) {
-        // Verkaufslinie wie im Depot: erst mehr als 1 % darunter verkaufen; breite ETFs hält man trotzdem
-        const far = d < -1, mine = where === "Depot" && x.type !== "ETF", what = !mine ? "der langfristige Trend ist gebrochen" : far ? "unter der Verkaufslinie, Verkauf prüfen" : "das ist die Verkaufslinie: mehr als 1 % darunter heißt verkaufen";
+        // Verkaufslinie wie im Depot: erst mehr als 1 % darunter verkaufen; breite ETFs, Anleihen und Gold hält man trotzdem
+        const far = d < -1, mine = where === "Depot" && !S.holds(x), what = !mine ? "der langfristige Trend ist gebrochen" : far ? "unter der Verkaufslinie, Verkauf prüfen" : "das ist die Verkaufslinie: mehr als 1 % darunter heißt verkaufen";
         add(type, label === "200" && mine && far ? "high" : "warn", `fällt unter den ${label}-Tage-Schnitt (${fmt(avg, 2)})${label === "200" ? ` – ${what}` : ""}.`);
       }
     }

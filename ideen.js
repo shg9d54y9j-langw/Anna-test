@@ -147,7 +147,7 @@
 
   // ---------- Gerade nicht kaufen: gute Geschichte ohne Trend, dazu Aktien mit skeptischen Analysten ----------
   function why(p) {
-    if (p.state === "avoid") return "Abwärtstrend: unter der Verkaufslinie";
+    if (p.state === "avoid") return p.edge ? "genau am 200-Tage-Schnitt, Richtung offen" : "Abwärtstrend: unter der Verkaufslinie";
     if (p.why === "volatile") return "schwankt zu stark, der Stop läge zu weit weg";
     if (p.why === "correction") return "starker Rücksetzer, Trend beschädigt";
     return "Trend noch nicht bestätigt";

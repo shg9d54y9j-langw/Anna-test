@@ -34,15 +34,15 @@
   // Eine Zeile je Aktie: links Name und Plan (wann, wie viel), rechts Kurs und Tag. Auf der Seite „Watchlist“ klappt sie auf (Satz zum
   // Einstieg, Betrag und Verkauf, Note, Knöpfe), auf der Startseite führt sie direkt zur Seite der Aktie. Was jetzt zu tun ist, steht
   // vorn: Kaufzone, dann Limit-Kauf und Kursalarm; bei Gleichstand die zuletzt gemerkte.
-  const RANK = { buy: 0, wait: 1, alert: 2, watch: 3, avoid: 4, nodata: 5 };
-  const sorted = () => { const P = window.DTD.plan, at = s => { const p = P && S.item(s) ? P.get(s) : null; return p && RANK[p.state] !== undefined ? RANK[p.state] : 6; }; return list().map((s, i) => [s, at(s), i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map(r => r[0]); };
+  const RANK = { buy: 0, wait: 1, alert: 2, long: 3, watch: 4, avoid: 5, nodata: 6 };
+  const sorted = () => { const P = window.DTD.plan, at = s => { const p = P && S.item(s) ? P.get(s) : null; return p && RANK[p.state] !== undefined ? RANK[p.state] : 7; }; return list().map((s, i) => [s, at(s), i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map(r => r[0]); };
   const SHORT = { buy: "Kaufzone", wait: "Limit-Kauf", alert: "Alarm setzen", watch: "Beobachten", avoid: "Finger weg", nodata: "Zu wenig Daten" };
   function head(sym, x, plan) {
     const P = window.DTD.plan, much = plan && P ? P.amount(plan) : "", amt = much ? ` · ${much}` : "";
     const cur = x && window.DTD.pfCurrency ? window.DTD.pfCurrency(sym) : "";
     const days = x && x.earn && x.earn.date ? Math.round((Date.parse(`${x.earn.date}T12:00:00Z`) - Date.now()) / 864e5) : null;
     return `<span class="pf-who"><b>${esc(nameOf(sym))}</b>${days !== null && days >= 0 && days <= 14 ? `<i class="pf-n">Zahlen ${days === 0 ? "heute" : dDate(x.earn.date)}</i>` : ""}<small>${esc(sym)}</small></span>
-      <span class="pf-state">${plan && P ? `<span class="light ${P.label(plan)[1]}">${plan.state === "avoid" ? P.label(plan)[0] : SHORT[plan.state] || SHORT.nodata}${amt}</span>` : `<span class="light">Noch keine Daten</span>`}</span>
+      <span class="pf-state">${plan && P ? `<span class="light ${P.label(plan)[1]}">${plan.state === "avoid" || plan.state === "long" ? P.label(plan)[0] : SHORT[plan.state] || SHORT.nodata}${amt}</span>` : `<span class="light">Noch keine Daten</span>`}</span>
       <span class="pf-worth"><b class="num">${x ? `${price(x.last)}${cur ? ` <i>${esc(CUR[cur] || cur)}</i>` : ""}` : "–"}</b><small class="num">${x && fin(x.chg1d) ? pc(x.chg1d) : ""}</small></span>`;
   }
   const CUR = { USD: "$", EUR: "€", GBP: "£", GBX: "p", CHF: "CHF" };

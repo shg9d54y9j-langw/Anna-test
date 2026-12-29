@@ -156,13 +156,47 @@
     };
     return [
       own && own.verdict ? cell("skPlan", "Ihre Position", esc(own.verdict.label), own.verdict.cls) : "",
-      p && p.state !== "nodata" ? cell("skPlan", own ? "Nachkaufen?" : "Kaufen?", ...buy()) : "",
+      p && p.state !== "nodata" && !(own && S0.noHold(x)) ? cell("skPlan", own ? "Nachkaufen?" : "Kaufen?", ...buy()) : "",
       sc && Number.isFinite(sc.note) ? cell("skNote", "Gesamtnote", `${sc.note} · ${D.scoreLabel(sc.note)}`, ({ up: "green", down: "red" })[D.scoreTone(sc.note)] || "") : noted === x.sym || x.type === "ETF" ? "" : cell("skNote", "Gesamtnote", "…", ""),
     ].join("");
   }
   function planHtml(x) {
-    const P = window.DTD.plan, p = planOf(x);
+    const p = planOf(x);
     if (!p || p.state === "nodata") return `<p class="muted">Für diesen Wert gibt es zu wenig Kursdaten. Im <a href="#setup">Day-Trade-Planer</a> können Sie Kurs und Schwankung selbst eintragen.</p>`;
+    return p.state === "long" ? longHtml(x, p) : S0.noHold(x) ? neverHtml(x, p) : tradeHtml(x, p);
+  }
+  const ownHtml = own => (own && own.verdict ? `<p><b>Ihre Position:</b> ${esc(own.verdict.text)} <a href="#portfolio">Zum Depot</a></p>` : "");
+  const miaBtn = x => `<button type="button" class="btn ghost" data-mia-open="stock:${esc(x.sym)}">Mia fragen</button>`;
+  // Fonds aus den USA: In der EU fehlt ihnen das Basisinformationsblatt, also dürfen Broker sie Privatanlegern nicht verkaufen
+  const usHtml = x => (S0.usFund(x) ? `<p class="small"><b>US-Fonds:</b> Broker in der EU dürfen ihn Privatkunden nicht verkaufen, weil das ${A("https://www.lynxbroker.de/service/produkte-und-regularien/regularien/basisinformationsblatt/", "Basisinformationsblatt")} fehlt. ${S0.twin(x) ? `Das nächste Gegenstück in Europa ist ${nameChip(S0.twin(x).sym, S0.twin(x).name)}.` : "Suchen Sie beim Broker einen ETF auf denselben Index mit dem Zusatz UCITS."}</p>` : "");
+  // Zum Halten statt zum Handeln: breite ETFs, Anleihen und Geldmarkt – kein Einstieg, kein Stop, keine Grenze je Aktie
+  function longHtml(x, p) {
+    const P = window.DTD.plan, [lab, cls] = P.label(p), own = ownOf(x), how = P.howMuch(p), broad = p.kind === "broad";
+    return `<div class="sk-plan">
+        ${ownHtml(own)}
+        <p class="sk-state">${own ? `<span class="muted">Nachkaufen?</span>` : ""}<span class="light ${cls}">${lab}</span></p>
+        <p>${esc(P.when(p))}</p>
+        ${how ? `<p>${esc(how)}</p>` : ""}
+        ${usHtml(x)}
+        ${broad && window.DTD.miaWissen ? window.DTD.miaWissen.chip("raten") : ""}
+        <div class="btn-row">${broad ? `<a class="btn" href="#sparplan">Sparplan rechnen</a>` : ""}<a class="btn ghost" href="#wPortfolio">Aufteilung finden</a>${miaBtn(x)}</div>
+      </div>
+      ${broad && p.trade && p.trade.state !== "nodata" ? `<details class="scr-more" data-keep="skKurz"><summary>Als kurzer Trade gedacht?</summary><div>${tradeHtml(x, p.trade, true)}</div></details>` : ""}`;
+  }
+  // Nichts zum Halten: täglich gehebelte und umgekehrte Fonds, laufend getauschte Terminkontrakte
+  function neverHtml(x, p) {
+    const P = window.DTD.plan, own = ownOf(x), geared = p.why === "geared";
+    return `<div class="sk-plan">
+        ${own && own.verdict ? ownHtml(own) : `<p class="sk-state"><span class="light red">${P.label(p)[0]}</span></p><p>${esc(P.when(p))}</p>`}
+        <p>${geared ? "Ein Beispiel: Der Index steigt um 10 % und fällt am nächsten Tag um 9,1 %. Er steht wieder dort, wo er war. Der dreifach gehebelte Fonds macht +30 % und −27,3 %, zusammen sind das −5,5 %."
+          : "Ein Beispiel: Ist der nächste Kontrakt jeden Monat 2 % teurer als der alte, verliert der Fonds übers Jahr rund 21 %, obwohl der Preis des Rohstoffs gleich bleibt."}</p>
+        ${geared && !(own && own.verdict) ? `<p class="small">So ging es wirklich aus: Von Dezember 2008 bis April 2009 stieg ein Index um rund 8 %, der dreifach gehebelte Fonds darauf verlor 53 %.</p>` : ""}
+        <p class="muted small">Quellen: ${geared ? `${A("https://www.finra.org/rules-guidance/notices/09-31", "FINRA 09-31")}, ${A("https://www.sec.gov/files/investor/pubs/leveragedetfs-alert.htm", "SEC und FINRA")}, ${DOI("10.1137/090760805", "Avellaneda &amp; Zhang 2010")}` : A("https://www.cftc.gov/PressRoom/PressReleases/8167-20", "US-Aufsicht CFTC")}.</p>
+        <div class="btn-row">${miaBtn(x)}</div>
+      </div>`;
+  }
+  function tradeHtml(x, p, inner = false) {
+    const P = window.DTD.plan, usf = S0.usFund(x);
     const [lab, cls] = P.label(p), c = curOf(x.sym), cur = c ? `\u00a0${c}` : "", z = p.size, c0 = P.cfg(), has = p.entry > 0 && !(z && z.full);
     const whole = z && z.src === "manual" ? "Kapitals" : "Depots", mk = window.DTD.market && window.DTD.market.overall;
     const own = ownOf(x);
@@ -180,7 +214,7 @@
     // Kurse in Euro für Broker, die in Euro abrechnen (Trade Republic, Scalable)
     const code = window.DTD.pfCurrency ? window.DTD.pfCurrency(x.sym) : "", rate = code === "EUR" ? 1 : code && window.DTD.pfRateOn ? window.DTD.pfRateOn(code, null) : null;
     const inEur = v => (rate > 0 ? `${price(v / rate)}\u00a0€` : `${price(v)}${cur}`), conv = code !== "EUR" && rate > 0;
-    const steps = act ? `
+    const steps = act && !usf ? `
           <h3>Trade Republic oder Scalable Capital</h3>
           <ol class="steps">
             <li><b>${esc(nameOf(x.sym, x.name))}</b> suchen und ${p.entryType === "market" ? `mit Limit nahe ${v(inEur(p.entry))} kaufen` : p.entryType === "limit" ? `eine Limit-Order bei ${v(inEur(p.entry))} aufgeben` : `erst kaufen, wenn der Kurs über ${v(inEur(p.entry))} steigt – setzen Sie dafür hier den Alarm`}.${z && !z.need && !z.full ? ` Betrag: rund ${v(eur(z.eur))}.` : ""}</li>
@@ -197,19 +231,19 @@
     const fit = act && window.DTD.model ? window.DTD.model.fitText(x.sym, z && !z.need ? z.eur : 0) : "", tested = window.DTD.model ? window.DTD.model.ruleHtml(x.sym) : "";
     const btns = [
       p.alarm && !full ? `<button type="button" class="btn${p.state === "buy" ? " ghost" : ""}" data-plan-alarm="${esc(x.sym)}">${p.state === "buy" ? "Stop-Alarm setzen" : `Alarm ${p.alarm.dir === "up" ? "über" : "unter"} ${price(p.alarm.price)}`}</button>` : "",
-      `<button type="button" class="btn ghost" data-mia-open="stock:${esc(x.sym)}">Mia fragen</button>`,
+      inner ? "" : miaBtn(x),
     ].join("");
     return `<div class="sk-plan">
-        ${own && own.verdict ? `<p><b>Ihre Position:</b> ${esc(own.verdict.text)} <a href="#portfolio">Zum Depot</a></p>` : ""}
-        <p class="sk-state">${own ? `<span class="muted">Nachkaufen?</span>` : ""}<span class="light ${cls}">${lab}</span></p>
+        ${inner ? "" : ownHtml(own)}
+        <p class="sk-state">${own && !inner ? `<span class="muted">Nachkaufen?</span>` : ""}<span class="light ${cls}">${lab}</span></p>
         <p>${esc(P.when(p))}</p>
+        ${inner ? "" : usHtml(x)}${p.kind === "gold" ? `<p class="small">Edelmetalle werfen keine Zinsen oder Dividenden ab. Als kleine Beimischung können sie ein Depot ruhiger machen, als Kern taugen sie nicht.</p>` : ""}
         ${clash ? `<p class="small muted">${clash}</p>` : ""}
         ${rows ? `<div class="pf-nums">${rows}</div>` : ""}
         ${full && p.entry > 0 ? `<p><b>${esc(P.howMuch(p))}</b></p>` : ""}
         ${fit ? `<p class="small">${fit}</p>` : ""}
         ${z && z.need ? `<p class="small">Für den Betrag fehlt Ihr Depotwert: <a href="#pfForm">Depot eintragen</a> oder <button type="button" class="link-btn" data-mia-open="set:miaPlan">Kapital angeben</button>.</p>` : ""}
-        <div class="btn-row">${btns}</div>
-        ${x.type === "ETF" ? `<p class="small muted">Wer langfristig spart, muss keinen Einstieg abwarten: <a href="#sparplan">Sparplan rechnen</a>.</p>` : ""}
+        ${btns ? `<div class="btn-row">${btns}</div>` : ""}
       </div>
       ${has ? `<details class="scr-more" data-keep="skBild"><summary>Kauf, Stop und Verkaufslinie im Bild</summary>${levelLadder(ladderRows(x, p))}</details>` : ""}
       ${steps ? `<details class="scr-more" data-keep="skBroker"><summary>So geben Sie den Kauf ein</summary><div>${steps}</div></details>` : ""}
@@ -301,7 +335,7 @@
     p && p.entry > 0 && p.entryType !== "market" ? { label: "Kauf", v: p.entry, kind: "buy" } : null,
     p && p.stop > 0 ? { label: "Stop-Loss", v: p.stop, kind: "stop" } : null,
     { label: "50-Tage-Schnitt", v: avgOf(x, x.d50), kind: "avg" },
-    { label: "Verkaufslinie (Ø 200)", v: avgOf(x, x.d200), kind: p && p.stop > 0 ? "stop" : "avg" },
+    { label: p && p.stop > 0 ? "Verkaufslinie (Ø 200)" : "200-Tage-Schnitt", v: avgOf(x, x.d200), kind: p && p.stop > 0 ? "stop" : "avg" },
     { label: "52-Wochen-Hoch", v: x.hi52, kind: "range" },
     { label: "52-Wochen-Tief", v: x.lo52, kind: "range" },
   ];
@@ -314,7 +348,7 @@
         : ` <b class="num">${price(v)}</b>, <span class="muted">Kurs</span> ${pctCell((x.last / v - 1) * 100)} <span class="muted">${x.last >= v ? "darüber" : "darunter"}</span>`;
       return `<li><span class="tchip-dot"></span><b>${i.label}</b>${now}: ${i.why}</li>`;
     };
-    const lvl = chartSet.on.includes("lvl") && x ? levelLadder(ladderRows(x, planOf(x)), "Kauf, Stop und Verkaufslinie aus dem Plan unten") : "";
+    const lvl = chartSet.on.includes("lvl") && x ? levelLadder(ladderRows(x, planOf(x)), (planOf(x) || {}).stop > 0 ? "Kauf, Stop und Verkaufslinie aus dem Plan unten" : "Wo der Kurs steht") : "";
     return (act.length ? `<ul class="chart-legend">${act.map(line).join("")}</ul>` : `<p class="muted small">Keine Linien eingeblendet. Oben antippen, was Sie sehen möchten.</p>`) + lvl
       + `<p class="hint">Weitere Kennzahlen, Farben und Längen: im Diagramm auf „Indikatoren“ tippen. Ihre Auswahl bleibt in diesem Browser gespeichert.</p>`;
   }
@@ -330,7 +364,8 @@
 
   function render(x, q, ext = null) {
     const host = $("stockBody");
-    const tv = x ? x.tv : tvGuess(q);
+    const tv = x ? x.tv : ext && ext.tv ? ext.tv : tvGuess(q), over = !!(ext && ext.asOf), rated = !!x && S0.rated(x);   // over: Handel eingestellt
+    const spans = !!x && /^(share|theme|broad)$/.test(S0.kind(x));   // Kursspanne rechnet mit der Rendite von Aktien
     const T = (k, l) => (window.DTD.term && x ? window.DTD.term(k, l, x.sym) : l);   // Kennzahl antippen → Erklärung
     const share = x && x.type === "Aktie", cur = x ? curOf(x.sym) : "";
     const dates = window.DTD.nextMarketDates ? window.DTD.nextMarketDates() : [];
@@ -340,10 +375,10 @@
       <section class="block" data-section="Überblick">
         <div class="stock-head">
           <div>
-            <p class="eyebrow">${x ? `${esc(x.type)} · ${esc(x.sym)}` : ext ? `Aktie · ${esc(ext.sym)} · nicht bei eToro` : esc(q.toUpperCase())}</p>
-            <h1 class="stock-name">${esc(title)}</h1>${x ? origin(x) : ext ? extOrigin(ext) : ""}
+            <p class="eyebrow">${x ? `${esc(x.type)} · ${esc(x.sym)}` : over ? `${esc(ext.type || "Aktie")} · ${esc(ext.sym)} · nicht mehr gehandelt` : ext ? `Aktie · ${esc(ext.sym)} · nicht bei eToro` : esc(q.toUpperCase())}</p>
+            <h1 class="stock-name">${esc(title)}</h1>${x ? origin(x) : ext && !over ? extOrigin(ext) : ""}
             ${x ? `<p class="stock-price">${price(x.last)}${cur ? `<i>${esc(cur)}</i>` : ""} <span class="${x.chg1d < 0 ? "down" : "up"}">${sign(x.chg1d, 2)} %</span></p>
-              <p class="muted small">Schlusskurs vom ${dLong(x.asOf)}, live im Diagramm</p>${Math.abs(x.chg1d) >= 3 ? `<p class="why" data-why="${esc(x.sym)}"></p>` : ""}` : ext ? `<p class="muted ext-note">Bei eToro nicht handelbar – darum ohne tägliche Kennzahlen, Note und Plan. Kurs und Diagramm kommen live von TradingView. Bei Trade Republic und anderen Brokern finden Sie die Aktie über ihren Namen.</p>`
+              <p class="muted small">Schlusskurs vom ${dLong(x.asOf)}, live im Diagramm</p>${Math.abs(x.chg1d) >= 3 ? `<p class="why" data-why="${esc(x.sym)}"></p>` : ""}` : over ? `<p class="ext-note">Wird nicht mehr gehandelt. Letzter Kurs vom ${dLong(ext.asOf)}: <b class="num">${price(ext.last)}${curOf(ext.sym) ? `\u00a0${esc(curOf(ext.sym))}` : ""}</b>. Meist steckt eine Übernahme oder Pleite dahinter. Kennzahlen, Note und Plan gibt es deshalb nicht mehr.${ownOf(ext) ? ` Die Aktie steht noch in Ihrem <a href="#portfolio">Depot</a>.` : ""}</p>` : ext ? `<p class="muted ext-note">Bei eToro nicht handelbar – darum ohne tägliche Kennzahlen, Note und Plan. Kurs und Diagramm kommen live von TradingView. Bei Trade Republic und anderen Brokern finden Sie die Aktie über ihren Namen.</p>`
               : `<p class="muted">Nicht unter den ${data ? data.count : "beliebtesten"} Werten mit täglichen Kennzahlen – unten nur Live-Daten von TradingView.</p>`}
           </div>
           <div class="btn-row">${x && window.DTD.watch ? window.DTD.watch.button(x.sym) : ""}${x && window.DTD.compare ? window.DTD.compare.button(x.sym) : ""}${x ? "" : `<a class="btn ghost" href="https://www.tradingview.com/symbols/${encodeURIComponent(tv.replace(":", "-"))}/" target="_blank" rel="noopener noreferrer">Bei TradingView öffnen ↗</a>`}</div>
@@ -369,8 +404,8 @@
       ${x ? `<section class="block" data-section="Plan">
         <h2 class="card-title">Kaufen: wann und mit wie viel</h2>
         <div id="skPlan">${planHtml(x)}</div>
-      </section>
-      <section class="block" data-section="Note">
+      </section>` : ""}
+      ${rated ? `<section class="block" data-section="Note">
         <h2 class="card-title">${window.DTD.term ? window.DTD.term("note", "Gesamtnote", x.sym) : "Gesamtnote"}</h2>
         <div id="skNote"><p class="muted small">Rechne die Note …</p></div>
       </section>` : ""}
@@ -379,21 +414,21 @@
         + foldCard("skWerte", "Kennzahlen", "Kennzahlen", "", `<div id="skFund">${skel("Lade Kennzahlen …")}</div>`)
         + foldCard("skZahlen", "Quartalszahlen", "Quartalszahlen", x.earn && x.earn.date ? `am ${dLong(x.earn.date)}` : "", `<div id="skEarn">${skel("Lade die Quartalszahlen …")}</div>`)
         + foldCard("skRivalen", "Konkurrenz", "Konkurrenz", "", `<div id="skPeers">${skel("Lade die Branche …")}</div>`) : ""}
-      ${x ? foldCard("skAehnlich", "Ähnliche", share ? "Ähnliche Aktien" : "Ähnliche Fonds", "", `<div id="skSimilar"><p class="muted small">Suche Werte mit ähnlichem Profil …</p></div>`)
-        + foldCard("skRisiko", "Kursspanne", "Kursspanne", Number.isFinite(x.vol60) ? `schwankt ${fmt(x.vol60, 0)} % im Jahr` : "", `<div id="skSpan"></div>
-          <details class="scr-more" data-keep="skMehr"><summary>Weitere Werte</summary><div><div class="pf-nums">
+      ${share ? foldCard("skAehnlich", "Ähnliche", "Ähnliche Aktien", "", `<div id="skSimilar"><p class="muted small">Suche Werte mit ähnlichem Profil …</p></div>`) : ""}
+      ${x ? foldCard("skRisiko", spans ? "Kursspanne" : "Schwankung", spans ? "Kursspanne" : "Schwankung", Number.isFinite(x.vol60) ? `schwankt ${fmt(x.vol60, 0)} % im Jahr` : "", `${spans ? `<div id="skSpan"></div>
+          <details class="scr-more" data-keep="skMehr"><summary>Weitere Werte</summary><div>` : ""}<div class="pf-nums">
           ${num(T("d200", "Zum 200-Tage-Schnitt"), pctCell(x.d200))}
           ${num(T("schwankung", "Schwankung, letzte 60 Tage"), `${fmt(x.vol60, 1)} % im Jahr`)}
           ${num(T("atr", "Normale Tagesspanne (ATR)"), `${fmt(x.atrPct, 2)} %`)}
           ${num(T("rueckgang", "Größter Rückgang in 12 Monaten"), pctCell(-x.mdd))}
           ${num(T("beta", "Beta"), fmt(x.beta, 2))}</div>
-          <p class="hint">Beta 1 heißt: bewegt sich etwa wie der Gesamtmarkt. Darüber stärker, darunter ruhiger.</p></div></details>`) : ""}
+          <p class="hint">Beta 1 heißt: bewegt sich etwa wie der Gesamtmarkt. Darüber stärker, darunter ruhiger.</p>${spans ? "</div></details>" : ""}`) : ""}
       ${share ? foldCard("skExperten", "Experten", "Analysten", recShort(x.rec), `
           ${x.rec ? recBar(x.rec) : `<p class="muted">Für diese Aktie liegen keine Empfehlungen vor, Finnhub liefert sie vor allem für US-Aktien.</p>`}
           <p class="small"><b>Wie viel taugt das?</b> Strategien nach den Empfehlungen brachten vor Kosten über 4 % pro Jahr Mehrrendite, nach Kosten nicht verlässlich mehr als null (${DOI("10.1111/0022-1082.00336", "Barber u. a., JF 2001")}). Analysten von Banken, die selbst an der Firma verdienen, empfehlen zu optimistisch (${DOI("10.1093/rfs/12.4.653", "Michaely &amp; Womack, RFS 1999")}).</p>
           ${Number.isFinite(x.crowd) ? `<p class="small"><b>eToro-Anleger:</b> ${fmt(x.crowd, 0)} % der Positionen in diesem Wert setzen auf steigende Kurse. Vorsicht: Was viele Kleinanleger gleichzeitig kaufen, lief danach im Schnitt eher schlechter (${DOI("10.1111/jofi.13183", "Barber u. a., JF 2022")}).</p>` : ""}`) : ""}
       ${foldCard("skPresse", "Nachrichten", "Nachrichten", "", `<div id="skNewsList" class="sk-news-list"></div><div class="widget" id="skNews" style="height:420px"></div>`)}
-      ${x ? foldCard("skStudien", "Forschung", "Forschung", f.length ? (score >= 2 ? "eher dafür" : score <= -2 ? "eher dagegen" : "gemischt") : "", `
+      ${rated ? foldCard("skStudien", "Forschung", "Forschung", f.length ? (score >= 2 ? "eher dafür" : score <= -2 ? "eher dagegen" : "gemischt") : "", `
           <p class="small">${score >= 2 ? "Die belegten Faktoren sprechen <b>eher für</b> diesen Wert." : score <= -2 ? "Die belegten Faktoren sprechen <b>eher gegen</b> diesen Wert." : "Die belegten Faktoren ergeben <b>ein gemischtes Bild</b>."} Faktoren erklären nur kleine Unterschiede im Durchschnitt vieler Aktien. Für einen einzelnen Wert bleibt das Ergebnis weitgehend offen.</p>
           <div class="factor-list">${f.map(y => `<div class="factor"><div class="factor-head"><b>${y.name}</b><span class="light ${y.v > 0 ? "green" : y.v < 0 ? "red" : "yellow"}">${y.v > 0 ? "dafür" : y.v < 0 ? "dagegen" : "neutral"}</span></div>
             <div class="factor-val">${y.value}</div><p>${y.text}</p><p class="muted small">${y.src}</p></div>`).join("")}</div>`) : ""}
@@ -464,8 +499,8 @@
     if (!M) return;
     M.load().then(d => {
       if (!d || !isOpen(x)) return;
-      M.fillSpan(x);
-      const hint = M.spanHint(x);
+      if ($("skSpan")) M.fillSpan(x);
+      const hint = $("skSpan") ? M.spanHint(x) : "";
       if (hint) hintTo("skRisiko", hint);
       drawPlan();
     });
@@ -486,6 +521,8 @@
   // (OMV, Post …), bekommen eine eigene Ansicht mit dem Diagramm der Heimatbörse; ihr genaues Kürzel geht vor: VIE:DOC ist DO & CO,
   // nicht das US-Kürzel DOC
   function resolve(q) {
+    const s = q.trim().toUpperCase(), over = data ? data.gone.find(y => y.sym === s || (y.name || "").toUpperCase() === s) : null;
+    if (over) return { x: null, ext: over, sym: over.sym };
     let ext = pool().find(y => y.outside && y.sym === q.trim().toUpperCase()) || null, x = ext ? null : find(q);
     if (!x && !ext) ext = outsideOf(q);
     if (!x && !ext && data) { const best = window.DTD.matchStocks(pool(), q, 1)[0] || null; if (best && best.outside) ext = best; else x = best; }

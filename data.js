@@ -57,13 +57,23 @@
     XLK: "QDVE.DE", VGT: "QDVE.DE", IYW: "QDVE.DE", GLD: "PPFB.DE", GLDM: "PPFB.DE", IAU: "PPFB.DE", MCHI: "ICGA.DE", INDA: "XCX5.L", EWG: "DAXEX.DE", BIL: "IB01.L" };
   const usFund = x => Boolean(x) && x.type === "ETF" && /^[A-Z]+(?:\.US)?$/.test(x.sym);
   const ON_DEMAND = new Set(["fx", "wealth", "macro", "status", "model", "history"]);   // nur laden, wenn ein Bereich sie braucht (Depot mit Aktien in Fremdwährung)
+  // Antworten aus dem Netz warten, solange ein Finger oder die Maus gedrückt ist: Würde die Seite genau dann neu gezeichnet, ginge der
+  // Tipp ins Leere. Nach dem Loslassen kommt erst der Klick, dann das Neue – spätestens nach 0,9 Sekunden (langes Drücken).
+  let down = false;
+  const held = [], letGo = () => { down = false; setTimeout(() => { if (!down) held.splice(0).forEach(f => f()); }, 90); };
+  const calm = d => (down ? new Promise(ok => { held.push(() => ok(d)); setTimeout(() => ok(d), 900); }) : d);
+  if (window.addEventListener) {
+    window.addEventListener("pointerdown", () => { down = true; }, { capture: true, passive: true });
+    for (const k of ["pointerup", "pointercancel", "blur"]) window.addEventListener(k, letGo, { capture: true, passive: true });
+  }
+  window.DTD.pressed = () => down;
   const cache = {}, pending = {}, fetched = {};
   function load(name, force = false) {
     if (!SRC[name]) return Promise.resolve(null);
     if (pending[name]) return pending[name];
     // schon da – und beim erneuten Laden gerade erst geholt: nicht noch einmal übers Netz (nach einem Fehlschlag frühestens nach 5 Sekunden)
     if (name in cache && (!force || Date.now() - (fetched[name] || 0) < (cache[name] ? 60 : 5) * 1000)) return Promise.resolve(cache[name]);
-    pending[name] = SRC[name](Date.now()).then(d => {
+    pending[name] = SRC[name](Date.now()).then(calm).then(d => {
       const old = cache[name], first = !(name in cache);
       if (d || first) cache[name] = d || null;
       fetched[name] = Date.now();

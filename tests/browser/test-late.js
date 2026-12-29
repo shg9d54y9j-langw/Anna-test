@@ -1,7 +1,8 @@
 // Browser-Test (Playwright) – läuft in der Rechenkontrolle über tests/browser/run.sh
 // Aktien-Check bei langsamem Netz: Kommen die Aktien-Daten erst nach dem Öffnen an, zeigt die Seite den zuletzt gewählten Wert
 // danach mit Kennzahlen und Marken und zeichnet das Diagramm einmal. Lädt TradingView langsam, während die Seite neu zeichnet,
-// entsteht trotzdem nur ein Diagramm. node test-late.js <port> <ausgabe>
+// entsteht trotzdem nur ein Diagramm. Treffen Daten ein, während der Finger auf einer Zeile liegt, geht der Tipp nicht verloren.
+// node test-late.js <port> <ausgabe>
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
@@ -51,6 +52,22 @@ const wait = ms => new Promise(res => setTimeout(res, ms));
   await p.waitForTimeout(3000);
   const s = await state(p);
   check(s.draws === 1 && s.stubs === 1, `Langsames TradingView und Umschalten: ${s.draws}× gezeichnet, ${s.stubs} im Behälter`);
+
+  // Daten kommen genau, während eine Zeile im Depot gedrückt wird: erst zählt der Tipp, dann wird neu gezeichnet
+  {
+    const q = await (await b.newContext({ viewport: { width: 390, height: 844 } })).newPage(); let go = null; const gate = new Promise(r => { go = r; });
+    q.on('pageerror', e => errs.push(e.message));
+    await q.addInitScript(() => { localStorage.setItem('dtd-welcome', '1'); localStorage.setItem('dtd-portfolio', JSON.stringify([{ id: 'a', sym: 'NVDA', buy: 150, qty: 10 }])); });
+    await q.route(u => !/^(localhost|127\.0\.0\.1)$/.test(u.hostname), r => r.abort());
+    await q.route('**/stock-data/stocks.json*', async r => { await gate; await r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: stocks }); });
+    await q.goto(`http://localhost:${port}/#portfolio`, { waitUntil: 'load' });
+    const row = await q.waitForSelector('#portfolioBody .pf-card > summary'); await q.waitForTimeout(700); await row.scrollIntoViewIfNeeded();
+    const r = await row.boundingBox(), has = () => q.evaluate(() => !!window.DTD.shared.get('stocks'));
+    await q.mouse.move(r.x + 40, r.y + r.height / 2); await q.mouse.down(); go(); await q.waitForTimeout(450);
+    const during = await has(); await q.mouse.up(); await q.waitForTimeout(500);
+    check(!during && await has() && await q.$eval('#portfolioBody .pf-card', d => d.open) && /Verkaufslinie|Stop/.test(await q.$eval('#portfolioBody .pf-card', d => d.textContent)), 'Daten beim Tippen: Zeile geht auf, danach stehen die neuen Daten da');
+    await q.context().close();
+  }
 
   check(!errs.length, `Keine Skriptfehler${errs.length ? ': ' + errs.join(' | ') : ''}`);
   await b.close();

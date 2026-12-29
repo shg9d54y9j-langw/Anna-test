@@ -129,7 +129,7 @@
   const dual = (sym, v) => { const c = currency(sym) || "", e = c === "EUR" ? null : inEur(sym, v); return `<b class="num">${price(v)}${c ? `\u00a0${SIGN[c] || c}` : ""}</b>${e !== null ? ` <span class="muted num">≈\u00a0${price(e)}\u00a0€</span>` : ""}`; };
   const sign = sym => { const c = currency(sym) || ""; return c ? `\u00a0${SIGN[c] || c}` : ""; };
   const eur = v => `${fmt(v, 0)}\u00a0€`;
-  const dDate = iso => new Date(`${String(iso).slice(0, 10)}T12:00:00Z`).toLocaleDateString("de-DE", { day: "numeric", month: "long" });
+  const dDate = iso => new Date(`${String(iso).slice(0, 10)}T12:00:00Z`).toLocaleDateString("de-AT", { day: "numeric", month: "long" });
   const SIGN = { USD: "$", EUR: "€", GBP: "£", GBX: "Pence" };
   // Kurze Angabe für Listen: „ca. 968 €“ oder „genug davon“
   const amount = p => { const z = p && p.size; return !z || z.need || !/^(buy|wait|alert)$/.test(p.state) ? "" : z.full ? "genug davon" : `ca.\u00a0${eur(z.eur)}`; };

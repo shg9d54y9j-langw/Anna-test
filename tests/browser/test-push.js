@@ -42,6 +42,14 @@ const stocks = fs.readFileSync(path.join(__dirname, 'fixtures', 'stocks.json'), 
   const links = await p.$$eval('#pfPushSetup a', l => l.map(a => a.href));
   check(links.some(h => h.endsWith('/settings/secrets/actions/new')) && links.some(h => h.endsWith('/actions/workflows/weekly-push.yml')) && links.some(h => /apps\.apple\.com/.test(h)), 'Links zu Secrets, Probe-Ablauf und App');
 
+  // Neu gezeichnet genau beim Aufklappen (Daten treffen ein): die Anleitung bleibt offen
+  const race = await p.evaluate(async () => {
+    const d = () => document.getElementById('pfPushSetup'), wait = ms => new Promise(r => setTimeout(r, ms));
+    d().open = false; await wait(50); d().querySelector('summary').click(); window.dispatchEvent(new Event('dtd:settings')); const a = d().open; await wait(50);
+    window.dispatchEvent(new Event('dtd:settings')); return [a, d().open];
+  });
+  check(race.join() === 'true,true', `Neuzeichnen beim Aufklappen: Anleitung bleibt offen (${race})`);
+
   // Kanalname
   await p.click('[data-act="ntfy-topic"]');
   await p.waitForSelector('#pfTopic');
