@@ -130,6 +130,8 @@
     if (!e) return;
     UI.undo = { next: i >= 0 && L[i + 1] ? L[i + 1].id : "", text: `${eur2(e.a)} ${name(e)} gelöscht`, run: () => B.put([e]) };
     B.remove(id);
+    const u = document.querySelector("#blBody .bd-undo");   // der offene Eintrag war lang: „Rückgängig“ im Bild behalten
+    if (u) u.scrollIntoView({ block: "nearest" });
   }
 
   document.addEventListener("input", e => { if (e.target.id === "blFind") { UI.q = e.target.value; UI.all = false; UI.undo = null; paint(); } });

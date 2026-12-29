@@ -72,7 +72,7 @@
 
   // ---------- Verhaltens-Auswertung des Journals ----------
   function analyze() {
-    const list = (typeof journal !== "undefined" ? journal : []).map(t => ({ p: pl(t), d: new Date(t.ts) })).filter(t => Number.isFinite(t.p) && !isNaN(t.d)).sort((a, b) => a.d - b.d);
+    const J = window.DTD.journalList, list = (typeof journal !== "undefined" ? journal : []).map(t => ({ p: pl(t), d: new Date(t.ts), timed: J.timed(t), n: J.held(t) })).filter(t => Number.isFinite(t.p) && !isNaN(t.d)).sort((a, b) => a.d - b.d);
     if (list.length < 10) return { n: list.length };
     const avg = a => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : NaN);
     const wins = list.filter(t => t.p > 0).map(t => t.p), losses = list.filter(t => t.p < 0).map(t => -t.p);
@@ -81,13 +81,14 @@
     for (const t of list) { const k = dayKey(t.d); if (!byDay.has(k)) byDay.set(k, []); byDay.get(k).push(t); }
     const afterLoss = [], others = [], busy = [], calm = [];
     for (const day of byDay.values()) {
-      day.forEach((t, i) => ((i > 0 && day[i - 1].p < 0) ? afterLoss : others).push(t.p));
+      day.filter(t => t.timed).forEach((t, i, l) => ((i > 0 && l[i - 1].p < 0) ? afterLoss : others).push(t.p));   // ohne Uhrzeit ist die Reihenfolge am Tag unbekannt
       (day.length >= 4 ? busy : calm).push(...day.map(t => t.p));
     }
     const hm = d => { const p = Object.fromEntries(new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(d).map(x => [x.type, x.value])); return +p.hour * 60 + +p.minute; };
     const opening = [], rest = [];
-    for (const t of list) { const x = hm(t.d); ((x >= 540 && x < 570) || (x >= 930 && x < 960) ? opening : rest).push(t.p); }
-    return { n: list.length, winRate: wins.length / list.length, avgWin: avg(wins), avgLoss: avg(losses), afterLoss, others, busy, calm, opening, rest, avg };
+    for (const t of list.filter(t => t.timed)) { const x = hm(t.d); ((x >= 540 && x < 570) || (x >= 930 && x < 960) ? opening : rest).push(t.p); }
+    const long = list.filter(t => t.n > 0), heldWin = long.filter(t => t.p > 0).map(t => t.n), heldLoss = long.filter(t => t.p < 0).map(t => t.n);
+    return { heldWin, heldLoss, n: list.length, winRate: wins.length / list.length, avgWin: avg(wins), avgLoss: avg(losses), afterLoss, others, busy, calm, opening, rest, avg };
   }
 
   function renderJournal() {
@@ -105,6 +106,11 @@
       const bad = r.avgLoss > r.avgWin * 1.2;
       rows.push({ bad, title: "Gewinne im Verhältnis zu Verlusten", text: `Trefferquote ${fmt(r.winRate * 100, 0)} %, Ø Gewinn ${money(r.avgWin)}, Ø Verlust ${money(-r.avgLoss)}.`,
         tip: bad ? `Verluste sind deutlich größer als Gewinne – typisch, wenn man Verlierer laufen lässt und Gewinner früh mitnimmt (${DOI("10.1111/0022-1082.00072", "Odean 1998")}). Stop vorher setzen und nicht verschieben.` : "Ausgewogen – Verluste werden nicht größer als Gewinne." });
+    }
+    if (r.heldWin.length >= 3 && r.heldLoss.length >= 3) {
+      const w = r.avg(r.heldWin), l = r.avg(r.heldLoss), bad = l > w * 1.2, span = window.DTD.journalList.span;
+      rows.push({ bad, title: "Wie lange Sie halten", text: `Gewinner im Schnitt ${span(w)}, Verlierer ${span(l)}.`,
+        tip: bad ? `Verlierer länger zu halten als Gewinner ist einer der häufigsten Anlegerfehler (${DOI("10.1111/0022-1082.00072", "Odean 1998")}). Stop und Verkaufslinie nehmen Ihnen die Entscheidung ab.` : "Verlierer halten Sie nicht länger als Gewinner." });
     }
     if (r.afterLoss.length >= 3 && r.others.length >= 3) {
       const a = r.avg(r.afterLoss), o = r.avg(r.others), bad = a < o && a < 0;

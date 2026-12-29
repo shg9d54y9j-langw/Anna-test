@@ -53,7 +53,7 @@
       <p class="hint">Geprüft zweimal pro Börsentag, mit <a href="#pfPush">Meldungen aufs Handy</a> etwa alle 15 Minuten. Die Alarme bleiben nur in diesem Browser.</p>
     </article>`;
   }
-  const symIn = () => $("alSym").value.trim().toUpperCase();
+  const symIn = () => window.DTD.symFrom($("alSym").value);
   const wish = sym => { const el = $("alPrice"), c = $("alCur"); if (C() && c && SYM.test(sym)) return C().read(el, sym, c.value, null); const v = parseNum(el.value); return v > 0 ? { p: v, e: null } : null; };
   // Richtung aus dem heutigen Kurs: Wunschkurs darüber → „steigt“, darunter → „fällt“
   const autoDir = (sym, p) => { const x = S.item(sym); return x && fin(x.last) && p > 0 ? (p >= x.last ? "up" : "down") : ""; };

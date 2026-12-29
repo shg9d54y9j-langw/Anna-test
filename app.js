@@ -385,6 +385,15 @@ function stockPool(d) {
 window.DTD.stockPool = stockPool;
 window.DTD.matchStocks = matchStocks;
 window.DTD.matchRank = matchRank;
+// Eingabe in einem Aktienfeld → Kürzel: „rhm.de“, „RHM“ und „Rheinmetall“ führen zu RHM.DE. Unbekanntes bleibt stehen (andere Börsen).
+function symFrom(text) {
+  const t = String(text || "").trim(), up = t.toUpperCase(), S = window.DTD.shared, d = S && S.get("stocks"), items = d && Array.isArray(d.items) ? d.items : [], qs = forms(t);
+  if (!t || items.some(x => x.sym === up)) return up;
+  const starts = (n, q) => n === q || (n.startsWith(q) && !/[a-z0-9]/.test(n[q.length]));   // ganzer Name oder ganze Wörter vom Anfang
+  const hit = items.find(x => qs.includes(matchKeys(x).s.split(".")[0])) || (t.length > 2 && items.find(x => matchKeys(x).names.some(n => qs.some(q => starts(n, q)))));
+  return hit ? hit.sym : up;
+}
+window.DTD.symFrom = symFrom;
 window.DTD.attachSuggest = attachSuggest;
 
 const heatSel = $("heatmapSource");
@@ -883,24 +892,15 @@ let journal = store.get(J_KEY, []).filter(t => t && typeof t === "object").map((
   ...t, id: t.id || `j${Date.now().toString(36)}${i}`, ts: t.ts || parseOldDate(t.date) || new Date(0).toISOString(),
 }));
 const saveJ = () => store.set(J_KEY, journal);
-const jState = { key: "ts", dir: "desc" };
-const J_COLS = [
-  { key: "ts", label: "Datum", get: t => t.ts },
-  { key: "sym", label: "Symbol", get: t => t.sym },
-  { key: "dir", label: "Richtung", get: t => t.dir },
-  { key: "in", label: "Ein", num: true, get: t => t.in },
-  { key: "out", label: "Aus", num: true, get: t => t.out },
-  { key: "qty", label: "Stück", num: true, get: t => t.qty },
-  { key: "pl", label: "Gewinn/Verlust", num: true, get: t => pl(t) },
-  { key: "note", label: "Notiz", get: t => t.note || "" },
-  { key: "del", label: `<span class="sr-only">Löschen</span>`, sortable: false },
-];
+// Verkäufe aus dem Depot und nachgetragene Trades haben nur einen Tag, keine Uhrzeit (gespeichert als 12:00 UTC). Sie zählen nicht zum
+// Tageslimit fürs Day-Trading und nicht zur Auswertung nach Tageszeit.
+const jTimed = t => !/T12:00:00\.000Z$/.test(t.ts);
 const account = () => { const x = parseFloat($("cAccount").value); return Number.isFinite(x) && x > 0 ? x : null; };
 
 function journalSummary() {
   setUnit();
   const today = dayKey(new Date());
-  const todays = journal.filter(t => dayKey(new Date(t.ts)) === today);
+  const todays = journal.filter(t => jTimed(t) && dayKey(new Date(t.ts)) === today);
   const todayPl = todays.reduce((s, t) => s + pl(t), 0);
   const losses = todays.filter(t => pl(t) < 0).length;
   // Kontostand in derselben Währung wie die Ergebnisse
@@ -942,16 +942,6 @@ function renderJ() {
       ${s.acc ? "" : `<p class="small muted">Kontostand im <a href="#setup">Day-Trade-Planer</a> eintragen, dann wird auch das Limit in Prozent geprüft.</p>`}
     </article>`;
 
-  const thead = $("jTable").querySelector("thead");
-  thead.innerHTML = sortHead(J_COLS, jState);
-  $("jTable").querySelector("tbody").innerHTML = sortRows(journal, J_COLS, jState).map(t => {
-    const p = pl(t);
-    const when = new Date(t.ts).getTime() ? new Date(t.ts).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" }) : esc(t.date || "–");
-    return `<tr><td>${when}</td><td>${/^[A-Z0-9][A-Z0-9.\-_:]{0,24}$/.test(String(t.sym || "")) ? `<button type="button" class="name-link" data-open="${esc(t.sym)}">${esc(t.sym)}</button>` : esc(t.sym)}</td><td>${t.dir === "Short" ? "Short" : "Long"}</td><td class="num">${fmt(t.in)}</td><td class="num">${fmt(t.out)}</td>
-      <td class="num">${fmt(t.qty, t.qty % 1 ? 2 : 0)}</td><td class="num ${p >= 0 ? "up" : "down"}">${fmt(p)} ${cur}</td><td>${esc(t.note || "")}</td>
-      <td class="actions"><button type="button" data-del="${esc(t.id)}" title="Löschen" aria-label="Trade löschen">✕</button></td></tr>`;
-  }).join("") || `<tr><td colspan="9" class="muted">Noch keine Trades eingetragen.</td></tr>`;
-
   const pls = journal.map(pl);
   const wins = pls.filter(p => p > 0), losses = pls.filter(p => p < 0);
   const sum = a => a.reduce((x, y) => x + y, 0);
@@ -967,7 +957,6 @@ function renderJ() {
   renderEquity();
   window.dispatchEvent(new Event("dtd:journal"));
 }
-bindSort($("jTable").querySelector("thead"), J_COLS, jState, renderJ);
 
 // Verlaufskurve: aufsummierter Gewinn/Verlust in zeitlicher Reihenfolge
 function renderEquity() {
@@ -1000,20 +989,20 @@ function renderEquity() {
 }
 window.addEventListener("resize", () => { if (!$("journal").hidden) renderEquity(); });
 
+const J_DAY = /^\d{4}-\d{2}-\d{2}$/, isoDay = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 $("jForm").addEventListener("submit", e => {
   e.preventDefault();
-  const now = new Date();
-  journal.push({
-    id: `j${now.getTime().toString(36)}`, ts: now.toISOString(),
-    date: now.toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" }),
-    sym: $("jSym").value.trim().toUpperCase(), dir: $("jDir").value,
-    in: +$("jIn").value, out: +$("jOut").value, qty: +$("jQty").value, note: $("jNote").value.trim(), cur: $("jMoney").value,
-  });
-  const cur = $("jMoney").value;
+  const now = new Date(), today = isoDay(now), num = id => parseNum($(id).value), sym = symFrom($("jSym").value), cur = $("jMoney").value, from = $("jFrom").value;
+  const d = J_DAY.test($("jDate").value) && $("jDate").value <= today ? $("jDate").value : today, t = { in: num("jIn"), out: num("jOut"), qty: num("jQty") };
+  if (!sym || !(t.in > 0) || !(t.out > 0) || !(t.qty > 0)) return toast("Nicht eingetragen", "Bitte Aktie, Stück und beide Preise eintragen.", 4000);
+  if (J_DAY.test(from) && from > d) return toast("Nicht eingetragen", "Der Kauf liegt vor dem Verkauf. Bitte die beiden Tage prüfen.", 4000);
+  const at = d === today ? now : new Date(`${d}T12:00:00.000Z`);   // heute mit Uhrzeit, sonst zählt nur der Tag
   store.set("dtd-journal-cur", cur);
-  saveJ(); renderJ(); e.target.reset(); $("jMoney").value = cur;
+  window.DTD.addJournal({ ts: at.toISOString(), date: at.toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" }), sym, dir: $("jDir").value === "Short" ? "Short" : "Long", ...t, note: $("jNote").value.trim(), cur, ...(J_DAY.test(from) ? { from } : {}) });
+  e.target.reset(); $("jMoney").value = cur; $("jDate").value = today;
   const s = journalSummary();
-  if (s.stop) toast("Tageslimit erreicht", " Für heute nicht mehr handeln – so steht es in Ihren Tagesregeln.");
+  if (s.stop && d === today) toast("Tageslimit erreicht", " Für heute nicht mehr handeln – so steht es in Ihren Tagesregeln.");
+  else toast("Eingetragen", `${nameOf(sym)} steht jetzt im Journal.`, 3000);
 });
 // Einträge aus anderen Bereichen (Teilverkauf im Depot) – über das Journal hier, damit nichts überschrieben wird
 window.DTD.addJournal = t => {
@@ -1023,31 +1012,20 @@ window.DTD.addJournal = t => {
   return id;
 };
 window.DTD.dropJournal = ids => { journal = journal.filter(t => !ids.includes(t.id)); saveJ(); renderJ(); };
-$("jTable").querySelector("tbody").addEventListener("click", e => {
-  const b = e.target.closest("button[data-del]");
-  if (!b) return;
-  journal = journal.filter(t => t.id !== b.dataset.del);
-  saveJ(); renderJ();
-});
-// CSV-Export (Semikolon und Dezimalkomma – passt für Excel auf Deutsch)
-$("jExport").addEventListener("click", () => {
-  const n = x => (Number.isFinite(x) ? String(x).replace(".", ",") : "");
-  const q = s => `"${String(s ?? "").replace(/"/g, '""')}"`;
-  const rows = [["Datum", "Symbol", "Richtung", "Einstieg", "Ausstieg", "Stück", `Gewinn/Verlust in ${jCur()}`, "Notiz"]]
-    .concat([...journal].sort((a, b) => a.ts.localeCompare(b.ts)).map(t => [new Date(t.ts).toLocaleString("de-DE"), t.sym, t.dir, n(t.in), n(t.out), n(t.qty), n(Math.round(pl(t) * 100) / 100), t.note]));
-  const csv = "﻿" + rows.map(r => r.map(q).join(";")).join("\r\n");
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
-  a.download = `journal-${new Date().toISOString().slice(0, 10)}.csv`;
-  document.body.append(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-});
+// Für die Liste „Alle Trades“ (journal-list.js): lesen, geänderte oder zurückgeholte Trades ablegen
+window.DTD.journal = {
+  list: () => [...journal], pl: t => pl(t), cur: jCur, timed: jTimed,
+  put: l => { const ids = new Set(l.map(t => t.id)); journal = [...journal.filter(t => !ids.has(t.id)), ...l]; saveJ(); renderJ(); },
+};
 $("cCur").addEventListener("change", () => { store.set("dtd-calc-cur", $("cCur").value); renderJ(); });
 // Wechselkurse erst holen, wenn das Journal sie braucht
 window.addEventListener("dtd:view", e => {
   if (e.detail !== "journal" && e.detail !== "setup") return;
   renderJ();
-  const S = window.DTD.shared;
+  const S = window.DTD.shared, today = isoDay(new Date());
+  $("jDate").max = $("jFrom").max = today;
+  if (!$("jDate").value) $("jDate").value = today;
+  attachSuggest($("jSym"), { source: text => { const d = S.get("stocks"); return d && text ? matchStocks(d.items, text, 8) : []; }, onPick: () => $("jQty").focus() });
   if (!jUnit.eur && journal.length && S && !S.get("fx")) S.load("fx").then(d => { if (d) renderJ(); }).catch(() => null);
 });
 window.addEventListener("dtd:shared", e => { if (e.detail === "fx" && journal.length) renderJ(); });
