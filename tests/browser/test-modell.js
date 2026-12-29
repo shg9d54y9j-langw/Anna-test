@@ -75,6 +75,8 @@ const fan = (vol, w, q) => { const v = (vol / 100) ** 2 * w / 52; return Math.ex
     await p.evaluate(() => window.DTD.openMia('')); await p.waitForSelector('#miaText'); await p.waitForTimeout(400);
     const m = await tellMia(p, 'Wie riskant ist mein Depot?');
     check(m.includes(`schwankt um rund ${de(D.vol)} Prozent im Jahr`) && m.includes(`${de(Math.abs(bad * D.sum))} €`) && m.includes(`${de(D.risk[want[0].sym])} Prozent vom Risiko`), `${name}: Mia nennt dieselben Zahlen: ${m.slice(0, 220)}`);
+    const ex = await p.evaluate(() => window.DTD.pfSnapshot().exit), st = await tellMia(p, 'Wie viel verliere ich, wenn alle Stops greifen?');
+    check(ex && ex.loss < 0 && st.includes(`etwa ${de(ex.pct, ex.pct < 2 ? 1 : 0)} Prozent des Depots`) && /auch wirklich verkauft wird/.test(st) && !/2007/.test(st), `${name}: Mia nennt den Verlust bis zu den Stops: ${st.slice(0, 160)}`);
     check(!p.sent.some(q => q.method !== 'GET' || /NVDA.*AMD|NVIDIA/.test(q.url)), `${name}: nichts vom Depot verlässt den Browser`);
 
     // ---------- Ohne Modell: grobe Schätzung aus dem Beta (begrenzt auf 0 bis 3) ----------

@@ -174,7 +174,7 @@
   const init = root => { for (const el of root.querySelectorAll("[data-mp]")) update(el); };
 
   // ---------- Belege und Art der Aussage ----------
-  const KIND = { rat: ["Mias Einschätzung", "Dafür gibt es keinen eindeutigen Beleg – entscheiden Sie selbst."], data: ["aus Ihren Daten", ""], rechnung: ["reine Rechnung", ""], regel: ["Regel der App", "Faustregel, keine Garantie."] };
+  const KIND = { rat: ["Mias Einschätzung", "Dafür gibt es keinen eindeutigen Beleg – entscheiden Sie selbst."], data: ["aus Ihren Daten", ""], stand: ["Daten der App", ""], rechnung: ["reine Rechnung", ""], regel: ["Regel der App", "Faustregel, keine Garantie."], lex: ["Lexikon der App", "Erklärung eines Begriffs, keine Empfehlung."] };
   function proof(b) {
     const chips = (b.ev || []).map(id => (W() ? W().chip(id) : "")).join("");
     const tax = b.k === "steuer" ? taxChip(b.tax) : "", k = KIND[b.k];

@@ -53,7 +53,7 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
   try { await (await p.$('#notebilanz')).screenshot({ path: `${out}/bilanz-desk.png` }); } catch { /* Bildschirmfoto nur zur Ansicht */ }
   // „Note lernt dazu“: angepasst, mit Treffsicherheit je Teilnote
   check(/Note lernt dazu/.test(t1) && /Seit 240 Messtagen gemessen – die Gewichte sind zu 50 % an die eigenen Messungen angepasst \(voll ab 360 Tagen\)/.test(t1), `Lernstand: ${(t1.match(/Seit \d+ Messtagen[^.]*\./) || ['fehlt'])[0]}`);
-  const lw = await p.$$eval('#notebilanz .nt-learn tbody tr', r => r.map(x => [...x.cells].map(c => c.innerText.trim())));
+  const lw = await p.$$eval('#notebilanz .nt-learn tbody tr', r => r.map(x => [...x.cells].map(c => c.innerText.replace(/\s+/g, ' ').trim())));
   console.log('  Gewichte:', JSON.stringify(lw));
   const pct = s => parseFloat(s.replace(',', '.'));
   check(lw.length === 6 && lw.every(r => r.length === 5) && lw[0][0] === 'Trend' && lw[0][1] === '25 %' && pct(lw[0][2]) > 25 && /^\+0,0\d\d$/.test(lw[0][3]) && lw[4][0] === 'Experten' && pct(lw[4][2]) < 15 && /^−0,0\d\d$/.test(lw[4][3]) && /^−\d/.test(lw[4][4]), 'Tabelle: Trend stärker, Experten schwächer gewichtet, Treffsicherheit mit Vorzeichen');

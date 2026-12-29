@@ -106,9 +106,22 @@
       const Y = window.DTD.pfYear ? window.DTD.pfYear() : null, s = R().sell(r.qty, r.eur.value / r.qty, r.eur.cost / r.qty, 1, Y ? Y.net : null), loss = s.gain < 0, year = new Date().getFullYear();
       R().prefill("verkauf", { sym, for: null, q1: null, p1: null });
       return scene([
-        { s: `${T("Verkaufen Sie", "Verkaufst du")} alle ${nm(r)}, bleiben rund ${e0(s.net)}.`, h: `<p class="small muted">${loss ? "Verlust" : "Gewinn"} <b class="${loss ? "down" : "up"}">${eur(s.gain, true, 0)}</b>${s.tax > 0 ? ` · KESt ${e0(s.tax)}` : s.tax < 0 ? ` · KESt zurück ${e0(-s.tax)}` : ""} · Gebühr ${eur(s.fee)}</p>`, k: "rechnung", src: "KESt 27,5 %, Schätzung", m: loss ? "concern" : "happy" },
-        { s: loss ? `Der Verlust zählt nur gegen Gewinne und Dividenden aus ${year}. Ins nächste Jahr mitnehmen geht nicht.` : s.tax > 0 ? `Gab es heuer schon Verluste, sinkt die Steuer von ${e0(s.tax)}.` : `Steuer fällt keine an, weil Verluste aus ${year} den Gewinn schon decken.`, k: "regel", m: "neutral" },
+        { s: `${T("Verkaufen Sie", "Verkaufst du")} ${nm(r)} ganz, bleiben rund ${e0(s.net)}.`, h: `<p class="small muted">${loss ? "Verlust" : "Gewinn"} <b class="${loss ? "down" : "up"}">${eur(s.gain, true, 0)}</b>${s.tax > 0 ? ` · KESt ${e0(s.tax)}` : s.tax < 0 ? ` · KESt zurück ${e0(-s.tax)}` : ""} · Gebühr ${eur(s.fee)}</p>`, k: "rechnung", src: "KESt 27,5 %, Schätzung", m: loss ? "concern" : "happy" },
+        { s: loss ? `Der Verlust zählt nur gegen Gewinne und Dividenden aus ${year}. Ins nächste Jahr mitnehmen geht nicht.` : s.tax > 0 ? `Gab es heuer schon Verluste, sinkt die Steuer von ${e0(s.tax)}.` : `Steuer fällt keine an, weil Verluste aus ${year} den Gewinn schon decken.`, k: "steuer", m: "neutral" },
       ], { ask: [["Teilverkauf rechnen", "go:rc-verkauf"], [`Was sagst du zu ${nm(r)}?`, `say:Was sagst du zu ${nm(r)}?`]] });
+    }
+    // „Wie viele Steuern zahle ich?“ – der Satz, der Stand laut Journal und wer die Steuer abführt
+    async function taxView() {
+      const snap = await ready();
+      await wait(S.get("wealth") ? null : S.load("wealth"));
+      const Y = window.DTD.pfYear ? window.DTD.pfYear() : null, year = new Date().getFullYear(), tax = Y ? Math.max(0, Y.net) * 0.275 : 0;
+      const top = snap.rows.filter(r => r.eur && r.qty > 0 && r.eur.gain > 0).sort((a, b) => b.eur.gain - a.eur.gain)[0];
+      return scene([
+        { s: "Vom Gewinn gehen 27,5 Prozent an das Finanzamt, bei Aktien, ETFs und Dividenden. Der Einsatz selbst wird nicht besteuert.", k: "steuer", m: "neutral" },
+        Y ? { s: Y.net > 0 ? `Laut Journal ${T("haben Sie", "hast du")} ${year} bisher ${e0(Y.net)} Gewinn gemacht. Das sind rund ${e0(tax)} Steuer.` : Y.net < 0 ? `Laut Journal ${T("steht für Sie", "steht für dich")} ${year} bisher ein Verlust von ${e0(-Y.net)}. Steuer fällt damit noch keine an.` : `Laut Journal stehen Gewinne und Verluste ${year} genau bei null.`,
+          h: `<p class="small muted">Gewinne ${eur(Y.gain, true, 0)} · Verluste ${eur(Y.loss, true, 0)}</p>`, k: "rechnung", src: "Schätzung", m: Y.net > 0 ? "happy" : "neutral" } : null,
+        { s: `Trade Republic und neue Konten bei Scalable Capital ziehen die Steuer selbst ab. Verluste zählen nur bis Jahresende: Am 1. Jänner fängt die Rechnung neu an.`, k: "steuer", m: "wink" },
+      ].filter(Boolean), { ask: [["Steuer-Schätzer", "go:pfTax"], ...(top ? [[`Was bleibt von ${nm(top)}?`, `say:Was bleibt nach Steuer, wenn ich ${nm(top)} verkaufe?`]] : [["Was heißt steuereinfach?", "say:Was heißt steuereinfach?"]])] });
     }
     async function dividendView() {
       const snap = await ready();
@@ -163,6 +176,7 @@
       if (c) return () => convertView(c);
       if (y && window.DTD.zeit) return () => timeView(y);
       if (/verkauf/.test(low) && /(\bbleib|steuer|\bkest\b|\bnetto\b|auszahl|bekomm|\bkrieg)/.test(low)) { const h = findHolding(t); if (h) return () => sellView(h.sym); }
+      if (!num && /(steuern?\b|\bkest\b|finanzamt)/.test(low) && !/(einkommen|lohn|umsatz|mehrwert|kfz|auto|grund|erb|kirchen)\w*.?steuer|steuerberat|ausgleich/.test(low) && /^(wie|was|wann|muss|zahl|welche|wer|wo|gibt|fall)/.test(low)) return () => taxView();
       if (/\bdividenden?\b/.test(low) && /(wie ?viel|wieviel|bekomm|krieg|erwart|meine dividende)/.test(low) && !num) return () => dividendView();
       const a = num ? parseAccount(t, low, amounts) : null, l = num ? parseLoan(t, low, amounts) : null;
       if (a) return () => netAdd(a);
@@ -170,7 +184,7 @@
       if (!num && /(nettovermogen|gesamtvermogen|\bmein(em|es)? (gesamtes |ganzes )?vermogen\b|wie ?viel (besitze|habe) ich (insgesamt|gesamt|zusammen|wirklich)|wie ?viel besitze ich|was gehort mir|was besitze ich|wie reich bin ich|wie lange reicht|kontostand|wie ?viel ist (auf|am) )/.test(low)) return () => netView();
       return null;
     }
-    return { intent, netView, riskBeats, hoursSay };
+    return { intent, netView, taxView, riskBeats, hoursSay };
   }
   window.DTD.miaRechnen = { make, parseConvert, parseAccount, parseLoan, parseTime };
 })();

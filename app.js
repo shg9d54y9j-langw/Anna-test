@@ -44,8 +44,8 @@ const store = {
 };
 window.DTD = window.DTD || {};
 // Neu zeichnen, ohne dass aufgeklappte Zeilen (details mit data-keep) wieder zufallen
-// Zahl und Einheit bleiben in einer Zeile: „1 %“, „20 €“
-const tie = html => String(html).replace(/(\d) (?=[%€$](?![\w{]))/g, "$1\u00a0");
+// Zahl und Einheit bleiben in einer Zeile: „1 %“, „20 €“ – nur im sichtbaren Text, Attribute (value, data-…, aria-label) bleiben, wie sie sind
+const tie = html => String(html).replace(/(\d) (?=[%€$](?![\w{]))(?![^<>]*>)/g, "$1\u00a0");
 const redraw = (host, html) => {
   const open = new Set([...host.querySelectorAll("details[open][data-keep]")].map(d => d.dataset.keep));
   host.innerHTML = tie(html);
@@ -56,7 +56,7 @@ const foldRow = ({ key, name, sub = "", tag = "", state = "", mid = "", val = "�
     <summary class="pf-row"><span class="pf-who"><b>${esc(name)}</b>${tag}${sub ? `<small>${esc(sub)}</small>` : ""}</span><span class="pf-state">${state}</span>${mid ? `<span class="pf-mid">${mid}</span>` : ""}<span class="pf-worth"><b class="num">${val}</b><small class="num">${small}</small></span></summary>
     <div class="pf-body">${body}</div></details>`;
 // Firmenname ohne Rechtsform und Börsenzusatz: „NVIDIA Corporation“ → „NVIDIA“
-const KNOWN = { "Advanced Micro Devices": "AMD", "Taiwan Semiconductor Manufacturing": "TSMC", "International Business Machines": "IBM", "Deutsche Boerse": "Deutsche Börse", "Hims & Hers Health": "Hims & Hers", "Tesla Motors": "Tesla", "Amazon.com": "Amazon", "GlaxoSmithKline": "GSK", "BlackStone": "Blackstone", "The Swatch": "Swatch", "Soundhound Ai": "SoundHound AI", "Amadeus IT Hold -A": "Amadeus", "Petroleo Brasileiro Petrobras": "Petrobras" };
+const KNOWN = { "Muenchener Rueck": "Münchener Rück", "Hannover Rueck": "Hannover Rück", "Duerr": "Dürr", "Stroeer": "Ströer", "Kuehne & Nagel International": "Kühne + Nagel", "Advanced Micro Devices": "AMD", "Taiwan Semiconductor Manufacturing": "TSMC", "International Business Machines": "IBM", "Deutsche Boerse": "Deutsche Börse", "Hims & Hers Health": "Hims & Hers", "Tesla Motors": "Tesla", "Amazon.com": "Amazon", "GlaxoSmithKline": "GSK", "BlackStone": "Blackstone", "The Swatch": "Swatch", "Soundhound Ai": "SoundHound AI", "Amadeus IT Hold -A": "Amadeus", "Petroleo Brasileiro Petrobras": "Petrobras" };
 const shortName = n => {
   let t = String(n || "").trim();
   // Zusätze am Ende können gehäuft sein: „Alphabet Inc Class A“, „Sandisk Corp/DE“, „Sea Ltd-ADR“, „The Swatch Group SA - B Shares“

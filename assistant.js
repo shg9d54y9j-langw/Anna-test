@@ -837,7 +837,7 @@
       h: `<p class="small muted">${[fin(x.ret1m) ? `1 Monat ${pc(x.ret1m)}` : "", fin(x.ret12m) ? `12 Monate ${pc(x.ret12m, 0)}` : "", fin(r.weight) ? `Anteil am Depot ${fmt(r.weight, 0)} %` : ""].filter(Boolean).join(" · ")}</p><span data-why="${esc(r.sym)}"></span>`,
       p: PR.gauge({ last: x.last, cur: cs, marks: [{ v: r.buy, l: "Kauf", k: "buy" }, { v: x.lo52, l: "Tief", k: "high" }, { v: x.hi52, l: "Hoch", k: "high" }] }), k: "data", src: x.asOf ? `Kurse vom ${dShort(x.asOf)}, Tief und Hoch aus 52 Wochen` : "", m: fin(x.chg1d) ? (x.chg1d <= -3 ? "concern" : x.chg1d >= 3 && !(r.pl < -10) ? "happy" : "neutral") : "neutral", onShow: el => { if (window.DTD.fillWhy) window.DTD.fillWhy(el); } }];
     if (r.verdict) beats.push({ s: `Signal: ${r.verdict.label}. ${r.verdict.text}`, btn: [r.verdict.via === "own" || r.verdict.via === "first" ? alarmBtn(r.sym, "down", r.verdict.stop, "Stop-Alarm") : "", openBtn(r.sym)], ev: r.verdict.key === "etf" ? ["timing", "trend"] : r.verdict.key === "sell" ? ["regel", "disposition"] : r.verdict.via ? ["regel", "trend"] : ["langfrist", "timing"], k: "regel", m: r.verdict.key === "sell" ? "concern" : r.verdict.key === "run" ? "wink" : "neutral" });
-    const rest = [r.risk ? `Risiko: ${r.risk.label} (${r.risk.plain}).` : "", tot >= 3 ? `Von ${tot} Analysten raten ${fmt((rec.sb + rec.b) / tot * 100, 0)} Prozent zum Kauf – ein Stimmungsbild, kein Fahrplan.` : "", n !== null && n >= 0 ? `Die nächsten Quartalszahlen kommen ${whenTxt(n, x.earn.date)}.` : ""].filter(Boolean).join(" ");
+    const rest = [r.risk ? `Risiko: ${r.risk.label} (${r.risk.plain}).` : "", tot >= 3 ? `Von ${tot} Analysten raten ${fmt((rec.sb + rec.b) / tot * 100, 0)} Prozent zum Kauf – ein Stimmungsbild, kein Fahrplan.` : "", n !== null && n >= 0 ? `Die nächsten Quartalszahlen kommen ${whenTxt(n, x.earn.date)}.`.replace(/\.\.$/, ".") : ""].filter(Boolean).join(" ");
     if (rest) beats.push({ s: rest, ev: tot >= 3 ? ["kursziel"] : [], k: "data", p: fin(r.weight) ? PR.drop({ name: nm(r), w: r.weight, value: snapNow().value, start: 20 }) : "" });
     const el = scene(beats, { ask: [["Nachkaufen?", "t:nachkaufen"], ["Einstiegsplan", `say:Wann soll ich ${nm(r)} kaufen?`], ["News", "news"]] });
     if (el && window.DTD.fillWhy) window.DTD.fillWhy(el);
@@ -893,7 +893,7 @@
   function know() {
     const L = KNOW.TOPICS, off = Math.floor(Date.parse(`${today()}T12:00:00Z`) / 864e5) * 5 % L.length, pick = knowAll ? L : Array.from({ length: 6 }, (_, i) => L[(off + i * 5) % L.length]).filter((t, i, a) => a.indexOf(t) === i);
     lastTopic = "know";
-    return reply(`Was ${T("wollten Sie", "wolltest du")} über Geld immer schon wissen? Zu jeder Antwort gibt es den Beleg – und wo sich die Forschung nicht einig ist, sage ich das auch.`, `<div class="mia-asks wrap">${pick.map(t => ST.askBtn([t.q, `t:${t.id}`])).join("")}${knowAll ? "" : ST.askBtn([`Alle ${L.length} Fragen`, "knowall"])}</div>`, { m: "happy" });
+    return reply(`Was ${T("wollten Sie", "wolltest du")} über Geld immer schon wissen? Zu jeder Antwort gibt es den Beleg – und wo sich die Forschung nicht einig ist, sage ich das auch.`, `<div class="mia-asks wrap">${pick.map(t => ST.askBtn([t.q, `t:${t.id}`])).join("")}${knowAll ? "" : ST.askBtn([`Alle ${L.length} Fragen`, "knowall"])}${ST.askBtn(["Begriffe im Lexikon", "go:lexikon"])}</div>`, { m: "happy" });
   }
 
   // ---------- Schätzfrage ----------
@@ -1168,6 +1168,8 @@ ${context()}`;
   function intent(t, low) {
     if (/[<>]/.test(t)) return null;
     const B = window.DTD.budget, P = window.DTD.plan, num = /\d/.test(low), pct = /%|prozent/.test(low);
+    // „Wie viel verliere ich, wenn alle Stops greifen?“ – diese Zahl kennt das Depot schon
+    if (/(verlier|verlust|kostet|minus)/.test(low) && /(\bstop+s?\b|verkaufs.?(linie|marke)|ausstieg)/.test(low) && /\b(alle\w*|depots?|gesamt\w*|insgesamt)\b/.test(low) && !/alarm/.test(low)) return () => exitLoss();
     // Ausprobieren: „Was, wenn die Börse 30 % fällt?“ – vor den Kursalarmen („wenn … fällt“) prüfen
     if (/^(und )?(was|wie)\b.{0,24}\b(wenn|falls|bei einem)\b/.test(low) && /(fall|sink|verlier|absturz|absturzt|crash|einbricht|rutsch|minus|halbier)/.test(low) && !/\b(alarm|bescheid)/.test(low)) return () => whatIf(t, low);
     if (/(schatzfrage|\bquiz|teste mich|frag mich (was|etwas)|stell mir eine frage)/.test(low)) return () => quiz();
@@ -1214,6 +1216,28 @@ ${context()}`;
     if (B && num && !/\?\s*$/.test(t) && !Q_START.test(low)) { const e = (window.DTD.budgetImport && window.DTD.budgetImport.single(t)) || B.parse(t); if (e.length) return () => budgetAdd(e); }
     return null;
   }
+  // ---------- Begriffe aus dem Lexikon der App: „Was ist ein ETF?“, „Wie hoch ist das KGV von Apple?“ ----------
+  const ASK_TERM = /^(?:und\s+)?(?:was (?:ist|sind|bedeutet|bedeuten|heisst|heissen|meint man mit|meinst du mit|versteht man unter|war nochmal)|wofur steht|erklar\w*|definition)\s+(.+?)\s*[?.!]*$/;
+  const FILL = /\b(?:denn|eigentlich|genau|nochmal|mir|mal|bitte|uberhaupt|kurz|von|eine?[nm]?|der|die|das|den|dem|begriff|abkurzung|wort|an der borse|bei aktien|in osterreich)\b/g;
+  const TERM_NEXT = { aktie: ["etf", "langfrist"], etf: ["etf", "kosten"], index: ["etf", "langfrist"], streuung: ["anzahl", "heimat"], sparplan: ["zinseszins", "raten"], dividende: ["dividenden"], stop: ["verkaufen", "stop"], d200: ["verkaufen"], ma: ["verkaufen"], momentum: ["momentum"],
+    analysten: ["kursziele"], hebel: ["hebel", "handeln"], swing: ["handeln", "verkaufen"], order: ["stop"], schwankung: ["anzahl"], beta: ["anzahl"], rueckgang: ["crash"] };
+  function termQuestion(t, low) {
+    const G = window.DTD.terms, m = ASK_TERM.exec(low);
+    if (!G) return null;
+    const key = m ? G.find(m[1].replace(/[„“"'?!]/g, " ").replace(FILL, " ").replace(/\s+/g, " ").trim()) : "";
+    if (key) return { key };
+    const k = /^(wie|was|welche|hat|zahlt)\b/.test(low) ? G.find(low, "value") : "", s = k ? findStock(G.strip(low, k).replace(/\b(wie|hoch|gross|stark|gut|gute[rsn]?|teuer|niedrig\w*|welche\w*|haben|hat|zahlt|sind|ist|von|beim?|derzeit|gerade|aktuell|pro jahr|im jahr|depot|portfolio)\b/g, " ")) : null;
+    return s ? { key: k, sym: s.sym, name: s.name } : null;
+  }
+  async function termView({ key, sym, name }) {
+    const G = window.DTD.terms, w = G.info(key);
+    if (sym) await Promise.race([Promise.all([ready(), S.get("fund") ? null : S.load("fund")]).catch(() => null), new Promise(r => setTimeout(r, 4000))]);
+    const v = sym ? G.value(key, sym) : "", next = key === "kest" || key === "steuereinfach" ? [["Was zahle ich an Steuern?", "say:Was zahle ich an Steuern?"]] : key === "kaufzone" ? [["Regeln für den Einstieg", "rules"], ["Watchlist", "watch"]]
+      : (TERM_NEXT[key] || []).map(id => KNOW.TOPICS.find(o => o.id === id)).filter(Boolean).map(o => [o.q, `t:${o.id}`]);
+    lastTopic = "know";
+    return scene([sym ? { s: v ? `${nmOf(sym, name)}: ${v}.` : `Für ${nmOf(sym, name)} fehlt mir dieser Wert. Was der Begriff heißt, weiß ich aber.`, k: "stand", src: "letzter Datenstand", btn: [openBtn(sym)], m: v ? "neutral" : "concern" } : null,
+      { s: w.what, k: "lex", m: "neutral" }, w.read ? { s: w.read, k: "lex", m: "neutral" } : null, w.tip ? { s: w.tip, k: "lex", m: "wink" } : null].filter(Boolean), { ask: [...next, ["Lexikon", "go:lexikon"]] });
+  }
   async function send(text, opt = {}) {
     const t = String(text || "").trim().slice(0, 1500);
     if (!t) return;
@@ -1221,9 +1245,11 @@ ${context()}`;
     stopSpeaking();
     setView("stage");
     const low = fold(t);
-    if (NEEDS_DATA.test(low)) await ready();
+    if (NEEDS_DATA.test(low) || (window.DTD.terms && window.DTD.terms.find(low, "value"))) await ready();
     const own = opt.ai ? null : KNOW.exact(t);
     if (own) { me(t); return topicView(own, t); }
+    const term = opt.ai ? null : termQuestion(t, low);
+    if (term) { me(t); return termView(term); }
     const h = intent(t, low);
     if (h) { me(t); return h(); }
     const hit = findHolding(t, snapNow().rows), key = !!getKey();
@@ -1245,6 +1271,8 @@ ${context()}`;
     if (/^(hallo|hi|servus|gruss|guten|griass|hey|moin|ahoi)/.test(low)) return reply(`${hello()} Was liegt an?`, "", { m: "happy", end: endAsk() });
     if (/danke/.test(low)) return reply(T("Gern geschehen! Dafür bin ich da.", "Gern! Dafür bin ich da."), "", { m: "happy" });
     if (/(langweil|keine lust|witz|lustig)/.test(low)) return quiz();
+    const word = t.length <= 80 && window.DTD.terms ? window.DTD.terms.find(low, "any") : "";
+    if (word && word !== "aktie") return termView({ key: word });
     return reply(`Dazu habe ich keinen geprüften Beleg, und raten will ich nicht. ${T("Fragen Sie", "Frag")} mich etwas zum Depot – oder etwas aus meiner Sammlung.`,
       "", { btn: ['<button type="button" class="mia-act ghost" data-mia="settings" data-sec="miaKI">Freie Fragen mit KI-Schlüssel</button>'], m: "concern", end: [["Frag mich etwas", "know"], ["Was ist heute zu tun?", "todo"], ["Hilfe", "help"]] });
   }
@@ -1276,6 +1304,18 @@ ${context()}`;
     if (!sum) return;
     return ask(`Hier ist mein Haushaltsbuch aus der App:\n${sum}\nWo gebe ich im Vergleich zu üblichen Werten in Österreich zu viel aus, und welche 3 konkreten Spartipps passen zu mir? Kurz, ohne Websuche, wenn sie nicht nötig ist.`, "Ausgaben mit KI auswerten");
   }
+  // Was es kostet, wenn jede Aktie an ihrer Marke verkauft wird
+  const exitBeat = snap => {
+    const out = snap.exit, late = snap.rows.filter(r => !r.stop && r.verdict && r.verdict.key === "sell");
+    return out ? { s: `Fallen alle Aktien bis zu ihrer Verkaufsmarke, kostet das etwa ${fmt(out.pct, out.pct < 2 ? 1 : 0)} Prozent des Depots, also ${eur(out.loss)}. Mehr sollte es nicht werden, wenn dort auch wirklich verkauft wird.${late.length ? ` Schon darunter: ${und(late.slice(0, 3).map(nm))}.` : ""}`, ev: ["regel", "stop"], k: "data", src: "Stops und Verkaufslinien" } : null;
+  };
+  async function exitLoss() {
+    const snap = await ready(), b = snap.rows.length ? exitBeat(snap) : null, max = window.DTD.plan ? window.DTD.plan.cfg().max : 10;
+    if (!b) return risk();
+    lastTopic = "risk";
+    b.go = [["Verlust bis zum Ausstieg", "pfRisk"]];
+    return scene([b, { s: `Über Nacht kann ein Kurs aber auch unter die Marke springen. Dann wird es mehr als berechnet – darum gehören nie mehr als ${fmt(max, 0)} Prozent in eine einzige Aktie.`, ev: ["anzahl"], k: "regel" }], { ask: [["Mein Risiko", "risk"], ["Wann soll ich verkaufen?", "t:verkaufen"]] });
+  }
   // Risiko: größte Positionen, Rutsch zum Ausprobieren, Verlust bis zum Ausstieg, Dollar
   async function risk() {
     const snap = await ready(), R = snap.rows, beats = [];
@@ -1285,8 +1325,8 @@ ${context()}`;
     const top = model ? [] : R.filter(r => fin(r.weight)).sort((a, b) => b.weight - a.weight), risky = R.filter(r => r.risk && r.risk.label === "Riskant");
     if (top.length) beats.push({ s: `Größte Positionen: ${und(top.slice(0, 3).map(r => `${nm(r)} mit ${fmt(r.weight, 0)} Prozent`))}.${risky.length ? ` ${cap(zahl(risky.length))} ${risky.length === 1 ? "Wert gilt" : "Werte gelten"} als riskant: ${und(risky.slice(0, 3).map(nm))}.` : ""}`, p: weightBars(R), ev: ["streuen", "anzahl"], k: "data", m: top[0].weight >= 25 ? "strict" : "neutral" });
     beats.push({ s: `${T("Schieben Sie", "Schieb")} selbst: So sähe ein Rutsch bei allen Aktien aus. Fühlt sich das noch erträglich an? Wenn nicht, ist der Aktienanteil zu hoch.`, p: PR.drop({ whole: true, value: snap.value, start: 30 }), ev: ["praemie", "aufholen"], k: "rechnung", m: "concern" });
-    const out = snap.exit, late = R.filter(r => !r.stop && r.verdict && r.verdict.key === "sell");
-    if (out) beats.push({ s: `Fallen alle Aktien bis zu ihrer Verkaufsmarke, kostet das etwa ${fmt(out.pct, out.pct < 2 ? 1 : 0)} Prozent des Depots, also ${eur(out.loss)}. Mehr sollte es nicht werden, wenn dort auch wirklich verkauft wird.${late.length ? ` Schon darunter: ${und(late.slice(0, 3).map(nm))}.` : ""}`, ev: ["regel", "stop"], k: "data", src: "Stops und Verkaufslinien" });
+    const exit = exitBeat(snap);
+    if (exit) beats.push(exit);
     const us = R.filter(r => r.cur === "USD" && fin(r.weight)).reduce((a, r) => a + r.weight, 0);
     if (us >= 30) beats.push({ s: `${fmt(us, 0)} Prozent laufen in Dollar. Fällt der Dollar gegen den Euro, sinkt der Euro-Wert mit.`, ev: ["waehrung"], k: "data" });
     if (model) beats.unshift(...model);

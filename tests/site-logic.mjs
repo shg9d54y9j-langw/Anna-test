@@ -421,5 +421,20 @@ const near = (a, b, eps = 1e-9) => Number.isFinite(a) && Number.isFinite(b) && M
   for (const [t, want] of [["Was wäre, wenn ich vor 20 Jahren begonnen hätte?", 20], ["Hätte ich vor 1 Jahr angefangen", 1], ["Was wäre, wenn ich vor zehn Jahren investiert hätte", 10], ["Hätte ich vor fünfzehn Jahren begonnen", 15], ["Zeitmaschine", 20], ["Vor 3 Jahren war ich in Wien", null]]) same(R.parseTime(low(t)), want, `Rückblick „${t}“`);
 }
 
+// ---------- 10. Lexikon: Begriffe finden, wie jemand danach fragt ----------
+{
+  const items = { AAPL: { sym: "AAPL", vol60: 24.31, beta: 1.12, d200: -3.4, mdd: 21.5 } }, funds = { AAPL: { pe: 38.04, div: 0.4 }, KEINE: { div: 0 } };
+  const { D } = site(["glossary.js"], { now: "2026-12-14T10:00:00", dtd: { shared: { item: s => items[s] || (s === "KEINE" ? { sym: s } : null), fund: s => funds[s] || null } } }), G = D.terms;
+  const src = read("glossary.js"), keys = [...src.slice(src.indexOf("const TERMS = {"), src.indexOf("const AKA = {")).matchAll(/^ {4}"?([a-z0-9-]+)"?: \{ g:/gm)].map(m => m[1]), low = t => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ß/g, "ss");
+  ok(keys.length >= 50 && keys.every(k => { const T = G.info(k); return T && T.g && T.t && T.what.length > 30 && /[.!?…]$/.test(T.what); }), `Lexikon: ${keys.length} Begriffe vollständig`);
+  ok(keys.filter(k => !k.startsWith("n-")).every(k => !/\b(Sie|Ihr|Ihre[mnrs]?)\b/.test([G.info(k).what, G.info(k).read, G.info(k).tip].filter(Boolean).join(" "))), "Lexikon: ohne direkte Anrede, damit es auch per Du passt");
+  for (const [w, k] of [["ETF", "etf"], ["Aktie", "aktie"], ["KGV", "kgv"], ["Kurs-Gewinn-Verhältnis", "kgv"], ["Dividende", "dividende"], ["Dividendenrendite", "dividende"], ["Stop-Loss", "stop"], ["Stop", "stop"], ["Verkaufslinie", "stop"], ["200-Tage-Schnitt", "d200"], ["50-Tage-Linie", "ma"], ["Beta", "beta"], ["Volatilität", "schwankung"], ["Limit-Order", "order"], ["Limit", "order"],
+    ["Spread", "spread"], ["KESt", "kest"], ["Kapitalertragsteuer", "kest"], ["steuereinfach", "steuereinfach"], ["CFDs", "hebel"], ["Day-Trading", "swing"], ["Swingtrade", "swing"], ["Kaufzone", "kaufzone"], ["DAX", "index"], ["S&P 500", "index"], ["Diversifikation", "streuung"], ["ISIN", "isin"], ["Staatsanleihe", "anleihe"], ["Zinsen", "zinsen"], ["Tagesgeld", "tagesgeld"], ["Börsenwert", "boersenwert"],
+    ["Gesamtnote", "note"], ["Momentum", "momentum"], ["Drawdown", "rueckgang"], ["Quartalszahlen", "zahlen"], ["mein Risiko", ""], ["heute zu tun", ""], ["Bitcoin", ""], ["Billa", ""], ["", ""]]) same(G.find(low(w)), k, `Lexikon: „${w}“`);
+  for (const [t, k] of [["Wie hoch ist das KGV der Apple Aktie?", "kgv"], ["Wie stark schwankt Apple", "schwankung"], ["Welche Dividende zahlt Apple", "dividende"], ["Wann soll ich Apple kaufen?", ""], ["Betabel", ""]]) same(G.find(low(t), "value"), k, `Kennzahl im Satz „${t}“`);
+  same([G.value("kgv", "AAPL"), G.value("dividende", "AAPL"), G.value("dividende", "KEINE"), G.value("schwankung", "AAPL"), G.value("spread", "AAPL"), G.value("kgv", "FEHLT")], ["KGV 38,0", "Dividendenrendite 0,4 %", "zahlt derzeit keine Dividende", "Schwankung 24,3 % pro Jahr", "", ""], "Lexikon: Wert der Aktie");
+  same(G.strip("wie hoch ist das kgv der apple aktie", "kgv").replace(/\s+/g, " "), "wie hoch ist das der apple aktie", "Lexikon: Begriff aus dem Satz genommen");
+}
+
 if (bad.length) { console.log(`\n${bad.length} von ${n} Prüfungen fehlgeschlagen.`); process.exit(1); }
 console.log(`Seiten-Logik: alle ${n} Prüfungen bestanden.`);
