@@ -79,6 +79,13 @@ const eur = (v, sign) => `${sign ? (v < 0 ? '−' : v > 0 ? '+' : '±') : v < 0 
   await q.fill('#pfSym', 'SAP.DE'); await q.evaluate(() => window.DTD.startPortfolio()); await q.waitForTimeout(300); const s3 = await sel();
   await q.fill('#pfSym', 'NVDA'); const s4 = await sel();
   check(s3.off && s3.v === 'EUR' && !s4.off && s4.v === 'own', `Währungswahl übersteht neue Kurse beim Tippen (${JSON.stringify([s3, s4])})`);
+  // … und mitten im Tippen: Der Cursor bleibt an seiner Stelle, kein Buchstabe geht verloren
+  const again = () => q.evaluate(() => { document.activeElement.__alt = 1; window.DTD.startPortfolio(); }).then(() => q.waitForTimeout(300));
+  await q.fill('#pfSym', ''); await q.keyboard.type('SA'); await again(); const neu = await q.$eval('#pfSym', e => !e.__alt); await q.keyboard.type('P.DE'); const s5 = await sel();
+  const typed = await q.$eval('#pfSym', e => [e.value, document.activeElement === e]);
+  await q.keyboard.press('Escape'); await q.fill('#pfBuy', '1234'); await q.$eval('#pfBuy', e => e.setSelectionRange(2, 2)); await again(); await q.keyboard.type('9');
+  const num = await q.$eval('#pfBuy', e => e.value); await q.fill('#pfBuy', '');
+  check(neu && typed[0] === 'SAP.DE' && typed[1] && s5.off && num === '12934', `Tippen, während neue Kurse kommen: Cursor bleibt (${typed.join(', ')}; Preis ${num})`);
   await add({ sym: 'NVDA', buy: '131,40', cur: 'EUR', qty: '5,5', date: '2026-01-02', stop: '120' });
   const n1 = await pos('NVDA'), rate2 = rate('USD', '2026-01-02');
   check(n1 && Math.abs(n1.buy - 131.4 * rate2) < 0.001 && n1.eb === 131.4 && Math.abs(n1.stop - 120 * rN) < 0.001 && n1.date === '2026-01-02', `in Euro eingetragen: ${n1 && n1.buy} $ zum Kurs vom Kauftag, Stop ${n1 && n1.stop} $`);

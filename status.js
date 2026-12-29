@@ -1,9 +1,10 @@
 // ---------- Datenstand: wann kam welche Auswertung zuletzt? (Knopf mit der Kurszeit, Adresse #datenstand) ----------
 // Liest status.json vom Zweig status (mehrmals am Tag vom Workflow „Daten-Status“) und rechnet das Alter jeder Quelle beim
 // Anzeigen neu – mit denselben Regeln wie scripts/data-status.mjs: Stunden an Werktagen (UTC), Live-Fenster Mo–Fr 06–23 UTC,
-// Prüftermin beim Forschungsstand. Der farbige Punkt vor der Kurszeit zeigt Verspätungen und Ausfälle.
+// Prüftermin beim Forschungsstand. Der farbige Punkt vor der Kurszeit zeigt Verspätungen und Ausfälle; solange nichts bekannt ist,
+// bleibt er grau.
 (() => {
-  let S = null;
+  let S = null, tried = false;
   // gleiche Rechnung wie in scripts/data-status.mjs (dort getestet)
   function hoursIn(a, b, live) {
     if (!(b > a)) return 0;
@@ -33,7 +34,10 @@
   // Bots ausgeblendet („Seite anpassen“): ihre Quellen und Läufe gehören dann nicht in den Datenstand
   const BOT_SRC = new Set(["bot", "ranking", "trend"]), BOT_WF = /^(trend-bot|daily-ranking)\.yml$/;
   const bots = () => !window.DTD.layout || window.DTD.layout.botsShown();
-  const sources = () => S.sources.filter(s => bots() || !BOT_SRC.has(s.id));
+  // status.json entsteht nur alle paar Stunden. Hat die App von einer Quelle selbst schon einen neueren Stand geladen, zählt der.
+  const OWN = new Set(["stocks", "fund", "fx", "macro", "model"]);
+  const fresh = s => { const d = OWN.has(s.id) ? window.DTD.shared.get(s.id) : null, own = d ? Date.parse(d.updated) : NaN; return own > (Date.parse(s.updated) || 0) ? { ...s, updated: d.updated } : s; };
+  const sources = () => S.sources.filter(s => bots() || !BOT_SRC.has(s.id)).map(fresh);
   const failed = () => (S && Array.isArray(S.workflows) ? S.workflows.filter(w => bots() || !BOT_WF.test(w.file || "")).filter(w => w.conclusion === "failure" || w.conclusion === "timed_out") : []);
   function health() {
     if (!S || !Array.isArray(S.sources)) return { level: "unknown", bad: 0, warn: 0 };
@@ -46,7 +50,7 @@
     if (!chip) return;
     const h = health();
     chip.dataset.health = h.level;
-    const what = h.level === "bad" ? `${h.bad} ${h.bad === 1 ? "Problem" : "Probleme"}` : h.level === "warn" ? `${h.warn} verspätet` : h.level === "ok" ? "alles aktuell" : "wird geladen";
+    const what = h.level === "bad" ? `${h.bad} ${h.bad === 1 ? "Problem" : "Probleme"}` : h.level === "warn" ? `${h.warn} verspätet` : h.level === "ok" ? "alles aktuell" : tried ? "gerade nicht abrufbar" : "wird geladen";
     const s = window.DTD.shared.stand();
     chip.setAttribute("aria-label", `${s ? `Kurse ${s.pre} ${s.short}. ` : ""}Datenstand anzeigen – ${what}`);
   }
@@ -67,6 +71,7 @@
   async function load(force) {
     const d = await window.DTD.shared.load("status", force);
     if (d) S = d;
+    tried = true;
     paint();
     if (!$("drawer").hidden && $("drawerTitle").textContent === "Datenstand") $("drawerBody").innerHTML = body();
   }
@@ -76,7 +81,7 @@
   window.addEventListener("hashchange", fromHash);
   document.addEventListener("DOMContentLoaded", () => setTimeout(fromHash, 50));
   window.addEventListener("dtd:layout", paint);
-  window.addEventListener("dtd:shared", e => { if (e.detail === "stocks") paint(); });
+  window.addEventListener("dtd:shared", e => { if (OWN.has(e.detail)) paint(); });
   setTimeout(() => load(false), 3000);
   setInterval(() => { if (!document.hidden) load(true); }, 10 * 60 * 1000);
   setInterval(paint, 60 * 1000);

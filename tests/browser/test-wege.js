@@ -170,6 +170,17 @@ const SEED = {
     await h.waitForSelector('#screener table.scr .scr-name');
     const r = await h.evaluate(() => { const w = document.querySelector('#screener .table-wrap'); return { over: w.scrollWidth - w.clientWidth, heads: [...document.querySelectorAll('#screener thead th')].filter(e => e.offsetParent).map(e => e.innerText.replace(/[ ↓↑]+$/, '')).join('|'), under: [...document.querySelectorAll('#screener .scr-name small')].map(e => e.innerText.replace(/\s+/g, ' ')) }; });
     check(r.over <= 1 && r.heads === 'Aktie|12 Mon.|Note' && r.under.length >= 5 && r.under.every(t => /^[A-Z0-9.-]+ (Aufwärts|Uneinheitlich|Abwärts)$/.test(t)) && !(await cutOff(h)).length, `Handy: ganze Namen, Trend darunter (${r.heads}; ${r.under[0]})`);
+    // Eigene Filter ausfüllen, während neue Daten kommen: Feld bleibt offen, Eingaben und Cursor bleiben; Eingabetaste filtert
+    await h.click('#screener .scr-more summary'); await h.selectOption('#scRegion', 'us'); await h.click('#scPe'); await h.keyboard.type('2');
+    await h.evaluate(() => { document.activeElement.__alt = 1; window.DTD.shared.get('stocks').updated = 'neu'; window.dispatchEvent(new CustomEvent('dtd:shared', { detail: 'stocks' })); });
+    await h.waitForFunction(() => { const e = document.getElementById('scPe'); return e && !e.__alt; }, null, { timeout: 5000 }).catch(() => null);
+    await h.keyboard.type('5');
+    const state = () => h.evaluate(() => ({ neu: !document.getElementById('scPe').__alt, pe: document.getElementById('scPe').value, reg: document.getElementById('scRegion').value, open: document.querySelector('#screener .scr-more').open, n: parseInt(document.querySelector('#screener .card-head .muted').textContent, 10) }));
+    const a1 = await state(); await h.keyboard.press('Enter'); await h.waitForTimeout(200); const a2 = await state();
+    check(a1.neu && a1.pe === '25' && a1.reg === 'us' && a1.open, `Eigene Filter überstehen neue Daten beim Tippen (${JSON.stringify(a1)})`);
+    check(a2.pe === '25' && a2.open && a2.n > 0 && a2.n !== a1.n, `Eingabetaste filtert (${a1.n} → ${a2.n} Werte)`);
+    await h.click('#screener [data-act="scReset"]'); await h.waitForTimeout(200); const a3 = await state();
+    check(a3.pe === '' && a3.reg === 'all' && a3.n === a1.n, `Zurücksetzen leert die Felder (${JSON.stringify(a3)})`);
     await h.context().close();
   }
 

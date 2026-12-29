@@ -43,8 +43,13 @@ const ALLOK = { ...STATUS, sources: STATUS.sources.slice(0, 1).concat(STATUS.sou
     return p;
   }
   const chip = p => p.$eval('.livechip', e => ({ tag: e.tagName, health: e.dataset.health, label: e.getAttribute('aria-label') }));
+  // Farbe des Punkts: grün nur, wenn der Datenstand da und in Ordnung ist
+  const dot = p => p.evaluate(() => { const v = n => { const e = document.createElement('i'); e.style.color = `var(${n})`; document.body.append(e); const c = getComputedStyle(e).color; e.remove(); return c; }, c = getComputedStyle(document.querySelector('.livechip .dot')).backgroundColor; return c === v('--up') ? 'grün' : c === v('--down') ? 'rot' : c === v('--warn') ? 'gelb' : c === v('--muted') ? 'grau' : c; });
 
   // von Haus aus sind die Bots verborgen: ihr fehlgeschlagener Lauf zählt dann nicht mit
+  const early = await open(ALLOK, { wait: 200 });
+  check(await dot(early) === 'grau' && (await chip(early)).health !== 'ok', `Datenstand noch nicht geladen: Punkt grau (${await dot(early)})`);
+  await early.context().close();
   const quiet = await open(STATUS);
   let c = await chip(quiet);
   check(c.health === 'bad' && c.label === 'Kurse von Montag. Datenstand anzeigen – 1 Problem', `Bots verborgen: nur der ausgefallene Wechselkurs zählt (${JSON.stringify(c)})`);
@@ -72,7 +77,13 @@ const ALLOK = { ...STATUS, sources: STATUS.sources.slice(0, 1).concat(STATUS.sou
   // alles aktuell
   const a = await open(ALLOK);
   c = await chip(a);
-  check(c.health === 'ok' && /alles aktuell/.test(c.label), `alles aktuell: grüner Punkt (${c.label})`);
+  check(c.health === 'ok' && /alles aktuell/.test(c.label) && await dot(a) === 'grün', `alles aktuell: grüner Punkt (${c.label}, ${await dot(a)})`);
+  // status.json kennt nur die Kurse von vorgestern, geladen sind aber schon neuere: Dann zählt der neuere Stand
+  const late = { ...ALLOK, sources: ALLOK.sources.map(s => (s.id === 'stocks' ? { ...s, updated: '2026-11-09T22:00:00Z' } : s)).filter(s => s.id !== 'fx') };
+  const [oldP, newP] = await Promise.all([open(late), open(late, { hash: 'datenstand', data: stocks.replace(/"updated":\s*"[^"]+"/, '"updated":"2026-11-11T11:40:00Z"') })]);
+  const row = await newP.$eval('#drawerBody .ds-row', e => e.innerText.replace(/\s+/g, ' '));
+  check(await dot(oldP) === 'rot' && await dot(newP) === 'grün' && /zuletzt vor 20 Min\..*aktuell$/.test(row), `Kurse neuer als status.json: der neuere Stand zählt (${await dot(oldP)} → ${await dot(newP)}, „${row}“)`);
+  await Promise.all([oldP, newP].map(q => q.context().close()));
   // Adresse #datenstand öffnet direkt (z. B. aus der Handy-Meldung)
   const h = await open(ALLOK, { hash: 'datenstand', width: 360 });
   check(await h.$eval('#drawer', e => !e.hidden) && /Alle Auswertungen sind aktuell/.test(await h.$eval('#drawerBody', e => e.innerText)), '#datenstand öffnet die Übersicht');
@@ -80,7 +91,7 @@ const ALLOK = { ...STATUS, sources: STATUS.sources.slice(0, 1).concat(STATUS.sou
   // ohne status.json
   const n = await open(null);
   await n.click('.livechip'); await n.waitForTimeout(400);
-  check(/noch nicht verfügbar/.test(await n.$eval('#drawerBody', e => e.innerText)) && (await chip(n)).health === 'unknown', 'ohne Datenstand: klarer Hinweis');
+  check(/noch nicht verfügbar/.test(await n.$eval('#drawerBody', e => e.innerText)) && (await chip(n)).health === 'unknown' && /gerade nicht abrufbar/.test((await chip(n)).label) && await dot(n) === 'grau', 'ohne Datenstand: klarer Hinweis, Punkt bleibt grau');
 
   // Von wann sind die Kurse? Jedes Alter, schmal und breit: richtiger Text, Kopfzeile einzeilig
   const stand = [['2026-11-16T14:50:00Z', '15:50', 'Kurse 15:50'], ['2026-11-15T21:16:00Z', 'gestern', 'Kurse gestern'], ['2026-11-12T19:24:00Z', 'Do', 'Kurse Do'], ['2026-11-06T19:24:00Z', '6.11.', 'Kurse 6.11.']];

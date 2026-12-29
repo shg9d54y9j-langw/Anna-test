@@ -48,7 +48,7 @@
     const lead = every[0], sorted = { r1: "im letzten Monat", r3: "in 3 Monaten", r12: "in 12 Monaten", up: "über dem 200-Tage-Schnitt" }[ui.sort];
     const rows = gs.map(g => {
       const v = g[ui.sort] || 0, w = (Math.abs(v) / max * 50).toFixed(1);
-      return `<details class="sec-row"><summary>
+      return `<details class="sec-row" data-keep="sec-${esc(g.name)}"><summary>
           <span class="sec-name">${esc(g.name)}${g.moon ? ` <span class="muted small">· 1000-%-Idee</span>` : ""} <span class="muted small">${g.n}</span>${g.rot === "kommt" ? ` <span class="light green" title="Kurzfristig vorne, über 12 Monate noch hinten">kommt</span>` : g.rot === "geht" ? ` <span class="light red" title="Kurzfristig hinten, über 12 Monate noch vorne">geht</span>` : ""}</span>
           <span class="sec-bar" aria-hidden="true"><i class="${v < 0 ? "neg" : "pos"}" style="${v < 0 ? `right:50%` : `left:50%`};width:${w}%"></i></span>
           <span class="sec-vals num">${[["r1", pc(g.r1)], ["r3", pc(g.r3)], ["r12", pc(g.r12, 0)]].map(([k, v]) => `<span class="${ui.sort === k ? "on" : ""}">${v}</span>`).join(" ")}</span>

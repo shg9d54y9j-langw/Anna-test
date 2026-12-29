@@ -152,7 +152,7 @@
     const host = $("watchExtra");
     if (!host || $("watchlist").hidden) return;
     const kept = KEEP.reduce((o, id) => { const el = $(id); if (el && el.value) o[id] = id === "alCur" && C() ? C().wish(el) : el.value; return o; }, {});
-    const act = document.activeElement, focusId = act && act.id && host.contains(act) ? act.id : null;   // Tippen nicht unterbrechen
+    const act = document.activeElement, focusId = act && act.id && host.contains(act) ? act.id : null, pos = caretOf(act);   // Tippen nicht unterbrechen
     redraw(host, `${window.DTD.smartAlertsCard ? window.DTD.smartAlertsCard() : ""}${alarmCard()}${R() ? remCard() : ""}`);
     for (const [id, v] of Object.entries(kept)) if ($(id)) { $(id).value = v; if (id === "alCur") $(id).dataset.want = v; }
     if (C()) C().sync("alSym", "alCur");
@@ -161,7 +161,7 @@
     if (window.DTD.attachSuggest) window.DTD.attachSuggest($("alSym"), { source: text => (S.get("stocks") && text ? window.DTD.matchStocks(S.get("stocks").items, text, 8) : []), onPick: () => { if (C()) C().sync("alSym", "alCur"); now(); $("alPrice").focus(); } });
     if (window.DTD.fillWhy) window.DTD.fillWhy(host);
     now();
-    if (focusId && $(focusId)) $(focusId).focus({ preventScroll: true });
+    if (focusId) caretBack($(focusId), pos);
     window.dispatchEvent(new Event("dtd:sections"));
   }
   // Erreichte Alarme: Zahl am Menü bei „Watchlist“ und (wenn erlaubt) Browser-Meldung, je Alarm nur einmal

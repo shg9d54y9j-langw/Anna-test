@@ -837,14 +837,14 @@
   let clearForm = false;
   // Bei einer Euro-Aktie steht „€“ fest im Feld; gemerkt wird dann die eigene Wahl, nicht dieser Zwang
   const wishCur = c => (c.disabled ? c.dataset.want : c.value);
-  const keepForm = () => ($("pfForm") ? { key: $("pfForm").dataset.key, vals: Object.fromEntries(FIELDS.map(i => [i, !$(i) ? "" : i === "pfCur" ? wishCur($(i)) : $(i).value])), focus: document.activeElement && document.activeElement.id } : null);
+  const keepForm = () => ($("pfForm") ? { key: $("pfForm").dataset.key, vals: Object.fromEntries(FIELDS.map(i => [i, !$(i) ? "" : i === "pfCur" ? wishCur($(i)) : $(i).value])), focus: document.activeElement && document.activeElement.id, pos: caretOf(document.activeElement) } : null);
   function restoreForm(st) {
     if (!st) { clearForm = false; return; }
     const same = !clearForm && st.key === (editId || "neu");
     clearForm = false;
     for (const [i, v] of Object.entries(st.vals)) if ($(i) && (i === "pfText" || same)) $(i).value = v;
     if (same && $("pfCur")) { $("pfCur").dataset.want = st.vals.pfCur; syncCur(); }
-    if (st.focus && FIELDS.includes(st.focus) && $(st.focus)) $(st.focus).focus();
+    if (st.focus && FIELDS.includes(st.focus)) caretBack($(st.focus), st.pos);
   }
   // Steuer-Schätzer unter dem Journal, Sicherung und Meldungen in den Einstellungen (einstellungen.js zeichnet sie mit pfCards)
   function drawTax() { const host = $("journalExtra"); if (host && !$("journal").hidden) redraw(host, taxCard()); }
@@ -862,7 +862,7 @@
     if (!host || $("portfolio").hidden) { badge(); return; }
     const kept = keepForm();
     const tf = document.querySelector("form.pf-trade");
-    const tKeep = tf ? { id: tf.dataset.id, kind: tf.dataset.kind, v: ["q", "p", "d", "c"].map(n => tf.elements[n].value), focus: tf.contains(document.activeElement) ? document.activeElement.name : null } : null;
+    const tKeep = tf ? { id: tf.dataset.id, kind: tf.dataset.kind, v: ["q", "p", "d", "c"].map(n => tf.elements[n].value), focus: tf.contains(document.activeElement) ? document.activeElement.name : null, pos: caretOf(document.activeElement) } : null;
     const rows = list.map(h => ({ h, x: item(h.sym) }));
     const keepOpen = new Set([...host.querySelectorAll("details[open][data-keep]")].map(d => d.dataset.keep));   // aufgeklappte „Warum?“ bleiben offen
     const order = r => (!r.x ? (gone(r.h.sym) ? 0.5 : 4) : { sell: 0, edge: 1, holdstop: 2, etf: 3, run: 3, hold: 3 }[(verdict(r.h, r.x) || {}).key] ?? 4);
@@ -887,7 +887,7 @@
     restoreForm(kept); syncCur();
     if (tKeep) {
       const nf = [...document.querySelectorAll("form.pf-trade")].find(f => f.dataset.id === tKeep.id && f.dataset.kind === tKeep.kind);
-      if (nf) { ["q", "p", "d", "c"].forEach((n, i) => { nf.elements[n].value = tKeep.v[i]; }); if (tKeep.focus && nf.elements[tKeep.focus]) nf.elements[tKeep.focus].focus(); }
+      if (nf) { ["q", "p", "d", "c"].forEach((n, i) => { nf.elements[n].value = tKeep.v[i]; }); if (tKeep.focus && nf.elements[tKeep.focus]) caretBack(nf.elements[tKeep.focus], tKeep.pos); }
     }
     // Vorschläge beim Tippen: Name oder Kürzel → Kürzel eintragen, weiter zum Kaufpreis
     if ($("pfSym") && window.DTD.attachSuggest) window.DTD.attachSuggest($("pfSym"), { source: text => (stocks && text ? window.DTD.matchStocks(stocks.items, text, 8) : []), onPick: () => { syncCur(); if ($("pfBuy")) $("pfBuy").focus(); } });

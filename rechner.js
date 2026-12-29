@@ -286,7 +286,15 @@
     }
     window.dispatchEvent(new Event("dtd:sections"));
   }
-  const paintNet = () => { if ($("nwBody")) { redraw($("nwBody"), netBody()); drawHist(); } };
+  // keep: neue Kurse kommen, während ein Posten halb ausgefüllt ist – dann bleiben die Eingaben stehen
+  const netFields = () => [...document.querySelectorAll("#nwForm input, #nwForm select, #nwBody [data-net-set] input")].map(e => [e.id || `${e.form.dataset.netSet}|${e.name}`, e]);
+  function paintNet(keep = false) {
+    if (!$("nwBody")) return;
+    const was = new Map(keep ? netFields().filter(([, e]) => (e.type === "checkbox" ? e.checked !== e.defaultChecked : e.value !== e.defaultValue)).map(([k, e]) => [k, e.type === "checkbox" ? e.checked : e.value]) : []);
+    redraw($("nwBody"), netBody());
+    for (const [k, e] of netFields()) if (was.has(k)) { if (e.type === "checkbox") e.checked = was.get(k); else e.value = was.get(k); }
+    drawHist();
+  }
   const paintOut = t => { const o = document.querySelector(`[data-rc-out="${t}"]`); if (o) redraw(o, TOOLS[t].out()); };
   const paintTool = t => { const b = document.querySelector(`#rc-${t} .pf-body`); if (b) b.innerHTML = box(t, TOOLS[t]); };
   // Neue Kurse oder Buchungen: Ergebnisse auffrischen, ohne jemandem beim Tippen das Feld wegzunehmen
@@ -297,7 +305,7 @@
     requestAnimationFrame(() => {
       queued = false;
       if (typing()) return;
-      remember(); paintNet();
+      remember(); paintNet(true);
       for (const t of Object.keys(TOOLS)) paintTool(t);
     });
   }
