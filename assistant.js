@@ -88,6 +88,7 @@
         <span class="mia-field"><input type="text" id="miaText" maxlength="1500" enterkeyhint="send" placeholder="Schreiben …" aria-label="Nachricht an Mia"><button type="submit" class="mia-send" aria-label="Senden">${ICON.send}</button></span></form>
       <p class="mia-foot">Keine Anlageberatung · <button type="button" class="link-btn" data-mia="privacy">Was geht wohin?</button></p></div>`;
   panel.querySelector(".mia-portrait").innerHTML = avatar("12 20 176 212");
+  if (window.DTD.motion) window.DTD.motion.sheet(panel, panel.querySelector(".mia-scene"), () => close(), ".mia-portrait");   // am Handy: Bild nach unten ziehen schließt
   const fab = document.createElement("button");
   fab.type = "button";
   fab.className = "mia-fab";
@@ -378,7 +379,7 @@
     if (big.length === 1) add(2, nm(r0), `Klumpen: ${fmt(r0.weight, 0)} %`, "yellow", { sym: r0.sym, html: `<b>Klumpenrisiko:</b> ${link(r0)} ist ${fmt(r0.weight, 0)} % des Depots – Nachkäufe lieber in andere Werte.`, speech: `${nm(r0)} ist ${fmt(r0.weight, 0)} Prozent des Depots, ein Klumpenrisiko.`,
       s: `${nm(r0)} macht ${fmt(r0.weight, 0)} Prozent ${T("Ihres", "deines")} Depots aus. Ein Klumpenrisiko – Nachkäufe bitte in andere Werte.`, ev: ["streuen"], k: "regel", m: "strict", p: PR.drop({ name: nm(r0), w: r0.weight, value: snap.value, start: 30 }) });
     else if (big.length) add(2, "Klumpenrisiko", `${big.length} Aktien über 25 %`, "yellow", { chip: "risk", html: `<b>Klumpenrisiko:</b> ${big.map(r => `${link(r)} ${fmt(r.weight, 0)} %`).join(", ")} – Nachkäufe lieber in andere Werte.`, speech: `${cap(zahl(big.length))} Aktien machen je mehr als ein Viertel des Depots aus, das sind Klumpen.`,
-      s: `${und(big.map(nm))} machen je mehr als ein Viertel ${T("Ihres", "deines")} Depots aus. Stolpert eine davon, stolpert alles mit – Nachkäufe bitte in andere Werte.`, ev: ["streuen", "anzahl"], k: "regel", m: "strict", p: weightBars(R, 5) });
+      s: `${und(big.map(nm))} sind je mehr als ein Viertel ${T("Ihres", "deines")} Depots. Stolpert eine davon, stolpert alles mit – Nachkäufe bitte in andere Werte.`, ev: ["streuen", "anzahl"], k: "regel", m: "strict", p: weightBars(R, 4) });
     for (const r of D.filter(r => r.verdict && r.verdict.key === "secure")) add(2, nm(r), "Gewinne sichern", "yellow", { sym: r.sym, html: `<b>Gewinne sichern:</b> ${link(r)} – Stop nachziehen${r.verdict.stop ? ` auf etwa ${price(r.verdict.stop)} ${cs(r)}` : ""}.`, speech: `Bei ${nm(r)} Gewinne sichern.`, btn: r.verdict.stop ? alarmBtn(r.sym, "down", r.verdict.stop, "Stop-Alarm") : "",
       s: `${nm(r)} ist heiß gelaufen. Gewinne sichern heißt hier nicht gleich verkaufen, sondern den Stop nachziehen${r.verdict.stop ? ` – auf etwa ${price(r.verdict.stop)} ${cs(r)}` : ""}.`, ev: ["disposition", "stop"], k: "regel", m: "wink",
       p: PR.gauge({ last: r.x.last, cur: cs(r), marks: [{ v: r.verdict.stop, l: "Stop", k: "stop" }, { v: r.buy, l: "Kauf", k: "buy" }] }) });
@@ -459,7 +460,7 @@
     lastTopic = "todo";
     if (!L.length) return reply(`Heute ist nichts Dringendes zu tun: Trends intakt, keine erreichten Kursalarme, keine Zahlen in den nächsten Tagen${watchList().length ? ", kein Watchlist-Wert in der Kaufzone" : ""}.`, "", { k: "regel", m: "wink", end: endAsk().filter(a => a[1] !== "todo") });
     const beats = L.slice(0, 5).map((a, i) => ({ s: `${i === 0 && L.length > 1 ? `${cap(zahl(L.length))} Punkte, das Wichtigste zuerst. ` : ""}${a.s}`, btn: [a.btn], ev: a.ev, k: a.k, m: a.m, p: a.p }));
-    if (L.length > 5) beats.push({ s: `Und dann noch ${L.length - 5 === 1 ? "ein kleinerer Punkt" : `${zahl(L.length - 5)} kleinere Punkte`}.`, h: todoList(L.slice(5), 10) });
+    if (L.length > 5) beats.push({ s: `Und dann noch ${L.length - 5 === 1 ? "ein kleinerer Punkt" : `${zahl(L.length - 5)} kleinere Punkte`}.`, h: todoRows(L.slice(5), 6) });
     return scene(beats, { ask: [...(getKey() ? [["Mit KI genauer einschätzen", "tips"]] : []), ["Mein Risiko", "risk"], ["News", "news"]] });
   }
   // Rückblick auf die Woche: Depot, stärkste und schwächste Aktie, Ausgaben
@@ -652,7 +653,7 @@
     lastTopic = "budget";
     if (!an.n) return reply(`Im Haushaltsbuch steht noch nichts. ${T("Sagen Sie", "Sag")} mir einfach, was ${T("Sie", "du")} ausgegeben ${T("haben", "hast")}. Ich ordne es zu und sage ${T("Ihnen", "dir")} ehrlich, wo zu viel verschwindet.`, fills("32 Euro Billa", "Miete 750", "Gehalt 2.300 bekommen"), { m: "wink", go: [["Haushaltsbuch", "budget"]] });
     const cats = an.cats.filter(c => c.sum > 0 && c.id !== "save").sort((a, b) => b.sum - a.sum);
-    const fr = an.free, beats = [{ s: `Im ${B.monthName(an.month).split(" ")[0]} sind ${an.running ? "bisher " : ""}${eur(an.out, false, 0)} hinausgegangen${an.income ? ` und ${eur(an.income, false, 0)} hereingekommen` : ""}.${fr ? (fr.v >= 0 ? ` Bis Monatsende sind noch ${eur(fr.v)} frei, das sind ${eur(fr.perDay)} am Tag.` : ` Bis Monatsende fehlen damit ${eur(-fr.v)}.`) : an.rate !== null ? (an.rate > 0 ? ` ${fmt(an.rate, 0)} Prozent bleiben also übrig.` : " Das ist mehr, als hereinkam.") : ""}`, p: budgetBars(an, cats.slice(0, 5)), k: "data", src: "Haushaltsbuch", ev: an.income ? [] : ["konsum"], m: an.rate !== null && an.rate >= 20 ? "happy" : "neutral" }];
+    const fr = an.free, beats = [{ s: `Im ${B.monthName(an.month).split(" ")[0]} sind ${an.running ? "bisher " : ""}${eur(an.out, false, 0)} hinausgegangen${an.income ? ` und ${eur(an.income, false, 0)} hereingekommen` : ""}.${fr ? (fr.v >= 0 ? ` Bis Monatsende sind noch ${eur(fr.v)} frei, das sind ${eur(fr.perDay)} am Tag.` : ` Bis Monatsende fehlen damit ${eur(-fr.v)}.`) : an.rate !== null ? (an.rate > 0 ? ` ${fmt(an.rate, 0)} Prozent bleiben also übrig.` : " Das ist mehr, als hereinkam.") : ""}`, p: budgetBars(an, cats.slice(0, 4)), k: "data", src: "Haushaltsbuch", ev: an.income ? [] : ["konsum"], m: an.rate !== null && an.rate >= 20 ? "happy" : "neutral" }];
     for (const f of an.flags.slice(0, 2)) beats.push({ s: `${FLAGSAY[f.id] || `Bei ${f.n} geht mehr weg als üblich`}: ${f.text}.`, h: f.tip ? `<p class="mia-tip"><b>Tipp:</b> ${esc(f.tip)}</p>` : "", more: f.tip ? `${first(f.tip)}.` : "", k: "data", ev: f.id === "wohnen" ? ["wohnlast"] : ["konsum"], m: "strict" });
     if (!an.flags.length) beats.push({ s: "Keine Kategorie liegt deutlich über den Faustregeln. Das sehe ich gern.", m: "happy", k: "regel" });
     const tip = an.tips.find(x => !an.flags.slice(0, 2).some(f => f.tip === x)), G = B.goals().filter(g => !g.done);
@@ -801,7 +802,7 @@
     return scene(out.slice(0, 5), { ask: [["Was ist heute zu tun?", "todo"], ["Mein Risiko", "risk"], ["Frag mich etwas", "know"]] });
   }
   const eur0 = v => `${v < 0 ? "−" : ""}${fmt(Math.abs(Math.round(v / 10) * 10), 0)}\u00a0€`;
-  const weightBars = (R, n = 6) => PR.bars(R.filter(r => fin(r.weight)).sort((a, b) => b.weight - a.weight).slice(0, n).map(r => ({ sym: r.sym, name: nm(r), v: r.weight, t: `${fmt(r.weight, 0)} %`, over: r.weight >= 25 })), { ref: 10, refText: "Strich = 10 %, die übliche Obergrenze für eine einzelne Aktie (Faustregel)" });
+  const weightBars = (R, n = 6) => PR.bars(R.filter(r => fin(r.weight)).sort((a, b) => b.weight - a.weight).slice(0, n).map(r => ({ sym: r.sym, name: nm(r), v: r.weight, t: `${fmt(r.weight, 0)} %`, over: r.weight >= 25 })), { ref: 10, refText: "Strich = 10 %, die Faustregel je Aktie" });
   // Ausgaben eines ganzen Monats aus dem Haushaltsbuch (letzter voller Monat, sonst der laufende ab Tag 20)
   function spend() {
     const B = window.DTD.budget;

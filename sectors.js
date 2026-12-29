@@ -57,7 +57,7 @@
       </details>`;
     }).join("");
     return `<article class="card" data-section="Branchen" id="branchen" data-fold="branchen">
-      <div class="card-head"><h2 class="card-title">Branchen &amp; Themen</h2><span class="muted small">${lead ? `vorn: ${esc(lead.name)}` : "wer gerade führt"}</span></div>
+      <div class="card-head"><h2 class="card-title">Branchen</h2><span class="muted small">${lead && lead.name.length <= 20 ? `vorn: ${esc(lead.name)}` : "wer gerade führt"}</span></div>
       <div class="seg-rows"><div class="seg wrap-seg" role="group" aria-label="Gruppen"><button type="button" data-sec-mode="ind" aria-pressed="${ui.mode === "ind"}">Branchen (USA)</button><button type="button" data-sec-mode="theme" aria-pressed="${ui.mode === "theme"}">Theorie-Themen</button></div>
       <div class="seg wrap-seg" role="group" aria-label="Sortieren nach">${sortBtn("r1", "1 Monat")}${sortBtn("r3", "3 Monate")}${sortBtn("r12", "12 Monate")}${sortBtn("up", "über Ø 200")}</div></div>
       <div class="sec-head muted small"><span>Gruppe · Anzahl</span><span></span><span class="num sec-vals">${[["r1", "1 M"], ["r3", "3 M"], ["r12", "12 M"]].map(([k, l]) => `<span class="${ui.sort === k ? "on" : ""}">${l}</span>`).join(" · ")}</span><span class="num sec-up${ui.sort === "up" ? " on" : ""}">über Ø 200</span></div>

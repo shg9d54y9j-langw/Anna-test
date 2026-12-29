@@ -138,18 +138,19 @@
   }
 
   // Fenster am Handy: an der Kopfzeile nach unten ziehen schließt es
-  function sheet(el, handle, close) {
+  function sheet(el, handle, close, through = "") {   // through: Knopf, auf dem das Ziehen trotzdem beginnen darf
     if (!el || !handle) return;
     let s = null;
     handle.addEventListener("pointerdown", e => {
-      if (!phone() || e.button || e.target.closest("button, a, input, select, textarea, summary")) return;
+      const hit = e.target.closest("button, a, input, select, textarea, summary");
+      if (!phone() || e.button || (hit && !(through && hit.matches(through)))) return;
       s = { id: e.pointerId, y: e.clientY, at: e.timeStamp, d: 0 };
     });
     handle.addEventListener("pointermove", e => {
       if (!s || e.pointerId !== s.id) return;
       s.d = Math.max(0, e.clientY - s.y);
       if (s.d < 6) return;
-      if (!s.on) { s.on = true; try { handle.setPointerCapture(s.id); } catch { /* egal */ } el.style.animation = "none"; el.style.transition = "none"; }
+      if (!s.on) { s.on = true; try { handle.setPointerCapture(s.id); } catch { /* egal */ } for (const a of el.getAnimations()) a.finish(); el.style.transition = "none"; }   // ein laufendes Einblenden zuerst beenden
       el.style.transform = `translateY(${s.d}px)`;
     });
     const end = e => {
@@ -161,7 +162,6 @@
       el.style.transition = "";
       el.style.transform = "";
       if (e.type === "pointerup" && (d > 120 || (fast && d > 36))) close();
-      setTimeout(() => { el.style.animation = ""; }, 380);
     };
     for (const t of ["pointerup", "pointercancel"]) handle.addEventListener(t, end);
   }
@@ -183,5 +183,6 @@
   }
 
   window.DTD.motion = { calm, phone, height, slide, count, sparks, sheet };
+  if ($("drawer")) sheet($("drawer"), $("drawer").querySelector(".drawer-head"), closeDrawer);   // app.js: Fenster am Handy nach unten ziehen schließt
   later();
 })();

@@ -87,7 +87,7 @@
     const e = evidence(id);
     if (!e) return "";
     const [lvl, what] = LEVEL[e.level];
-    return `<details class="mia-ev" data-ev="${esc(id)}"><summary><span class="mia-ev-dot ${e.level}" aria-hidden="true"></span>${e.short ? `Beleg: ${esc(e.short)}` : "Rechnung"} <span class="mia-ev-l">${esc(lvl)}</span></summary>
+    return `<details class="mia-ev" data-ev="${esc(id)}"><summary><span class="mia-ev-dot ${e.level}" aria-hidden="true"></span>${e.short ? `<span class="mia-ev-p">Beleg:</span> ${esc(e.short)}` : "Rechnung"} <span class="mia-ev-l">${esc(lvl)}</span></summary>
       <div class="mia-ev-b"><b>${esc(e.title)}</b>${e.claim ? `<p>${esc(e.claim)}</p>` : ""}${e.sources.length ? `<ul>${e.sources.slice(0, 4).map(s => `<li><a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.t)}</a></li>`).join("")}</ul>` : ""}<p class="mia-ev-m">${esc(lvl)}: ${esc(what)}${e.checked ? ` Geprüft am ${esc(dLong(e.checked))}.` : ""}</p></div></details>`;
   }
 

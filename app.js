@@ -165,7 +165,6 @@ function closeDrawer() {
   if (drawerReturn && drawerReturn.focus) drawerReturn.focus();
 }
 $("drawerClose").addEventListener("click", closeDrawer);
-setTimeout(() => window.DTD.motion && window.DTD.motion.sheet($("drawer"), $("drawer").querySelector(".drawer-head"), closeDrawer), 0);
 $("drawerBackdrop").addEventListener("click", closeDrawer);
 document.addEventListener("keydown", e => { if (e.key === "Escape") closeDrawer(); });
 

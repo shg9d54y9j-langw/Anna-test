@@ -1,7 +1,7 @@
 {
  "version": 1,
- "reviewed": "2026-11-11",
- "nextReview": "2026-12-11",
+ "reviewed": "2026-12-29",
+ "nextReview": "2027-01-29",
  "method": "Monatlich geprüft: neue begutachtete Studien (Journal of Finance, Journal of Financial Economics, Review of Financial Studies, Financial Analysts Journal u. a.), neue Ausgaben von SPIVA, Global Investment Returns Yearbook und Morningstar, österreichisches Steuerrecht (BMF, RIS) sowie Kosten und Bestand der Beispiel-ETFs. Arbeitspapiere ohne Begutachtung sind als „neu“ markiert, widersprüchliche Befunde als „umstritten“. Zinsen und Inflation kommen täglich von der EZB.",
  "model": {
   "equityPremium": 4.0,
@@ -88,21 +88,21 @@
      "isin": "IE00BK5BQT80",
      "ter": 0.14,
      "note": "ein ETF für die ganze Welt (Kosten seit 28. 7. 2026 gesenkt)",
-     "checked": "2026-11-11"
+     "checked": "2026-12-29"
     },
     {
      "name": "iShares Core MSCI World UCITS ETF (Acc)",
      "isin": "IE00B4L5Y983",
      "ter": 0.2,
      "note": "Industrieländer – zusammen mit Schwellenländern etwa 90 : 10",
-     "checked": "2026-11-11"
+     "checked": "2026-12-29"
     },
     {
      "name": "iShares Core MSCI EM IMI UCITS ETF (Acc)",
      "isin": "IE00BKM4GZ66",
      "ter": 0.18,
      "note": "Schwellenländer, zum MSCI World dazu",
-     "checked": "2026-11-11"
+     "checked": "2026-12-29"
     }
    ]
   },
@@ -117,7 +117,7 @@
      "isin": "IE00BDBRDM35",
      "ter": 0.1,
      "note": "weltweite Anleihen, in Euro abgesichert",
-     "checked": "2026-11-11"
+     "checked": "2026-12-29"
     }
    ]
   },
@@ -132,14 +132,14 @@
      "isin": "LU0290358497",
      "ter": 0.1,
      "note": "bildet den Tagesgeldsatz unter Banken (€STR) nach",
-     "checked": "2026-11-11"
+     "checked": "2026-12-29"
     },
     {
      "name": "Tagesgeldkonto bei einer Bank",
      "isin": null,
      "ter": 0,
      "note": "Einlagensicherung bis 100.000 € je Bank; Zinsen mit 25 % KESt",
-     "checked": "2026-11-11"
+     "checked": "2026-12-29"
     }
    ]
   }
@@ -150,7 +150,7 @@
    "id": "streuen",
    "title": "Breit streuen statt auf einzelne Aktien setzen",
    "level": "stark",
-   "claim": "Die meisten einzelnen US-Aktien brachten über ihre ganze Börsenzeit weniger als kurzfristige Staatsanleihen; das gesamte Vermögenswachstum seit 1926 stammt von rund 4 % der Aktien. Streuung senkt das Risiko, ohne die erwartete Rendite zu senken.",
+   "claim": "Die meisten einzelnen US-Aktien brachten über ihre ganze Börsenzeit weniger als kurzfristige Staatsanleihen; das gesamte Vermögenswachstum seit 1926 stammt von rund 4 % der Aktien. Streuung senkt das Risiko, ohne die erwartete Rendite zu senken. Dazu passt eine Auswertung von 524.181 finnischen Anlegern (2007–2022): Wer erstmals ETFs kaufte, verbesserte seine risikobereinigte Rendite.",
    "forYou": "Kern des Vermögens: ein ETF auf den Weltaktienmarkt. Einzelaktien und Trading höchstens mit einem kleinen, klar getrennten Teil.",
    "sources": [
     {
@@ -160,9 +160,13 @@
     {
      "t": "Markowitz (1952): Portfolio Selection. Journal of Finance 7(1)",
      "url": "https://doi.org/10.2307/2975974"
+    },
+    {
+     "t": "Wu, Westerholm & Wang (2026): Diversification or distortion? The role of ETFs in retail investor portfolios and performance. Journal of Financial Stability 83",
+     "url": "https://doi.org/10.1016/j.jfs.2026.101514"
     }
    ],
-   "checked": "2026-11-11"
+   "checked": "2026-12-29"
   },
   {
    "id": "kosten",
@@ -188,21 +192,25 @@
      "url": "https://doi.org/10.1111/j.1540-6261.2010.01598.x"
     }
    ],
-   "checked": "2026-11-11"
+   "checked": "2026-12-29"
   },
   {
    "id": "praemie",
    "title": "Aktien bringen langfristig am meisten – mit großen Rückschlägen",
    "level": "stark",
-   "claim": "Weltweit brachten Aktien seit 1900 nach Inflation rund 5 % pro Jahr, Anleihen knapp 2 %, kurzfristige Geldanlagen knapp 1 %. Auch seit 2000 lag der Vorsprung der Aktien vor dem Geldmarkt bei rund 4 % pro Jahr. Dafür fielen Welt-Aktien zwischenzeitlich um rund die Hälfte (2007–2009).",
+   "claim": "Weltweit brachten Aktien seit 1900 nach Inflation rund 5 % pro Jahr, Anleihen knapp 2 %, kurzfristige Geldanlagen knapp 1 %. Auch seit 2000 lag der Vorsprung der Aktien vor dem Geldmarkt bei rund 4 % pro Jahr. Dafür fielen Welt-Aktien zwischenzeitlich um rund die Hälfte (2007–2009). Ein Naturgesetz ist der Vorsprung nicht: In Zeiten fallender Preise (Deflation) war er in den USA und Großbritannien deutlich kleiner.",
    "forYou": "Für Geld, das Sie zehn Jahre und länger nicht brauchen, sind Aktien die wichtigste Renditequelle. Planen Sie so, dass Sie bei −50 % nicht verkaufen müssen.",
    "sources": [
     {
      "t": "Dimson, Marsh & Staunton: UBS Global Investment Returns Yearbook 2026",
      "url": "https://www.ubs.com/global/en/media/display-page-ndp/en-20260303-global-investment-returns-yearbook-2026.html"
+    },
+    {
+     "t": "McQuarrie (2026): When the Equity Premium Was New. Financial Analysts Journal 82(3)",
+     "url": "https://doi.org/10.1080/0015198X.2026.2681419"
     }
    ],
-   "checked": "2026-11-11"
+   "checked": "2026-12-29"
   },
   {
    "id": "langfrist",
@@ -216,7 +224,7 @@
      "url": "https://doi.org/10.1016/j.jfineco.2021.06.040"
     }
    ],
-   "checked": "2026-11-11"
+   "checked": "2026-12-29"
   },
   {
    "id": "timing",
@@ -234,7 +242,7 @@
      "url": "https://doi.org/10.3905/jpm.24.2.11"
     }
    ],
-   "checked": "2026-11-11"
+   "checked": "2026-12-29"
   },
   {
    "id": "handeln",
@@ -256,7 +264,7 @@
      "url": "https://papers.ssrn.com/sol3/papers.cfm?abstract_id=3423101"
     }
    ],
-   "checked": "2026-11-11"
+   "checked": "2026-12-29"
   },
   {
    "id": "verhalten",
@@ -274,21 +282,25 @@
      "url": "https://doi.org/10.1080/0015198X.2026.2657253"
     }
    ],
-   "checked": "2026-11-11"
+   "checked": "2026-12-29"
   },
   {
    "id": "heimat",
    "title": "Weltweit statt Heimatmarkt",
    "level": "stark",
-   "claim": "Anleger halten weit mehr Aktien ihres eigenen Landes, als es dessen Anteil am Weltmarkt entspricht – ohne Belohnung durch höhere Rendite. Österreich ist nur ein kleiner Bruchteil des Weltmarkts.",
+   "claim": "Anleger halten weit mehr Aktien ihres eigenen Landes, als es dessen Anteil am Weltmarkt entspricht – ohne Belohnung durch höhere Rendite. Österreich ist nur ein kleiner Bruchteil des Weltmarkts. Rechnet man das Geld in Fonds mit, ist die Heimat-Lastigkeit im Euroraum aber kleiner als früher gemessen (Studie von 2026).",
    "forYou": "Aktien nach Weltmarktgewicht, Industrie- und Schwellenländer zusammen.",
    "sources": [
     {
      "t": "French & Poterba (1991): Investor Diversification and International Equity Markets. American Economic Review 81(2)",
      "url": "https://www.jstor.org/stable/2006858"
+    },
+    {
+     "t": "Lambert, Molestina Vivar & Wedow (2026): Is home bias biased? New evidence from the investment fund sector. Review of Finance",
+     "url": "https://doi.org/10.1093/rof/rfag028"
     }
    ],
-   "checked": "2026-11-11"
+   "checked": "2026-12-29"
   },
   {
    "id": "waehrung",
@@ -302,7 +314,7 @@
      "url": "https://doi.org/10.1111/j.1540-6261.2009.01524.x"
     }
    ],
-   "checked": "2026-11-11"
+   "checked": "2026-12-29"
   },
   {
    "id": "faktoren",
@@ -336,21 +348,25 @@
      "url": "https://doi.org/10.1093/rfs/hhv059"
     }
    ],
-   "checked": "2026-11-11"
+   "checked": "2026-12-29"
   },
   {
    "id": "ausgleich",
    "title": "Einmal im Jahr ausgleichen reicht",
    "level": "mittel",
-   "claim": "Ausgleichen (Rebalancing) dient der Risikokontrolle, nicht der Rendite. Ob monatlich, vierteljährlich oder jährlich, macht kaum Unterschied – häufiger kostet nur mehr. Bewährt: einmal im Jahr prüfen und ausgleichen, wenn ein Teil mehr als 5 Prozentpunkte vom Ziel abweicht, am besten mit neuen Einzahlungen statt Verkäufen.",
+   "claim": "Ausgleichen (Rebalancing) dient der Risikokontrolle, nicht der Rendite. Ob monatlich, vierteljährlich oder jährlich, macht kaum Unterschied – häufiger kostet nur mehr. Bewährt: einmal im Jahr prüfen und ausgleichen, wenn ein Teil mehr als 5 Prozentpunkte vom Ziel abweicht, am besten mit neuen Einzahlungen statt Verkäufen. Starre, vorhersehbare Termine kosten große Fonds laut einem Arbeitspapier rund 16 Milliarden Dollar pro Jahr.",
    "forYou": "Der Rebalancing-Helfer weiter unten sagt, wohin die nächste Einzahlung fließen soll.",
    "sources": [
     {
      "t": "Jaconetti, Kinniry & Zilbering (Vanguard): Best Practices for Portfolio Rebalancing",
      "url": "https://aaii.com/journal/article/best-practices-for-portfolio-rebalancing"
+    },
+    {
+     "t": "Harvey, Mazzoleni & Melone (2025, überarbeitet 2026): The Unintended Consequences of Rebalancing. NBER Working Paper 33554 (Arbeitspapier)",
+     "url": "https://www.nber.org/papers/w33554"
     }
    ],
-   "checked": "2026-11-11"
+   "checked": "2026-12-29"
   },
   {
    "id": "lebenszyklus",
@@ -368,7 +384,7 @@
      "url": "https://www.aeaweb.org/conference/2025/program/paper/EFddaa8b"
     }
    ],
-   "checked": "2026-11-11"
+   "checked": "2026-12-29"
   },
   {
    "id": "reserve",
@@ -382,7 +398,7 @@
      "url": "https://www.einlagensicherung.at/"
     }
    ],
-   "checked": "2026-11-11"
+   "checked": "2026-12-29"
   }
  ],
  "tax": [
@@ -428,11 +444,25 @@
   },
   {
    "t": "Behaltefrist",
-   "text": "Derzeit gibt es keine: Kursgewinne sind unabhängig von der Haltedauer steuerpflichtig (die frühere Spekulationsfrist fiel 2012 weg). Eine steuerfreie Behaltefrist – im Gespräch sind zehn Jahre – wird politisch diskutiert, ist aber nicht beschlossen (Stand November 2026).",
+   "text": "Derzeit gibt es keine: Kursgewinne sind unabhängig von der Haltedauer steuerpflichtig (die frühere Spekulationsfrist fiel 2012 weg). Eine steuerfreie Behaltefrist – im Gespräch sind zehn Jahre – wird politisch diskutiert, ist aber nicht beschlossen (Stand Dezember 2026).",
    "sources": [
     {
      "t": "AK, 4. 9. 2026: Debatte um eine neue Behaltefrist (nicht beschlossen)",
      "url": "https://www.ots.at/presseaussendung/OTS_20260904_OTS0030/steuergeschenk-fuer-die-reichsten-ak-praesident-andreas-stangl-warnt-vor-neuer-behaltefrist-bei-wertpapieren"
+    }
+   ]
+  },
+  {
+   "t": "Zukunftsdepot für Kinder",
+   "text": "Geplant, aber noch nicht beschlossen (Stand Dezember 2026, Abstimmung im Nationalrat für Jänner 2027 vorgesehen): ein Depot je Kind bis zum 18. Geburtstag, möglich ab Juli 2027. Kursgewinne darin sollen steuerfrei sein, Dividenden und Zinsen nicht. Einzahlen darf die Familie bis zu 5.000 € im Jahr; für Kinder, die ab 1. 1. 2027 geboren werden, sind 500 € Startguthaben vorgesehen. Für Erwachsene ändert sich nichts.",
+   "sources": [
+    {
+     "t": "Parlament: Regierungsvorlage 801 der Beilagen (Dezember 2026)",
+     "url": "https://www.parlament.gv.at/dokument/XXVIII/I/801/fnameorig_1793116.html"
+    },
+    {
+     "t": "Bundeskanzleramt, Dezember 2026: Zukunftsdepot im Ministerrat beschlossen",
+     "url": "https://www.bundeskanzleramt.gv.at/bundeskanzleramt/nachrichten-der-bundesregierung/2026/12/zukunftsdepot-im-ministerrat-beschlossen.html"
     }
    ]
   },
@@ -448,6 +478,10 @@
   }
  ],
  "changes": [
+  {
+   "date": "2026-12-29",
+   "text": "Monats-Prüfung: Vier neue Studien ergänzt – ETFs und risikobereinigte Rendite von 524.181 Anlegern (Journal of Financial Stability), Aktienprämie in Deflationszeiten (Financial Analysts Journal), Heimat-Lastigkeit mit Fonds gerechnet (Review of Finance), Kosten starrer Ausgleichs-Termine (Arbeitspapier). Steuer: „Zukunftsdepot für Kinder“ aufgenommen, noch nicht beschlossen. Geprüft und unverändert: Behaltefrist weiter nicht beschlossen, „Beyond the Status Quo“ weiter ein Arbeitspapier, keine neue SPIVA-Ausgabe seit Mitte 2026, Kosten der Beispiel-ETFs, Modellannahmen, alle Einstufungen."
+  },
   {
    "date": "2026-11-11",
    "text": "Monats-Prüfung: Morningstar „Mind the Gap 2026“ eingearbeitet – in den zehn Jahren bis Ende 2025 erzielten Anleger 8,7 % statt 9,9 % pro Jahr, der Abstand bleibt bei rund 1,2 Punkten, die Einstufung „umstritten“ bleibt. SPIVA Europa Mitte 2026 ergänzt: 65 % der aktiven Aktienfonds lagen im ersten Halbjahr 2026 hinter ihrem Index. Geprüft und unverändert: Behaltefrist weiter nicht beschlossen (Stand November 2026), „Beyond the Status Quo“ weiter ein unbegutachtetes Arbeitspapier, Beispiel-ETFs, Modellannahmen."
