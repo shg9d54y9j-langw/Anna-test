@@ -1,7 +1,8 @@
 // ---------- Journal-Auswertung: Was funktioniert bei Ihnen? ----------
 // Aus den abgeschlossenen Trades im Journal (nur in diesem Browser): Erwartungswert je Trade, Verhältnis von Ø Gewinn zu
 // Ø Verlust, Serien, bester und schlechtester Trade; aufgeteilt nach Wochentag, Tageszeit (Wiener Zeit), Long/Short, Aktie
-// und Schlagwörtern aus den Notizen (#breakout, #fomo …). Dazu Einsichten in Worten – erst ab 5 Trades, einzelne Gruppen ab 3.
+// und Schlagwörtern aus den Notizen (#breakout, #fomo …). Der Grund des Verkaufs steht daneben mit dem Kurs seither: War es gut, zu
+// verkaufen? Dazu Einsichten in Worten – erst ab 5 Trades, einzelne Gruppen ab 3.
 (() => {
   const KEY = "daytrade-journal-v1", MIN = 5, MIN_GROUP = 3;
   const fin = Number.isFinite;
@@ -33,15 +34,21 @@
     return next.length >= MIN_GROUP ? stats(next) : null;
   }
   const group = (l, key) => { const m = new Map(); for (const t of l) { const k = key(t); if (k === null || k === undefined) continue; if (!m.has(k)) m.set(k, []); m.get(k).push(t); } return m; };
-  const tagsOf = t => [...new Set((String(t.note || "").toLowerCase().match(/#[a-zäöüß0-9_-]{2,24}/g) || []))];
+  const L = () => window.DTD.journalList;
+  const tagsOf = t => [...new Set((String(t.note || "").toLowerCase().match(/#[a-zäöüß0-9_-]{2,24}/g) || []))].filter(g => !L().WHY[g.slice(1)]);
+  // Kurs seit dem Verkauf, im Schnitt einer Gruppe (nur Trades, für die er bekannt ist)
+  const after = l => { const a = l.map(t => L().since(t)).filter(fin); return a.length ? { n: a.length, up: a.filter(x => x > 0).length, avg: a.reduce((s, x) => s + x, 0) / a.length } : null; };
   const SLOTS = ["vor 12 Uhr", "12–15:30 Uhr", "ab 15:30 Uhr"], SLOT = h => SLOTS[h < 12 ? 0 : h < 15.5 ? 1 : 2];
 
   function analyse(l = trades()) {
     if (l.length < MIN) return { n: l.length };
     const all = stats(l), st = streaks(l);
     const best = l.reduce((a, t) => (t.p > a.p ? t : a)), worst = l.reduce((a, t) => (t.p < a.p ? t : a));
-    const byDay = group(l, t => vienna(t.ts).wd.replace(".", ""));
-    const bySlot = group(l, t => SLOT(vienna(t.ts).h));
+    // Wochentag und Tageszeit sagen nur beim Day-Trading etwas aus. Verkäufe aus dem Depot (ohne Uhrzeit) zählen dort nicht mit
+    const timed = l.filter(t => L().timed(t)), clock = timed.length >= MIN ? timed : [];
+    const byDay = group(clock, t => vienna(t.ts).wd.replace(".", ""));
+    const bySlot = group(clock, t => SLOT(vienna(t.ts).h));
+    const byWhy = group(l, t => L().WHY[L().parts(t).why] || null);
     const byDir = group(l, t => (t.dir === "Short" ? "Short" : "Long"));
     const bySym = group(l, t => String(t.sym || "").toUpperCase() || null);
     const byTag = new Map();
@@ -70,19 +77,23 @@
     const tagRows = rows(byTag).filter(r => r.n >= MIN_GROUP).sort((a, b) => a.exp - b.exp);
     if (tagRows.length && tagRows[0].exp < 0) ins.push({ tone: "warn", text: `Schlagwort ${tagRows[0].k}: im Schnitt ${money(tagRows[0].exp)} je Trade (${tagRows[0].n} Trades) – dieses Muster meiden.` });
     if (tagRows.length > 1 && tagRows[tagRows.length - 1].exp > 0) { const g = tagRows[tagRows.length - 1]; ins.push({ tone: "up", text: `Schlagwort ${g.k}: im Schnitt ${money(g.exp)} je Trade (${g.n} Trades) – Ihr bestes Muster.` }); }
+    const later = after(l), whyRows = [...byWhy.entries()].map(([k, v]) => ({ k, ...stats(v), after: after(v) }));
+    const early = whyRows.filter(r => r.after && r.after.n >= MIN_GROUP && r.after.avg > 5).sort((a, b) => b.after.avg - a.after.avg)[0];
+    if (early) ins.push({ tone: "info", text: `Verkauft mit dem Grund „${early.k}“: Der Kurs ist danach im Schnitt um ${fmt(early.after.avg, 0)} % gestiegen (${early.after.n} Verkäufe). War es zu früh?` });
+    if (later && later.n >= MIN_GROUP) ins.push({ tone: "info", text: `Nach ${later.up} von ${later.n} Verkäufen steht der Kurs heute höher als damals, im Schnitt ${later.avg < 0 ? "−" : "+"}${fmt(Math.abs(later.avg), 0)} %. Ein Teil davon ist der Gesamtmarkt.` });
     if (!ins.length) ins.push({ tone: "info", text: all.exp >= 0 ? "Kein auffälliges Muster – weiter so, und Trades mit Schlagwörtern in der Notiz markieren (#breakout, #fomo …), dann wird die Auswertung genauer." : "Unterm Strich ein Minus, aber kein einzelnes Muster sticht heraus – Schlagwörter in den Notizen (#breakout, #fomo …) helfen, die Ursache zu finden." });
-    return { n: l.length, all, st, best, worst, day: rows(byDay), slot: rows(bySlot), dir: dirRows, sym: rows(bySym), tag: rows(byTag), tilt, ins: ins.slice(0, 5) };
+    return { n: l.length, all, st, best, worst, day: rows(byDay), slot: rows(bySlot), dir: dirRows, sym: rows(bySym), tag: rows(byTag), why: whyRows, tilt, ins: ins.slice(0, 5) };
   }
 
   const ICON = { warn: ["!", "warn-t"], up: ["▲", "up"], info: ["i", "muted"] };
-  function table(title, list, order) {
+  function table(title, list, order, seither = false) {
     const l = order ? [...list].sort(order) : list;
     if (!l.length) return "";
     const max = Math.max(...l.map(r => Math.abs(r.total)), 1e-9);
     // am Handy: Anzahl und Trefferquote unter dem Namen statt in eigenen Spalten (passt ohne seitliches Scrollen)
-    return `<div><h3 class="swing-h3">${title}</h3><div class="table-wrap"><table class="scr js-t"><thead><tr><th>${title === "Wochentag" ? "Tag" : "Gruppe"}</th><th class="num opt">Trades</th><th class="num opt">Treffer</th><th class="num">Ø je Trade</th><th class="num">Summe</th></tr></thead><tbody>
+    return `<div><h3 class="swing-h3">${title}</h3><div class="table-wrap"><table class="scr js-t"><thead><tr><th>${title === "Wochentag" ? "Tag" : seither ? "Grund" : title.startsWith("Aktien") ? "Aktie" : "Gruppe"}</th><th class="num opt">Trades</th><th class="num opt">Treffer</th><th class="num">Ø je Trade</th><th class="num">${seither ? "Kurs seither" : "Summe"}</th></tr></thead><tbody>
       ${l.map(r => `<tr${r.n < MIN_GROUP ? ' class="js-few"' : ""}><td>${esc(r.k)}<span class="mob js-meta">${r.n}&nbsp;${r.n === 1 ? "Trade" : "Trades"} · ${fmt(r.win * 100, 0)}&nbsp;%&nbsp;Treffer</span></td><td class="num opt">${r.n}</td><td class="num opt">${fmt(r.win * 100, 0)} %</td><td class="num ${r.exp < 0 ? "down" : "up"}">${money(r.exp)}</td>
-        <td class="num"><span class="js-bar"><i class="${r.total < 0 ? "neg" : ""}" style="width:${Math.round(Math.abs(r.total) / max * 100)}%"></i></span><span class="${r.total < 0 ? "down" : "up"}">${money(r.total)}</span></td></tr>`).join("")}
+        <td class="num">${seither ? (r.after ? `<span class="${r.after.avg < 0 ? "down" : "up"}">${r.after.avg < 0 ? "−" : "+"}${fmt(Math.abs(r.after.avg), 0)} %</span>` : "–") : `<span class="js-bar"><i class="${r.total < 0 ? "neg" : ""}" style="width:${Math.round(Math.abs(r.total) / max * 100)}%"></i></span><span class="${r.total < 0 ? "down" : "up"}">${money(r.total)}</span>`}</td></tr>`).join("")}
     </tbody></table></div></div>`;
   }
   function card() {
@@ -100,10 +111,11 @@
       </div>
       <ul class="js-ins">${a.ins.map(i => `<li><span class="sa-icon ${ICON[i.tone][1]}" aria-hidden="true">${ICON[i.tone][0]}</span><span>${i.text}</span></li>`).join("")}</ul>
       <div class="js-grid">
+        ${table("Warum verkauft", a.why, (x, y) => y.n - x.n, true)}
         ${table("Wochentag", a.day, (x, y) => DORDER.indexOf(x.k) - DORDER.indexOf(y.k))}
         ${table("Tageszeit", a.slot, (x, y) => SLOTS.indexOf(x.k) - SLOTS.indexOf(y.k))}
-        ${table("Richtung", a.dir)}
-        ${table("Aktien (beste und schlechteste)", [...a.sym].sort((x, y) => y.total - x.total).filter((r, i, l) => i < 3 || i >= l.length - 3))}
+        ${a.dir.length > 1 ? table("Richtung", a.dir) : ""}
+        ${table("Aktien (beste und schlechteste)", [...a.sym].sort((x, y) => y.total - x.total).filter((r, i, l) => i < 3 || i >= l.length - 3).map(r => ({ ...r, k: nameOf(r.k) })))}
         ${a.tag.length ? table("Schlagwörter in der Notiz", a.tag, (x, y) => y.exp - x.exp) : ""}
       </div>
       <p class="hint">Erwartungswert = was ein Trade im Schnitt bringt (Trefferquote × Ø Gewinn + Verlustquote × Ø Verlust). Gruppen mit weniger als ${MIN_GROUP} Trades sind grau – zu wenige für eine Aussage. ${cur() === "€" ? "Beträge in Euro, umgerechnet zum EZB-Kurs" : `Beträge in ${cur()}`}; Tageszeit nach Wiener Zeit – ab 15:30 Uhr handelt die US-Börse.</p>

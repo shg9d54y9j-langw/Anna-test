@@ -102,29 +102,29 @@
       <div id="jToday"></div>
       <div class="stats" id="jStats"></div>
       <p class="hint" id="jFx" hidden>Die Wechselkurse sind gerade nicht da. Dollar- und Euro-Trades stehen deshalb noch ungerechnet nebeneinander.</p>
+      <article class="card" id="jListe" data-section="Alle Trades" hidden>
+        <div class="card-head"><h2 class="card-title">Alle Trades</h2><span class="muted small" id="jlSum"></span></div>
+        <div id="jlBody"></div>
+      </article>
       <article class="card" id="jInsights" data-section="Auswertung" data-fold="jInsights"></article>
       <article class="card" id="psychJournal" data-fold="psychJournal"></article>
       <article class="card j-more" data-fold="jChart">
         <div class="card-head"><h2 class="card-title">Gewinn und Verlust</h2><span class="muted small">Verlauf</span></div>
         <div class="chart-host" id="jChart"></div>
       </article>
-      <article class="card j-more" data-fold="jTable">
-        <div class="card-head"><h2 class="card-title">Alle Trades</h2><span class="muted small">Liste, CSV</span></div>
-        <div class="table-wrap">
-          <table id="jTable"><thead></thead><tbody></tbody></table>
-        </div>
-        <div class="btn-row"><button type="button" class="btn ghost" id="jExport">Als CSV exportieren</button></div>
-      </article>
       <article class="card" data-section="Trade eintragen" data-fold="jForm">
         <div class="card-head"><h2 class="card-title">Trade eintragen</h2><span class="muted small">von Hand</span></div>
         <form id="jForm" class="calc">
-          <label>Symbol<input id="jSym" required placeholder="AAPL" maxlength="20"></label>
-          <label>Richtung<select id="jDir"><option>Long</option><option>Short</option></select></label>
-          <label>Einstieg<input id="jIn" type="number" step="any" required></label>
-          <label>Ausstieg<input id="jOut" type="number" step="any" required></label>
-          <label>Stück<input id="jQty" type="number" step="any" required></label>
-          <label>Kurse in<select id="jMoney"><option value="EUR">Euro (€)</option><option value="USD">US-Dollar ($)</option></select></label>
-          <label>Notiz<input id="jNote" placeholder="Setup, Fehler, Lernpunkt" maxlength="200"></label>
+          <label class="wide">Aktie<input id="jSym" required placeholder="z. B. Palantir" maxlength="40"></label>
+          <label>Stück<input id="jQty" inputmode="decimal" required placeholder="z. B. 5"></label>
+          <label>Kaufpreis<input id="jIn" inputmode="decimal" required placeholder="je Stück"></label>
+          <label>Verkaufspreis<input id="jOut" inputmode="decimal" required placeholder="je Stück"></label>
+          <label>Preise in<select id="jMoney"><option value="EUR">Euro (€)</option><option value="USD">US-Dollar ($)</option></select></label>
+          <label>Verkauft am<input id="jDate" type="date"></label>
+          <label>Gekauft am<input id="jFrom" type="date"></label>
+          <label class="wide">Richtung<select id="jDir"><option value="Long">auf steigende Kurse (Long)</option><option value="Short">auf fallende Kurse (Short)</option></select></label>
+          <label class="wide">Notiz<input id="jNote" placeholder="Was lief gut, was nicht?" maxlength="140"></label>
+          <p class="hint wide">Kaufdatum, Richtung und Notiz sind freiwillig. Aktien aus Ihrem Depot verkaufen Sie besser <a href="#portfolio">dort</a>, dann steht alles hier von selbst.</p>
           <div class="btn-row"><button type="submit" class="btn">Eintragen</button></div>
         </form>
       </article>
@@ -522,6 +522,7 @@
   <script src="cockpit.js"></script>
   <script src="knowledge.js"></script>
   <script src="backtest.js"></script>
+  <script src="journal-list.js"></script>
   <script src="psych.js"></script>
   <script src="stock.js"></script>
   <script src="ideen.js"></script>

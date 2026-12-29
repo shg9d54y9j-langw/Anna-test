@@ -8,6 +8,7 @@
   const NEW = [
     { id: "2026-12-30-traderepublic", t: "Trade Republic trägt sich selbst ein", d: "Ab 1. Jänner: Das iPhone sammelt die Mitteilungen, ein Tipp auf „Einlesen“ bucht alle Zahlungen nach Kategorien. Keine Anmeldung, kein Zugriff auf Ihr Konto.", act: "traderepublic" },
     { id: "2026-12-30-eintraege", t: "Einträge suchen, aufteilen, im Kalender sehen", d: "Suche über alle Monate mit Summe, Tage mit und ohne Ausgaben, Erstattungen, geteilte Rechnungen, Hinweise auf doppelte Abbuchungen und teurere Abos, dazu eine Excel-Datei.", href: "#bdListe" },
+    { id: "2026-12-30-gruende", t: "Journal: Warum verkauft, und war es richtig?", d: "Trades stehen nach Monaten mit Firma, Haltedauer und Ergebnis. Grund antippen, Notiz schreiben, Zahlen berichtigen. Dazu sehen Sie, was der Kurs seit dem Verkauf gemacht hat.", href: "#journal" },
     { id: "2026-12-29-mitteilungen", t: "Einlesen statt tippen", d: "Mitteilungen Ihrer Bank oder der Kontoauszug werden zu fertigen Einträgen mit Geschäft und Kategorie. Gelesen wird nur auf Ihrem Gerät.", act: "import" },
     { id: "2026-12-29-ordnung", t: "Neue Ordnung: Start, Depot, Ideen, Geld", d: "Vier Bereiche statt sieben, „Mehr“ ist weg. Jede Aktie öffnet sich als eigene Seite, und „Zurück“ bringt Sie genau dorthin, wo Sie waren.", act: "guide" },
     { id: "2026-12-29-kaufideen", t: "Kaufideen: eine Liste statt zwei", d: "HotStuff und Swing-Planer sind zusammengelegt. Zu jeder Aktie steht dort, warum sie eine Idee ist, wie viel Geld passt und wo der Stop liegt.", href: "#ideen" },

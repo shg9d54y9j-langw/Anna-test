@@ -99,6 +99,14 @@
     const c = tradeCur(t), r = c ? rateOn(c, String(t.ts || "").slice(0, 10)) : null;
     return r ? (t.out - t.in) * t.qty * (t.dir === "Short" ? -1 : 1) / r : null;
   }
+  // Von Hand berichtigte Zahlen: Das genaue Euro-Ergebnis eines Verkaufs aus dem Depot verschiebt sich um den Unterschied. Ohne
+  // Wechselkurs fällt es weg, dann rechnet tradeEur zum Kurs am Verkaufstag
+  function tradeFix(a, b) {
+    if (!Number.isFinite(a.ge)) return b;
+    const { ge, ...x } = b, c = tradeCur(a), r = c ? rateOn(c, String(a.ts || "").slice(0, 10)) : null;
+    return r ? { ...x, ge: Math.round((a.ge / a.qty + ((b.out - a.out) - (b.in - a.in)) / r) * b.qty * 100) / 100 } : x;
+  }
+  window.DTD.tradeFix = tradeFix;
   window.DTD.tradeCur = tradeCur;
   window.DTD.tradeEur = tradeEur;
   // Kurs in der Währung der Börse, dahinter der Euro-Kurs, wie ihn Trade Republic und Scalable anzeigen
@@ -304,6 +312,7 @@
       <label>${sell ? "Verkaufte Stück" : "Gekaufte Stück"}<input name="q" inputmode="decimal" required placeholder="${sell ? `höchstens ${fmt(h.qty, h.qty % 1 ? 2 : 0)}` : "z. B. 5"}"></label>
       <label>${sell ? "Verkaufspreis" : "Kaufpreis"} je Stück<span class="with-cur"><input name="p" inputmode="decimal" required ${preset(h.sym, lastCur(), x ? px(x.last) : null)}>${curSelect('name="c"', h.sym, lastCur())}</span></label>
       <label>Datum<input name="d" type="date" value="${today}" max="${today}"></label>
+      ${sell ? `<label>Warum? (freiwillig)<select name="w"><option value="">–</option>${Object.entries(window.DTD.journalList.WHY).map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select></label>` : ""}
       <div class="btn-row wide"><button type="submit">${sell ? "Verkauf speichern" : "Nachkauf speichern"}</button><button type="button" class="btn ghost" data-act="tradecancel">Abbrechen</button></div>
       <p class="hint">${sell ? "Der Gewinn oder Verlust zum Durchschnittspreis kommt ins Trade-Journal und damit in den Steuer-Schätzer. Verkaufen Sie alle Stück, verschwindet die Position aus der Liste." : "Der Kaufpreis der Position wird zum gleitenden Durchschnitt – so rechnet auch die österreichische Kapitalertragsteuer."}</p>
     </form>`;
@@ -867,10 +876,10 @@
   document.addEventListener("submit", async e => {
     if (e.target.id !== "pfForm") return;
     e.preventDefault();
-    const sym = $("pfSym").value.trim().toUpperCase(), cur = $("pfCur").value, date = $("pfDate").value || null;
+    const sym = window.DTD.symFrom($("pfSym").value), cur = $("pfCur").value, date = $("pfDate").value || null;
     if (SYM.test(sym) && needFx(sym, cur)) await window.DTD.shared.load("fx").catch(() => null);
     const B = SYM.test(sym) ? readPrice($("pfBuy"), sym, cur, date) : null, buy = B && B.p;
-    if (!SYM.test(sym)) { $("pfSym").focus(); return note("Bitte ein gültiges Kürzel eintragen, z. B. NVDA oder SIE.DE."); }
+    if (!SYM.test(sym)) { $("pfSym").focus(); return note("Diese Aktie finde ich nicht. Bitte einen Vorschlag antippen oder das Kürzel eintragen, z. B. NVDA oder SIE.DE."); }
     if (!(buy > 0)) { $("pfBuy").focus(); return note(B && B.err ? B.err : "Bitte den Kaufpreis je Stück eintragen."); }
     const stop = readPrice($("pfStop"), sym, cur, null), eb = B.e;
     const rec = { sym, buy, qty: num($("pfQty").value), date, stop: stop && stop.p > 0 ? stop.p : null, note: $("pfNote").value.trim().slice(0, 200) };
@@ -895,7 +904,7 @@
     if (!editId && window.DTD.folds) window.DTD.folds.remember("pfForm", true);   // gleich die nächste Aktie eintragen
     save();
     render();
-    note(`${sym} gespeichert.`);
+    note(`${nameOf(sym)} gespeichert.`);
   });
   // Nachkauf oder Verkauf zu einer Position buchen (Formular und eingelesene Orders). t: { side, q, p, e?, d } → { h, gain, j } oder { err }
   function book(h0, t) {
@@ -908,7 +917,8 @@
     const own = currency(h.sym), r = own ? rateOn(own, t.d) : null, outE = own !== "EUR" && t.e > 0 ? t.e : r ? t.p / r : null, inE0 = outE ? avgEurAt(h, t.d) : null;
     const ge = inE0 ? Math.round((outE - inE0) * t.q * 100) / 100 : null;
     h = derive({ ...h, sells: [...(h.sells || []), { q: t.q, p: t.p, d: t.d, t: lot.t }] });
-    const j = window.DTD.addJournal && window.DTD.addJournal({ ts: `${t.d}T12:00:00.000Z`, date: new Date(`${t.d}T12:00:00Z`).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" }), sym: h.sym, dir: "Long", in: avg, out: t.p, qty: t.q, note: `${h.qty > 0 ? "Teilverkauf" : "Verkauf"} aus dem Depot (Durchschnittspreis ${price(avg)})`, ...(ge === null ? {} : { ge }) });
+    const since = h0.lots && h0.lots.length ? h0.lots.map(l => l.d || "").sort()[0] : h0.date || "";   // erster Kauf: wie lange gehalten
+    const j = window.DTD.addJournal && window.DTD.addJournal({ ...(DAY_RE.test(since) && since <= t.d ? { from: since } : {}), ts: `${t.d}T12:00:00.000Z`, date: new Date(`${t.d}T12:00:00Z`).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" }), sym: h.sym, dir: "Long", in: avg, out: t.p, qty: t.q, note: `${h.qty > 0 ? "Teilverkauf" : "Verkauf"} aus dem Depot (Durchschnittspreis ${price(avg)})${t.why ? ` #${t.why}` : ""}`, ...(ge === null ? {} : { ge }) });
     if (!(h.qty > 0)) { list = list.filter(x => x.id !== h.id); open.exit.delete(h.id); open.news.delete(h.id); open.chart.delete(h.id); }
     else list = list.map(x => (x.id === h.id ? h : x));
     return { h, gain, ge, j };
@@ -926,7 +936,7 @@
     const P = readPrice(f.elements.p, h0.sym, cur, d), p = P && P.p;
     if (!(q > 0) || !(p > 0)) return note(P && P.err ? P.err : "Bitte Stück und Preis eintragen.");
     if (currency(h0.sym) !== "EUR") store.set(CUR_KEY, cur);
-    const r = book(h0, { side: f.dataset.kind, q, p, d, e: P.e });
+    const w = f.elements.w ? f.elements.w.value : "", r = book(h0, { side: f.dataset.kind, q, p, d, e: P.e, why: Object.keys(window.DTD.journalList.WHY).includes(w) ? w : "" });
     if (r.err) return note(`${h0.sym}: ${r.err}.`);
     const { h, gain, ge } = r, res = Number.isFinite(ge) ? ge : gain;
     trade = null; save(); render();

@@ -113,7 +113,7 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
     res.push(await tryOpen('suchen', '#toolsBody button.scr-name', 'Screener Name'));
     res.push(await tryOpen('kalender', '#kalender .cal-name .who-btn', 'Kalender Name'));
     res.push(await tryOpen('portfolio', '#portfolioBody .pf-card [data-open]', 'Depot Zeile'));
-    res.push(await tryOpen('journal', '#jTable [data-open]', 'Journal Kürzel'));
+    res.push(await tryOpen('journal', '#jListe [data-open]', 'Journal Trade'));
     res.push(await tryOpen('zukunft', '#zukunft .firm button[data-open]:not(.ext)', 'Zukunftsfirma (mit Kennzahlen)'));
     const extRes = await tryOpen('zukunft', '#zukunft .firm button[data-open].ext', 'Zukunftsfirma (andere Börse)');
     res.push(extRes);

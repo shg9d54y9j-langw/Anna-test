@@ -1743,6 +1743,7 @@ details.card:not([open]):hover { background: var(--surface-2); }
 #bdLast:not(:empty) { margin-top: 12px; }
 .bd-undo { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 4px 0 8px; font-size: 14px; color: var(--text-2); }
 .bd-undo > .link-btn { flex: none; }
+.bd-undo { scroll-margin: 120px 0 140px; }
 .bd-es > .bd-undo { margin: 0; padding: 11px 0; border-top: 1px solid var(--line); }
 .bd-es { display: grid; }
 .bd-e { border-top: 1px solid var(--line); }
@@ -1765,6 +1766,22 @@ details.card:not([open]):hover { background: var(--surface-2); }
 .bd-edit :is(input, select), .bd-pay input, .bd-new input { width: 100%; min-width: 0; }
 .btn.bd-x, .btn.bd-x:hover { color: var(--down); }
 /* Einträge (budget-list.js): Suche, Kalender, Aufteilen, offene Kategorien */
+/* Journal: Trades nach Monaten, gleiche Zeilen wie die Einträge im Haushalt */
+.jl-m { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin: 20px 0 0; padding-bottom: 8px; border-bottom: 1px solid var(--line); font: 600 14px var(--font); color: var(--text-2); }
+.jl-m:first-child { margin-top: 0; }
+.jl-m + .bd-e { border-top: 0; }
+#jlBody .bd-e > summary { grid-template-columns: 46px minmax(0, 1fr) auto; }
+.jl-r { text-align: right; line-height: 1.35; }
+.jl-r small { display: block; font-weight: 400; font-size: 12.5px; color: var(--muted); }
+.jl-d { padding: 2px 0 4px; }
+.jl-d > p { margin: 0 0 8px; font-size: 14.5px; color: var(--text-2); }
+.jl-why { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 14px; }
+.jl-why > span { flex: 1 0 100%; font: 500 13px var(--font); color: var(--muted); }
+.jl-why .tchip { padding: 7px 13px; }
+.bd-edit > .wide { grid-column: 1 / -1; }
+#jForm { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 640px; }
+#jForm > .btn-row { grid-column: 1 / -1; }
+#jForm > .hint { margin: 0; }
 .bl-find { position: relative; margin: 0 0 8px; }
 .bl-find svg { position: absolute; left: 16px; top: 13px; width: 18px; height: 18px; fill: none; stroke: var(--muted); stroke-width: 1.8; stroke-linecap: round; pointer-events: none; }
 .bl-find input { width: 100%; height: 44px; padding: 0 14px 0 43px; border-color: transparent; border-radius: 22px; background: var(--surface-2); font-size: 16px; }
