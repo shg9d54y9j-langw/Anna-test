@@ -988,9 +988,12 @@ $("jForm").addEventListener("submit", e => {
 });
 // Einträge aus anderen Bereichen (Teilverkauf im Depot) – über das Journal hier, damit nichts überschrieben wird
 window.DTD.addJournal = t => {
-  journal.push({ id: `j${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, ...t });
+  const id = `j${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+  journal.push({ id, ...t });
   saveJ(); renderJ();
+  return id;
 };
+window.DTD.dropJournal = ids => { journal = journal.filter(t => !ids.includes(t.id)); saveJ(); renderJ(); };
 $("jTable").querySelector("tbody").addEventListener("click", e => {
   const b = e.target.closest("button[data-del]");
   if (!b) return;

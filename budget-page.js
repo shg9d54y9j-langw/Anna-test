@@ -1,7 +1,7 @@
 // ---------- Haushaltsbuch: die Seite ----------
 // Oben, was bis Monatsende noch frei ist; darunter eine Zeile zum Eintragen („45 Billa“ – Kategorie, Datum und Rhythmus erkennt die
-// App und zeigt sie als Auswahl zum Ändern), Auffälliges mit Tipps, die Kategorien mit Limits, Sparziele, Fixkosten, alle Einträge und
-// der Kontoauszug-Import (budget-import.js). Rechnen und Speichern: budget.js.
+// App und zeigt sie als Auswahl zum Ändern) mit „Einlesen“ für Kontoauszug und Mitteilungen (budget-import.js), Auffälliges mit Tipps,
+// die Kategorien mit Limits, Sparziele, Fixkosten und alle Einträge. Rechnen und Speichern: budget.js.
 (() => {
   const B = window.DTD.budget;
   const UI = { month: B.thisMonth(), all: false, pick: {}, undo: null, fresh: "" };
@@ -55,13 +55,13 @@
     if (!B.list().length && !B.fixed().length) return "";
     return `<article class="card" id="homeGeld"><div class="card-head"><h2 class="card-title">Haushalt</h2><a class="small" href="#budget">Öffnen →</a></div>
       <div class="hg">${headline(B.analyze()).html}
-      <form id="hgForm" autocomplete="off"><label class="small muted" for="hgLine">Ausgabe eintragen</label><span class="bd-field"><input id="hgLine" type="text" maxlength="200" enterkeyhint="done" placeholder="45 Billa"><button type="submit" class="mia-send" aria-label="Eintragen">${PLUS}</button></span></form></div></article>`;
+      <form id="hgForm" autocomplete="off"><label class="small muted" for="hgLine">Ausgabe eintragen</label><span class="bd-field"><input id="hgLine" type="text" maxlength="300" enterkeyhint="done" placeholder="45 Billa"><button type="submit" class="mia-send" aria-label="Eintragen">${PLUS}</button></span></form></div></article>`;
   }
   // Erkennt die App Betrag und Kategorie, ist es gebucht; sonst geht es zum Auswählen auf die Seite „Haushalt“
   document.addEventListener("submit", e => {
     if (e.target.id !== "hgForm") return;
     e.preventDefault();
-    const i = $("hgLine"), t = i.value.trim(), l = B.parse(t);
+    const i = $("hgLine"), t = i.value.trim(), l = readLine(t);
     if (!t) return i.focus();
     i.value = ""; i.blur();
     if (!l.length || l.some(x => !x.sure)) { UI.want = t; location.hash = "budget"; return; }
@@ -74,16 +74,17 @@
   });
 
   // ---------- Eintragen: eine Zeile ----------
+  const readLine = t => (window.DTD.budgetImport && window.DTD.budgetImport.single(t)) || B.parse(t);   // auch eine hineinkopierte Mitteilung der Bank
   const lineEntries = () => {
-    const t = ($("bdLine") || {}).value || "", l = B.parse(t);
+    const t = ($("bdLine") || {}).value || "", l = readLine(t);
     if (l.length || !/\d/.test(t)) return l;
     const a = B.amounts(`${t} €`)[0];   // nur eine Zahl: Kategorie wählt der Nutzer
     return a ? [{ t: "out", a: a.v, c: B.catOf(t) || "other", d: todayIso(), n: t.replace(/[\d.,€]+/g, " ").trim().slice(0, 40), sure: false }] : [];
   };
   function quick() {
-    return `<article class="card bd-quick" id="bdQuick"><div class="card-head"><h2 class="card-title">Eintragen</h2></div>
+    return `<article class="card bd-quick" id="bdQuick"><div class="card-head"><h2 class="card-title">Eintragen</h2><button type="button" class="link-btn small" id="bdImport" data-bi="open">Einlesen</button></div>
       <form id="bdForm" autocomplete="off"><div class="bd-line"><button type="button" class="btn bd-say" data-bd-say aria-label="Mia sagen">${MIC()}</button>
-        <span class="bd-field"><input id="bdLine" type="text" maxlength="200" enterkeyhint="done" placeholder="45 Billa" aria-label="Betrag und wofür, zum Beispiel 45 Billa"><button type="submit" class="mia-send" aria-label="Eintragen">${PLUS}</button></span></div>
+        <span class="bd-field"><input id="bdLine" type="text" maxlength="300" enterkeyhint="done" placeholder="45 Billa" aria-label="Betrag und wofür, zum Beispiel 45 Billa"><button type="submit" class="mia-send" aria-label="Eintragen">${PLUS}</button></span></div>
         <div class="bd-picks" id="bdPicks" aria-live="polite"></div></form>
       <div id="bdOften"></div><div id="bdLast"></div></article>`;
   }
@@ -119,7 +120,7 @@
   function updateQuick() {
     const o = often(), last = B.list().slice(0, 3);
     if ($("bdOften")) $("bdOften").innerHTML = o.length ? `<div class="wrap-seg bd-often" role="group" aria-label="Häufig">${o.map(g => `<button type="button" class="chip-btn" data-bd-fill="${esc(`${fmt(g.a, g.a % 1 ? 2 : 0)} ${g.n}`)}"><span class="c-n">${esc(g.n)}</span> ${eur(g.a, g.a % 1 ? 2 : 0)}</button>`).join("")}</div>` : B.list().length ? "" : '<p class="hint">Zum Beispiel „45 Billa“, „gestern 60 getankt“ oder „Miete 750 jeden Monat am 1.“ – oder auf das Mikrofon tippen und es Mia sagen.</p>';
-    if ($("bdLast")) redraw($("bdLast"), `${UI.undo ? `<p class="bd-undo">${esc(eur2(UI.undo.a))} ${esc(UI.undo.n || B.label(UI.undo.t, UI.undo.c))} gelöscht <button type="button" class="link-btn" data-bd-undo>Rückgängig</button></p>` : ""}${last.length ? `<div class="bd-es">${last.map(e => entryRow(e, "l")).join("")}</div>` : ""}`);
+    if ($("bdLast")) redraw($("bdLast"), `${window.DTD.budgetImport ? window.DTD.budgetImport.lastLine() : ""}${UI.undo ? `<p class="bd-undo">${esc(eur2(UI.undo.a))} ${esc(UI.undo.n || B.label(UI.undo.t, UI.undo.c))} gelöscht <button type="button" class="link-btn" data-bd-undo>Rückgängig</button></p>` : ""}${last.length ? `<div class="bd-es">${last.map(e => entryRow(e, "l")).join("")}</div>` : ""}`);
   }
 
   // ---------- Auffälliges und Kategorien ----------
@@ -213,7 +214,7 @@
     host.classList.toggle("bd-new-user", !B.list().length && !B.fixed().length);
     redraw($("bdTopHost"), top(an));
     updateQuick();
-    redraw(rest, `${flagsCard(an)}${catsCard(an)}${monthsCard()}${goalsCard()}${fixCard()}${listCard(an)}${window.DTD.budgetImport ? window.DTD.budgetImport.card() : ""}`);
+    redraw(rest, `${flagsCard(an)}${catsCard(an)}${monthsCard()}${goalsCard()}${fixCard()}${listCard(an)}`);
     rest.querySelectorAll('input[type="range"]').forEach(rangeFill);
     if (key) { const el = rest.querySelector(`[data-bd-lim="${key}"]`); if (el) el.focus({ preventScroll: true }); }
     if (first) window.dispatchEvent(new Event("dtd:sections"));

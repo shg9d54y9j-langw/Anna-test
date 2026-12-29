@@ -642,6 +642,14 @@
     return reply(`Notiert: ${und(added.map(e => `${fmt(e.a, e.a % 1 ? 2 : 0)} Euro ${B.label(e.t, e.c)}`))}. ${line}`, `<ul class="mia-bd">${lines}</ul>`,
       { p: goal ? goalBars([goal]) : e0.t === "out" && !e0.planned && top.length > 1 ? budgetBars(an, top) : "", k: "data", src: "Haushaltsbuch", m: mood, end: goal ? [["Sparziele", "goals"], ["Auswertung", "budget"]] : e0.fix ? [["Alle Fixkosten", "fix"], ["Auswertung", "budget"]] : [["Auswertung", "budget"], ["Was ist noch frei?", "free"], ...(c0 && !c0.limit && e0.c !== "save" ? [["Limit setzen", `say:Limit für ${B.label("out", e0.c)}`]] : [])] });
   }
+  function noticeView() {
+    const b = (how, text, ghost) => `<button type="button" class="mia-act${ghost ? " ghost" : ""}" data-bi="${how}">${text}</button>`;
+    return scene([
+      { s: "Selbst mitlesen darf ich nicht. Apple lässt keine Webseite an die Mitteilungen anderer Apps.", m: "concern" },
+      { s: `Es geht trotzdem: Ab iOS 27 sammelt ${T("Ihr", "dein")} iPhone sie selbst in einer Datei. ${T("Sie geben", "Du gibst")} sie mir, und ich erkenne Betrag, Geschäft und Kategorie.`, m: "wink", btn: [b("open:auto", "So wird es eingerichtet")] },
+      { s: `Ohne Einrichten geht es auch: den Text aus einem Bildschirmfoto kopieren oder den Kontoauszug der Bank wählen. Gelesen wird alles nur auf ${T("Ihrem", "deinem")} Gerät.`, m: "happy", btn: [b("paste", "Text einfügen"), b("open:csv", "Kontoauszug", true)] },
+    ], { ask: [["Auswertung", "budget"], ["Was ist noch frei?", "free"]] });
+  }
   const budgetBars = (an, L) => PR.bars(L.map(c => ({ name: c.n, v: c.share, t: `${eur(c.sum, false, 0)} · ${fmt(c.share, 0)} %`, ref: c.ref || null, over: c.over })), { refText: `Anteil ${an.income ? "am Einkommen" : "an allen Ausgaben"}, Strich = Richtwert${an.income ? " (Faustregel)" : " (Schnitt in Österreich)"}` });
   function budgetLast() {
     const B = window.DTD.budget, an = B.analyze();
@@ -1164,6 +1172,8 @@ ${context()}`;
     if (/^(und )?(was|wie)\b.{0,24}\b(wenn|falls|bei einem)\b/.test(low) && /(fall|sink|verlier|absturz|absturzt|crash|einbricht|rutsch|minus|halbier)/.test(low) && !/\b(alarm|bescheid)/.test(low)) return () => whatIf(t, low);
     if (/(schatzfrage|\bquiz|teste mich|frag mich (was|etwas)|stell mir eine frage)/.test(low)) return () => quiz();
     if (/(wochenruckblick|(meine|diese|letzte|vergangene) woche|wie (war|lief) die woche)/.test(low) && !num) return () => week();
+    // Mitteilungen der Bank oder ein Kontoauszug (budget-import.js)
+    if (!num && /(mitteilung|benachrichtigung|push.?(nachricht|meldung)|kontoauszug)/.test(low) && /(les|trag|nehm|erfass|sammel|einricht|import|automat)/.test(low)) return () => noticeView();
     // Kursalarme
     const alarmish = /\b(kurs)?alarme?\b/.test(low) || /\b(bescheid|benachrichtig|meld(e)? dich|informier|erinner)\w*\b.{0,60}\b(wenn|falls|sobald)\b/.test(low)
       || /\b(wenn|falls|sobald)\b.{1,50}\b(unter|uber|steigt|fallt|sinkt|knackt|erreicht)\b/.test(low);
@@ -1201,7 +1211,7 @@ ${context()}`;
     }
     // Auswertung und Einträge
     if (B && !num && /(ausgaben|haushalt|budget|wo gebe ich|zu viel ausgegeben|spar(en|tipp|quote|potenzial)|wofur gebe|wie ?viel\b.{0,30}ausgegeben|einnahmen|geld (geht|bleibt))/.test(low)) return () => budgetView();
-    if (B && num && !/\?\s*$/.test(t) && !Q_START.test(low)) { const e = B.parse(t); if (e.length) return () => budgetAdd(e); }
+    if (B && num && !/\?\s*$/.test(t) && !Q_START.test(low)) { const e = (window.DTD.budgetImport && window.DTD.budgetImport.single(t)) || B.parse(t); if (e.length) return () => budgetAdd(e); }
     return null;
   }
   async function send(text, opt = {}) {

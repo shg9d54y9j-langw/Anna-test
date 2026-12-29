@@ -147,6 +147,7 @@
     if (cc === "IE" || cc === "LU") return x.type === "ETF";
     return true;
   }
+  const guessName = name => guessSym({ name, isin: "" });   // Name ohne ISIN, z. B. aus einer Mitteilung
   function guessSym(P) {
     const cc = P.isin.slice(0, 2), clean = P.name.replace(/[.,;:()"/]/g, " ").replace(/\s+/g, " ").trim(), w = clean.split(" ");
     const tries = [clean, w.slice(0, 2).join(" "), w[0]].filter((t, i, a) => t && t.length >= 3 && a.indexOf(t) === i);
@@ -274,5 +275,5 @@
     if (b.dataset.trAct === "apply") apply();
     if (b.dataset.trAct === "close") closeDrawer();
   });
-  window.DTD.trImport = { sniff, parseCsv, guess, toNum, toDay, isinOk, analyze, depotOf };
+  window.DTD.trImport = { sniff, parseCsv, guess, toNum, toDay, isinOk, analyze, depotOf, guessName, pool, pfSym };
 })();

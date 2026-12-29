@@ -1796,7 +1796,14 @@ details.card:not([open]):hover { background: var(--surface-2); }
 .bi-list input[type="checkbox"] { flex: none; width: 20px; height: 20px; min-height: 0; margin: 0; accent-color: var(--accent); }
 .bi-list b { font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
 .bi-list small { font-size: 12.5px; }
-.bi-list select { width: 100%; min-width: 0; font-size: 14px; }
+.bi-list :is(select, .tr-sym) { width: 100%; min-width: 0; font-size: 14px; }
+.bi-list .tr-sym { text-transform: uppercase; }
+.bi-src { margin-top: 3px; line-height: 1.4; overflow-wrap: anywhere; }
+.bi-left { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 10px; font-size: 14px; }
+.bi-left li { display: grid; gap: 1px; }
+.bi-left b { font-weight: 600; }
+.bi-left span { overflow-wrap: anywhere; }
+.drawer-body h3 + .scr-more { margin-top: -4px; }
 .bi-go { position: sticky; bottom: calc(-30px - env(safe-area-inset-bottom)); margin: 0 -26px calc(-30px - env(safe-area-inset-bottom)); padding: 14px 26px calc(18px + env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--line); }
 @media (max-width: 720px) { .bi-go { bottom: calc(-26px - env(safe-area-inset-bottom)); margin: 0 -20px calc(-26px - env(safe-area-inset-bottom)); padding: 14px 20px calc(16px + env(safe-area-inset-bottom)); } }
 /* ---------- Mia: Depot-Assistentin (assistant.js, Figur und Lippensync in mia-face.js) ---------- */

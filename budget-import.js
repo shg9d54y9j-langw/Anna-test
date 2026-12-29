@@ -1,10 +1,11 @@
-// ---------- Haushaltsbuch: Kontoauszug als CSV einlesen ----------
+// ---------- Haushaltsbuch: Kontoauszug (CSV) und Mitteilungen einlesen ----------
 // Die Datei wird nur in diesem Browser gelesen – nichts wird hochgeladen. Banken beschreiben ihr Format nicht öffentlich und nicht
 // einheitlich; darum erkennt der Import Zeichensatz, Trennzeichen, Kopfzeile (auch weiter unten oder gar keine) und die Spalten
 // selbst, und jede Zuordnung lässt sich im Fenster ändern. Buchungen werden nach Händler zusammengefasst; Kategorien kommen aus den
 // Stichwörtern und den eigenen Zuordnungen (budget.js). Schon Eingetragenes (Prüfwert der Buchung oder gleicher Betrag an ähnlichem
 // Tag), Umbuchungen zwischen eigenen Konten, stornierte Zeilen und fremde Währungen werden ausgelassen. Übernommen wird erst nach
-// einem Klick; der letzte Import lässt sich zurücknehmen.
+// einem Klick; der letzte Import lässt sich zurücknehmen. Gesammelte oder eingefügte Mitteilungen der Bank (mitteilungen.js) laufen durch
+// dasselbe Fenster; ausgeführte Orders darin lassen sich gleich ins Depot übernehmen (portfolio.js).
 (() => {
   const B = window.DTD.budget, T = window.DTD.trImport;
   const MAX_BYTES = 5e6, MAX_ROWS = 10000;
@@ -29,7 +30,7 @@
   const OWN = /\b(umbuchung|eigenubertrag|ubertrag|kontoubertrag|eigenes konto|eigene konten|top-?up|aufladung|exchanged to|to pocket|from pocket|kreditkartenabrechnung|kreditkarten-?abrechnung|abrechnung kreditkarte)\b/;
   const eur = (v, d = 0) => `${fmt(v, d)}\u00a0€`;
   const words = (n, one, many) => `${fmt(n, 0)} ${n === 1 ? one : many}`;
-  const day = iso => new Date(`${iso}T12:00:00`).toLocaleDateString("de-AT", { day: "numeric", month: "short", year: "numeric" });
+  const day = iso => new Date(`${iso}T12:00:00`).toLocaleDateString("de-AT", { day: "numeric", month: "short", ...(iso.slice(0, 4) === B.today().slice(0, 4) ? {} : { year: "numeric" }) });
 
   // ---------- Lesen ----------
   function decode(buf) {
@@ -93,15 +94,34 @@
     if (!s) { const m = /(?:Empfänger|Zahlungsempfänger|Auftraggeber|Begünstigter|Creditor)\s*:\s*([^:;|]{3,60}?)(?=\s+[A-ZÄÖÜ][\wäöüß-]*\s*:|[;|]|$)/.exec(t); s = m ? m[1] : t; }
     s = s.replace(/\b[A-Z]{2}\d{2}(?:\s?[\dA-Z]{4}){3,}\b/g, " ").replace(/\b\d{1,2}[.:]\d{2}(?:[.:]\d{2,4})?\b\.?/g, " ").replace(/\b[A-Z]{1,3}\/\d+/g, " ").replace(/\S*\d{3,}\S*/g, " ").replace(/[*\\|/_"]+/g, " ").replace(NOISE, " ").replace(/[^\p{L}\p{N}&'.+ -]/gu, " ").replace(/\s+/g, " ").replace(/^[\s.&+-]+|[\s.&+-]+$/g, "").trim();
     for (let i = 0; i < 2 && PLACE.test(s); i++) s = s.replace(PLACE, "$1").trim();
+    s = s.replace(/\s+(?:SE|AB|SA|NV|Plc|PLC|SpA|Oy)$/, "");
     const w = s.split(" ").filter(x => x.length > 1 || /[a-z]/i.test(x));
     return cap(w.slice(0, 3).join(" ")).slice(0, 40);
   }
   const hash = s => { let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909); return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36).padStart(8, "0"); };
 
+  // Steht die Zahlung schon im Haushaltsbuch? Jeder Eintrag zählt nur einmal. Eine Mitteilung kommt beim Bezahlen, die Buchung am Konto
+  // oft Tage später; umgerechnete Fremdwährung weicht etwas ab, Fixkosten verschieben sich um ein paar Tage.
+  function matcher(have, src) {
+    const N = window.DTD.notices, L = have.map(e => ({ e, used: false })), days = (a, b) => Math.round((Date.parse(`${a}T12:00:00Z`) - Date.parse(`${b}T12:00:00Z`)) / 864e5);
+    return x => {
+      const hit = L.find(({ e, used }) => {
+        if (used || e.t !== x.t) return false;
+        const g = days(x.d, e.d), off = Math.abs(e.a - x.a), note = !!N && N.isMark(e.h);
+        if (src === "csv" && e.h && !note) return false;   // aus einem Auszug: das prüft schon der Prüfwert
+        if (e.f) return off <= Math.max(x.a * .02, .01) && Math.abs(g) <= 5;
+        if (off > (x.fx || (note && N.isFx(e.h)) ? x.a * .04 : .004)) return false;
+        if (src === "csv") return note ? g >= -1 && g <= 5 : Math.abs(g) <= 3;
+        return note ? !!x.loose && (g === 0 || g === 1) && N.kin(e.n, x.n) : e.h ? g <= 1 && g >= -5 : Math.abs(g) <= 1;
+      });
+      if (hit) hit.used = true;
+      return !!hit;
+    };
+  }
   // Zeilen → Buchungen; ausgelassen wird gezählt und im Fenster gezeigt
   function entries(f, have = B.list()) {
     const M = f.map, cell = (r, k) => (M[k] >= 0 ? r[M[k]] || "" : ""), out = [], skip = { bad: 0, cur: 0, state: 0, own: 0, known: 0 }, seen = new Map(), hashes = new Set(have.map(e => e.h).filter(Boolean)), today = B.today();
-    const manual = have.filter(e => !e.h).map(e => ({ e, used: false }));
+    const known = matcher(have, "csv");
     for (const r of f.rows.slice(0, MAX_ROWS)) {
       const d = toDay(cell(r, "date"));
       let v = null;
@@ -114,15 +134,42 @@
       const base = `${d}|${t}|${Math.round(a * 100)}|${B.fold(full).replace(/\s+/g, " ")}`, k = (seen.get(base) || 0) + 1;
       seen.set(base, k);
       const h = hash(`${base}|${k}`), n = merchant(who, cell(r, "text")) || B.label(t, t === "in" ? "sonst" : "other");
-      if (hashes.has(h)) { skip.known++; continue; }
-      // schon von Hand (±3 Tage) oder als Fixkosten (±5 Tage, ±2 %) eingetragen
-      const near = manual.find(m => !m.used && m.e.t === t && (m.e.f ? Math.abs(m.e.a - a) <= Math.max(a * .02, .01) : Math.abs(m.e.a - a) < .005) && Math.abs((new Date(m.e.d) - new Date(d)) / 864e5) <= (m.e.f ? 5 : 3));
-      if (near) { near.used = true; skip.known++; continue; }
-      const own = OWN.test(B.fold(full));
-      out.push({ t, a, d, n, h, own, c: B.catOf(n, t) || B.catOf(full, t) });
+      if (hashes.has(h) || known({ t, a, d, n })) { skip.known++; continue; }   // schon eingelesen, von Hand, als Fixkosten oder aus einer Mitteilung eingetragen
+      const paper = r.some(c => T.isinOk(c)) && !/dividend|distribution|aussch|zins|interest/i.test(r.join(" "));   // Wertpapierkauf im Auszug eines Brokers: Umbuchung ins Depot
+      out.push({ t, a, d, n, h, own: paper || OWN.test(B.fold(full)), c: paper ? (t === "in" ? "sonst" : "save") : B.catOf(n, t) || B.catOf(full, t, true) });
     }
     return { list: out, skip };
   }
+  // Gesammelte oder eingefügte Mitteilungen (mitteilungen.js) → Buchungen in derselben Form; Orders des Brokers kommen fürs Depot dazu
+  const OWN_NOTE = /\b(einzahlung|sparkonto|referenzkonto|verrechnungskonto|deposit)\b/;
+  const noteName = x => merchant(x.who, "") || x.who || B.label(x.t, x.t === "in" ? "sonst" : "other"), noteCat = x => B.catOf(x.who, x.t) || B.catOf(x.rest, x.t, true);
+  function notes(text, have = B.list()) {
+    const N = window.DTD.notices, D = N.digest(text), known = matcher(have, "note"), seen = new Set([...N.info().seen, ...have.map(e => e.h).filter(Boolean)]), count = new Map(), list = [], orders = [], left = D.left.slice(), skip = { bad: 0, cur: 0, state: 0, own: 0, known: 0 };
+    const mark = (x, p, what) => { const b = `${x.d}|${x.hm}|${what}|${B.fold(x.text)}`, k = (count.get(b) || 0) + 1; count.set(b, k); return `${p}${hash(`${b}|${k}`).padStart(12, "0")}`; };
+    for (const x of D.pays) {
+      const fx = x.cur !== "EUR", on = window.DTD.pfRateOn, r = !fx ? 1 : on ? on(x.cur, x.d) || on(x.cur, null) : null;
+      if (!r) { left.push({ ...x, skip: "cur" }); continue; }
+      const a = Math.round(x.a / r * 100) / 100, h = mark(x, fx ? "mf" : "mt", x.t), n = noteName(x), own = OWN.test(B.fold(x.text)) || OWN_NOTE.test(B.fold(x.text));
+      if (seen.has(h) || known({ t: x.t, a, d: x.d, n, fx, loose: x.loose })) { skip.known++; continue; }
+      list.push({ t: x.t, a, d: x.d, n, h, own, c: own ? (x.t === "in" ? "sonst" : "save") : noteCat(x), text: x.text, was: fx ? `${fmt(x.a, 2)} ${x.cur}` : "" });
+    }
+    for (const x of D.orders) {
+      const o = { ...x.order, d: x.d, text: x.text, h: mark(x, "mt", "order"), sym: T.guessName ? T.guessName(x.order.name) : "" };
+      if (seen.has(o.h) || (o.sym && window.DTD.pfHasTrade && window.DTD.pfHasTrade(o))) skip.known++; else orders.push(o);
+    }
+    return { list, skip, left, orders };
+  }
+  // Eine Mitteilung in der Eingabezeile oder bei Mia: derselbe Leser, sonst zählte ein mitkopierter Kontostand als Ausgabe
+  const LIKE = /\b(kartenzahlung|kartenumsatz|kontobewegung|zahlungseingang|geldeingang|gehaltseingang|gutgeschrieben|abgebucht|(mit|auf|von) (ihr|dein)e?[mnr]? (karte|konto)|(ihr|dein)e? (karte|konto)|your (card|account)|hat (ihnen|dir))\b/;
+  function single(text) {
+    const N = window.DTD.notices, s = String(text || "");
+    if (!N || s.length < 20 || !(LIKE.test(B.fold(s)) || N.money(s).some(m => m.bal))) return null;
+    const P = N.digest(s).pays;
+    return P.length && P.every(x => x.cur === "EUR") ? P.map(x => { const c = noteCat(x); return { t: x.t, a: x.a, d: x.d, n: noteName(x), c: c || (x.t === "in" ? "sonst" : "other"), sure: !!c, dirKnown: true }; }) : null;
+  }
+  // Steht in der Mitteilung mehr als Betrag und Name? Nur dann hilft der ganze Text beim Zuordnen
+  const FILL = /^(karten?(zahlung|umsatz)|zahlung(seingang|sausgang)?|geld(eingang|ausgang)?|gutschrift|lastschrift|abbuchung|uberweisung|buchung|umsatz|betrag|\w*(be|ge)zahlt|abgebucht|belastet|gesendet|erhalten|empfangen|eingegangen|gutgeschrieben|sie|du|haben|hast|hat|ihnen|dir|wurden?|mit|bei|beim|von|vom|fur|auf|der|die|das|dem|(ihr|dein)e?[mnrs]?|karte|konto|verfugbar|payment|paid|sent|received|you|your|from|with|card|eur|usd)$/;
+  const tells = e => { const known = new Set(B.fold(e.n).split(/[^a-z0-9]+/)); return B.fold(e.text || "").split(/[^a-z]+/).some(w => w.length > 2 && !known.has(w) && !FILL.test(w)); };
   // Nach Händler gebündelt; zuerst, was noch keine Kategorie hat
   function groups(list) {
     const G = new Map();
@@ -130,71 +177,141 @@
     return [...G.values()].sort((a, b) => b.sum - a.sum);
   }
 
-  // ---------- Fenster ----------
-  let st = null, last = null;   // st: offene Datei; last: { ids, n } des letzten Imports (bis zum Neuladen zurücknehmbar)
+  // ---------- Fenster: prüfen und übernehmen ----------
+  // st: offene Datei (f) oder Mitteilungen (text); last: { ids, hs, n, o, back } des letzten Imports (bis zum Neuladen zurücknehmbar)
+  let st = null, last = null;
+  const PRIVATE = "Gelesen wird nur auf diesem Gerät, nichts wird hochgeladen.";
   const catSel = g => `<select data-bi-cat="${esc(g.k)}" aria-label="Kategorie für ${esc(g.n)}">${g.c ? "" : '<option value="" selected>Kategorie?</option>'}${Object.entries(g.t === "in" ? B.INC : B.CATS).map(([id, c]) => `<option value="${id}"${g.c === id ? " selected" : ""}>${esc(c.n)}</option>`).join("")}</select>`;
-  const row = g => `<li><label><input type="checkbox" data-bi-on="${esc(g.k)}"${st.off.has(g.k) ? "" : " checked"}><span><b>${esc(g.n)}</b><small class="muted">${g.l.length > 1 ? `${words(g.l.length, "Buchung", "Buchungen")}, ` : `${esc(day(g.l[0].d))}, `}<span class="num ${g.t === "in" ? "up" : ""}">${g.t === "in" ? "+" : "−"}${eur(g.sum, 2)}</span></small></span></label>${catSel(g)}</li>`;
+  const row = g => {
+    const e = g.l[0], src = st.text && (!g.c || g.asked) && tells(e) ? `<small class="muted bi-src">${esc(e.text.slice(0, 110))}</small>` : "";
+    return `<li><label><input type="checkbox" data-bi-on="${esc(g.k)}"${st.off.has(g.k) ? "" : " checked"}><span><b>${esc(g.n)}</b><small class="muted">${g.l.length > 1 ? `${words(g.l.length, "Buchung", "Buchungen")}, ` : `${esc(day(e.d))}, `}<span class="num ${g.t === "in" ? "up" : ""}">${g.t === "in" ? "+" : "−"}${eur(g.sum, 2)}</span>${g.l.length === 1 && e.was ? ` (${esc(e.was)})` : ""}</small>${src}</span></label>${catSel(g)}</li>`;
+  };
+  const piece = q => fmt(q, q % 1 ? Math.min(6, (String(q).split(".")[1] || "").length) : 0), money = o => `${fmt(o.p, 2)}\u00a0${o.cur === "EUR" ? "€" : esc(o.cur)}`;
+  const orderRow = (o, i) => `<li><label><input type="checkbox" data-bi-ord="${i}"${st.no.has(o.h) ? "" : " checked"}><span><b>${esc(o.name)}</b><small class="muted">${esc(day(o.d))}, ${o.side === "sell" ? "Verkauf" : "Kauf"}: ${piece(o.q)} Stück zu ${money(o)}</small></span></label><input class="tr-sym" data-bi-sym="${i}" value="${esc(o.sym)}" placeholder="Kürzel" aria-label="Kürzel für ${esc(o.name)}" spellcheck="false" autocapitalize="characters"></li>`;
+  const takeOrders = () => (st.res.orders || []).filter(o => !st.no.has(o.h) && /^[A-Z0-9][A-Z0-9.\-_]{0,19}$/.test(o.sym));
+  const goText = (n, o) => [n && words(n, "Buchung", "Buchungen"), o && words(o, "Order", "Orders")].filter(Boolean).join(" und ");
+  // Was keine Zahlung war, mit Grund – damit nichts unbemerkt fehlt
+  function leftList() {
+    const N = window.DTD.notices, since = N.info().at.slice(0, 10), L = (st.res.left || []).filter(x => !since || x.d >= since || x.loose).slice(-40).reverse();
+    return L.length ? `<details class="scr-more" data-keep="biLeft"><summary>Ausgelassen: ${L.length}</summary><ul class="bi-left">${L.map(x => `<li><b>${esc(N.WHY[x.skip])}</b><span class="muted small">${esc(x.text.slice(0, 120)) || "leer"}</span></li>`).join("")}</ul></details>` : "";
+  }
   function body() {
-    const G = st.groups, open = G.filter(g => !g.own && !g.asked && !g.c), known = G.filter(g => !g.own && !open.includes(g)), own = G.filter(g => g.own), on = G.filter(g => !st.off.has(g.k)), n = on.reduce((a, g) => a + g.l.length, 0);
-    const sum = t => on.filter(g => g.t === t).reduce((a, g) => a + g.sum, 0), ds = st.res.list.map(e => e.d).sort(), s = st.res.skip;
-    const left = [s.known && `${words(s.known, "Buchung steht", "Buchungen stehen")} schon im Haushaltsbuch`, s.cur && `${s.cur} in fremder Währung`, s.state && `${s.state} storniert oder offen`, s.bad && `${words(s.bad, "Zeile", "Zeilen")} ohne Datum oder Betrag`].filter(Boolean);
-    const cols = st.f.header || (st.f.rows[0] || []).map((v, i) => `Spalte ${i + 1}: ${v}`);
-    const map = `<details class="scr-more" data-keep="biMap"${enough(st.f.map) ? "" : " open"}><summary>Spalten zuordnen</summary><div class="tr-map">${FIELDS.map(f => `<label>${LABEL[f]}<select data-bi-map="${f}"><option value="-1">–</option>${cols.map((h, i) => `<option value="${i}"${st.f.map[f] === i ? " selected" : ""}>${esc(String(h).slice(0, 40)) || `Spalte ${i + 1}`}</option>`).join("")}</select></label>`).join("")}</div></details>`;
-    if (!G.length) return `<p role="alert">${s.known ? "Alle Buchungen aus dieser Datei stehen schon im Haushaltsbuch." : "Keine Buchungen gefunden. Bitte unten mindestens Datum und Betrag zuordnen."}</p>${map}<div class="btn-row"><button type="button" class="btn ghost" data-bi="close">Schließen</button></div>`;
-    return `<div class="pf-total"><span>${esc(day(ds[0]))} bis ${esc(day(ds[ds.length - 1]))}</span><b class="num">${n ? words(n, "Buchung", "Buchungen") : "Nichts Neues"}</b><p>${n ? `${eur(sum("out"))} Ausgaben, ${eur(sum("in"))} Einnahmen.` : open.length || known.length ? "Nichts ausgewählt." : "Übrig sind nur Umbuchungen zwischen eigenen Konten – sie zählen nicht als Ausgabe."}${left.length ? ` Ausgelassen: ${left.join(", ")}.` : ""}</p></div>
+    const G = st.groups, open = G.filter(g => !g.own && !g.asked && !g.c), known = G.filter(g => !g.own && !open.includes(g)), own = G.filter(g => g.own), on = G.filter(g => !st.off.has(g.k)), n = on.reduce((a, g) => a + g.l.length, 0), O = st.res.orders || [], no = takeOrders().length;
+    const sum = t => on.filter(g => g.t === t).reduce((a, g) => a + g.sum, 0), ds = [...st.res.list, ...O].map(e => e.d).sort(), s = st.res.skip, extra = st.text ? leftList() : columns();
+    const left = [s.known && (st.text ? `${words(s.known, "Zahlung", "Zahlungen")} schon geprüft` : `${words(s.known, "Buchung steht", "Buchungen stehen")} schon im Haushaltsbuch`), s.cur && `${s.cur} in fremder Währung`, s.state && `${s.state} storniert oder offen`, s.bad && `${words(s.bad, "Zeile", "Zeilen")} ohne Datum oder Betrag`].filter(Boolean);
+    if (!G.length && !O.length) {
+      const none = st.text ? (s.known ? "Nichts Neues. Alle Zahlungen aus diesen Mitteilungen sind schon eingetragen oder geprüft." : "Keine Zahlung gefunden. Ein Betrag mit Währung muss dabeistehen, zum Beispiel „23,40 € bei Billa“.") : s.known ? "Alle Buchungen aus dieser Datei stehen schon im Haushaltsbuch." : "Keine Buchungen gefunden. Bitte unten mindestens Datum und Betrag zuordnen.";
+      return `<p role="alert">${none}</p>${extra}<div class="btn-row"><button type="button" class="btn ghost" data-bi="close">Schließen</button></div>`;
+    }
+    return `<div class="pf-total"><span>${esc(day(ds[0]))}${ds[0] === ds[ds.length - 1] ? "" : ` bis ${esc(day(ds[ds.length - 1]))}`}</span><b class="num">${n ? words(n, "Buchung", "Buchungen") : goText(0, no) || "Nichts Neues"}</b><p>${n ? `${eur(sum("out"))} Ausgaben, ${eur(sum("in"))} Einnahmen${no ? `, dazu ${words(no, "Order", "Orders")} fürs Depot` : ""}.` : no ? "Nur fürs Depot, im Haushalt ändert sich nichts." : open.length || known.length || O.length ? "Keine Buchung ausgewählt." : "Übrig sind nur Umbuchungen zwischen eigenen Konten – sie zählen nicht als Ausgabe."}${left.length ? ` Ausgelassen: ${left.join(", ")}.` : ""}</p></div>
       ${open.length ? `<h3>Bitte zuordnen</h3><ul class="bi-list">${open.map(row).join("")}</ul>` : ""}
       ${known.length ? `<details class="scr-more" data-keep="biKnown"${open.length ? "" : " open"}><summary>Erkannt: ${words(known.length, "Händler", "Händler")}</summary><ul class="bi-list">${known.map(row).join("")}</ul></details>` : ""}
+      ${O.length ? `<h3>Für Ihr Depot</h3><ul class="bi-list">${O.map(orderRow).join("")}</ul>` : ""}
       ${own.length ? `<details class="scr-more" data-keep="biOwn"><summary>Umbuchungen: ${own.length}, nicht mitgezählt</summary><ul class="bi-list">${own.map(row).join("")}</ul></details>` : ""}
-      ${map}<p class="hint">Gelesen wird nur auf diesem Gerät, die Datei wird nirgends hochgeladen. Zuordnungen merkt sich die App für das nächste Mal.</p>
-      <div class="btn-row bi-go"><button type="button" class="btn" data-bi="apply"${n ? "" : " disabled"}>${n ? `${words(n, "Buchung", "Buchungen")} übernehmen` : "Übernehmen"}</button><button type="button" class="btn ghost" data-bi="close">Abbrechen</button></div>`;
+      ${extra}<p class="hint">${PRIVATE} Zuordnungen merkt sich die App für das nächste Mal.</p>
+      <div class="btn-row bi-go"><button type="button" class="btn" data-bi="apply"${n || no ? "" : " disabled"}>${n && no ? `Alle ${n + no} übernehmen` : n || no ? `${goText(n, no)} übernehmen` : "Übernehmen"}</button><button type="button" class="btn ghost" data-bi="close">Abbrechen</button></div>`;
   }
-  function recompute() { st.res = entries(st.f); st.groups = groups(st.res.list); st.off = new Set(st.groups.filter(g => g.own).map(g => g.k)); }
-  const paint = () => { const host = $("drawerBody"), y = host.scrollTop; redraw(host, body()); host.scrollTop = y; };
+  function columns() {
+    const cols = st.f.header || (st.f.rows[0] || []).map((v, i) => `Spalte ${i + 1}: ${v}`);
+    return `<details class="scr-more" data-keep="biMap"${enough(st.f.map) ? "" : " open"}><summary>Spalten zuordnen</summary><div class="tr-map">${FIELDS.map(f => `<label>${LABEL[f]}<select data-bi-map="${f}"><option value="-1">–</option>${cols.map((h, i) => `<option value="${i}"${st.f.map[f] === i ? " selected" : ""}>${esc(String(h).slice(0, 40)) || `Spalte ${i + 1}`}</option>`).join("")}</select></label>`).join("")}</div></details>`;
+  }
+  function recompute() { st.res = st.text ? notes(st.text) : entries(st.f); st.groups = groups(st.res.list); st.off = new Set(st.groups.filter(g => g.own).map(g => g.k)); }
+  const paint = () => { const host = $("drawerBody"), y = host.scrollTop; redraw(host, body()); host.scrollTop = y; suggest(); };
+  // Kürzel einer Order mit Vorschlägen aus der Aktienliste
+  function suggest() {
+    if (!st || !(st.res.orders || []).length || !window.DTD.attachSuggest || !T.pool) return;
+    $("drawerBody").querySelectorAll("[data-bi-sym]").forEach(i => window.DTD.attachSuggest(i, { source: t => (t ? window.DTD.matchStocks(T.pool(), t, 8) : []), onPick: s => { i.value = T.pfSym(s); st.res.orders[+i.dataset.biSym].sym = i.value; paint(); } }));
+  }
   async function start(file) {
     if (!file) return;
-    if (file.size > MAX_BYTES) return toast("Kontoauszug", "Die Datei ist zu groß (höchstens 5 MB). Bitte einen kürzeren Zeitraum wählen.", 6000);
-    const f = read(decode(await file.arrayBuffer()));
-    if (!f.rows.length) return toast("Kontoauszug", "In der Datei stehen keine Buchungen – bitte die Umsätze als CSV exportieren.", 7000);
-    st = { f, res: null, groups: [], off: new Set(), learn: new Map() };
+    if (file.size > MAX_BYTES) return toast("Einlesen", "Die Datei ist zu groß (höchstens 5 MB). Bitte einen kürzeren Zeitraum wählen.", 6000);
+    const text = decode(await file.arrayBuffer()), f = read(text);
+    if (!f.header && window.DTD.notices && window.DTD.notices.looksLike(text)) return startNotes(text);
+    if (!f.rows.length) return toast("Einlesen", "In der Datei stehen keine Buchungen. Gelesen werden Umsätze als CSV und gesammelte Mitteilungen.", 7000);
+    st = { f, res: null, groups: [], off: new Set(), no: new Set(), learn: new Map() };
     recompute();
     openDrawer("Kontoauszug prüfen", body());
   }
+  async function startNotes(text) {
+    const S = window.DTD.shared, need = [];
+    // Kurse der EZB für fremde Währung, Aktienliste für Orders – nur laden, wenn die Mitteilungen sie brauchen
+    const D = window.DTD.notices.digest(text);
+    if (S && D.pays.some(x => x.cur !== "EUR") && !S.get("fx")) need.push(S.load("fx"));
+    if (S && D.orders.length) { if (!S.get("stocks")) need.push(S.load("stocks")); if (!S.get("fx")) need.push(S.load("fx")); }
+    await Promise.all(need.map(p => Promise.resolve(p).catch(() => null)));
+    st = { text, res: null, groups: [], off: new Set(), no: new Set(), learn: new Map() };
+    recompute();
+    if (!st.res.list.length && !st.res.orders.length && st.res.skip.known) window.DTD.notices.remember([]);   // nichts Neues: als eingelesen vermerken
+    openDrawer("Mitteilungen prüfen", body(), suggest);
+  }
   function apply() {
-    const pick = st.groups.filter(g => !st.off.has(g.k)), before = new Set(B.list().map(e => e.id));
+    const pick = st.groups.filter(g => !st.off.has(g.k)), before = new Set(B.list().map(e => e.id)), orders = takeOrders();
     const list = pick.flatMap(g => g.l.map(e => ({ t: e.t, a: e.a, d: e.d, c: g.c || (e.t === "in" ? "sonst" : "other"), n: e.n, h: e.h })));
-    if (!list.length) return;
+    if (!list.length && !orders.length) return;
     if (st.learn.size) B.learn([...st.learn.values()]);
-    const n = B.addMany(list);
-    last = { ids: B.list().filter(e => !before.has(e.id)).map(e => e.id), n };
+    const n = list.length ? B.addMany(list) : 0, hs = st.text ? [...st.res.list.map(e => e.h), ...st.res.orders.filter(o => st.no.has(o.h) || orders.includes(o)).map(o => o.h)] : [];
+    const D = orders.length && window.DTD.pfTrades ? window.DTD.pfTrades(orders) : { done: [], bad: [] }, bad = new Set(D.bad.map(b => b.h));
+    if (st.text) window.DTD.notices.remember(hs.filter(h => !bad.has(h)));
+    last = { ids: B.list().filter(e => !before.has(e.id)).map(e => e.id), hs, n, o: D.done.length, back: D.done.length ? D.undo : null };
     st = null;
     closeDrawer();
     window.dispatchEvent(new CustomEvent("dtd:budget", { detail: { imported: n } }));
-    if (n < list.length) toast("Kontoauszug", `Nur ${words(n, "Buchung", "Buchungen")} von ${list.length} gespeichert – der Speicher dieses Browsers ist voll.`, 9000);
-    else toast("Kontoauszug", `${words(n, "Buchung", "Buchungen")} übernommen.`, 4000);
+    if (n < list.length) return toast("Einlesen", `Nur ${words(n, "Buchung", "Buchungen")} von ${list.length} gespeichert – der Speicher dieses Browsers ist voll.`, 9000);
+    toast("Eingetragen", `${goText(n, D.done.length)}${D.done.length ? `${n ? ", " : " "}im Depot: ${D.done.map(o => o.sym).join(", ")}` : ""}.${D.bad.length ? ` Nicht im Depot: ${D.bad.map(b => `${b.name} (${b.err})`).join("; ")}.` : ""}`, D.bad.length ? 9000 : 4500);
   }
-  function card() {
-    return `<article class="card" id="bdImport" data-fold="bdImport"><div class="card-head"><h2 class="card-title">Kontoauszug einlesen</h2><span class="muted small">CSV der Bank</span></div>
-      <p>Im Onlinebanking die Umsätze als CSV-Datei exportieren, hier auswählen, kurz prüfen, übernehmen. Die App ordnet die Buchungen den Kategorien zu.</p>
-      <div class="btn-row"><button type="button" class="btn" data-bi="file">Datei wählen</button>${last && last.ids.length ? `<button type="button" class="btn ghost" data-bi="undo">Letzten Import zurücknehmen (${last.n})</button>` : ""}</div>
-      <p class="hint">Die Datei wird nur auf diesem Gerät gelesen und nirgends hochgeladen. Jede Bank baut ihre Datei anders auf: Passt eine Spalte nicht, lässt sie sich im nächsten Schritt ändern.</p></article>`;
+  function undo() {
+    if (!last) return;
+    const n = B.removeMany(last.ids), o = last.o;
+    if (last.hs.length) window.DTD.notices.forget(last.hs);
+    if (last.back) last.back();
+    last = null;
+    window.dispatchEvent(new CustomEvent("dtd:budget", { detail: null }));
+    toast("Zurückgenommen", `${goText(n, o)} wieder entfernt.`, 4000);
+  }
+
+  // ---------- Fenster „Einlesen statt tippen“: Datei, Text oder Anleitung ----------
+  const link = (u, t) => `<a href="${u}" target="_blank" rel="noopener noreferrer">${t}</a>`;
+  function open(how = "") {
+    const N = window.DTD.notices, d = N.daysSince(), O = k => (how === k ? " open" : "");
+    openDrawer("Einlesen statt tippen", `<p>Ein Kontoauszug oder die Mitteilungen Ihrer Bank: Die App erkennt Betrag, Geschäft und Kategorie, Sie bestätigen nur noch.</p>
+      <div class="btn-row"><button type="button" class="btn" data-bi="file">Datei wählen</button><button type="button" class="btn ghost" data-bi="paste">Text einfügen</button></div>
+      <p class="hint">${d === null ? "" : `Mitteilungen zuletzt ${d === 0 ? "heute" : d === 1 ? "gestern" : `vor ${d} Tagen`} eingelesen. `}${PRIVATE}</p>
+      <h3>So kommen Sie an die Daten</h3>
+      <details class="scr-more" data-keep="biAuto"${O("auto")}><summary>Das iPhone sammelt Mitteilungen selbst</summary><p>Eine Webseite darf fremde Mitteilungen nicht lesen, das sperrt Apple. Ab iOS 27 schreibt aber „Kurzbefehle“ jede Mitteilung in eine Datei. Einmal einrichten:</p>${N.guide()}
+        <p class="small muted">Bis iOS 26 geht das nur für Zahlungen mit Apple Pay: Auslöser „Transaktion“, als Text Datum; Händler; Betrag. Kommen zwei Mitteilungen fast gleichzeitig, kann iOS eine auslassen. Solche Lücken schließt der Kontoauszug, doppelt wird dabei nichts. Quelle: ${link("https://support.apple.com/en-ca/guide/shortcuts/apd932ff833f/ios", "Apple, Auslöser")}, ${link("https://support.apple.com/guide/shortcuts/add-automations-apdfbdbd7123/ios", "Automationen")}.</p></details>
+      <details class="scr-more" data-keep="biShot"${O("shot")}><summary>Ohne Einrichten: aus einem Bildschirmfoto</summary><p>Ein Bildschirmfoto der Mitteilungen machen und in „Fotos“ öffnen. Lange auf den Text drücken, „Alles auswählen“, „Kopieren“. Dann hier auf „Text einfügen“ tippen.</p></details>
+      <details class="scr-more" data-keep="biCsv"${O("csv")}><summary>Kontoauszug der Bank</summary><p>Im Onlinebanking die Umsätze als CSV-Datei exportieren und hier wählen. Jede Bank baut ihre Datei anders auf: Passt eine Spalte nicht, lässt sie sich im nächsten Schritt ändern.</p></details>`);
+  }
+  // Eine Zeile mit „Rückgängig“ unter der Eingabe, solange der letzte Import zurückgenommen werden kann
+  const lastLine = () => (last && (last.n || last.o) ? `<p class="bd-undo">${goText(last.n, last.o)} eingelesen <button type="button" class="link-btn" data-bi="undo">Rückgängig</button></p>` : "");
+  async function paste() {
+    let t = "";
+    try { t = await navigator.clipboard.readText(); } catch { /* nicht erlaubt oder abgelehnt: Feld zeigen */ }
+    if (t.trim() && window.DTD.notices.digest(t).pays.length) return startNotes(t);
+    openDrawer("Text einfügen", `<p>Text der Mitteilungen hier einfügen, eine oder mehrere.</p><label class="sr-only" for="biText">Text der Mitteilungen</label><textarea id="biText" rows="6" maxlength="200000" placeholder="Kartenzahlung: 23,40 € bei Billa">${esc(t.slice(0, 5000))}</textarea><div class="btn-row"><button type="button" class="btn" data-bi="text">Lesen</button></div>`, () => { const x = $("biText"); if (x) x.focus(); });
   }
 
   document.addEventListener("change", e => {
     const t = e.target, d = t.dataset || {};
-    if (t.id === "bdFile") { const f = t.files && t.files[0]; t.value = ""; start(f).catch(err => toast("Kontoauszug", `Die Datei ließ sich nicht lesen (${err.message || err}).`, 7000)); return; }
+    if (t.id === "bdFile") { const f = t.files && t.files[0]; t.value = ""; start(f).catch(err => toast("Einlesen", `Die Datei ließ sich nicht lesen (${err.message || err}).`, 7000)); return; }
     if (!st) return;
     if (d.biMap) { st.f.map[d.biMap] = +t.value; if (d.biMap === "amount" && +t.value >= 0) { st.f.map.minus = -1; st.f.map.plus = -1; } recompute(); paint(); return; }
     if (d.biOn) { if (t.checked) st.off.delete(d.biOn); else st.off.add(d.biOn); paint(); return; }
-    if (d.biCat) { const g = st.groups.find(x => x.k === d.biCat); if (g && t.value) { if (!g.c) g.asked = false; g.c = t.value; st.learn.set(g.k, { t: g.t, c: g.c, n: g.n }); } }
+    if (d.biOrd) { const o = st.res.orders[+d.biOrd]; if (t.checked) st.no.delete(o.h); else st.no.add(o.h); paint(); return; }
+    if (d.biSym) { st.res.orders[+d.biSym].sym = t.value.trim().toUpperCase(); paint(); return; }
+    if (d.biCat) { const g = st.groups.find(x => x.k === d.biCat); if (g && t.value) { if (!g.c) g.asked = true; g.c = t.value; st.learn.set(g.k, { t: g.t, c: g.c, n: g.n }); } }
   });
   document.addEventListener("click", e => {
     const b = e.target.closest("[data-bi]");
     if (!b) return;
-    const a = b.dataset.bi;
+    const a = b.dataset.bi, how = /^open:?/.exec(a);
+    if (how) return open(a.slice(5));
     if (a === "file") { const f = $("bdFile"); if (f) f.click(); return; }
-    if (a === "undo" && last) { const n = B.removeMany(last.ids); last = null; window.dispatchEvent(new CustomEvent("dtd:budget", { detail: null })); toast("Kontoauszug", `${words(n, "Buchung", "Buchungen")} wieder entfernt.`, 4000); return; }
+    if (a === "paste") return paste();
+    if (a === "text") { const t = ($("biText") || {}).value || ""; if (t.trim()) startNotes(t); return; }
+    if (a === "undo") return undo();
     if (a === "close") { st = null; closeDrawer(); return; }
     if (a === "apply" && st) apply();
   });
-  window.DTD.budgetImport = { card, start, decode, delimiter, read, entries, groups, merchant };
+  window.DTD.budgetImport = { open, start, lastLine, decode, delimiter, read, entries, notes, single, groups, merchant };
 })();

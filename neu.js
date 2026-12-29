@@ -6,6 +6,7 @@
   const NEW_USER = !store.get(SEEN, "") && window.DTD.isNewUser && window.DTD.isNewUser();   // erster Besuch: Liste gilt als gelesen
   // neueste zuerst; href = Sprungziel (Bereich oder Abschnitt), act = besondere Aktion
   const NEW = [
+    { id: "2026-12-29-mitteilungen", t: "Einlesen statt tippen", d: "Mitteilungen Ihrer Bank oder der Kontoauszug werden zu fertigen Einträgen mit Geschäft und Kategorie. Gelesen wird nur auf Ihrem Gerät.", act: "import" },
     { id: "2026-12-29-ordnung", t: "Neue Ordnung: Start, Depot, Ideen, Geld", d: "Vier Bereiche statt sieben, „Mehr“ ist weg. Jede Aktie öffnet sich als eigene Seite, und „Zurück“ bringt Sie genau dorthin, wo Sie waren.", act: "guide" },
     { id: "2026-12-29-kaufideen", t: "Kaufideen: eine Liste statt zwei", d: "HotStuff und Swing-Planer sind zusammengelegt. Zu jeder Aktie steht dort, warum sie eine Idee ist, wie viel Geld passt und wo der Stop liegt.", href: "#ideen" },
     { id: "2026-12-29-frei", t: "Noch frei in diesem Monat", d: "Die Startseite zeigt, was im Haushalt übrig ist. Eine Ausgabe tippen Sie gleich dort ein: „45 Billa“.", href: "#budget" },
@@ -18,7 +19,6 @@
     { id: "2026-12-29-mia", t: "Mia spricht mit Ihnen", d: "Sie sitzt in der Mitte der Leiste. Kurz tippen öffnet das Gespräch, lange drücken hört sofort zu: „45 Euro bei Billa“ oder „Alarm für Apple unter 180“.", act: "mia" },
     { id: "2026-12-29-einstieg", t: "Wann und mit wie viel einsteigen", d: "Bei jeder Aktie auf der Watchlist steht, ob Kauf, Limit oder Abwarten – mit Betrag. Sie riskieren höchstens 1 % des Depots je Kauf, änderbar bei Mia.", href: "#watchlist" },
     { id: "2026-12-29-haushalt", t: "Haushaltsbuch", d: "Einnahmen und Ausgaben eintragen oder Mia sagen. Sie sehen, wo mehr als üblich ausgegeben wird, dazu Limits, Sparziele und Fixkosten. Alles bleibt in Ihrem Browser.", href: "#budget" },
-    { id: "2026-12-29-konto-csv", t: "Kontoauszug einlesen", d: "Die CSV-Datei Ihrer Bank wählen, die Buchungen werden nach Kategorien sortiert. Die Datei verlässt Ihr Gerät nicht.", href: "#bdImport" },
     { id: "2026-12-29-aktie", t: "Jede Aktie mit klarem Plan", d: "Oben steht, was zu tun ist, in Euro und passend für Trade Republic und Scalable. Darunter: wie weit der Kurs in 1 bis 12 Monaten meist läuft.", href: "#suchen" },
     { id: "2026-12-29-belege", t: "Mia belegt, was sie sagt", d: "Unter ihren Aussagen steht „Beleg“. Antippen zeigt Studie, Jahr und wie sicher das Ergebnis ist.", act: "mia" },
     { id: "2026-12-29-erinnerungen", t: "Erinnerungen", d: "„Freitag um 9 Miete zahlen“ genügt, getippt oder Mia gesagt. Für einen Alarm am iPhone gibt es die Kalender-Datei dazu.", href: "#erinnerungen" },
@@ -61,6 +61,7 @@
     if (a && a.dataset.wnAct === "status" && window.DTD.openDataStatus) return window.DTD.openDataStatus();
     if (a && a.dataset.wnAct === "account" && window.DTD.openAccount) return window.DTD.openAccount();
     if (a && a.dataset.wnAct === "guide" && window.DTD.showGuide) return window.DTD.showGuide();
+    if (a && a.dataset.wnAct === "import" && window.DTD.budgetImport) return window.DTD.budgetImport.open();
     if (a && a.dataset.wnAct === "mia" && window.DTD.openMia) return window.DTD.openMia();
     if (a && a.dataset.wnAct === "search") {
       const box = document.querySelector(".qs"), input = document.getElementById("qsInput");

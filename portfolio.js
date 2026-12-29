@@ -868,6 +868,20 @@
     render();
     note(`${sym} gespeichert.`);
   });
+  // Nachkauf oder Verkauf zu einer Position buchen (Formular und eingelesene Orders). t: { side, q, p, e?, d } → { h, gain, j } oder { err }
+  function book(h0, t) {
+    const lot = { q: t.q, p: t.p, d: t.d, t: Date.now(), ...(t.e ? { e: t.e } : {}) }, pcs = q => fmt(q, q % 1 ? 2 : 0);
+    let h = withLots(h0);
+    if (t.side === "buy") { h = derive({ ...h, lots: [...h.lots, lot] }); list = list.map(x => (x.id === h.id ? h : x)); return { h }; }
+    const at = avgAt(h, t.d);
+    if (t.q > at.held + 1e-9) return { err: `am ${dDate(t.d)} waren es nur ${pcs(at.held)} Stück` };
+    const avg = px(at.avg), gain = (t.p - at.avg) * t.q;
+    h = derive({ ...h, sells: [...(h.sells || []), { q: t.q, p: t.p, d: t.d, t: lot.t }] });
+    const j = window.DTD.addJournal && window.DTD.addJournal({ ts: `${t.d}T12:00:00.000Z`, date: new Date(`${t.d}T12:00:00Z`).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" }), sym: h.sym, dir: "Long", in: avg, out: t.p, qty: t.q, note: `Teilverkauf aus dem Depot (Durchschnittspreis ${price(avg)})` });
+    if (!(h.qty > 0)) { list = list.filter(x => x.id !== h.id); open.exit.delete(h.id); open.news.delete(h.id); open.chart.delete(h.id); }
+    else list = list.map(x => (x.id === h.id ? h : x));
+    return { h, gain, j };
+  }
   document.addEventListener("submit", async e => {
     const f = e.target.closest && e.target.closest("form.pf-trade");
     if (!f) return;
@@ -880,21 +894,11 @@
     const P = readPrice(f.elements.p, h0.sym, cur, d), p = P && P.p;
     if (!(q > 0) || !(p > 0)) return note(P && P.err ? P.err : "Bitte Stück und Preis eintragen.");
     if (currency(h0.sym) !== "EUR") store.set(CUR_KEY, cur);
-    let h = withLots(h0);
-    if (f.dataset.kind === "buy") {
-      h = derive({ ...h, lots: [...h.lots, { q, p, d, t: Date.now(), ...(P.e ? { e: P.e } : {}) }] });
-      list = list.map(x => (x.id === h.id ? h : x));
-      trade = null; save(); render();
-      return note(`${h.sym}: Nachkauf von ${fmt(q, q % 1 ? 2 : 0)} Stück gespeichert – Durchschnittspreis jetzt ${price(h.buy)}${cs(h.sym)}.`);
-    }
-    const at = avgAt(h, d);
-    if (q > at.held + 1e-9) return note(`Am ${dDate(d)} hatten Sie nur ${fmt(at.held, at.held % 1 ? 2 : 0)} Stück ${h.sym}.`);
-    const avg = px(at.avg), gain = (p - at.avg) * q;
-    h = derive({ ...h, sells: [...(h.sells || []), { q, p, d, t: Date.now() }] });
-    if (window.DTD.addJournal) window.DTD.addJournal({ ts: `${d}T12:00:00.000Z`, date: new Date(`${d}T12:00:00Z`).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" }), sym: h.sym, dir: "Long", in: avg, out: p, qty: q, note: `Teilverkauf aus dem Depot (Durchschnittspreis ${price(avg)})` });
-    if (!(h.qty > 0)) { list = list.filter(x => x.id !== h.id); open.exit.delete(h.id); open.news.delete(h.id); open.chart.delete(h.id); }
-    else list = list.map(x => (x.id === h.id ? h : x));
+    const r = book(h0, { side: f.dataset.kind, q, p, d, e: P.e });
+    if (r.err) return note(`${h0.sym}: ${r.err}.`);
+    const { h, gain } = r;
     trade = null; save(); render();
+    if (f.dataset.kind === "buy") return note(`${h.sym}: Nachkauf von ${fmt(q, q % 1 ? 2 : 0)} Stück gespeichert – Durchschnittspreis jetzt ${price(h.buy)}${cs(h.sym)}.`);
     note(`${h.sym}: ${fmt(q, q % 1 ? 2 : 0)} Stück verkauft – ${gain >= 0 ? "Gewinn" : "Verlust"} ${money(gain, h.sym)} zum Durchschnittspreis, im Trade-Journal eingetragen${h.qty > 0 ? "" : "; die Position ist damit geschlossen"}.`);
   });
   document.addEventListener("click", e => {
@@ -1022,6 +1026,27 @@
     list = out;
     save(); render();
     return { added, merged, replaced };
+  };
+  // Orders aus Mitteilungen des Brokers (budget-import.js): { sym, side, q, p, cur, d }. Der Preis wird zum EZB-Kurs des Tages in die
+  // Währung der Börse umgerechnet, Euro-Preise bleiben als Kaufpreis erhalten. undo() stellt das Depot wieder her wie davor.
+  function orderPrice(o) {
+    const own = currency(o.sym), r = c => rateOn(c, o.d) || rateOn(c, null);
+    if (!own) return { err: "Währung der Börse unklar" };
+    if (o.cur === own) return { p: o.p };
+    return r(o.cur) && r(own) ? { p: Math.round(o.p / r(o.cur) * r(own) * 1e4) / 1e4, ...(o.cur === "EUR" ? { e: o.p } : {}) } : { err: "Wechselkurs fehlt" };
+  }
+  window.DTD.pfHasTrade = o => list.some(h => h.sym === o.sym && (o.side === "sell" ? h.sells || [] : withLots(h).lots).some(l => Math.abs((l.q || 0) - o.q) < 1e-6 && l.d && Math.abs(Date.parse(l.d) - Date.parse(o.d)) <= 864e5));
+  window.DTD.pfTrades = orders => {
+    const done = [], bad = [], notes = [], before = list.slice();
+    for (const o of orders.slice().sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0))) {
+      const P = orderPrice(o), h = list.find(x => x.sym === o.sym), t = { q: o.q, p: P.p, d: o.d, t: Date.now(), ...(P.e ? { e: P.e } : {}) };
+      const err = P.err || (h && !(h.qty > 0) ? "Stückzahl fehlt im Depot" : !h && o.side === "sell" ? "nicht im Depot" : "");
+      const r = err ? { err } : h ? book(h, { ...t, side: o.side }) : (list.push(derive({ id: `p${Date.now().toString(36)}n${done.length}`, sym: o.sym, buy: P.p, qty: o.q, date: o.d, stop: null, note: "", lots: [t] })), {});
+      if (r.j) notes.push(r.j);
+      if (r.err) bad.push({ ...o, err: r.err }); else done.push(o);
+    }
+    save(); render();
+    return { done, bad, undo: () => { list = before; save(); render(); if (notes.length) window.DTD.dropJournal(notes); } };
   };
   // Für die Assistentin (assistant.js): Stand jeder Position nach denselben Regeln wie auf dieser Seite – Euro-Werte, Anteil am
   // Depot, Signal (halten, Stop, Verkauf prüfen), Risiko und Hinweise. Bleibt im Browser; was davon an die KI geht, regelt Mia.
