@@ -1,7 +1,7 @@
-// ---------- Live: Uhr im Sekundentakt, jede Minute alle Daten auf Neues prüfen ----------
-// Kurse und Grafiken (TradingView) laufen in Echtzeit. Die Auswertungen entstehen auf GitHub: Live-Wächter und Marktlage
-// alle 15 Minuten, Aktien-Daten zweimal täglich, Trend-Bot einmal pro Börsentag. Die Seite prüft jede Minute, ob es Neues gibt,
-// und zeichnet nur dann neu – ohne die Seite neu zu laden.
+// ---------- Live: Uhr im Sekundentakt, Daten von selbst auf Neues prüfen ----------
+// Kurse und Grafiken (TradingView) laufen in Echtzeit. Die Auswertungen entstehen auf GitHub: Marktlage alle 15 Minuten,
+// Aktien-Daten zweimal täglich. Die App sieht jede Minute bzw. alle 5 Minuten nach und zeichnet nur, was sich geändert hat –
+// ohne neu zu laden.
 (() => {
   const bar = document.querySelector(".appbar");
   if (!bar) return;
@@ -10,12 +10,12 @@
   chip.type = "button";
   chip.className = "livechip";
   chip.setAttribute("aria-label", "Datenstand anzeigen");
-  chip.title = "Datenstand: wann welche Auswertung zuletzt kam. Kurse und Grafiken: Echtzeit. Die Seite prüft jede Minute selbst auf Neues.";
+  chip.title = "Datenstand: wann welche Auswertung zuletzt kam. Kurse und Grafiken: Echtzeit. Die App prüft von selbst auf Neues.";
   chip.innerHTML = `<span class="dot on" aria-hidden="true"></span><b aria-hidden="true">Live</b><span class="lc-clock num" aria-hidden="true"></span><span class="lc-age muted" aria-hidden="true"></span>`;
   chip.addEventListener("click", () => { if (window.DTD && window.DTD.openDataStatus) window.DTD.openDataStatus(); });
-  bar.append(chip);
+  bar.insertBefore(chip, document.getElementById("setBtn"));
   const clock = chip.querySelector(".lc-clock"), age = chip.querySelector(".lc-age");
-  let checked = Date.now(), lastStocks = 0, lastSwing = Date.now(), lastPortfolio = Date.now(), lastTools = Date.now();
+  let checked = Date.now(), last = Date.now();
   const tick = () => {
     clock.textContent = new Date().toLocaleTimeString("de-DE");
     const s = Math.round((Date.now() - checked) / 1000);
@@ -27,18 +27,23 @@
     checked = Date.now();
     const D = window.DTD || {};
     if (D.reloadBot && (visible("bot") || D.trendBot)) D.reloadBot(true);
-    // Aktien-Daten ändern sich nur zweimal am Tag – alle 5 Minuten nachsehen genügt
-    if (Date.now() - lastStocks > 5 * 60 * 1000 && (visible("aktie") || visible("hot"))) {
-      lastStocks = Date.now();
-      if (D.reloadStocks && (await D.reloadStocks()) && D.reloadHot) D.reloadHot();
-      else if (D.reloadHot && visible("hot")) D.reloadHot();
-    }
-    // Portfolio: mit Bestand alle 5 Minuten auf neue Kennzahlen prüfen – auch wenn ein anderer Bereich offen ist (Hinweise, Meldungen)
-    if (Date.now() - lastPortfolio > 5 * 60 * 1000 && D.portfolioCount && D.portfolioCount() && D.reloadPortfolio) { lastPortfolio = Date.now(); D.reloadPortfolio(); }
-    if (Date.now() - lastSwing > 5 * 60 * 1000 && visible("swing") && D.reloadSwing) { lastSwing = Date.now(); D.reloadSwing(); }
-    // Werkzeuge: offen oder mit Kursalarmen alle 5 Minuten auf neue Kurse prüfen
-    if (Date.now() - lastTools > 5 * 60 * 1000 && D.reloadTools && (visible("tools") || (D.alarmCount && D.alarmCount()))) { lastTools = Date.now(); D.reloadTools(); }
+    // Aktien-Daten, Kennzahlen, Kaufideen: alle 5 Minuten nachsehen genügt, und nur bei dem, was schon geladen ist
+    if (Date.now() - last < 5 * 60 * 1000 || !D.shared) return;
+    last = Date.now();
+    await D.shared.refresh();   // was sich geändert hat, meldet data.js mit dtd:shared
   }
+  // Seiten mit eigener Kopie der Daten nachziehen (die anderen hören selbst auf dtd:shared) – auch wenn eine andere Seite offen ist:
+  // Das Depot rechnet Hinweise und Meldungen
+  let soon = 0;
+  window.addEventListener("dtd:shared", e => {
+    if (!["stocks", "fund", "swing", "firms"].includes(e.detail)) return;
+    clearTimeout(soon);
+    soon = setTimeout(() => {
+      const D = window.DTD;
+      if (D.portfolioCount && D.portfolioCount() && D.reloadPortfolio) D.reloadPortfolio();
+      if (D.reloadTools && (visible("suchen") || visible("markt"))) D.reloadTools();
+    }, 120);
+  });
   tick();
   setInterval(tick, 1000);
   setInterval(refresh, 60 * 1000);

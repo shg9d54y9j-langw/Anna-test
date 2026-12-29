@@ -96,8 +96,6 @@
           </article>`);
       }
     }
-    const ov = $("ovMarket");
-    if (ov) ov.innerHTML = market ? heroHtml(market, true) : "";
   }
 
   async function load() {
@@ -112,6 +110,7 @@
     render();
   }
   let loadedOnce = false;
+  window.DTD.marketCard = () => (market ? heroHtml(market, true) : "");   // eine Zeile auf der Startseite (home.js)
   window.DTD.loadMarketLive = () => tvWidget("marketOverview", "market-overview", {
     ...COMMON, dateRange: "1D", showChart: true, width: "100%", height: "100%", showSymbolLogo: true, showFloatingTooltip: true,
     plotLineColorGrowing: PAL.up, plotLineColorFalling: PAL.down, gridLineColor: TV.grid, scaleFontColor: TV.muted,

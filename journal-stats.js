@@ -115,7 +115,7 @@
     if (el) el.outerHTML = card();
   }
   window.addEventListener("dtd:journal", render);
-  window.addEventListener("dtd:view", e => { if (e.detail === "portfolio") render(); });
+  window.addEventListener("dtd:view", e => { if (e.detail === "journal") render(); });
   setTimeout(render, 0);
   window.DTD.journalAnalyse = analyse;
   window.DTD.journalInsightsCard = card;

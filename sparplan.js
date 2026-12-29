@@ -26,7 +26,7 @@
     p.years = Math.round(p.years);
     return p;
   }
-  let P = read(), moreOpen = false;   // „Kosten, Steuer und Inflation“ bleibt offen, wenn die Werkzeuge neu gezeichnet werden
+  let P = read(), moreOpen = false;   // „Kosten, Steuer und Inflation“ bleibt offen, wenn die Seite neu gezeichnet wird
   function fromInputs() {   // leeres Feld (gerade beim Tippen) behält den alten Wert – nur beim Ziel heißt leer „kein Ziel“
     for (const [k, id, , lo, hi] of F) {
       const el = $(id), v = el ? num(el.value) : null;

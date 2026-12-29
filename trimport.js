@@ -168,7 +168,7 @@
   }
   function build(P, sym) {
     const target = window.DTD.pfCurrency ? window.DTD.pfCurrency(sym) : "";
-    if (!target) return { err: "Währung der Kursdaten unklar (z. B. London) – bitte selbst im Portfolio eintragen" };
+    if (!target) return { err: "Währung der Kursdaten unklar (z. B. London) – bitte selbst im Depot eintragen" };
     const conv = list => list.map((t, k) => ({ q: t.q, p: convert(t, target), d: t.d, t: t.i * 10 + k }));
     const lots = conv(P.buys), sells = conv(P.sells);
     if ([...lots, ...sells].some(t => !(t.p > 0))) return { err: "Wechselkurs für ein Handelsdatum fehlt" };
@@ -201,7 +201,7 @@
       ${res.list.length ? `<div class="table-wrap"><table class="tr-table"><thead><tr><th scope="col"><span class="sr-only">Übernehmen</span></th><th scope="col">Wert</th><th scope="col" class="num">Bestand</th></tr></thead>
         <tbody>${res.list.map(row).join("")}</tbody></table></div>
         <p class="small muted">Ø Kauf nach dem gleitenden Durchschnittspreis, in der Währung der Datei. Beim Übernehmen rechnet die Seite zum EZB-Kurs des Handelstags in die Währung der Kursdaten um (US-Aktien in Dollar). Ein Wert mit gleichem Kürzel im Portfolio wird ersetzt; der bisherige Stand bleibt 7 Tage über „Stand vor dem Laden zurückholen“ erhalten.</p>
-        <div class="btn-row"><button type="button" class="btn" data-tr-act="apply">Ins Portfolio übernehmen</button><button type="button" class="btn ghost" data-tr-act="close">Abbrechen</button></div>`
+        <div class="btn-row"><button type="button" class="btn" data-tr-act="apply">Ins Depot übernehmen</button><button type="button" class="btn ghost" data-tr-act="close">Abbrechen</button></div>`
         : `<p class="small down" role="alert">Keine Käufe oder Verkäufe gefunden. Bitte unter „Spalten zuordnen“ mindestens Datum, ISIN, Stück und Kurs oder Betrag wählen.</p>`}`;
   }
   function paint() {
@@ -252,7 +252,7 @@
     // Rückfrage nur, wenn von Hand eingetragene Käufe ersetzt würden (Einträge ohne Depot)
     const pf = store.get("dtd-portfolio", []), byHand = h => !h.lots || !h.lots.length || h.lots.some(l => !l.s) || (h.sells || []).some(l => !l.s);
     const same = recs.filter(r => (Array.isArray(pf) ? pf : []).some(h => h && h.sym === r.sym && byHand(h))).map(r => r.sym);
-    if (same.length && !confirm(`${same.length} Wert(e) stehen schon von Hand eingetragen im Portfolio (${same.slice(0, 6).join(", ")}${same.length > 6 ? " …" : ""}) und werden durch den Import ersetzt. Käufe aus anderen Depots bleiben. Weiter?`)) return;
+    if (same.length && !confirm(`${same.length} Wert(e) stehen schon von Hand eingetragen im Depot (${same.slice(0, 6).join(", ")}${same.length > 6 ? " …" : ""}) und werden durch den Import ersetzt. Käufe aus anderen Depots bleiben. Weiter?`)) return;
     const r = window.DTD.pfImport(recs, `dem Import aus ${DEPOTS[st.src]}`, st.src, drop);
     closeDrawer();
     toast("Import", `${r.added} Wert(e) aus ${DEPOTS[st.src]} übernommen${r.merged ? `, ${r.merged} mit einem anderen Depot zusammengeführt` : ""}${r.replaced ? `, ${r.replaced} ersetzt` : ""}.${problems.length ? ` Nicht übernommen: ${problems.slice(0, 3).join("; ")}${problems.length > 3 ? " …" : ""}.` : ""}${left.length ? ` Nicht ausgewählt: ${left.length}.` : ""} Rückgängig: „Sichern und übertragen“ → „Stand vor dem Laden zurückholen“.`, 10000);

@@ -104,7 +104,7 @@
       </ul>
       <p class="muted small">Kurse bis ${day(d.asOf)}, jeden Samstag neu gerechnet. Keine Anlageberatung.</p>`;
   }
-  /** Karte „Depot-Risiko“ im Portfolio (leer, solange das Modell fehlt). */
+  /** Karte „Depot-Risiko“ im Depot (leer, solange das Modell fehlt). */
   function depotCard() {
     if (!data()) return "";
     const D = depot(), b = basket(D.list), w = world();
@@ -222,7 +222,7 @@
     hit.addEventListener("blur", hide);
     hit.addEventListener("keydown", e => { if (e.key === "ArrowLeft") { show(idx - 1); e.preventDefault(); } if (e.key === "ArrowRight") { show(idx + 1); e.preventDefault(); } });
   }
-  /** Kursspanne in #skSpan zeichnen (Aktien-Check). Das Diagramm braucht Breite, kommt also erst beim Aufklappen. */
+  /** Kursspanne in #skSpan zeichnen (Seite der Aktie). Das Diagramm braucht Breite, kommt also erst beim Aufklappen. */
   function fillSpan(x) {
     const el = $("skSpan");
     if (!el || !x) return;

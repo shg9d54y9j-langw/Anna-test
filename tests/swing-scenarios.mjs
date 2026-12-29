@@ -99,13 +99,28 @@ section("Neu entdeckt und Plan");
   ok(p.needProfile.length === RULES.scanTop, `höchstens ${RULES.scanTop} Neu-Entdeckte, bekommen ${p.needProfile.length}`);
   ok(st.S2.found === "2026-10-01" && st.S1.found === TODAY, `Erstfund-Datum bleibt erhalten: ${st.S2.found} / ${st.S1.found}`);
   ok(p.setups.findIndex(s => s.state === "avoid") > p.setups.findIndex(s => s.state === "wait"), "Reihenfolge: kaufbar vor Finger weg");
+  // Favoriten der Analysten: nur mit Aufwärtstrend; Pennystocks und abgelehnte Firmen nie
+  const R = (sb, b, h, s = 0, ss = 0) => ({ sb, b, h, s, ss });
+  const e = plan(day("2026-11-06", [
+    mk("T1"), mk("E1", { momRank: 70, rec: R(6, 6, 4) }), mk("E2", { momRank: 70, rec: R(4, 6, 6, 1), recPrev: R(3, 5, 8, 1) }), mk("E3", { momRank: 70, rec: R(3, 3, 1) }),
+    mk("E4", { momRank: 70, rec: R(6, 6, 4), d200: -5, d50: -8, mom: -10 }), mk("E5", { momRank: 70, rec: R(4, 5, 7) }), mk("E6", { momRank: 99, dHi52: -2, rec: R(9, 9, 2) }),
+    mk("NEIN", { momRank: 99, dHi52: -2, rec: R(9, 9, 2) }), mk("PENNY", { momRank: 99, dHi52: -2, last: 0.5, atr: 0.01, rec: R(9, 9, 2) }), mk("PIN2", { momRank: 70, atr: 0.4, atrPct: 0.4, rec: R(9, 9, 2) }),
+    mk("LON.L", { momRank: 99, dHi52: -2, last: 44, atr: 0.9 }), mk("LON2.L", { momRank: 99, dHi52: -2, last: 440, atr: 9 }),
+  ]), { ...FIRMS, skip: { NEIN: "von der Recherche abgelehnt" } }, null, new Date(`${TODAY}T06:00:00Z`));
+  const es = Object.fromEntries(e.setups.map(s => [s.sym, s.src]));
+  ok(es.E1 === "experts" && es.E2 === "experts", `75 % Kauf und Hochstufung auf 59 %: Favoriten, bekommen ${es.E1}/${es.E2}`);
+  ok(!es.E3 && !es.E4 && !es.E5, "zu wenige Analysten, Abwärtstrend oder nur 56 % Kauf: keine Favoriten");
+  ok(es.E6 === "scan", "stärkste Aktie zählt als neu entdeckt, nicht doppelt als Favorit");
+  ok(!es.NEIN && !es.PENNY && !es.PIN2, "abgelehnt, Pennystock oder Übernahme: keine Idee");
+  ok(!es["LON.L"] && es["LON2.L"] === "scan", "London in Pence: 44 Pence ist ein Pennystock, 440 nicht");
+  ok(e.ledger.open.some(t => t.sym === "E1" && t.src === "experts") && e.ledger.stats.experts && e.ledger.stats.experts.n === 0, "Favoriten laufen in der Bilanz mit");
   const alpha = p.themes.find(t => t.key === "sector:alpha");
   ok(alpha.up === 2 && alpha.n === 3 && alpha.top[0] === "T1", `Sparte alpha: 2 von 3 im Aufwärtstrend, beste T1: ${alpha.up}/${alpha.n} ${alpha.top}`);
   ok(p.ledger.open.some(t => t.sym === "T1") && !p.ledger.open.some(t => t.sym === "T2"), "Bilanz: Kaufsignal eröffnet, vor Zahlen nicht");
   ok(p.ledger.open.length === 2 + RULES.scanTop, `alle Kaufsignale eröffnet (2 Theorie + ${RULES.scanTop} entdeckt), bekommen ${p.ledger.open.length}`);
-  const many = { ...FIRMS, sectors: { alpha: Array.from({ length: 25 }, (_, i) => `M${i}`) }, moon: {}, firms: Object.fromEntries(Array.from({ length: 25 }, (_, i) => [`M${i}`, FIRMS.firms.T1])) };
-  const full = plan(day("2026-11-06", Array.from({ length: 25 }, (_, i) => mk(`M${i}`, { momRank: 60 + i }))), many, null, new Date(`${TODAY}T06:00:00Z`));
-  ok(full.ledger.open.length === RULES.maxOpen && full.ledger.open[0].sym === "M24", `höchstens ${RULES.maxOpen} offene Signale, die stärksten zuerst: ${full.ledger.open.length}, ${full.ledger.open[0].sym}`);
+  const N = RULES.maxOpen + 5, many = { ...FIRMS, sectors: { alpha: Array.from({ length: N }, (_, i) => `M${i}`) }, moon: {}, firms: Object.fromEntries(Array.from({ length: N }, (_, i) => [`M${i}`, FIRMS.firms.T1])) };
+  const full = plan(day("2026-11-06", Array.from({ length: N }, (_, i) => mk(`M${i}`, { momRank: 40 + i }))), many, null, new Date(`${TODAY}T06:00:00Z`));
+  ok(full.ledger.open.length === RULES.maxOpen && full.ledger.open[0].sym === `M${N - 1}`, `höchstens ${RULES.maxOpen} offene Signale, die stärksten zuerst: ${full.ledger.open.length}, ${full.ledger.open[0].sym}`);
 }
 
 section("Papier-Bilanz über mehrere Tage");

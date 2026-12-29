@@ -1,5 +1,5 @@
 // ---------- Mia: Depot-Assistentin mit Gesicht, Stimme und Ohr ----------
-// Eine gezeichnete Figur (mia-face.js: eigene Gestaltung, lippensynchron) unten rechts und im Portfolio. Antippen öffnet ihre Bühne
+// Eine gezeichnete Figur (mia-face.js: eigene Gestaltung, lippensynchron) in der Leiste und auf der Startseite. Antippen öffnet ihre Bühne
 // (mia-stage.js): Mia sagt einen Gedanken nach dem anderen, mit Reglern, kleinen Diagrammen und Antworten zum Antippen; der große
 // Knopf „Sprechen“ hört zu (Spracherkennung des Browsers), sonst einfach schreiben. „Verlauf“ zeigt alles Gesagte.
 // Tagesgespräch: Beim ersten Öffnen am Tag erzählt Mia, was los ist – Depot heute, was zu tun ist (Verkauf prüfen, Stops,
@@ -71,7 +71,7 @@
     red: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 15.5a4 4 0 0 1-.4-8 5.5 5.5 0 0 1 10.6 1.3 3.4 3.4 0 0 1-.4 6.7zM9 18.5l-1 2.5M13 18.5l-1 2.5M17 18.5L16 21"/></svg>',
   };
 
-  // ---------- Fenster, Knopf und Karte im Portfolio ----------
+  // ---------- Fenster und Knopf ----------
   const panel = document.createElement("section");
   panel.className = "mia-panel";
   panel.id = "mia";
@@ -539,7 +539,7 @@
     const P = window.DTD.plan;
     return reply(`So rechne ich jeden Einstieg: Greift der Stop, darf nur ein kleiner Teil weg sein – und in eine einzelne Aktie fließt nie mehr als die Obergrenze. ${T("Probieren Sie", "Probier")} aus, was ${T("Ihnen", "dir")} passt. Es gilt sofort.`, "", { p: P ? PR.risk({ value: P.base().value }) : "", ev: ["stop", "streuen"], k: "regel", end: [["Watchlist", "watch"]] });
   }
-  // Aktie im Satz finden: Depot, dann Kürzel, dann Name (Suche wie im Aktien-Check)
+  // Aktie im Satz finden: Depot, dann Kürzel, dann Name (Suche wie auf der Seite „Suchen“)
   const STOP = new Set("setz setze setzt nimm nehm pack packe fug fuge merk merke beobachte beobacht bitte mal auf die der das den dem des zur zum in im meine meiner meinen mein watchlist merkliste beobachtungsliste liste hinzu dazu drauf rauf entferne entfern losch losche weg von aus runter streich streiche alarm alarme kursalarm bescheid sag sage mir gib melde meld dich wenn falls unter uber steigt fallt sinkt kurs bei euro eur prozent wann soll sollte ich kaufen kaufe einsteigen einstieg wie viel wieviel investieren rein lohnt sich jetzt plan fur ist es gut aktie aktien was mit und oder noch hat haben einen eine ein informier informiere benachrichtige knackt erreicht tiefer hoher mehr weniger ware ware passiert verliert um borse markt markte depot".split(" "));
   function findStock(text) {
     const h = findHolding(text, snapNow().rows);
@@ -607,7 +607,7 @@
     target = target >= 1 ? Math.round(target * 100) / 100 : Math.round(target * 10000) / 10000;
     let ok = false;
     quiet(() => { ok = !!(window.DTD.addAlarm && window.DTD.addAlarm(s.sym, dir, target, "per Mia")); });
-    if (!ok) return reply("Den Alarm konnte ich nicht anlegen. Bitte unter Werkzeuge bei den Kursalarmen eintragen.", "", { go: [["Kursalarme", "alarme"]] });
+    if (!ok) return reply("Den Alarm konnte ich nicht anlegen. Bitte auf der Seite „Watchlist“ bei den Kursalarmen eintragen.", "", { go: [["Kursalarme", "alarme"]] });
     const dist = x && fin(x.last) ? (target / x.last - 1) * 100 : null, verb = dir === "up" ? "steigt" : "fällt";
     return reply(`Erledigt: Ich melde mich, wenn ${name} ${dir === "up" ? "über" : "unter"} ${wishE ? `${price(wishE)}\u00a0€ ${verb} – das sind heute ${at(s.sym, target)}` : `${at(s.sym, target)} ${verb}`}.`, `<p class="small muted">${dist !== null ? `Kurs jetzt ${at(s.sym, x.last)}, bis zum Alarm ${pc(dist)}. ` : ""}Erreichte Alarme zeigt die App beim Öffnen; mit eingerichtetem Handy-Push kommt die Meldung auch so.</p>`,
       { p: alarmGauge({ sym: s.sym, x, dir, price: target }), k: "data", m: "happy", ask: [["Alle Alarme", "alarms"], ["Einstiegsplan", `say:Wann soll ich ${name} kaufen?`]] });
@@ -835,7 +835,7 @@
     if (el && window.DTD.fillWhy) window.DTD.fillWhy(el);
     return el;
   }
-  // „Mia fragen“ im Aktien-Check: gehaltene Aktie → Stand und Signal, sonst der Einstiegsplan
+  // „Mia fragen“ bei einer Aktie: gehaltene Aktie → Stand und Signal, sonst der Einstiegsplan
   async function aboutStock(sym) {
     if (busy) return;
     stopSpeaking();
@@ -1297,7 +1297,7 @@ ${context()}`;
       <div class="btn-row"><button type="button" class="btn ghost" data-mia="voice-test">Stimme probieren</button></div>
       <label class="mia-check small"><input type="checkbox" id="miaSpeak" ${cfg.speak ? "checked" : ""}> Antworten vorlesen</label>
       <label class="mia-check small"><input type="checkbox" id="miaHands" ${cfg.handsfree ? "checked" : ""}${SR ? "" : " disabled"}> Freihändig: nach einer gesprochenen Frage danach wieder zuhören${SR ? "" : " (in diesem Browser ohne Spracheingabe)"}</label>
-      <label class="mia-check small"><input type="checkbox" id="miaFab" ${cfg.fab ? "checked" : ""}> Knopf in der Leiste zeigen (sonst über „Mehr“ und die Startseite)</label>
+      <label class="mia-check small"><input type="checkbox" id="miaFab" ${cfg.fab ? "checked" : ""}> Knopf in der Leiste zeigen (sonst über die Startseite)</label>
       <h3 class="mia-h" id="miaPlan">Einstieg und Watchlist</h3>
       ${planSettings()}
       <h3 class="mia-h" id="miaKI">Freie Fragen: KI-Schlüssel</h3>
@@ -1409,7 +1409,7 @@ ${context()}`;
     }
     if (action) setView("stage");
     const first = !greeted;
-    // Aus dem Aktien-Check („Mia fragen“) oder direkt in einen Teil der Einstellungen
+    // Von der Seite einer Aktie („Mia fragen“) oder direkt in einen Teil der Einstellungen
     const sym = /^stock:([A-Z0-9][A-Z0-9.\-_:]{0,24})$/.exec(action), sec = /^set:(mia[A-Z]\w+)$/.exec(action);
     if (sym || sec) {
       if (first) { greeted = true; wave(); store.set(INTRO, true); }
@@ -1523,7 +1523,7 @@ ${context()}`;
     const a = b.dataset.miaAct, sym = b.dataset.sym || "";
     if (a === "alarm") {
       const p = Number(b.dataset.price), dir = b.dataset.dir === "up" ? "up" : "down";
-      if (!window.DTD.addAlarm || !fin(p) || !window.DTD.addAlarm(sym, dir, p, b.dataset.note || "per Mia")) return toast("Alarm nicht gesetzt", "Bitte unter Werkzeuge → Kursalarme eintragen.", 5000);
+      if (!window.DTD.addAlarm || !fin(p) || !window.DTD.addAlarm(sym, dir, p, b.dataset.note || "per Mia")) return toast("Alarm nicht gesetzt", "Bitte unter Watchlist → Kursalarme eintragen.", 5000);
       b.disabled = true; b.textContent = "Alarm gesetzt ✓";
       face.mood("wink", 2500);
       return toast("Kursalarm gesetzt", `${nmOf(sym)} ${dir === "up" ? "über" : "unter"} ${at(sym, p)}`, 4000);

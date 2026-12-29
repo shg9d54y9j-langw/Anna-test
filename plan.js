@@ -1,8 +1,8 @@
 // ---------- Einstiegsplan: wann und mit wie viel einsteigen (Watchlist, Mia) ----------
-// Regeln wie im Swing-Planer (scripts/swing-planner.mjs, Werte aus data/swing.json): Kauf nur im Aufwärtstrend, Einstieg nahe
+// Regeln wie bei den Kaufideen (scripts/swing-planner.mjs, Werte aus data/swing.json): Kauf nur im Aufwärtstrend, Einstieg nahe
 // dem 50-Tage-Schnitt, Stop 3 Schwankungsbreiten (ATR) unter dem Kauf, Verkauf unter der Verkaufslinie (200-Tage-Schnitt). Betrag:
 // Greift der Stop, verlieren Sie höchstens 1 % des Depots (einstellbar 0,5 / 1 / 2 %), und höchstens 10 % des Depots stecken in einer
-// Aktie – spekulative Theorie-Firmen mit halb so viel. Grundlage ist der Depotwert in Euro oder ein selbst eingetragenes Kapital.
+// Aktie – spekulative Zukunftsfirmen mit halb so viel. Grundlage ist der Depotwert in Euro oder ein selbst eingetragenes Kapital.
 // Alles wird nur in diesem Browser gerechnet; Einstellungen liegen unter dtd-plan (ohne Beträge des Depots).
 (() => {
   const S = window.DTD.shared;
@@ -155,7 +155,7 @@
     const qty = Number.isFinite(z.qty) ? ` (≈ ${fmt(z.qty, z.qty >= 10 ? 0 : z.qty >= 1 ? 1 : 2)} Stück)` : "";
     return `Betrag: ca. ${eur(z.eur)}${qty}. Stop bei ${price(p.stop)} (${fmt(p.stopPct, 1)} %) – greift er, verlieren Sie rund ${eur(z.loss)}${z.capped ? `, gedeckelt auf ${z.spec ? fmt(z.max / 2, 1) : z.max} % des ${z.src === "manual" ? "Kapitals" : "Depots"}` : ` = ${fmt(z.spec ? z.risk / 2 : z.risk, 1)} % des ${z.src === "manual" ? "Kapitals" : "Depots"}`}${z.spec ? " (spekulativ: halbes Risiko)" : ""}. Verkaufen, wenn der Kurs unter der Verkaufslinie schließt (heute ${price(p.s200)}).`;
   }
-  // Kursalarm aus dem Plan anlegen (Werkzeuge → Kursalarme)
+  // Kursalarm aus dem Plan anlegen (Watchlist → Kursalarme)
   function setAlarm(sym) {
     const p = get(sym);
     if (!p.alarm || !window.DTD.addAlarm) return null;

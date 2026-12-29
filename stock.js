@@ -1,5 +1,5 @@
-// ---------- Aktien-Check ----------
-// Symbol eingeben → Kurs mit Diagramm, Gesamtnote und Plan (wann und mit wie viel, dieselbe Rechnung wie Watchlist und Mia).
+// ---------- Seite einer Aktie (#aktie/AAPL) und Suchfeld der Seite „Suchen“ ----------
+// Kurs mit Diagramm, Gesamtnote und Plan (wann und mit wie viel, dieselbe Rechnung wie Watchlist und Mia).
 // Alles Weitere sind Zeilen mit kurzer Angabe, die beim Antippen aufgehen: Finanzkraft, Kennzahlen, Quartalszahlen, Konkurrenz …
 // Kennzahlen aus stocks.json (2× pro Börsentag aus eToro-Tageskerzen, über den gemeinsamen Lader data.js), Live-Grafiken von
 // TradingView für jedes Symbol.
@@ -21,7 +21,7 @@
   const MA = n => ({ id: "MASimple@tv-basicstudies", inputs: { length: n } });
   const IND = [
     { k: "ma20", group: "Linien", label: "Ø 20 Tage", study: MA(20), val: x => avgOf(x, x.d20), why: "kurzfristiger Trend – Rücksetzer bis hierher sind im Aufwärtstrend normal." },
-    { k: "ma50", group: "Linien", label: "Ø 50 Tage", study: MA(50), val: x => avgOf(x, x.d50), why: "mittelfristiger Trend – hier beginnt die Kaufzone des Swing-Planers." },
+    { k: "ma50", group: "Linien", label: "Ø 50 Tage", study: MA(50), val: x => avgOf(x, x.d50), why: "mittelfristiger Trend – in seiner Nähe wird gekauft." },
     { k: "ma200", group: "Linien", label: "Ø 200 Tage", study: MA(200), val: x => avgOf(x, x.d200), why: "langfristiger Trend und Verkaufslinie: Schließt der Kurs darunter, ist nach den Regeln der App Verkaufen dran." },
     { k: "bb", group: "Linien", label: "Bollinger-Bänder", study: "BB@tv-basicstudies", why: "Ø 20 Tage ± 2 Standardabweichungen: Am oberen Band läuft der Kurs gerade ungewöhnlich stark, am unteren ungewöhnlich schwach." },
     { k: "vol", group: "Kennzahlen", label: "Volumen", why: "wie viel gehandelt wird – Ausbrüche mit hohem Volumen sind verlässlicher." },
@@ -48,14 +48,14 @@
     data = d;
     shown = d;
     renderQuick();
-    if (current && !$("aktie").hidden) show(current.query, false);
+    if (current && !$("aktie").hidden) show(current.query);
   }
   async function load() {
     const d = await window.DTD.shared.load("stocks");
     if (d) adopt(d);
-    else if (current && !$("aktie").hidden) show(current.query, false);   // ohne Daten wenigstens das Diagramm
+    else if (current && !$("aktie").hidden) show(current.query);   // ohne Daten wenigstens das Diagramm
   }
-  window.addEventListener("dtd:shared", e => { if (e.detail === "stocks" && !$("aktie").hidden && shown) adopt(window.DTD.shared.get("stocks")); });
+  window.addEventListener("dtd:shared", e => { if (e.detail === "stocks" && (!$("aktie").hidden || !$("suchen").hidden)) adopt(window.DTD.shared.get("stocks")); });
   const find = q => {
     if (!data) return null;
     const s = q.trim().toUpperCase();
@@ -90,12 +90,14 @@
     if (x.aka) parts.push(`auch: ${x.aka}`);
     return parts.length ? `<p class="muted small stock-origin">${esc(parts.join(" · "))}</p>` : "";
   }
+  // Seite „Suchen“: zuletzt angesehene und beliebte Werte unter dem Suchfeld
   function renderQuick() {
     const host = $("stockQuick");
-    if (!host) return;
-    const top = data ? data.items.filter(x => x.type === "Aktie").slice(0, 8).concat(data.items.filter(x => x.type === "ETF").slice(0, 3)) : [];
-    host.innerHTML = top.length ? `<span class="muted small">Beliebt:</span> ${top.map(x => `<button type="button" class="chip-btn" data-sym="${esc(x.sym)}" title="${esc(x.name || x.sym)} (${esc(x.sym)})">${esc(nameOf(x.sym, x.name))}</button>`).join("")}` : "";
-    host.querySelectorAll("[data-sym]").forEach(b => b.addEventListener("click", () => { $("stockInput").value = b.dataset.sym; show(b.dataset.sym); }));
+    if (!host || $("suchen").hidden) return;
+    const seen = data ? recent().map(v => pool().find(y => y.sym === v)).filter(Boolean).slice(0, 6) : [];
+    const top = data ? data.items.filter(x => x.type === "Aktie" && !seen.includes(x)).slice(0, seen.length ? 5 : 8).concat(data.items.filter(x => x.type === "ETF" && !seen.includes(x)).slice(0, 3)) : [];
+    const row = (label, list) => (list.length ? `<p class="quick-row"><span class="muted small">${label}</span> ${list.map(x => nameChip(x.sym, x.name)).join(" ")}</p>` : "");
+    host.innerHTML = row("Zuletzt", seen) + row("Beliebt", top);
   }
 
   // ---------- Bewertung nach Faktoren ----------
@@ -133,7 +135,7 @@
     return out;
   }
 
-  // ---------- Plan: wann und mit wie viel (plan.js – gleiche Rechnung wie Watchlist, Swing-Planer und Mia) ----------
+  // ---------- Plan: wann und mit wie viel (plan.js – gleiche Rechnung wie Watchlist, Kaufideen und Mia) ----------
   const CUR = { USD: "$", EUR: "€", GBP: "£", GBX: "Pence" };
   const curOf = sym => { const c = window.DTD.pfCurrency ? window.DTD.pfCurrency(sym) : ""; return CUR[c] || c || ""; };
   const eur = v => `${fmt(v, 0)}\u00a0€`;
@@ -143,7 +145,7 @@
   const planOf = x => (x && window.DTD.plan ? window.DTD.plan.get(x.sym) : null);
   function planHtml(x) {
     const P = window.DTD.plan, p = planOf(x);
-    if (!p || p.state === "nodata") return `<p class="muted">Für diesen Wert gibt es zu wenig Kursdaten. Im <a href="#setup">Trade-Setup</a> können Sie Kurs und Schwankung selbst eintragen.</p>`;
+    if (!p || p.state === "nodata") return `<p class="muted">Für diesen Wert gibt es zu wenig Kursdaten. Im <a href="#setup">Day-Trade-Planer</a> können Sie Kurs und Schwankung selbst eintragen.</p>`;
     const [lab, cls] = P.label(p), c = curOf(x.sym), cur = c ? `\u00a0${c}` : "", z = p.size, c0 = P.cfg(), has = p.entry > 0 && !(z && z.full);
     const whole = z && z.src === "manual" ? "Kapitals" : "Depots", mk = window.DTD.market && window.DTD.market.overall;
     const own = window.DTD.pfSnapshot ? (window.DTD.pfSnapshot().rows || []).find(r => r.sym === x.sym) : null;
@@ -211,7 +213,7 @@
     const amount = base ? Math.min(base * c.risk / stopPct, base * c.max / 100) : null, need = (stopD + last * COST / 100) / (stopD + tgtD) * 100;
     const ev = window.DTD.miaWissen ? window.DTD.miaWissen.chip("handeln") : "";
     return `<div class="pf-nums">${num("Kauf zum Kurs von heute", `<b>${price(last)}</b>${cur}`)}${num("Stop-Loss", `<b>${price(last - stopD)}</b>${cur} ${pctCell(-stopPct, 2)}`)}${num("Ziel", `<b>${price(last + tgtD)}</b>${cur} ${pctCell(tgtD / last * 100, 2)}`)}${amount ? num("Betrag", `<b>${eur(amount)}</b>`) : ""}${num("Nötige Trefferquote nach Kosten", `${fmt(need, 0)} %`)}</div>
-      <p class="small">Stop eine halbe, Ziel eine ganze normale Tagesspanne entfernt, spätestens 15 Minuten vor Börsenschluss verkaufen. Ehrlich gesagt: Von den Daytradern in Brasilien, die länger als 300 Tage durchhielten, verloren 97 % Geld.</p>${ev}`;
+      <p class="small">Stop eine halbe, Ziel eine ganze normale Tagesspanne entfernt, spätestens 15 Minuten vor Börsenschluss verkaufen. Ehrlich gesagt: Von den Daytradern in Brasilien, die länger als 300 Tage durchhielten, verloren 97 % Geld.</p>${ev}<div class="btn-row"><button type="button" class="btn ghost" data-day-plan="${esc(x.tv || x.sym)}">Tagestrade genau planen</button></div>`;
   }
 
   function recBar(r) {
@@ -224,7 +226,7 @@
       <p class="muted small">${total} Analysten${/^\d{4}-\d\d-\d\d/.test(r.period || "") ? `, Stand ${dLong(r.period)}` : ""}, Quelle Finnhub</p>`;
   }
 
-  // Kennzahlen (nächtlich von Finnhub, nur US-Aktien) und Links zu Insider-, Investoren- und Konferenz-Werkzeugen
+  // Kennzahlen (nächtlich von Finnhub, nur US-Aktien) und Links zu Insider-, Investoren- und Konferenz-Seiten
   // Quartalszahlen: letzte 4 Quartale Ist gegen Erwartung (Finnhub, nachts), nächster Termin aus den Aktien-Daten
   function earnHtml(x, it) {
     const e = it && Array.isArray(it.earn) ? it.earn : [];
@@ -241,7 +243,7 @@
   async function fillFund(x) {
     const f = window.DTD.fundData ? await window.DTD.fundData() : null;
     const el = $("skFund");
-    if (!el || $("stockInput").value.trim().toUpperCase() !== x.sym && current && String(current.query).toUpperCase() !== x.sym) return;
+    if (!el || !isOpen(x)) return;
     const it = f && f.items ? f.items[x.sym] : null, us = !x.sym.includes(".");
     const A = (u, t) => `<a href="${u}" target="_blank" rel="noopener noreferrer">${t}</a>`;
     const n = (v, d = 1, suf = "") => (Number.isFinite(v) ? `${fmt(v, d)}${suf}` : "–");
@@ -316,13 +318,12 @@
     const dates = window.DTD.nextMarketDates ? window.DTD.nextMarketDates() : [];
     const f = x ? factors(x) : [], score = f.reduce((s, y) => s + y.v, 0);
     const title = x ? nameOf(x.sym, x.name) : ext ? ext.name : q.toUpperCase();
-    $("aktie").classList.add("has-stock");
     host.innerHTML = `
       <section class="block" data-section="Überblick">
         <div class="stock-head">
           <div>
             <p class="eyebrow">${x ? `${esc(x.type)} · ${esc(x.sym)}` : ext ? `Aktie · ${esc(ext.sym)} · nicht bei eToro` : esc(q.toUpperCase())}</p>
-            <h2 class="stock-name">${esc(title)}</h2>${x ? origin(x) : ext ? extOrigin(ext) : ""}
+            <h1 class="stock-name">${esc(title)}</h1>${x ? origin(x) : ext ? extOrigin(ext) : ""}
             ${x ? `<p class="stock-price">${price(x.last)}${cur ? `<i>${esc(cur)}</i>` : ""} <span class="${x.chg1d < 0 ? "down" : "up"}">${sign(x.chg1d, 2)} %</span></p>
               <p class="muted small">Schlusskurs vom ${dLong(x.asOf)}, live im Diagramm</p>${Math.abs(x.chg1d) >= 3 ? `<p class="why" data-why="${esc(x.sym)}"></p>` : ""}` : ext ? `<p class="muted ext-note">Bei eToro nicht handelbar – darum ohne tägliche Kennzahlen, Note und Plan. Kurs und Diagramm kommen live von TradingView. Bei Trade Republic und anderen Brokern finden Sie die Aktie über ihren Namen.</p>`
               : `<p class="muted">Nicht unter den ${data ? data.count : "beliebtesten"} Werten mit täglichen Kennzahlen – unten nur Live-Daten von TradingView.</p>`}
@@ -378,7 +379,7 @@
           <div class="factor-list">${f.map(y => `<div class="factor"><div class="factor-head"><b>${y.name}</b><span class="light ${y.v > 0 ? "green" : y.v < 0 ? "red" : "yellow"}">${y.v > 0 ? "dafür" : y.v < 0 ? "dagegen" : "neutral"}</span></div>
             <div class="factor-val">${y.value}</div><p>${y.text}</p><p class="muted small">${y.src}</p></div>`).join("")}</div>`) : ""}
       ${dates.length ? foldCard("skTermine", "Termine", "Markttermine", `ab ${dates[0].day}. ${dates[0].mon}`, `<div class="timeline">${dates.slice(0, 3).map(dd => `<div class="when-card"><div class="when-date"><b>${dd.day}</b><span>${dd.mon}</span></div><div class="when-text"><b>${dd.title}</b><p>${dd.text}</p></div></div>`).join("")}</div>`) : ""}
-      ${foldCard("skFirma", "Firma", x && !share ? "Über den Fonds" : "Über die Firma", "", `<div class="widget" id="skProfile" style="height:360px"></div>`)}`;
+      ${foldCard("skFirma", "Firma", x && !share ? "Über den Fonds" : "Über die Firma", "", `<div id="skSteck"></div><div class="widget" id="skProfile" style="height:360px"></div>`)}`;
 
     // Live-Diagramm von TradingView (funktioniert für jedes Symbol) mit den gewählten Linien und Kennzahlen
     const drawChart = () => {
@@ -415,6 +416,8 @@
     if (window.DTD.fillWhy) window.DTD.fillWhy(host);
     if (x) S0.load("fx").then(drawPlan);          // Wechselkurs für die Beträge in Euro
     if (x) fillModel(x);
+    // Zukunftsfirma: unser Steckbrief mit Quellen steht vor dem Firmenprofil von TradingView
+    if (share) S0.load("firms").then(() => { const el = $("skSteck"), html = isOpen(x) && window.DTD.firmHtml ? window.DTD.firmHtml(x.sym) : ""; if (el && html) { el.innerHTML = html; hintTo("skFirma", "mit Steckbrief"); } });
     window.dispatchEvent(new CustomEvent("dtd:sections", { detail: "aktie" }));
   }
   const isOpen = x => !!current && current.query === x.sym;
@@ -432,7 +435,7 @@
       hintTo("skKraft", fs ? `${fs.label}, ${fs.p} von ${fs.n}` : "keine Jahreswerte");
       hintTo("skRivalen", pr ? `Platz ${pr.rank} von ${pr.of}` : "");
       hintTo("skAehnlich", window.DTD.similar ? window.DTD.similar(x.sym, 3).map(r => nameOf(r.sym, r.y.name)).filter(n => n.length <= 18).slice(0, 1).map(n => `z. B. ${n}`).join("") : "");
-      drawPlan();                                 // Theorie-Rolle (spekulativ) und Depotwert sind jetzt da
+      drawPlan();                                 // Rolle (spekulativ) und Depotwert sind jetzt da
     });
   }
   // Kursspanne, Regel-Test und Wirkung aufs Depot kommen aus dem Rechenmodell (modell.js)
@@ -453,46 +456,68 @@
   }
   for (const ev of ["dtd:plan", "dtd:portfolio", "dtd:market"]) window.addEventListener(ev, () => { if (!$("aktie").hidden) drawPlan(); });
 
-  function show(q, push = true) {
-    if (!q || !q.trim()) return;
-    // genaues Kürzel oder genauer Name – sonst der beste Vorschlag (z. B. „apple“ → AAPL)
-    // Werte, die eToro nicht führt (OMV, Post …): eigene Ansicht mit dem Diagramm der Heimatbörse
-    // genaues Kürzel eines solchen Werts zuerst: VIE:DOC ist DO & CO, nicht das US-Kürzel DOC
+  // Eingabe → Wert: genaues Kürzel oder genauer Name, sonst der beste Vorschlag (z. B. „apple“ → AAPL). Werte, die eToro nicht führt
+  // (OMV, Post …), bekommen eine eigene Ansicht mit dem Diagramm der Heimatbörse; ihr genaues Kürzel geht vor: VIE:DOC ist DO & CO,
+  // nicht das US-Kürzel DOC
+  function resolve(q) {
     let ext = pool().find(y => y.outside && y.sym === q.trim().toUpperCase()) || null, x = ext ? null : find(q);
     if (!x && !ext) ext = outsideOf(q);
     if (!x && !ext && data) { const best = window.DTD.matchStocks(pool(), q, 1)[0] || null; if (best && best.outside) ext = best; else x = best; }
-    const sym = x ? x.sym : ext ? ext.sym : null;
-    if (sym && $("stockInput").value.trim().toUpperCase() !== sym) $("stockInput").value = sym;
+    return { x, ext, sym: x ? x.sym : ext ? ext.sym : null };
+  }
+  let drawn = "";   // schon gezeichnet: „Zurück“ findet die Seite so vor, wie sie war
+  function show(q) {
+    if (!q || !q.trim()) return;
+    const { x, ext, sym } = resolve(q);
     current = { query: sym || q.trim() };
     store.set("dtd-stock", current.query);
     if (sym) store.set(RECENT, [sym, ...recent().filter(v => v !== sym)].slice(0, 8));
+    const want = `aktie/${encodeURIComponent(current.query)}`;
+    if (location.hash !== `#${want}` && /^#aktie(\/|$)/.test(location.hash)) window.DTD.readdress(want);   // Name eingetippt oder alte Schreibweise
+    drawn = `${current.query}|${data ? data.updated : ""}`;
     render(x, ext ? ext.sym : q.trim(), ext);
-    if (push) $("stockBody").scrollIntoView({ behavior: "smooth", block: "start" });
+    document.title = `${$("stockBody").querySelector(".stock-name").textContent} · RojkoMoney`;
   }
-
-  $("stockForm").addEventListener("submit", e => { e.preventDefault(); show($("stockInput").value); });
-  // Vorschläge unter dem Suchfeld: beim Tippen die passenden Werte, im leeren Feld die zuletzt angesehenen
-  window.DTD.attachSuggest($("stockInput"), {
-    source: text => (!data ? [] : text ? window.DTD.matchStocks(pool(), text, 8) : recent().map(v => pool().find(y => y.sym === v)).filter(Boolean)),
-    onPick: sym => show(sym),
-    emptyTitle: "Zuletzt angesehen",
-  });
-  window.DTD.startStock = () => {
-    const last = store.get("dtd-stock", "");
-    if (last && !current) { $("stockInput").value = last; current = { query: last }; }
+  // Seite einer Aktie (#aktie/AAPL) – aufgerufen von showView (app.js)
+  window.DTD.showStock = q => {
+    current = { query: q };
     const d = window.DTD.shared.get("stocks");
-    if (d && d !== shown) adopt(d);                              // zeichnet den gewählten Wert
-    else if (data) { if (current) show(current.query, false); }
-    else load();                                                 // erst nach dem Laden zeichnen
+    if (d && d !== shown) return adopt(d);
+    if (!data) { $("stockBody").innerHTML = `<section class="block">${skel("Lade die Aktie …", 5)}</section>`; load(); return; }
+    if (drawn === `${q}|${data.updated}`) { const n = $("stockBody").querySelector(".stock-name"); if (n) document.title = `${n.textContent} · RojkoMoney`; return; }
+    show(q);
   };
-  // Von anderen Bereichen (HotStuff) direkt einen Wert öffnen
-  window.DTD.openStock = sym => { store.set("dtd-stock", sym); $("stockInput").value = sym; current = { query: sym }; location.hash = "aktie"; if (data) show(sym); };
+  // Seite „Suchen“: Vorschläge beim Tippen, im leeren Feld die zuletzt angesehenen
+  window.DTD.startSearch = () => {
+    const input = $("stockInput");
+    $("stockForm").addEventListener("submit", e => { e.preventDefault(); const q = input.value.trim(); if (q) window.DTD.openStock(resolve(q).sym || q); });
+    window.DTD.attachSuggest(input, {
+      source: text => (!data ? [] : text ? window.DTD.matchStocks(pool(), text, 8) : recent().map(v => pool().find(y => y.sym === v)).filter(Boolean)),
+      onPick: sym => window.DTD.openStock(sym),
+      emptyTitle: "Zuletzt angesehen",
+    });
+    window.DTD.shared.load("stocks").then(d => { adopt(d); renderQuick(); });
+  };
+  window.addEventListener("dtd:view", e => { if (e.detail === "suchen") { $("stockInput").value = ""; renderQuick(); } });
+  // Von überall eine Aktie öffnen
+  window.DTD.openStock = sym => {
+    const to = `#aktie/${encodeURIComponent(sym)}`;
+    if (location.hash === to) window.scrollTo({ top: 0, behavior: "smooth" }); else location.hash = to;
+  };
+  // „Tagestrade genau planen“: Kürzel in den Day-Trade-Planer übernehmen
+  document.addEventListener("click", e => {
+    const b = e.target.closest("[data-day-plan]");
+    if (!b) return;
+    $("symbolInput").value = b.dataset.dayPlan;
+    if (initialized.has("setup")) loadSymbol(b.dataset.dayPlan.toUpperCase());
+    location.hash = "setup";
+  });
   window.DTD.stockData = () => data || window.DTD.shared.get("stocks");
   window.DTD.reloadStocks = async () => {
     const before = data && data.updated;
     const next = await window.DTD.shared.load("stocks", true);
     if (!next || next.updated === before) return false;
-    if (!$("aktie").hidden) adopt(next); else data = next;
+    if (!$("aktie").hidden) adopt(next); else data = shown = next;
     return true;
   };
 })();

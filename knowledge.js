@@ -139,7 +139,7 @@
     {
       e: 3, title: "Einsatz nach Schwankung steuern", horizon: "jeder Trade",
       core: "Positionsgröße = normale Größe × (15 % ÷ aktuelle Jahresschwankung). Bei doppelter Schwankung nur halber Einsatz. Verbessert in Studien das Rendite-Risiko-Verhältnis vieler Strategien.",
-      how: "Vor jedem Trade die empfohlene Positionsgröße aus dem Cockpit auf den Betrag im Trade-Setup anwenden.",
+      how: "Vor jedem Trade die empfohlene Positionsgröße aus dem Cockpit auf den Betrag des Kaufs anwenden.",
       risk: "Nach plötzlichen Crashs reagiert die Regel mit Verzögerung; bei manchen Strategien ist der Vorteil kleiner.",
       signal: m => (m && m.overall && Number.isFinite(m.overall.sizeFactor) ? `Heute empfohlen: <b>${Math.round(m.overall.sizeFactor * 100)} %</b> der normalen Positionsgröße` : ""),
       src: [DOI("10.1111/jofi.12513", "Moreira &amp; Muir, JF 2017")],
@@ -194,38 +194,6 @@
     },
   ];
 
-  // ================= Zukunftsthemen =================
-  const THEMES = [
-    {
-      title: "KI, Rechenzentren und Strom",
-      core: "Die Internationale Energieagentur erwartet, dass sich der Strombedarf von Rechenzentren bis 2030 auf rund 945 TWh mehr als verdoppelt – getrieben von KI. Der IWF schätzt, dass etwa 40 % der Arbeitsplätze weltweit von KI betroffen sind, in Industrieländern rund 60 %.",
-      who: "Chips und Rechenzentren, aber auch Stromnetze, Kraftwerke, Kühlung und Rohstoffe.",
-      risk: "Hohe Bewertungen und Investitionszyklen: Wenn die Ausgaben langsamer wachsen, fallen solche Aktien stark.",
-      src: [A("https://www.iea.org/reports/energy-and-ai", "IEA: Energy and AI (2025)"), A("https://www.imf.org/en/Publications/Staff-Discussion-Notes/Issues/2024/01/14/Gen-AI-Artificial-Intelligence-and-the-Future-of-Work-542379", "IWF: Gen-AI and the Future of Work (2024)")],
-    },
-    {
-      title: "Elektrifizierung und Energiewende",
-      core: "Laut World Energy Outlook 2025 wächst der Strombedarf in allen Szenarien schneller als der Energiebedarf insgesamt; Solarstrom wächst bis 2035 am schnellsten. Netze und Speicher werden zum Engpass. Die Weiterverarbeitung wichtiger Energie-Rohstoffe ist stark auf einzelne Länder konzentriert.",
-      who: "Netzbetreiber und -ausrüster, Speicher, Solar und Wind, Rohstoffe.",
-      risk: "Politik, Zinsen und Preiskampf; viele Firmen der Branche verdienen trotz Wachstum wenig.",
-      src: [A("https://www.iea.org/reports/world-energy-outlook-2025", "IEA: World Energy Outlook 2025")],
-    },
-    {
-      title: "Verteidigung und Sicherheit",
-      core: "Die weltweiten Militärausgaben stiegen 2025 real um 2,9 % auf 2.887 Mrd. $ – das elfte Jahr in Folge. In Europa legten sie um 14 % auf 864 Mrd. $ zu.",
-      who: "Rüstung, Luft- und Raumfahrt, Cybersicherheit.",
-      risk: "Stark von Politik abhängig; nach den Kurssprüngen seit 2022 ist viel bereits im Preis.",
-      src: [A("https://www.sipri.org/publications/2026/sipri-fact-sheets/trends-world-military-expenditure-2025", "SIPRI: Trends in World Military Expenditure 2025 (April 2026)")],
-    },
-    {
-      title: "Demografie und Gesundheit",
-      core: "Laut UN gibt es bis Mitte der 2030er Jahre weltweit mehr Menschen über 80 als Säuglinge; bis Ende der 2070er mehr über 65-Jährige als unter 18-Jährige. Die Weltbevölkerung erreicht ihren Höchststand voraussichtlich Mitte der 2080er bei rund 10,3 Mrd.",
-      who: "Gesundheit, Pflege, Medizintechnik, Pharma.",
-      risk: "Langsamer Trend, Preisdruck durch Gesundheitspolitik; einzelne Studien- oder Zulassungsergebnisse bewegen Aktien heftig.",
-      src: [A("https://population.un.org/WPP/Publications/Files/WPP2024_Key-Messages.pdf", "UN DESA: World Population Prospects 2024")],
-    },
-  ];
-
   // ================= Zukunft: Trend-Empfehlung und Ideen mit sehr großem Potenzial =================
   // Einstufung dieser Seite nach Beleglage der Nachfrage (offizielle Prognosen) und Reife der Technik – keine Kaufempfehlung.
   const FUTURE = [
@@ -255,7 +223,7 @@
     const d = await window.DTD.shared.load("stocks");   // gemeinsamer Lader: nur einmal übers Netz
     stockMap = d ? new Map(d.items.map(x => [x.sym, x])) : new Map();
     stockLoading = false;
-    if (!$("theorie").hidden) renderTheory();
+    render();
   }
   const tvUrl = tv => `https://www.tradingview.com/symbols/${encodeURIComponent(tv.replace(":", "-"))}/`;
   const chipFor = sym => {
@@ -267,7 +235,7 @@
       return `<button type="button" class="chip-btn off" data-open="${esc(sym)}" title="${esc(sym)} – noch nicht in den Aktien-Daten; Aktienübersicht mit dem Diagramm von TradingView">${esc(name)}</button>`;
     }
     const r = x && Number.isFinite(x.ret12m) ? ` <span class="${x.ret12m < 0 ? "down" : "up"}">${x.ret12m > 0 ? "+" : ""}${fmt(x.ret12m, 0)} %</span>` : "";
-    return `<button type="button" class="chip-btn" data-open="${esc(sym)}" title="${esc(sym)}${x ? " – mit der Rendite der letzten 12 Monate" : ""}, im Aktien-Check öffnen">${esc(name)}${r}</button>`;
+    return `<button type="button" class="chip-btn" data-open="${esc(sym)}" title="${esc(sym)}${x ? " – mit der Rendite der letzten 12 Monate" : ""}, Seite der Aktie öffnen">${esc(name)}${r}</button>`;
   };
 
   // Firmen-Steckbriefe (data/firms.json): je Sparte und je 1000-%-Idee – was die Firma macht, warum gerade sie, worauf achten, mit Quelle
@@ -277,7 +245,7 @@
     firmsLoading = true;
     firms = await window.DTD.shared.load("firms");
     firmsLoading = false;
-    if (firms && $("theorie") && !$("theorie").hidden) renderTheory();
+    if (firms) render();
   }
   const ROLE = { leader: ["Marktführer", "green"], supplier: ["Zulieferer", ""], challenger: ["Herausforderer", "yellow"], spec: ["Spekulativ", "red"] };
   const link = (u, t) => (/^https:\/\//.test(u) ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(t)}</a>` : esc(t));
@@ -291,7 +259,7 @@
           <p><b>Warum diese Firma:</b> ${esc(f.why)}</p>
           <p class="firm-risk"><b>Worauf achten:</b> ${esc(f.watch)}</p>
           ${where(sym, f)}
-          <div class="btn-row pf-actions"><button type="button" class="btn ghost${out ? " ext" : ""}" data-open="${esc(out && f.tv ? f.tv : sym)}">${out ? "Kurs und Diagramm" : "Aktien-Check"}</button>${!out && window.DTD.watch ? window.DTD.watch.button(sym) : ""}</div>
+          <div class="btn-row pf-actions"><button type="button" class="btn ghost${out ? " ext" : ""}" data-open="${esc(out && f.tv ? f.tv : sym)}">${out ? "Kurs und Diagramm" : "Zur Aktie"}</button>${!out && window.DTD.watch ? window.DTD.watch.button(sym) : ""}</div>
           <p class="muted small">Quelle: ${(f.src || []).map(([u, t]) => link(u, t)).join(" · ")}</p>` });
   };
   const firmList = (syms, id) => `<div class="pf-list firm-list">${syms.map(sym => firmRow(sym, id)).join("")}</div>`;
@@ -307,9 +275,9 @@
     const moonSyms = m => (firms && firms.moon && firms.moon[m.id] ? firms.moon[m.id].firms : m.ex);
     const moonRet = [...new Set(MOON.flatMap(moonSyms))].map(sym => stockMap && stockMap.get(sym)).filter(x => x && Number.isFinite(x.ret12m));
     const worst = moonRet.filter(x => x.ret12m < -20).sort((a, b) => a.ret12m - b.ret12m).slice(0, 4);
-    return `<article class="card" data-section="Trend-Empfehlung" data-fold="thTrends" data-fold-open>
+    return `<article class="card" id="zukunft" data-section="Zukunftstrends" data-fold="thTrends" data-fold-open>
         <div class="card-head"><h2 class="card-title">Zukunftstrends</h2><span class="muted small">${FUTURE.length} Sparten</span></div>
-        <p class="small">Welche Sparten in den nächsten Jahren wachsen – und welche Firmen daran verdienen. Antippen zeigt Begründung, Firmen, Risiko und Quellen. <b>Keine Kaufempfehlung:</b> Wann sich ein Kauf lohnt, zeigt der <a href="#swing">Swing-Planer</a>.</p>
+        <p class="small">Welche Sparten in den nächsten Jahren wachsen – und welche Firmen daran verdienen. Antippen zeigt Begründung, Firmen, Risiko und Quellen. <b>Keine Kaufempfehlung:</b> Wann sich ein Kauf lohnt, steht unter <a href="#ideen">Kaufideen</a>.</p>
         <div class="w-evs">${FUTURE.map(f => { const L = LEVEL[f.level], syms = firms && firms.sectors && firms.sectors[f.id]; return line(`f-${f.id}`, f.title, `<span class="light ${L[1]}">${L[0]}</span>`, `
             <p class="muted small">${L[2]}</p>
             <p>${f.why}</p>
@@ -321,7 +289,7 @@
           <p class="small">Zwei Fragen entscheiden: Ist die Nachfrage durch offizielle Prognosen abgesichert? Und verdienen die Firmen schon Geld damit? Je Sparte stehen interessante Firmen vom Marktführer bis zum spekulativen Wert, auch von Börsen wie Seoul, Tokio, Stockholm oder Oslo. Rechts steht die Rendite der letzten 12 Monate, Antippen zeigt Geschäft, Begründung und Risiko.${firms ? ` <span class="muted">Steckbriefe: Stand ${esc(new Date(`${firms.asOf}T12:00:00Z`).toLocaleDateString("de-DE", { day: "numeric", month: "long", year: "numeric" }))}, aus Firmenangaben und Presse.</span>` : ""}</p>
         <p class="hint"><b>Unsere Einschätzung:</b> Am sichersten wachsen die „Schaufel-Verkäufer“ – Netze, Chips, Strom – und Bereiche mit fest beschlossenem Geld wie Verteidigung. Am meisten Fantasie, aber auch am meisten Totalverlust-Risiko steckt in Quanten, kleinen Reaktoren und Raumfahrt. Wichtig: Ein wachsender Markt heißt nicht, dass die Aktie steigt – bekannte Themen sind oft schon im Preis; Themen-ETFs verloren nach Auflage im Schnitt rund 30 % gegenüber dem Markt in fünf Jahren (${A("https://doi.org/10.1093/rfs/hhac048", "Ben-David u. a., RFS 2023")}).</p></details>
       </article>
-      <article class="card" data-section="1000-%-Ideen" data-fold="thMoon">
+      <article class="card" id="moon" data-section="1000-%-Ideen" data-fold="thMoon">
         <div class="card-head"><h2 class="card-title">1000-%-Ideen</h2><span class="muted small">selten und riskant</span></div>
         <p><b>Kann eine Aktie 1000 % steigen? Ja – aber es ist selten, und vorher weiß es niemand.</b> Von 64.000 Aktien weltweit (1990–2020) haben nur 2,4 % den gesamten Netto-Vermögenszuwachs geschaffen; mehr als die Hälfte brachte über ihre Laufzeit weniger als US-Geldmarktzinsen (${A("https://rpc.cfainstitute.org/research/financial-analysts-journal/2023/long-term-shareholder-returns-evidence-from-64000-global-stocks", "Bessembinder u. a., Financial Analysts Journal 2023")}; für die USA 1926–2016: 4 %, ${A("https://doi.org/10.1016/j.jfineco.2018.06.004", "Bessembinder, JFE 2018")}). Aktien, die wie Lotterielose wirken, bringen im Schnitt sogar weniger (${A("https://doi.org/10.1016/j.jfineco.2010.08.014", "Bali, Cakici &amp; Whitelaw 2011")}).</p>
         <p class="small" style="margin-top:10px">Je Idee die Firmen, die heute an der Börse am direktesten darauf setzen – fast alle klein, mit wenig oder keinem Umsatz und mit Kursschwankungen von 60–80 % im Jahr. Darunter jeweils der <b>sicherere Weg</b> über große Firmen, die am selben Trend verdienen.</p>
@@ -387,44 +355,20 @@
     }
     items.sort((a, b) => a.date - b.date);
     return `<div class="timeline">${items.map(it => { const l = dLabel(it.date); return `<div class="when-card ${it.soon ? "soon" : ""}"><div class="when-date"><b>${l.day}</b><span>${l.mon}</span></div><div class="when-text">${it.html}</div></div>`; }).join("")}</div>
-      <p class="muted small" style="margin-top:10px">Termine der US-Notenbank: ${A("https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm", "Federal Reserve – Meeting calendars")}. Wichtige Wirtschaftsdaten stehen im Bereich Markt unter <a href="#news">Wirtschaftskalender</a>.</p>`;
+      <p class="muted small" style="margin-top:10px">Termine der US-Notenbank: ${A("https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm", "Federal Reserve – Meeting calendars")}. Wichtige Wirtschaftsdaten stehen auf der Seite <a href="#econ">Markt</a>.</p>`;
   }
 
-  // ================= Darstellung =================
+  // ================= Darstellung: Seite „Wissen“ =================
   let theoryFilter = "Alle";
-  function renderTheory() {
-    const host = $("theoryBody");
-    if (!host) return;
-    const cats = ["Alle", ...new Set(THEORY.map(t => t.cat))];
+  function render() {
+    const host = $("wissenBody");
+    if (!host || $("wissen").hidden) return;
+    const cats = ["Alle", ...new Set(THEORY.map(t => t.cat))], m = window.DTD.market;
     const list = THEORY.filter(t => theoryFilter === "Alle" || t.cat === theoryFilter);
     loadStocks();
     redraw(host, futureHtml() + `
-      <article class="card" data-section="Theorien" data-fold="thTheorien"><div class="card-head"><h2 class="card-title">Theorien einfach erklärt</h2><span class="muted small">${THEORY.length}</span></div>
-      <div class="filter-row">
-        <div class="seg wrap-seg" role="group" aria-label="Themen filtern">${cats.map(c => `<button type="button" data-cat="${c}" aria-pressed="${c === theoryFilter}">${c}</button>`).join("")}</div>
-      </div>
-      <div class="w-evs">${list.map(t => line(`t-${THEORY.indexOf(t)}`, t.title, evidence(t.e), `
-          <p>${t.core}</p>
-          <p class="means"><b>Was es für Sie heißt:</b> ${t.means}</p>
-          <p class="now"><b>Aktuell:</b> ${t.now}</p>
-          <ul class="srcs">${t.src.map(x => `<li>${x}</li>`).join("")}</ul>`)).join("")}
-      </div>
-      <p class="muted small">Auswahl nach Bedeutung in Fachzeitschriften und aktueller Forschung (Stand November 2026). Beweisstärke ist eine Einschätzung dieser Seite anhand der Studienlage, keine amtliche Bewertung.</p></article>`);
-    host.querySelectorAll("[data-cat]").forEach(b => b.addEventListener("click", () => { theoryFilter = b.dataset.cat; renderTheory(); }));
-    window.dispatchEvent(new Event("dtd:sections"));
-  }
-
-  function renderIdeas() {
-    const host = $("ideasBody");
-    if (!host) return;
-    const m = window.DTD.market;
-    redraw(host, `
-      <article class="card" data-section="Termine" data-fold="idTermine" data-fold-open>
-        <div class="card-head"><h2 class="card-title">Termine mit Muster</h2><span class="muted small">automatisch berechnet</span></div>
-        ${datesHtml()}
-      </article>
-      <article class="card" data-section="Strategien" data-fold="idStrategien" data-fold-open>
-        <div class="card-head"><h2 class="card-title">Strategien</h2><span class="muted small">nach Beweisstärke</span></div>
+      <article class="card" id="strategien" data-section="Strategien" data-fold="idStrategien">
+        <div class="card-head"><h2 class="card-title">Belegte Strategien</h2><span class="muted small">nach Beweisstärke</span></div>
         <div class="w-evs">${STRATS.slice().sort((x, y) => y.e - x.e).map(t => {
           const sig = t.signal(m);
           return line(`s-${STRATS.indexOf(t)}`, t.title, evidence(t.e), `
@@ -434,20 +378,29 @@
             <p><b>Umsetzung:</b> ${t.how}</p>
             <p class="risk"><b>Risiko:</b> ${t.risk}</p>
             <ul class="srcs">${t.src.map(x => `<li>${x}</li>`).join("")}</ul>`); }).join("")}</div>
+        <p class="hint">Die Strategien beschreiben, was Studien gefunden haben und wie es sich grundsätzlich umsetzen ließe. Keine Anlageberatung.</p>
       </article>
-      <article class="card" data-section="Zukunftsthemen" data-fold="idThemen">
-        <div class="card-head"><h2 class="card-title">Zukunftsthemen</h2><span class="muted small">Trends mit Belegen</span></div>
-        <p class="small"><b>Bekannte Trends sind oft schon im Preis.</b> Belegt sind die Trends, nicht, dass ihre Aktien steigen: Spezial- und Themen-ETFs verloren in ihren ersten fünf Jahren risikobereinigt rund 30 %, weil sie aufgelegt werden, wenn die Themen-Aktien schon überbewertet sind (${DOI("10.1093/rfs/hhac048", "Ben-David, Franzoni, Kim &amp; Moussawi, RFS 2023")}; ${DOI("10.1016/j.jfineco.2022.07.007", "Pástor, Stambaugh &amp; Taylor, JFE 2022")}). Also klein einsteigen, breit streuen und nicht nachkaufen, nur weil ein Thema in den Nachrichten ist.</p>
-        <div class="w-evs">${THEMES.map((t, i) => line(`g-${i}`, t.title, "", `
-            <p>${t.core}</p>
-            <p class="means"><b>Wer profitieren könnte:</b> ${t.who}</p>
-            <p class="risk"><b>Risiko:</b> ${t.risk}</p>
-            <ul class="srcs">${t.src.map(x => `<li>${x}</li>`).join("")}</ul>`)).join("")}</div>
+      <article class="card" id="theorien" data-section="Theorien" data-fold="thTheorien"><div class="card-head"><h2 class="card-title">Theorien einfach erklärt</h2><span class="muted small">${THEORY.length}</span></div>
+      <div class="filter-row">
+        <div class="seg wrap-seg" role="group" aria-label="Themen filtern">${cats.map(c => `<button type="button" data-cat="${c}" aria-pressed="${c === theoryFilter}">${c}</button>`).join("")}</div>
+      </div>
+      <div class="w-evs">${list.map(t => line(`t-${THEORY.indexOf(t)}`, t.title, evidence(t.e), `
+          <p>${t.core}</p>
+          <p class="means"><b>Was es für Sie heißt:</b> ${t.means}</p>
+          <p class="now"><b>Aktuell:</b> ${t.now}</p>
+          <ul class="srcs">${t.src.map(x => `<li>${x}</li>`).join("")}</ul>`)).join("")}
+      </div>
+      <p class="muted small">Auswahl nach Bedeutung in Fachzeitschriften und aktueller Forschung (Stand November 2026). Beweisstärke ist eine Einschätzung dieser Seite anhand der Studienlage, keine amtliche Bewertung.</p></article>
+      <article class="card" id="termine" data-section="Termine" data-fold="idTermine">
+        <div class="card-head"><h2 class="card-title">Termine mit Muster</h2><span class="muted small">die nächsten</span></div>
+        ${datesHtml()}
       </article>
-      <p class="muted small">Keine Anlageberatung: Die Ideen beschreiben, was Studien gefunden haben, und wie es sich grundsätzlich umsetzen ließe. Einzelne Wertpapiere werden bewusst nicht empfohlen.</p>`);
+      ${window.DTD.lexiconCard ? window.DTD.lexiconCard() : ""}`);
+    host.querySelectorAll("[data-cat]").forEach(b => b.addEventListener("click", () => { theoryFilter = b.dataset.cat; render(); }));
+    window.dispatchEvent(new Event("dtd:sections"));
   }
 
-  // Für den Aktien-Check: die nächsten marktweiten Termine
+  // Für die Seite der Aktie: die nächsten marktweiten Termine
   window.DTD.nextMarketDates = () => {
     const now = new Date(), items = [];
     const tom = turnOfMonth(now);
@@ -458,9 +411,8 @@
     }
     return items.sort((a, b) => a.date - b.date);
   };
-  // Namen der Sparten und 1000-%-Ideen für den Swing-Planer
+  // Namen der Sparten und 1000-%-Ideen für die Kaufideen
   window.DTD.themeInfo = () => Object.fromEntries([...FUTURE.map(f => [`sector:${f.id}`, { title: f.title, level: f.level }]), ...MOON.map(m => [`moon:${m.id}`, { title: m.title }])]);
-  window.DTD.renderTheory = renderTheory;
-  window.DTD.renderIdeas = renderIdeas;
-  window.addEventListener("dtd:market", () => { if ($("ideen") && !$("ideen").hidden) renderIdeas(); });
+  window.DTD.startKnowledge = render;
+  window.addEventListener("dtd:market", render);
 })();

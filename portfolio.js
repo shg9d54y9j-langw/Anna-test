@@ -1,9 +1,9 @@
-// ---------- Portfolio: eigene Aktien mit Kaufpreis – Gewinn/Verlust, Risiko, halten oder raus, Ausstiegs-Plan, Nachrichten ----------
-// Unter den Aktien steht das Trade-Journal (app.js), darunter Steuer-Schätzer, Sichern und Regeln (#portfolioExtra).
+// ---------- Depot: eigene Aktien mit Kaufpreis – Gewinn/Verlust, Risiko, halten oder raus, Ausstiegs-Plan, Nachrichten ----------
+// Hier entstehen auch der Steuer-Schätzer (Seite „Journal“) sowie Sicherung und Handy-Meldungen (Seite „Einstellungen“).
 // Der Bestand bleibt nur in diesem Browser (localStorage, Schlüssel dtd-portfolio) – er wird nirgends hochgeladen, auch nicht ins
 // öffentliche Repository. Kennzahlen: stocks.json (eToro-Kurse, Trend, Schwankung, Analysten, Quartalszahlen; 2× pro Börsentag),
-// swing.json (Zustand im Swing-Planer), data/firms.json (Theorie-Steckbriefe). Nachrichten: TradingView je Kürzel.
-// Regeln wie im Swing-Planer: Aufwärtstrend = über dem 200-Tage-Schnitt, 50er darüber, Momentum positiv; Stop 3 Tagesspannen (ATR)
+// swing.json (Plan der Kaufideen), data/firms.json (Steckbriefe der Zukunftsfirmen). Nachrichten: TradingView je Kürzel.
+// Regeln wie bei den Kaufideen: Aufwärtstrend = über dem 200-Tage-Schnitt, 50er darüber, Momentum positiv; Stop 3 Tagesspannen (ATR)
 // unter dem Kauf, verkauft wird unter der Verkaufslinie (200-Tage-Schnitt).
 (() => {
   const KEY = "dtd-portfolio", SEEN = "dtd-portfolio-seen";
@@ -124,11 +124,11 @@
       Number.isFinite(vol) ? `schwankt ${fmt(vol, 0)} % im Jahr` : null,
       Number.isFinite(x.mdd) ? `größter Rückgang in 12 Monaten −${fmt(x.mdd, 0)} %` : null,
       Number.isFinite(x.beta) ? `bewegt sich etwa ${fmt(x.beta, 1)}-mal so stark wie der S&P 500` : null,
-      spec ? "auf der Theorie-Seite als spekulativ eingestuft" : null,
+      spec ? "im Steckbrief als spekulativ eingestuft" : null,
     ].filter(Boolean);
     return { label, cls, plain, why, p };
   }
-  // Wann verkaufen – wie im Swing-Planer: Der Stop vom Kauf (der eigene, sonst 3 Tagesspannen unter dem Kaufpreis) bleibt liegen, und
+  // Wann verkaufen – wie bei den Kaufideen: Der Stop vom Kauf (der eigene, sonst 3 Tagesspannen unter dem Kaufpreis) bleibt liegen, und
   // verkauft wird, wenn der Kurs unter der Verkaufslinie schließt. Was höher liegt, kommt zuerst: „stop“, dazu „via“, welche Marke es ist.
   // Breite ETFs ohne eigenen Stop sind zum Halten da: kein Verkauf wegen des Trends (Vermögen → Forschung).
   function verdict(h, x) {
@@ -167,7 +167,7 @@
     if (earnIn !== null && earnIn >= 0 && earnIn <= 7) add(`earn:${x.earn.date}`, "info", `Quartalszahlen am ${dDate(x.earn.date)} – der Kurs kann stark springen.`);
     const total = r => (r ? r.sb + r.b + r.h + r.s + r.ss : 0), buy = r => (total(r) ? (r.sb + r.b) / total(r) : null);
     if (x.rec && x.recPrev && total(x.rec) >= 5 && total(x.recPrev) >= 5 && buy(x.rec) - buy(x.recPrev) <= -0.1) add(`down:${x.rec.period}`, "warn", `Analysten skeptischer: ${fmt((buy(x.rec) - buy(x.recPrev)) * 100, 0)} Punkte weniger Kaufempfehlungen als im Vormonat.`);
-    if (pl <= -20) add("loss20", "warn", `Minus ${fmt(-pl, 0)} % seit dem Kauf – Plan prüfen: Gilt die Theorie noch?`);
+    if (pl <= -20) add("loss20", "warn", `Minus ${fmt(-pl, 0)} % seit dem Kauf – Plan prüfen: Gilt der Kaufgrund noch?`);
     if (pl >= 50 && !(x.d200 < 0)) add("gain50", "info", `Plus ${fmt(pl, 0)} % seit dem Kauf – laufen lassen, solange der Kurs über dem 200-Tage-Schnitt liegt.`);
     if (x.dHi52 >= -0.5) add(`high:${x.asOf}`, "info", "Neues Jahreshoch – für sich allein kein Grund zu verkaufen.");
     return out;
@@ -218,8 +218,8 @@
     const view = x ? [
       x.rec && total(x.rec) >= 3 ? `Analysten: ${fmt((x.rec.sb + x.rec.b) / total(x.rec) * 100, 0)} % Kauf, ${fmt(x.rec.h / total(x.rec) * 100, 0)} % Halten, ${fmt((x.rec.s + x.rec.ss) / total(x.rec) * 100, 0)} % Verkauf (${total(x.rec)})` : null,
       Number.isFinite(x.momRank) ? `Momentum-Rang ${x.momRank} von 100` : null,
-      s ? `Swing-Planer: ${{ buy: "Kaufzone", wait: "Rücksetzer abwarten", alert: "Kursalarm", watch: "beobachten", avoid: "Finger weg" }[s.state] || s.state}` : null,
-      f ? `Theorie-Seite: ${{ leader: "Marktführer", supplier: "Zulieferer", challenger: "Herausforderer", spec: "spekulativ" }[f.role] || ""}` : null,
+      s ? `Plan: ${{ buy: "Kaufzone", wait: "Rücksetzer abwarten", alert: "Kursalarm", watch: "beobachten", avoid: "Finger weg" }[s.state] || s.state}` : null,
+      f ? `Zukunftsfirma: ${{ leader: "Marktführer", supplier: "Zulieferer", challenger: "Herausforderer", spec: "spekulativ" }[f.role] || ""}` : null,
     ].filter(Boolean) : [];
     const shown = A.filter(a => !/:(trend|edge)$/.test(a.key));   // steht schon in der Einschätzung
     const e = euro(h, x), n = A.filter(a => a.level !== "info").length, qty = h.qty ? `${fmt(h.qty, h.qty % 1 ? 2 : 0)} Stück` : "";
@@ -244,15 +244,15 @@
       </div>
       ${shown.length ? `<ul class="pf-alerts">${shown.map(a => `<li class="${a.level}">${a.text}</li>`).join("")}</ul>` : ""}
       ${v ? `<p class="small"><b>Einschätzung:</b> ${v.text}</p>` : `<p class="small muted">Für ${esc(nameOf(h.sym, name))} liegen keine täglichen Kennzahlen vor. Nachrichten und Diagramm gibt es trotzdem.</p>`}
-      ${r || f ? `<details class="pf-why" data-keep="why-${esc(h.id)}"><summary>Warum? ${r ? "Risiko, Analysten" : ""}${r && f ? " und " : ""}${f ? "Theorie" : ""}</summary>
+      ${r || f ? `<details class="pf-why" data-keep="why-${esc(h.id)}"><summary>Warum? ${r ? "Risiko, Analysten" : ""}${r && f ? " und " : ""}${f ? "Zukunftsthema" : ""}</summary>
         ${r ? `<p class="small"><b>Wie die Aktie gesehen wird:</b> ${r.label} – ${r.plain}: ${r.why.join(", ")}.${view.length ? ` ${view.join(" · ")}.` : ""}</p>` : ""}
-        ${f ? `<p class="small muted"><b>Theorie:</b> ${esc(f.why)}</p>` : ""}</details>` : ""}
+        ${f ? `<p class="small muted"><b>Zukunftsthema:</b> ${esc(f.why)}</p>` : ""}</details>` : ""}
       ${h.note ? `<p class="small muted">Notiz: ${esc(h.note)}</p>` : ""}
       ${(() => {
         // die häufigen Knöpfe sichtbar, der Rest hinter „Mehr …“ – weniger auf einmal
         const more = open.more.has(h.id) || !!(trade && trade.id === h.id);
         return `<div class="btn-row pf-actions">
-        <button type="button" class="btn ghost" data-open="${esc(h.sym)}">Aktien-Check</button>
+        <button type="button" class="btn ghost" data-open="${esc(h.sym)}">Zur Aktie</button>
         ${x ? `<button type="button" class="btn ghost" data-act="exit" aria-expanded="${open.exit.has(h.id)}">Ich will raus – Plan</button>` : ""}
         <button type="button" class="btn ghost" data-act="chart" aria-expanded="${open.chart.has(h.id)}">Diagramm</button>
         <button type="button" class="btn ghost" data-act="news" aria-expanded="${open.news.has(h.id)}">Nachrichten</button>
@@ -347,7 +347,7 @@
         <label>Notiz (freiwillig)<input id="pfNote" maxlength="200" placeholder="z. B. warum gekauft" value="${h ? esc(h.note) : ""}"></label>
         <div class="btn-row wide"><button type="submit">${h ? "Speichern" : "Hinzufügen"}</button>${h ? `<button type="button" class="btn ghost" data-act="cancel">Abbrechen</button>` : ""}</div>
       </form>
-      <p class="hint">€ oder $ gilt für Kaufpreis und Stop. Mit Kaufdatum rechnet die App zum EZB-Kurs dieses Tages um. Ihre Liste bleibt nur in diesem Browser; für ein zweites Gerät unten „Sichern und übertragen“ nutzen.</p>
+      <p class="hint">€ oder $ gilt für Kaufpreis und Stop. Mit Kaufdatum rechnet die App zum EZB-Kurs dieses Tages um. Ihre Liste bleibt nur in diesem Browser; für ein zweites Gerät gibt es die <a href="#pfBackup">Sicherung</a>.</p>
     </article>`;
   }
   function summaryCard(rows) {
@@ -374,7 +374,7 @@
       </details>
     </article>`;
   }
-  // Kopf der Depot-Karte (Portfolio und Startseite): Depotwert groß, darunter Ergebnis seit Kauf und die letzte Tagesbewegung;
+  // Kopf der Depot-Karte (Seite „Depot“ und Startseite): Depotwert groß, darunter Ergebnis seit Kauf und die letzte Tagesbewegung;
   // ohne Stückzahlen das mittlere Ergebnis
   const dayCap = w => (w === "heute" ? "Heute" : w === "gestern" ? "Gestern" : w && w !== "zuletzt" ? `Am ${w}` : "Letzter Handelstag");
   function totalHead(withData) {
@@ -418,7 +418,7 @@
     const risky = (dims[3][1].find(([k]) => k === "Riskant") || [0, 0])[1];
     if (risky > 50) warn.push(`${fmt(risky, 0)} % riskante Aktien – mehr als die Hälfte schwankt stark.`);
     const weak = R.filter(r => { const fsd = window.DTD.finStrength && window.DTD.finStrength(r.h.sym); return fsd && fsd.light === "red"; }).map(r => nameOf(r.h.sym, r.x.name));
-    if (weak.length) warn.push(`Schwache Finanzkraft (rote Ampel): <b>${weak.map(esc).join(", ")}</b> – Bilanz im Aktien-Check prüfen.`);
+    if (weak.length) warn.push(`Schwache Finanzkraft (rote Ampel): <b>${weak.map(esc).join(", ")}</b> – Bilanz auf der Seite der Aktie prüfen.`);
     if ((dims[1][1][0] || [])[1] > 99.9 && dims[1][1][0][0] === "USA") warn.push("Alles in US-Aktien: Fällt der Dollar gegen den Euro, sinkt der Wert in Euro – auch wenn die Kurse gleich bleiben.");
     const note = avg(r => { const sc = window.DTD.score && window.DTD.score(r.h.sym); return sc ? sc.note : null; });
     const row = ([k, v]) => `<div class="mix-row"><span class="mix-k">${esc(k)}</span><span class="mix-bar"><i style="width:${Math.max(2, v).toFixed(1)}%"></i></span><b class="num">${fmt(v, 0)} %</b></div>`;
@@ -531,7 +531,7 @@
     return `<article class="card" id="pfPush" data-section="Benachrichtigungen" data-fold="pfPush">
       <div class="card-head"><h2 class="card-title">Benachrichtigungen</h2>${changed ? `<span class="pill-due">Liste geändert</span>` : `<span class="muted small">aufs Handy</span>`}</div>
       <ul class="checklist">
-        <li><b>Hier auf der Seite:</b> Jede Aktie zeigt Hinweise – Kurssturz, Trendbruch, Ihr Stop, Quartalszahlen, Abstufungen. Die Zahl der wichtigen Hinweise steht am Reiter „Portfolio“ (am Handy an „Depot“ in der Leiste unten).</li>
+        <li><b>Hier auf der Seite:</b> Jede Aktie zeigt Hinweise – Kurssturz, Trendbruch, Ihr Stop, Quartalszahlen, Abstufungen. Die Zahl der wichtigen Hinweise steht im Menü an „Depot“.</li>
         <li><b>Im Browser:</b> ${perm === "granted" ? "eingeschaltet – neue Hinweise kommen als Meldung, solange die Seite offen ist." : perm === "denied" ? "im Browser blockiert – in den Website-Einstellungen erlauben." : can ? `<button type="button" class="btn ghost" data-act="notify">Hinweise als Meldung erlauben</button> – kommt, solange die Seite offen ist.` : "von diesem Browser nicht unterstützt (auf dem iPhone nur, wenn die Seite zum Home-Bildschirm hinzugefügt ist)."}</li>
         <li><b>Aufs Handy mit der App ntfy – auch wenn die Seite zu ist:</b> Stop oder Kursalarm erreicht (an Börsentagen etwa alle 15 Minuten geprüft, auch ein kurzes Unterschreiten zählt), Trendbruch am 200-Tage-Schnitt, Kurssprung ab 5 %, Analysten-Umschwung, Zahlen am nächsten Börsentag, Gesamtnote unter 40 oder über 80, wichtige Nachrichten zu Ihren US-Aktien – und freitags ein Wochenbericht.${changed ? ` <span class="pill-due">Liste geändert – neu kopieren und PUSH_WATCH ersetzen</span>` : ""}</li>
       </ul>
@@ -622,9 +622,9 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 60000);
     store.set(BK_AT, now.toISOString());
     // Browser bitten, die Daten nicht von selbst zu löschen (Chrome entscheidet still, Safari bei Home-Bildschirm-Apps)
-    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().then(v => { persisted = v; render(); }).catch(() => {});
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().then(v => { persisted = v; paint(); }).catch(() => {});
     note(`Sicherung „${name}“ gespeichert${what.length ? ` – ${what.join(", ")}` : ""}. Am Handy liegt sie unter Dateien → Downloads.`);
-    render();
+    paint();
     window.dispatchEvent(new Event("dtd:backup"));
   }
   let picker = null;
@@ -651,7 +651,7 @@
     if (!keys.length) return note("In dieser Sicherung stehen keine Daten.");
     const t = new Date(file.created), when = Number.isFinite(t.getTime()) ? t.toLocaleString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "unbekanntem Datum";
     const what = contents(data), now = contents(snapshot());
-    const msg = `Sicherung vom ${when} laden?\n\nIn der Datei: ${what.length ? what.join(", ") : "nur Einstellungen"}.\nJetzt in diesem Browser: ${now.length ? now.join(", ") : "nichts Gespeichertes"}.\n\nDie Daten aus der Datei ersetzen die gleichen Daten in diesem Browser. Der jetzige Stand wird 7 Tage aufgehoben und lässt sich unter „Sichern und übertragen“ zurückholen.`;
+    const msg = `Sicherung vom ${when} laden?\n\nIn der Datei: ${what.length ? what.join(", ") : "nur Einstellungen"}.\nJetzt in diesem Browser: ${now.length ? now.join(", ") : "nichts Gespeichertes"}.\n\nDie Daten aus der Datei ersetzen die gleichen Daten in diesem Browser. Der jetzige Stand wird 7 Tage aufgehoben und lässt sich unter Einstellungen → „Alles sichern“ zurückholen.`;
     if (!confirm(msg)) return;
     const before = {};
     for (const k of keys) { try { before[k] = localStorage.getItem(k); } catch { before[k] = null; } }
@@ -685,22 +685,27 @@
     const last = age === null ? "Noch keine Sicherung gemacht." : `Letzte Sicherung: ${age === 0 ? "heute" : age === 1 ? "gestern" : `vor ${fmt(age, 0)} Tagen`}.`;
     const keep = persisted === true ? "Dieser Browser hält die Daten dauerhaft." : persisted === false ? "Der Browser darf die Daten von selbst löschen – Safari z. B. nach 7 Tagen ohne Besuch der Seite, außer sie ist zum Home-Bildschirm hinzugefügt. Eine Sicherung schützt davor." : "";
     return `<article class="card" id="pfBackup" data-section="Sichern" data-fold="pfBackup">
-      <div class="card-head"><h2 class="card-title">Sichern und übertragen</h2>${due ? `<span class="pill-due">fällig</span>` : `<span class="muted small">Datei, Link, Import</span>`}</div>
-      <h3 class="swing-h3">Alles als Datei</h3>
-      <p class="small">Depot, Watchlist, Journal, Kursalarme, smarte Alarme, Vergleich und Einstellungen in einer Datei – für ein neues Handy, einen anderen Browser oder falls der Browser-Speicher gelöscht wird. Die Datei bleibt bei Ihnen; nichts wird hochgeladen.</p>
+      <div class="card-head"><h2 class="card-title">Alles sichern</h2>${due ? `<span class="pill-due">fällig</span>` : `<span class="muted small">${age === null ? "als Datei" : age === 0 ? "heute" : age === 1 ? "gestern" : `vor ${fmt(age, 0)} Tagen`}</span>`}</div>
+      <p class="small">Depot, Watchlist, Journal, Haushalt, Alarme, Erinnerungen und Einstellungen in einer Datei – für ein neues Handy, einen anderen Browser oder falls der Browser-Speicher gelöscht wird. Die Datei bleibt bei Ihnen; nichts wird hochgeladen.</p>
       <p class="small"><b>${last}</b> ${mine.length ? `Gespeichert sind ${mine.join(", ")}.` : "In diesem Browser ist noch nichts gespeichert."} ${keep}</p>
       <div class="btn-row"><button type="button" class="btn" data-act="backup">Sicherung herunterladen</button><button type="button" class="btn ghost" data-act="restore">Sicherung laden</button>${u ? `<button type="button" class="btn ghost" data-act="undo-restore">Stand vor dem Laden zurückholen</button>` : ""}</div>
-      <h3 class="swing-h3" style="margin-top:18px">Nur die Aktien als Text</h3>
+    </article>`;
+  }
+  // Aktien aus dem Broker oder von einem anderen Gerät übernehmen (Seite „Depot“)
+  function importCard() {
+    return `<article class="card" id="pfImport" data-section="Übernehmen" data-fold="pfImport">
+      <div class="card-head"><h2 class="card-title">Vom Broker übernehmen</h2><span class="muted small">Datei, Link, Text</span></div>
+      <h3 class="swing-h3">Trade Republic und Scalable</h3>
+      <p class="small"><b>Trade Republic:</b> in der App unter Profil → Kontoauszüge → Transaktionsexport die CSV-Datei sichern. <b>Scalable Capital:</b> im Web-Broker am Computer unter Transaktionen als CSV exportieren (laut Scalable für PRIME und PRIME+). Dann hier wählen – je Depot eine Datei; Werte in beiden Depots werden zusammengeführt.</p>
+      <p class="small muted">Die Seite liest die Datei nur in diesem Browser, zeigt Stück und Ø Kaufkurs je Wert und übernimmt erst nach Ihrer Bestätigung.</p>
+      <div class="btn-row"><button type="button" class="btn" data-act="tr-import">Umsatzliste (CSV) wählen</button></div>
+      <h3 class="swing-h3" style="margin-top:18px">Depot-Link</h3>
+      <p class="small">Ein Depot-Link (Adresse mit <code>#depot=</code>) trägt Stück und Einstandskurs je Wert. Ging er in einem anderen Browser auf – etwa in Safari statt in der App vom Home-Bildschirm –, hier einfügen; übernommen wird erst nach Ihrer Bestätigung.</p>
+      <div class="btn-row"><button type="button" class="btn ghost" data-act="depot-link">Depot-Link einfügen</button></div>
+      <h3 class="swing-h3" style="margin-top:18px">Als Text</h3>
       <p class="small">Eine Zeile je Aktie: <code>Kürzel; Kaufpreis; Stück; Kaufdatum; Stop; Notiz</code>. „Kopieren“ legt Ihre Liste in die Zwischenablage, „Hinzufügen“ übernimmt Zeilen aus dem Feld (gleiche Aktie mit gleichem Kaufpreis wird nicht doppelt angelegt).</p>
       <textarea id="pfText" rows="5" placeholder="NVDA; 120,50; 10; 2026-03-02; 105; KI-Chips"></textarea>
       <div class="btn-row" style="margin-top:8px"><button type="button" class="btn ghost" data-act="export">Liste kopieren</button><button type="button" class="btn ghost" data-act="import">Zeilen hinzufügen</button></div>
-      <h3 class="swing-h3" style="margin-top:18px">Aus Trade Republic oder Scalable übernehmen</h3>
-      <p class="small"><b>Trade Republic:</b> in der App unter Profil → Kontoauszüge → Transaktionsexport die CSV-Datei sichern. <b>Scalable Capital:</b> im Web-Broker am Computer unter Transaktionen als CSV exportieren (laut Scalable für PRIME und PRIME+). Dann hier wählen – je Depot eine Datei; Werte in beiden Depots werden zusammengeführt.</p>
-      <p class="small muted">Die Seite liest die Datei nur in diesem Browser, zeigt Stück und Ø Kaufkurs je Wert und übernimmt erst nach Ihrer Bestätigung.</p>
-      <div class="btn-row"><button type="button" class="btn ghost" data-act="tr-import">Umsatzliste (CSV) wählen</button></div>
-      <h3 class="swing-h3" style="margin-top:18px">Depot-Link einfügen</h3>
-      <p class="small">Ein Depot-Link (Adresse mit <code>#depot=</code>) trägt Stück und Einstandskurs je Wert. Ging er in einem anderen Browser auf – etwa in Safari statt in der App vom Home-Bildschirm –, hier einfügen; übernommen wird erst nach Ihrer Bestätigung.</p>
-      <div class="btn-row"><button type="button" class="btn ghost" data-act="depot-link">Depot-Link einfügen</button></div>
     </article>`;
   }
   window.DTD.backupDue = backupDue;
@@ -746,9 +751,9 @@
     return `<article class="card" data-section="Regeln" data-fold="pfRules">
       <div class="card-head"><h2 class="card-title">Wie die Einschätzung entsteht</h2></div>
       <ul class="checklist">
-        <li><b>Halten oder raus</b> nach denselben Regeln wie der Swing-Planer: Aufwärtstrend heißt Kurs über dem 200-Tage-Schnitt, 50er darüber, Momentum (12 bis 1 Monat) positiv – dann halten. Schließt der Kurs unter dem 200-Tage-Schnitt, der Verkaufslinie: Verkauf prüfen. Sie steigt mit dem Kurs von selbst mit. Davor schützt bei jungen Käufen der Stop: 3 Tagesspannen (ATR) unter dem Kaufpreis, und dort bleibt er.</li>
-        <li><b>Warum kein enger Stop, der mitwandert?</b> Er warf im Test an über 1.000 Aktien die großen Gewinner zu früh hinaus. Wie es bei Ihrer Aktie war, steht im Aktien-Check unter „Hat die Regel bisher funktioniert?“.</li>
-        <li><b>Riskant oder solide</b> aus drei Messungen: wie stark die Aktie im Jahr schwankt, wie tief sie in 12 Monaten gefallen ist und wie stark sie mit dem Gesamtmarkt mitgeht (Beta); spekulative Firmen der Theorie-Seite zählen riskanter.</li>
+        <li><b>Halten oder raus</b> nach denselben Regeln wie die Kaufideen: Aufwärtstrend heißt Kurs über dem 200-Tage-Schnitt, 50er darüber, Momentum (12 bis 1 Monat) positiv – dann halten. Schließt der Kurs unter dem 200-Tage-Schnitt, der Verkaufslinie: Verkauf prüfen. Sie steigt mit dem Kurs von selbst mit. Davor schützt bei jungen Käufen der Stop: 3 Tagesspannen (ATR) unter dem Kaufpreis, und dort bleibt er.</li>
+        <li><b>Warum kein enger Stop, der mitwandert?</b> Er warf im Test an über 1.000 Aktien die großen Gewinner zu früh hinaus. Wie es bei Ihrer Aktie war, steht auf ihrer Seite unter „Hat die Regel bisher funktioniert?“.</li>
+        <li><b>Riskant oder solide</b> aus drei Messungen: wie stark die Aktie im Jahr schwankt, wie tief sie in 12 Monaten gefallen ist und wie stark sie mit dem Gesamtmarkt mitgeht (Beta); spekulative Zukunftsfirmen zählen riskanter.</li>
         <li><b>Hinweise</b> entstehen zweimal pro Börsentag mit den Aktien-Daten (eToro, Finnhub für Analysten und Quartalszahlen). Die Nachrichten je Aktie kommen live von TradingView – dafür lädt die Seite TradingView mit dem jeweiligen Kürzel.</li>
       </ul>
       <p class="hint">Keine Anlageberatung – mechanische Regeln, die auch danebenliegen. Die Entscheidung bleibt bei Ihnen.</p>
@@ -769,7 +774,18 @@
     if (same && $("pfCur")) { $("pfCur").dataset.want = st.vals.pfCur; syncCur(); }
     if (st.focus && FIELDS.includes(st.focus) && $(st.focus)) $(st.focus).focus();
   }
+  // Steuer-Schätzer unter dem Journal, Sicherung und Meldungen in den Einstellungen (einstellungen.js zeichnet sie mit pfCards)
+  function drawTax() { const host = $("journalExtra"); if (host && !$("journal").hidden) redraw(host, taxCard()); }
+  const paint = () => { render(); window.dispatchEvent(new Event("dtd:settings")); };
+  window.DTD.pfCards = { backup: backupCard, push: notifyCard };
+  function emptyCard() {
+    return `<article class="card pf-empty"><h2 class="card-title">Noch keine Aktien eingetragen</h2>
+      <p class="small">Danach steht hier bei jeder Aktie: Gewinn, Risiko und ob Halten oder Verkaufen. Ihre Liste bleibt in diesem Browser.</p>
+      <div class="btn-row"><button type="button" class="btn" data-act="tr-import">Umsatzliste wählen</button><button type="button" class="btn ghost" data-act="add">Von Hand eintragen</button></div>
+      <p class="hint">Umsatzliste: die CSV-Datei aus Trade Republic oder Scalable. Woher Sie sie bekommen, steht unten bei „Vom Broker übernehmen“.</p></article>`;
+  }
   function render() {
+    drawTax();
     const host = $("portfolioBody");
     if (!host || $("portfolio").hidden) { badge(); return; }
     const kept = keepForm();
@@ -783,12 +799,8 @@
     host.innerHTML = (list.length ? summaryCard(rows)
         + `<article class="card" data-section="Aktien"><div class="card-head"><h2 class="card-title">Ihre Aktien</h2>${loading && !stocks ? `<span class="muted small">Lade Kennzahlen …</span>` : `<button type="button" class="link-btn" data-act="add">Eintragen</button>`}</div><div class="pf-list">${rows.map(r => card(r.h)).join("")}</div></article>`
         + (window.DTD.depotHistoryCard ? window.DTD.depotHistoryCard() : "") + volCard(rows) + riskCard(rows) + mixCard(rows)
-      : `<article class="card"><h2 class="card-title">Noch keine Aktien eingetragen</h2><p class="small">Tragen Sie unten Ihre erste Aktie mit Kaufpreis ein – die Seite zeigt dann Ergebnis, Risiko, ob Halten oder Raus und Nachrichten.</p></article>`)
-      + formCard() + notifyCard();
-    const extra = $("portfolioExtra");
-    if (extra) {
-      extra.innerHTML = taxCard() + backupCard() + methodCard();
-    }
+      : emptyCard())
+      + formCard() + importCard() + methodCard();
     host.querySelectorAll("details[data-keep]").forEach(d => { if (keepOpen.has(d.dataset.keep)) d.open = true; });
     if (window.DTD.drawDepotHistory) window.DTD.drawDepotHistory();
     for (const id of open.chart) {
@@ -812,16 +824,8 @@
   }
   // Zahl der wichtigen Hinweise am Reiter; neue Hinweise als Browser-Meldung (wenn erlaubt)
   function badge() {
-    const b = $("pfBadge");
     const A = stocks ? list.flatMap(h => alerts(h, item(h.sym))) : [];
-    const n = A.filter(a => a.level !== "info").length;
-    if (b) { b.textContent = String(n); b.hidden = !n; }
-    const nb = document.querySelector('.bottomnav [data-go="portfolio"]');   // Handy: Zahl auch an „Depot“ in der Leiste unten
-    if (nb) {
-      let dot = nb.querySelector(".nav-badge");
-      if (!dot) { dot = document.createElement("b"); dot.className = "nav-badge"; nb.append(dot); }
-      dot.textContent = String(n); dot.hidden = !n;
-    }
+    window.DTD.badge("portfolio", "depot", A.filter(a => a.level !== "info").length);
     if (!stocks) return;
     const seen = new Set(store.get(SEEN, []));
     const fresh = A.filter(a => a.level !== "info" && !seen.has(a.key));
@@ -887,7 +891,7 @@
     if (q > at.held + 1e-9) return note(`Am ${dDate(d)} hatten Sie nur ${fmt(at.held, at.held % 1 ? 2 : 0)} Stück ${h.sym}.`);
     const avg = px(at.avg), gain = (p - at.avg) * q;
     h = derive({ ...h, sells: [...(h.sells || []), { q, p, d, t: Date.now() }] });
-    if (window.DTD.addJournal) window.DTD.addJournal({ ts: `${d}T12:00:00.000Z`, date: new Date(`${d}T12:00:00Z`).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" }), sym: h.sym, dir: "Long", in: avg, out: p, qty: q, note: `Teilverkauf aus dem Portfolio (Durchschnittspreis ${price(avg)})` });
+    if (window.DTD.addJournal) window.DTD.addJournal({ ts: `${d}T12:00:00.000Z`, date: new Date(`${d}T12:00:00Z`).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" }), sym: h.sym, dir: "Long", in: avg, out: p, qty: q, note: `Teilverkauf aus dem Depot (Durchschnittspreis ${price(avg)})` });
     if (!(h.qty > 0)) { list = list.filter(x => x.id !== h.id); open.exit.delete(h.id); open.news.delete(h.id); open.chart.delete(h.id); }
     else list = list.map(x => (x.id === h.id ? h : x));
     trade = null; save(); render();
@@ -895,7 +899,7 @@
   });
   document.addEventListener("click", e => {
     const b = e.target.closest("[data-act]");
-    if (!b || !$("portfolio") || !$("portfolio").contains(b)) return;
+    if (!b || !b.closest("#portfolio, #einstellungen")) return;
     const id = (b.closest("[data-id]") || {}).dataset?.id, h = list.find(x => x.id === id);
     const act = b.dataset.act;
     if (act === "open" && h) return window.DTD.openStock && window.DTD.openStock(h.sym);
@@ -908,11 +912,11 @@
     if (act === "cancel") { editId = null; return render(); }
     if ((act === "lotbuy" || act === "lotsell") && h) { const kind = act === "lotbuy" ? "buy" : "sell"; trade = trade && trade.id === id && trade.kind === kind ? null : { id, kind }; render(); const f = document.querySelector("form.pf-trade input[name=q]"); if (f) f.focus(); return; }
     if (act === "tradecancel") { trade = null; return render(); }
-    if (act === "del" && h) { if (confirm(`${h.sym} aus dem Portfolio entfernen?`)) { list = list.filter(x => x.id !== id); open.exit.delete(id); open.news.delete(id); open.chart.delete(id); save(); render(); } return; }
-    if (act === "notify") { Notification.requestPermission().then(() => render()); return; }
+    if (act === "del" && h) { if (confirm(`${nameOf(h.sym)} aus dem Depot entfernen?`)) { list = list.filter(x => x.id !== id); open.exit.delete(id); open.news.delete(id); open.chart.delete(id); save(); render(); } return; }
+    if (act === "notify") { Notification.requestPermission().then(paint); return; }
     if (act === "ntfy-topic") {
       if (store.get(NTFY_KEY, "") && !confirm("Neuen Kanalnamen erzeugen? Dann müssen Sie ihn in der App neu abonnieren und das Secret NTFY_TOPIC ersetzen.")) return;
-      store.set(NTFY_KEY, newTopic()); pushOpen = true; render();
+      store.set(NTFY_KEY, newTopic()); pushOpen = true; paint();
       const f = $("pfTopic"); if (f) { f.focus(); f.select(); }
       return;
     }
@@ -920,7 +924,7 @@
     if (act === "ntfy-list") {
       const text = pushList();
       store.set(PUSH_COPIED, text);   // ohne Zwischenablage nicht neu zeichnen – sonst verschwände das Feld zum Markieren
-      copyOut(text, () => { pushOpen = true; render(); note("Push-Liste kopiert – auf GitHub als Secret PUSH_WATCH eintragen (oder ersetzen)."); }, $("pfPushText"));
+      copyOut(text, () => { pushOpen = true; paint(); note("Push-Liste kopiert – auf GitHub als Secret PUSH_WATCH eintragen (oder ersetzen)."); }, $("pfPushText"));
       return;
     }
     if (act === "tr-import") { const f = $("trFile"); if (f) f.click(); return; }
@@ -931,7 +935,7 @@
     if (act === "export" || act === "claude") {
       const lines = list.map(x => [x.sym, String(x.buy).replace(".", ","), x.qty ? String(x.qty).replace(".", ",") : "", x.date || "", x.stop ? String(x.stop).replace(".", ",") : "", x.note.replace(/;/g, ",")].join("; ").replace(/(; )+$/, ""));
       const text = act === "claude"
-        ? `Portfolio für die Benachrichtigungen:\n${list.map(x => `- ${x.sym}: Kauf ${price(x.buy)}${currency(x.sym) ? ` ${currency(x.sym)}` : ""}${x.qty ? `, ${fmt(x.qty, x.qty % 1 ? 2 : 0)} Stück` : ""}${x.date ? `, gekauft am ${dDate(x.date)}` : ""}${x.stop ? `, Stop ${price(x.stop)}` : ""}`).join("\n")}`
+        ? `Depot für die Benachrichtigungen:\n${list.map(x => `- ${x.sym}: Kauf ${price(x.buy)}${currency(x.sym) ? ` ${currency(x.sym)}` : ""}${x.qty ? `, ${fmt(x.qty, x.qty % 1 ? 2 : 0)} Stück` : ""}${x.date ? `, gekauft am ${dDate(x.date)}` : ""}${x.stop ? `, Stop ${price(x.stop)}` : ""}`).join("\n")}`
         : lines.join("\n");
       const ta = $("pfText");
       if (ta) ta.value = text;
@@ -955,7 +959,7 @@
       note(added.length ? `${added.length} Aktie(n) hinzugefügt: ${added.join(", ")}` : "Keine neuen gültigen Zeilen gefunden.");
     }
   });
-  const note = msg => toast("Portfolio", msg, 5000);
+  const note = msg => toast("Depot", msg, 5000);
 
   async function load(force = false) {
     if (loading || (stocks && !force)) { if (stocks) render(); return; }
@@ -1041,12 +1045,11 @@
   window.DTD.reloadPortfolio = () => load(true);
   window.DTD.portfolioCount = () => list.length;
   // neuer oder gelöschter Trade im Journal: nur den Steuer-Schätzer neu rechnen
-  window.addEventListener("dtd:journal", () => { const el = $("pfTax"); if (el && !$("portfolio").hidden) el.outerHTML = taxCard(); });
-  // Karte „Benachrichtigungen“ aktuell halten (Hinweis „Liste geändert“), wenn Watchlist oder Kursalarme sich ändern oder der Bereich öffnet
-  const refreshPush = () => { const el = $("pfPush"); if (el && !$("portfolio").hidden) el.outerHTML = notifyCard(); };
-  window.addEventListener("dtd:watch", refreshPush);
-  window.addEventListener("dtd:alarms", refreshPush);
-  window.addEventListener("dtd:view", e => { if (e.detail === "portfolio") refreshPush(); });
+  window.addEventListener("dtd:journal", drawTax);
+  window.addEventListener("dtd:view", e => {
+    if (e.detail === "journal") { drawTax(); if (list.length && !stocks) load(false); }
+    if (e.detail === "portfolio" && stocks) render();   // Haushalt, Watchlist oder Risiko können sich inzwischen geändert haben
+  });
   // Mit Bestand gleich beim Öffnen der Seite die Hinweise rechnen (Zahl am Reiter, Browser-Meldungen)
   if (list.length) setTimeout(() => load(false), 1500);
 })();

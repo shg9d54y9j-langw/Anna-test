@@ -102,7 +102,7 @@
     }
     async function sellView(sym) {
       const snap = await ready(), r = snap.rows.find(x => x.sym === sym);
-      if (!r || !r.eur || !(r.qty > 0)) return reply("Dafür brauche ich Stückzahl und Kaufpreis im Portfolio.", "", { m: "concern", go: [["Portfolio", "portfolio"]] });
+      if (!r || !r.eur || !(r.qty > 0)) return reply("Dafür brauche ich Stückzahl und Kaufpreis im Depot.", "", { m: "concern", go: [["Depot", "portfolio"]] });
       const Y = window.DTD.pfYear ? window.DTD.pfYear() : null, s = R().sell(r.qty, r.eur.value / r.qty, r.eur.cost / r.qty, 1, Y ? Y.net : null), loss = s.gain < 0, year = new Date().getFullYear();
       R().prefill("verkauf", { sym, for: null, q1: null, p1: null });
       return scene([
@@ -113,7 +113,7 @@
     async function dividendView() {
       const snap = await ready();
       await wait(S.get("fund") ? null : S.load("fund"));
-      if (!snap.rows.some(r => r.eur)) return reply(`Dafür brauche ich ${T("Ihr", "dein")} Depot mit Stückzahlen.`, "", { m: "wink", go: [["Portfolio", "portfolio"]] });
+      if (!snap.rows.some(r => r.eur)) return reply(`Dafür brauche ich ${T("Ihr", "dein")} Depot mit Stückzahlen.`, "", { m: "wink", go: [["Depot", "portfolio"]] });
       const d = R().dividends(R().yields()), pay = d.rows.filter(r => r.gross > 0), c = v => (v < 100 ? 2 : 0);
       if (!pay.length) return reply(`Soweit ich sehe, zahlt ${T("Ihr", "dein")} Depot derzeit keine Dividende.`, d.missing ? `<p class="small muted">Für ${d.missing} ${d.missing === 1 ? "Wert" : "Werte"} fehlt die Rendite. Sie lässt sich im Rechner eintragen.</p>` : "", { more: "Das ist kein Nachteil: Am Tag der Ausschüttung fällt der Kurs um etwa denselben Betrag.", ev: ["dividende"], m: "wink", end: [["Dividenden-Rechner", "go:rc-dividende"]] });
       return scene([

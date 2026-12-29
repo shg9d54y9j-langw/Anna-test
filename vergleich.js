@@ -1,4 +1,4 @@
-// ---------- Vergleich von 2–4 Aktien: Ablage per Knopf, Ansicht in den Werkzeugen (#vergleich) ----------
+// ---------- Vergleich von 2–4 Aktien: Ablage per Knopf, Ansicht auf der Seite „Suchen“ (#vergleich) ----------
 // Die Auswahl bleibt nur in diesem Browser (dtd-cmp). Kennzahlen aus den gemeinsamen Daten, beste Werte je Zeile hervorgehoben,
 // darunter je ein Kursdiagramm von TradingView (12 Monate).
 (() => {
@@ -34,8 +34,8 @@
   el.href = "#vergleich";
   document.body.append(el);
   function pill() {
-    const n = list().length, onTools = !$("tools").hidden;
-    el.hidden = !n || onTools;
+    const n = list().length;
+    el.hidden = !n || !$("suchen").hidden;
     el.innerHTML = `⇄ Vergleich <b>${n}</b>${n < 2 ? " · noch eine Aktie wählen" : " →"}`;
   }
   window.addEventListener("dtd:view", pill);
@@ -73,12 +73,12 @@
     ["Analysten Kauf", "analysten", 1, c => buyPct(c.x), c => (fin(buyPct(c.x)) ? `${fmt(buyPct(c.x), 0)} %` : "–")],
     ["Insider-Käufer (90 T.)", "insider", 1, c => (c.f.ins && !(c.f.cty && c.f.cty !== "US") ? c.f.ins.buyers : null), c => (c.f.ins ? String(c.f.ins.buyers) : "–")],
     ["Nächste Zahlen", "zahlen", 0, () => null, c => (c.x.earn && c.x.earn.date ? new Date(`${c.x.earn.date}T12:00:00Z`).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" }) : "–")],
-    ["Swing-Planer", null, 0, () => null, c => { const p = S.setup(c.sym); return p && PLAN[p.state] ? PLAN[p.state] : "–"; }],
+    ["Plan", null, 0, () => null, c => { const p = window.DTD.plan ? window.DTD.plan.get(c.sym) : null; return p && PLAN[p.state] ? PLAN[p.state] : "–"; }],
   ];
   function card() {
     const syms = list();
     if (!syms.length) return `<article class="card" data-section="Vergleich" id="vergleich" data-fold="vergleich"><div class="card-head"><h2 class="card-title">Aktien vergleichen</h2><span class="muted small">bis zu vier</span></div>
-      <p class="small">Bis zu vier Aktien nebeneinander: Gesamtnote, Bewertung, Wachstum, Marge, Trend, Risiko und Analysten – die bessere Zahl je Zeile ist hervorgehoben. Hinzufügen im Aktien-Check oder bei den Konkurrenten mit „⇄ Vergleichen“, im Screener mit „+ vergleichen“.</p></article>`;
+      <p class="small">Bis zu vier Aktien nebeneinander: Gesamtnote, Bewertung, Wachstum, Marge, Trend, Risiko und Analysten – die bessere Zahl je Zeile ist hervorgehoben. Hinzufügen auf der Seite einer Aktie oder bei ihren Konkurrenten mit „⇄ Vergleichen“.</p></article>`;
     const cols = syms.map(sym => ({ sym, x: S.item(sym), f: S.fund(sym) || {}, s: window.DTD.score ? window.DTD.score(sym) : null }));
     const ok = cols.filter(c => c.x);
     const T = (k, l, sym) => (k && window.DTD.term ? window.DTD.term(k, l, sym) : l);
@@ -96,7 +96,7 @@
     }).join("");
     return `<article class="card" data-section="Vergleich" id="vergleich">
       <div class="card-head"><h2 class="card-title">Vergleich</h2><button type="button" class="btn ghost small-btn" data-cmp-clear>Alle entfernen</button></div>
-      ${syms.length < 2 ? `<p class="small">Noch eine Aktie hinzufügen: im Aktien-Check oder bei den Konkurrenten auf „Vergleichen“ tippen.</p>` : ""}
+      ${syms.length < 2 ? `<p class="small">Noch eine Aktie hinzufügen: auf ihrer Seite oder bei den Konkurrenten auf „Vergleichen“ tippen.</p>` : ""}
       <div class="table-wrap cmp-wrap"><table class="cmp" style="min-width:${100 + cols.length * 105}px"><thead><tr><th><span class="sr-only">Kennzahl</span></th>${head}</tr></thead><tbody>${body}</tbody></table></div>
       <p class="hint">Hervorgehoben: der beste Wert je Zeile. Teilnoten und Bilanz-Kennzahlen gibt es nur für US-Aktien. Unterstrichene Begriffe antippen für die Erklärung.</p>
       <div class="cmp-charts">${ok.map(c => `<div class="cmp-chart"><p class="small"><b>${esc(nameOf(c.sym))}</b> · 12 Monate</p><div class="widget" id="cmpChart-${esc(c.sym.replace(/[^A-Za-z0-9]/g, "_"))}" data-tv="${esc(c.x.tv || c.sym)}" style="height:220px"></div></div>`).join("")}</div>

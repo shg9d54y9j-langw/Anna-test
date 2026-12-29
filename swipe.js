@@ -1,14 +1,14 @@
-// ---------- Wischen am Handy: nach links = nächster Bereich bzw. Teil, nach rechts = vorheriger ----------
-// Reihenfolge wie in der Leiste unten, Teile zusammengelegter Bereiche (z. B. Ideen: HotStuff, Swing, Muster, Theorie) einzeln;
-// im Bereich „Bots & Copy-Trading“ nur zwischen dessen Teilen. Ausgeblendete Bereiche (Seite anpassen) werden übersprungen.
+// ---------- Wischen am Handy: nach links = nächste Seite, nach rechts = vorherige; auf Detailseiten nach rechts = zurück ----------
+// Reihenfolge wie im Menü (app.js GROUPS); im Bereich „Bots und Copy-Trading“ nur zwischen dessen Seiten. Ausgeblendete Seiten
+// werden übersprungen.
 // Keine Wischgeste in Tabellen, Diagrammen, Leisten, Eingabefeldern und anderen waagrecht scrollbaren Stellen, nicht am
-// Bildschirmrand (dort liegt die Zurück-Geste des Browsers) und nicht bei offenem Fenster. Abschaltbar unter „Seite anpassen“.
+// Bildschirmrand (dort liegt die Zurück-Geste des Browsers) und nicht bei offenem Fenster. Abschaltbar in den Einstellungen.
 (() => {
   const KEY = "dtd-swipe";
   const MIN_X = 70, RATIO = 1.8, MAX_MS = 700, EDGE = 22;
   const enabled = () => store.get(KEY, "on") !== "off";
   const phone = () => window.matchMedia("(max-width: 760px)").matches;
-  const NO = "input, textarea, select, [contenteditable], .chart-host, .table-wrap, .subnav, .viewswitch, .seg, .tradingview-widget-container, iframe, svg, .w-alloc, [data-no-swipe], .bottomnav, .drawer, .navsheet";
+  const NO = "input, textarea, select, [contenteditable], .chart-host, .table-wrap, .subnav, .viewswitch, .seg, .tradingview-widget-container, iframe, svg, .w-alloc, [data-no-swipe], .bottomnav, .drawer";
   const blocked = el => {
     for (; el && el.nodeType === 1 && el.id !== "views"; el = el.parentElement) {
       if (el.matches(NO)) return true;
@@ -19,17 +19,16 @@
   };
   // Reihenfolge der Ansichten
   function order(current) {
-    const g = GROUP_OF[current];
-    if (g === "bots") return GROUPS.bots.slice();
-    return GROUP_ORDER.filter(x => x !== "bots" && !(document.getElementById(`tab-${x}`) || {}).hidden).flatMap(x => GROUPS[x]);
+    if (GROUP_OF[current] === "bots") return GROUPS.bots.slice();
+    const off = offPages();
+    return GROUP_ORDER.filter(g => g !== "bots").flatMap(g => GROUPS[g]).filter(v => !off.has(v) || v === current);
   }
   function go(dir) {
     const v = document.querySelector("#views > .view:not([hidden])");
     if (!v) return false;
-    const list = order(v.id), i = list.indexOf(v.id), next = list[i + dir];
-    if (i < 0 || !next) return false;
-    // in einen anderen Bereich: dessen zuletzt benutzten Teil öffnen, wenn man von außen kommt
-    const target = GROUP_OF[next] !== GROUP_OF[v.id] && GROUPS[GROUP_OF[next]].length > 1 && dir > 0 ? GROUPS[GROUP_OF[next]][0] : next;
+    if (PARENT[v.id]) { if (dir < 0) window.DTD.goBack(); return dir < 0; }
+    const list = order(v.id), i = list.indexOf(v.id), target = list[i + dir];
+    if (i < 0 || !target) return false;
     location.hash = target;
     requestAnimationFrame(() => {
       const el = document.getElementById(target);
@@ -63,7 +62,7 @@
   setTimeout(() => {
     if (!phone() || !enabled() || store.get("dtd-swipe-hint", false)) return;
     store.set("dtd-swipe-hint", true);
-    toast("Tipp", "Nach links oder rechts wischen wechselt den Bereich. Abschalten unter „Seite anpassen“.", 6000);
+    toast("Tipp", "Nach links oder rechts wischen wechselt die Seite. Abschalten: oben rechts in den Einstellungen.", 6000);
   }, 6000);
   window.DTD.swipe = { enabled, set: on => store.set(KEY, on ? "on" : "off"), go };
   document.addEventListener("change", e => { if (e.target.matches && e.target.matches("[data-swipe-toggle]")) window.DTD.swipe.set(e.target.checked); });

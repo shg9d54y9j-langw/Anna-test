@@ -1,7 +1,7 @@
 // ---------- Note-Bilanz: Hat die Gesamtnote die besseren Aktien gefunden? ----------
 // Daten: note-track.json auf dem Zweig stock-data (scripts/note-track.mjs, mit jedem Lauf der Aktien-Daten). An jedem Börsentag
 // wird die Note aller Aktien gespeichert; gemessen wird ab dem Schlusskurs dieses Tages – nur mit Kursen, die danach kamen.
-// Karte im Bereich Werkzeuge (#notebilanz), Verweis aus der Gesamtnote im Aktien-Check.
+// Karte auf der Seite „Suchen“ (#notebilanz), Verweis aus der Gesamtnote einer Aktie.
 (() => {
   const SRC = "https://raw.githubusercontent.com/shg9d54y9j-langw/Anna-test/stock-data/note-track.json";
   const fin = v => Number.isFinite(v);

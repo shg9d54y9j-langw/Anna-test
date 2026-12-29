@@ -1,5 +1,5 @@
-// ---------- Übersicht (Startseite) und gemeinsamer Kontostand ----------
-// Begrüßung mit Startbild, Börsenzeiten und Tagesstand des Journals. Nutzt Hilfsfunktionen aus app.js.
+// ---------- Kopf der Startseite, Börsenzeiten und gemeinsamer Kontostand ----------
+// Begrüßung mit Startbild (Start), Börsenzeiten (Markt) und Tagesstand des Journals (Day-Trade-Planer). Nutzt Hilfsfunktionen aus app.js.
 (() => {
   // Ein Kontostand für alle Rechner: Änderung an einer Stelle gilt überall
   const ACC = "dtd-account";
@@ -78,7 +78,8 @@
   renderHead();
   renderSessions();
   renderJournal();
-  window.addEventListener("dtd:clock", () => { if ($("home").hidden) return; renderHead(); renderSessions(); });
-  window.addEventListener("dtd:view", e => { if (e.detail === "home") { renderHead(); renderSessions(); } });
+  const HEAD = { home: renderHead, markt: renderSessions };
+  window.addEventListener("dtd:clock", () => { const f = HEAD[window.DTD.here().view]; if (f) f(); });
+  window.addEventListener("dtd:view", e => { if (HEAD[e.detail]) HEAD[e.detail](); });
   window.addEventListener("dtd:journal", renderJournal);
 })();

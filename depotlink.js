@@ -84,11 +84,11 @@
       ${B.skip.length ? `<p class="small warn-t">Nicht übernommen: ${B.skip.map(s => `${esc(s.sym)} (${esc(s.why)})`).join(", ")}.</p>` : ""}
       ${P.bad.length ? `<p class="small warn-t">${P.bad.length} ${P.bad.length === 1 ? "Eintrag ist" : "Einträge sind"} unlesbar und ${P.bad.length === 1 ? "bleibt" : "bleiben"} draußen.</p>` : ""}
       <p class="small muted">${conv.length ? `Werte mit Kursen in anderer Währung (${conv.map(esc).join(", ")}) werden zum EZB-Kurs${fx && fx.last ? ` vom ${dDate(fx.last)}` : ""} umgerechnet – der Einstand in Euro bleibt wie in der Broker-App. ` : ""}Ältere Einträge aus ${esc(DEPOTS[P.src])} zu diesen Werten werden ersetzt, Käufe aus anderen Depots bleiben. Rückgängig: „Stand vor dem Laden zurückholen“ unter Sichern und übertragen (7 Tage). Kurse in der Spalte „Wert jetzt“ kommen aus den Kursdaten der Seite und können etwas älter sein als in der App.</p>
-      ${cur.fromAddress && iosBrowser() ? `<p class="small dl-ios"><b>App vom Home-Bildschirm?</b> Safari, die App und Browser in anderen Apps (WhatsApp, Claude …) speichern getrennt. Dann „Link kopieren“ tippen und in der App unter Depot → Sichern und übertragen → „Depot-Link einfügen“ einfügen.</p>` : ""}
+      ${cur.fromAddress && iosBrowser() ? `<p class="small dl-ios"><b>App vom Home-Bildschirm?</b> Safari, die App und Browser in anderen Apps (WhatsApp, Claude …) speichern getrennt. Dann „Link kopieren“ tippen und in der App unter Depot → „Vom Broker übernehmen“ → „Depot-Link einfügen“ einfügen.</p>` : ""}
       <div class="btn-row"><button type="button" class="btn" data-dl-act="apply">${n === 1 ? "Position" : `${n} Positionen`} übernehmen</button>${cur.fromAddress ? '<button type="button" class="btn ghost" data-dl-act="copy">Link kopieren</button>' : ""}<button type="button" class="btn ghost" data-dl-act="cancel">Abbrechen</button></div>`;
   }
   // Adresse ohne Positionen (ersetzt den Eintrag im Verlauf)
-  const clearAddress = () => { if (/^#depot=/.test(location.hash)) history.replaceState(null, "", `${location.pathname}${location.search}#portfolio`); };
+  const clearAddress = () => { if (/^#depot=/.test(location.hash)) { if (window.DTD.readdress) window.DTD.readdress("portfolio"); else history.replaceState(history.state, "", `${location.pathname}${location.search}#portfolio`); } };
   async function show(P, fromAddress) {
     cur = { P, fromAddress, link: fromAddress ? location.href : "" };
     openDrawer("Depot aus Link übernehmen", `<p class="muted small">Lade Kurse und Wechselkurse …</p>`);
@@ -113,7 +113,7 @@
     if (act === "apply" && cur) return apply();
     if (act === "cancel") { cur = null; clearAddress(); return closeDrawer(); }
     if (act === "copy" && cur && cur.link) {
-      const t = cur.link, done = () => toast("Link kopiert", "Jetzt RojkoMoney vom Home-Bildschirm öffnen: Depot → Sichern und übertragen → „Depot-Link einfügen“.", 7000);
+      const t = cur.link, done = () => toast("Link kopiert", "Jetzt RojkoMoney vom Home-Bildschirm öffnen: Depot → „Vom Broker übernehmen“ → „Depot-Link einfügen“.", 7000);
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, () => toast("Kopieren ging nicht", "Bitte die Adresse oben im Browser lange drücken und kopieren.", 6000));
       return;
     }
@@ -127,14 +127,14 @@
   const drawerClosed = () => { if (cur && $("drawer").hidden) { cur = null; clearAddress(); } };
   new MutationObserver(drawerClosed).observe($("drawer"), { attributes: true, attributeFilter: ["hidden"] });
 
-  // Einfügen von Hand (Portfolio → Sichern und übertragen)
+  // Einfügen von Hand (Depot → „Vom Broker übernehmen“)
   window.DTD.openDepotLink = () => openDrawer("Depot-Link einfügen", `<p class="small">Den ganzen Link einfügen – er beginnt mit https:// und enthält „#depot=“. Die Positionen werden zuerst angezeigt und erst nach Ihrer Bestätigung gespeichert, nur in diesem Browser.</p>
     <label class="small" for="dlText">Depot-Link</label><textarea id="dlText" rows="4" spellcheck="false" autocomplete="off" placeholder="https://…/#depot=tr,eur,…"></textarea>
     <p class="small warn-t" id="dlHint" role="status"></p>
     <div class="btn-row"><button type="button" class="btn" data-dl-act="read">Weiter</button><button type="button" class="btn ghost" data-dl-act="cancel">Abbrechen</button></div>`, () => { const t = $("dlText"); if (t) t.focus(); });
   window.DTD.depotLink = { parse, build };
 
-  // Beim Öffnen der Seite mit #depot=…: nach dem ersten Zeichnen (app.js zeigt dafür das Portfolio) zur Bestätigung.
+  // Beim Öffnen der Seite mit #depot=…: nach dem ersten Zeichnen (app.js zeigt dafür das Depot) zur Bestätigung.
   // Ist die Seite schon offen (Link in die Adresszeile eingefügt), ändert sich nur der Teil hinter dem # – dann ebenso.
   const P0 = parse(location.hash);
   if (P0) document.addEventListener("DOMContentLoaded", () => setTimeout(() => show(P0, true), 0));
