@@ -651,7 +651,9 @@ const STYLES = {
   trend:    { stopAtr: 2.0, rr: 3.0 },
 };
 
+const broker = () => (store.get("dtd-broker", "eu") === "etoro" ? "etoro" : "eu");
 function calc() {
+  document.querySelectorAll("[data-broker]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.broker === broker())));
   const account = +$("cAccount").value, riskPct = +$("cRisk").value;
   const entry = +$("cEntry").value, atr = +$("cAtr").value;
   const long = $("cDir").value === "long";
@@ -659,7 +661,7 @@ function calc() {
   const lev = +$("cLev").value;
   const st = STYLES[$("cStyle").value];
   const P = n => fmt(n, Math.abs(entry) < 10 ? 4 : 2);  // Kurs
-  const M = n => `${fmt(n)} ${cur}`;                       // Geldbetrag
+  const M = n => `${fmt(n)}\u00a0${cur}`;                  // Geldbetrag
   const sym = esc(symIn.value.split(":").pop().trim().toUpperCase() || "AAPL");
 
   const sign = long ? 1 : -1;
@@ -670,7 +672,7 @@ function calc() {
 
   if (!(account > 0 && entry > 0 && atr > 0) || stop <= 0) {
     $("calcResult").innerHTML = warnBox(["Bitte Kontostand, Einstiegskurs und ATR eintragen (ATR kleiner als der Kurs)."]);
-    $("etoroSteps").innerHTML = $("etoroFollow").innerHTML = "";
+    $("brokerSteps").innerHTML = $("brokerFollow").innerHTML = "";
     return;
   }
 
@@ -678,7 +680,7 @@ function calc() {
   const maxQty = Math.floor(account * lev / entry);       // mehr erlaubt das Konto mit diesem Hebel nicht
   const capped = qty > maxQty;
   if (capped) qty = maxQty;
-  const amount = qty * entry / lev;                       // eToro-Feld „Betrag“ = eigenes eingesetztes Geld
+  const amount = qty * entry / lev;                       // eigenes eingesetztes Geld
   const maxLoss = qty * stopDist;
   const gain = maxLoss * st.rr;
   const half = Math.floor(qty / 2);
@@ -688,7 +690,7 @@ function calc() {
     kpi("Teilgewinn (1R)", P(tp1), "up") +
     kpi(`Ziel (${String(st.rr).replace(".", ",")}R)`, P(tp2), "up") +
     kpi("Stückzahl", qty.toLocaleString("de-DE")) +
-    kpi("Betrag in eToro", M(amount)) +
+    kpi("Betrag", M(amount)) +
     kpi("Max. Verlust", M(maxLoss), "down") +
     kpi("Möglicher Gewinn", M(gain), "up");
 
@@ -696,11 +698,29 @@ function calc() {
   if (qty === 0) warnings.push(`Bei diesem Kurs reicht das Konto nicht für 1 Stück – kleinere Aktie wählen.`);
   else if (capped) warnings.push(`Mit x${lev} reicht Ihr Konto nur für ${qty} Stück. Dadurch riskieren Sie nur ${M(maxLoss)} (${fmt(maxLoss / account * 100)} %) statt ${fmt(riskPct, 1)} %. Das ist in Ordnung – mehr Hebel ist für Einsteiger nicht empfohlen.`);
   if (riskPct > 2) warnings.push(`Mehr als 2 % Risiko pro Trade ist für Einsteiger sehr aggressiv.`);
-  if (!long) warnings.push(`Short-Trades auf Aktien führt eToro immer als CFD (Differenzkontrakt), auch mit x1.`);
-  if (lev > 1) warnings.push(`Mit Hebel handelt eToro einen CFD. Über Nacht kostet er Gebühren – auch deshalb vor Börsenschluss schließen.`);
+  const eu = broker() === "eu", direct = long && lev === 1;   // bei Trade Republic und Scalable gibt es Aktien nur ohne Hebel und nur auf steigende Kurse
+  if (!long) warnings.push(eu ? `Auf fallende Kurse setzen geht bei Trade Republic und Scalable nur mit Derivaten. Für Einsteiger nicht geeignet.` : `Short-Trades auf Aktien führt eToro immer als CFD (Differenzkontrakt), auch mit x1.`);
+  if (lev > 1) warnings.push(eu ? `Hebel gibt es bei Trade Republic und Scalable nur über Derivate. Für Einsteiger nicht geeignet.` : `Mit Hebel handelt eToro einen CFD. Über Nacht kostet er Gebühren – auch deshalb vor Börsenschluss schließen.`);
   $("calcResult").innerHTML += warnBox(warnings);
 
-  $("etoroSteps").innerHTML = qty === 0 ? "" : [
+  const steps = l => l.map(s => `<li>${s}</li>`).join("");
+  if (eu) {
+    $("brokerSteps").innerHTML = qty === 0 ? "" : !direct ? `<li>Mit echten Aktien geht dieser Trade dort nicht. Wählen Sie oben „Long“ und Hebel x1, oder lassen Sie ihn aus.</li>` : steps([
+      `${v(sym)} suchen und <b>„Kaufen“</b> wählen.`,
+      `Auftragsart <b>„Limit“</b>: Kurs ${v(P(entry))}, Stückzahl ${v(qty)}. Das sind ca. ${M(amount)}.`,
+      `Ist gekauft, gleich eine Verkaufs-Order vom Typ <b>„Stop“</b> anlegen: ${v(P(stop))}, ${v(qty)} Stück. Greift sie, verlieren Sie ca. ${M(maxLoss)}.`,
+      `<b>Kursalarme</b> bei ${v(P(tp1))} (Teilgewinn) und ${v(P(tp2))} (Ziel) setzen.`,
+    ]);
+    $("brokerFollow").innerHTML = qty === 0 || !direct ? "" : steps([
+      half > 0
+        ? `Kurs erreicht ${v(P(tp1))}: ${v(half)} Stück verkaufen. Den alten Stop löschen und für den Rest neu bei ${v(P(entry))} (Einstiegskurs) anlegen.`
+        : `Kurs erreicht ${v(P(tp1))}: den alten Stop löschen und neu bei ${v(P(entry))} (Einstiegskurs) anlegen.`,
+      `Kurs erreicht ${v(P(tp2))}: Stop löschen und den Rest verkaufen.`,
+      `Spätestens um ${v("17:15 Uhr")} (deutsche Aktien) bzw. ${v("21:45 Uhr")} (US-Aktien) alles verkaufen. Von selbst schließt der Broker nichts.`,
+    ]);
+    return;
+  }
+  $("brokerSteps").innerHTML = qty === 0 ? "" : steps([
     `In eToro oben in die Suche ${v(sym)} eingeben, die Aktie öffnen und auf <b>„Trade“</b> (bzw. „Investieren“) tippen.`,
     `Oben <b>${long ? "„Kaufen“" : "„Verkaufen“"}</b> wählen.`,
     `Steht der Kurs gerade bei ${v(P(entry))}: direkt weiter. Sonst auf <b>„Order“</b> umschalten und als Kurs ${v(P(entry))} eintragen – eToro eröffnet den Trade dann erst bei diesem Kurs.`,
@@ -709,17 +729,23 @@ function calc() {
     `<b>„Stop-Loss“</b> antippen, auf Kurs umschalten und ${v(P(stop))} eintragen. eToro zeigt dann ca. −${M(maxLoss)}.`,
     `<b>„Take-Profit“</b> antippen, auf Kurs umschalten und ${v(P(tp2))} eintragen. eToro zeigt dann ca. +${M(gain)}.`,
     `Alles prüfen und auf <b>„Trade eröffnen“</b> (bzw. „Order setzen“) tippen.`,
-  ].map(s => `<li>${s}</li>`).join("");
+  ]);
 
-  $("etoroFollow").innerHTML = qty === 0 ? "" : [
+  $("brokerFollow").innerHTML = qty === 0 ? "" : steps([
     half > 0
       ? `Kurs erreicht ${v(P(tp1))}: unter <b>„Portfolio“</b> die Position antippen → <b>„Schließen“</b> → nur einen Teil schließen: ${v(half)} Einheiten. Danach die Position <b>bearbeiten</b> und den Stop-Loss auf ${v(P(entry))} (Einstiegskurs) setzen.`
       : `Kurs erreicht ${v(P(tp1))}: unter <b>„Portfolio“</b> die Position antippen, <b>bearbeiten</b> und den Stop-Loss auf ${v(P(entry))} (Einstiegskurs) setzen.`,
     `Wird der Stop-Loss erreicht, schließt eToro den Trade automatisch. Nicht sofort neu einsteigen – Tagesregeln beachten.`,
     `Spätestens um ${v("21:45 Uhr")} (US-Aktien) bzw. ${v("17:15 Uhr")} (deutsche Aktien) alles schließen: Position antippen → <b>„Schließen“</b>. eToro schließt zum Tagesende nicht von selbst.`,
-  ].map(s => `<li>${s}</li>`).join("");
+  ]);
 }
 $("calc").addEventListener("input", calc);
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-broker]");
+  if (!b) return;
+  store.set("dtd-broker", b.dataset.broker);
+  calc();
+});
 symIn.addEventListener("input", calc);
 calc();
 

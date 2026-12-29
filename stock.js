@@ -94,7 +94,7 @@
     const host = $("stockQuick");
     if (!host) return;
     const top = data ? data.items.filter(x => x.type === "Aktie").slice(0, 8).concat(data.items.filter(x => x.type === "ETF").slice(0, 3)) : [];
-    host.innerHTML = top.length ? `<span class="muted small">Beliebt bei eToro:</span> ${top.map(x => `<button type="button" class="chip-btn" data-sym="${esc(x.sym)}" title="${esc(x.name || x.sym)} (${esc(x.sym)})">${esc(nameOf(x.sym, x.name))}</button>`).join("")}` : "";
+    host.innerHTML = top.length ? `<span class="muted small">Beliebt:</span> ${top.map(x => `<button type="button" class="chip-btn" data-sym="${esc(x.sym)}" title="${esc(x.name || x.sym)} (${esc(x.sym)})">${esc(nameOf(x.sym, x.name))}</button>`).join("")}` : "";
     host.querySelectorAll("[data-sym]").forEach(b => b.addEventListener("click", () => { $("stockInput").value = b.dataset.sym; show(b.dataset.sym); }));
   }
 
@@ -261,7 +261,7 @@
     const abroad = it.cty && it.cty !== "US";
     const T = (k, l) => (window.DTD.term ? window.DTD.term(k, l, x.sym) : l);
     const cap = Number.isFinite(it.mcap) && !abroad && it.mcap < 1e7 ? it.mcap : null;
-    const ins = it.ins, mcap = cap === null ? (Number.isFinite(it.mcap) ? "siehe eToro" : "–") : cap >= 1e6 ? `${fmt(cap / 1e6, 2)} Bio. $` : cap >= 1000 ? `${fmt(cap / 1000, 1)} Mrd. $` : `${fmt(cap, 0)} Mio. $`;
+    const ins = it.ins, mcap = cap === null ? "–" : cap >= 1e6 ? `${fmt(cap / 1e6, 2)} Bio. $` : cap >= 1000 ? `${fmt(cap / 1000, 1)} Mrd. $` : `${fmt(cap, 0)} Mio. $`;
     el.innerHTML = `<div class="stats-grid">
         ${kpi(T("kgv", "KGV"), n(it.pe))}${kpi(T("kuv", "KUV"), n(it.ps))}${kpi(T("kbv", "Kurs/Buchwert"), n(it.pb))}${kpi(T("umsatz", "Umsatzwachstum"), n(it.revG, 1, " %"), it.revG < 0 ? "down" : "up")}
         ${kpi(T("gewinn", "Gewinnwachstum"), n(it.epsG, 1, " %"), it.epsG < 0 ? "down" : "up")}${kpi(T("marge", "Nettomarge"), n(it.netM, 1, " %"))}${kpi(T("ekr", "Eigenkapitalrendite"), n(it.roe, 1, " %"))}${kpi(T("schulden", "Schulden/Eigenkapital"), n(it.de, 2))}
@@ -365,7 +365,7 @@
           ${num(T("beta", "Beta"), fmt(x.beta, 2))}</div>
           <p class="hint">Beta 1 heißt: bewegt sich etwa wie der Gesamtmarkt. Darüber stärker, darunter ruhiger.</p>`) : ""}
       ${share ? foldCard("skExperten", "Experten", "Analysten", recShort(x.rec), `
-          ${x.rec ? recBar(x.rec) : `<p class="muted">Für diese Aktie liegen keine Empfehlungen vor, Finnhub liefert sie vor allem für US-Aktien. In eToro stehen sie beim Wert unter „Analyse“.</p>`}
+          ${x.rec ? recBar(x.rec) : `<p class="muted">Für diese Aktie liegen keine Empfehlungen vor, Finnhub liefert sie vor allem für US-Aktien.</p>`}
           <p class="small"><b>Wie viel taugt das?</b> Strategien nach den Empfehlungen brachten vor Kosten über 4 % pro Jahr Mehrrendite, nach Kosten nicht verlässlich mehr als null (${DOI("10.1111/0022-1082.00336", "Barber u. a., JF 2001")}). Analysten von Banken, die selbst an der Firma verdienen, empfehlen zu optimistisch (${DOI("10.1093/rfs/12.4.653", "Michaely &amp; Womack, RFS 1999")}).</p>
           ${Number.isFinite(x.crowd) ? `<p class="small"><b>eToro-Anleger:</b> ${fmt(x.crowd, 0)} % der Positionen in diesem Wert setzen auf steigende Kurse. Vorsicht: Was viele Kleinanleger gleichzeitig kaufen, lief danach im Schnitt eher schlechter (${DOI("10.1111/jofi.13183", "Barber u. a., JF 2022")}).</p>` : ""}`) : ""}
       ${foldCard("skPresse", "Nachrichten", "Nachrichten", "", `<div id="skNewsList" class="sk-news-list"></div><div class="widget" id="skNews" style="height:420px"></div>`)}

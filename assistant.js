@@ -342,7 +342,8 @@
   const daysTo = iso => Math.round((Date.parse(`${String(iso).slice(0, 10)}T12:00:00Z`) - Date.parse(`${today()}T12:00:00Z`)) / 864e5);
   const whenTxt = (n, iso) => (n === 0 ? "heute" : n === 1 ? "morgen" : `am ${dShort(iso)}`);
   const first = t => String(t || "").split(/\.\s(?=[A-ZÄÖÜ])/)[0].replace(/\.$/, "");
-  const alarmBtn = (sym, dir, p, label) => `<button type="button" class="mia-act" data-mia-act="alarm" data-sym="${esc(sym)}" data-dir="${dir}" data-price="${esc(String(p))}" data-note="${esc(label)}">${esc(label)} ${dir === "up" ? "über" : "unter"} ${price(p)}</button>`;
+  const at = (sym, v) => { const c = window.DTD.pfCurrency ? window.DTD.pfCurrency(sym) : ""; return `${price(v)}${c ? `\u00a0${CUR_SIGN[c] || c}` : ""}`; };   // Preis mit Währung der Börse
+  const alarmBtn = (sym, dir, p, label) => `<button type="button" class="mia-act" data-mia-act="alarm" data-sym="${esc(sym)}" data-dir="${dir}" data-price="${esc(String(p))}" data-note="${esc(label)}">${esc(label)} ${dir === "up" ? "über" : "unter"} ${at(sym, p)}</button>`;
   const openBtn = sym => `<button type="button" class="mia-act ghost" data-open="${esc(sym)}">Ansehen</button>`;
   const avg = (x, d) => (x && fin(x.last) && fin(x[d]) ? x.last / (1 + x[d] / 100) : null);
   function alarmsNow() {
@@ -363,8 +364,8 @@
     const cs = r => CUR_SIGN[r.cur] || r.cur;
     for (const r of Rm ? Rm.due() : []) add(1, r.t, "Erinnerung", "yellow", { chip: "reminders", html: `<b>Erinnerung:</b> ${esc(r.t)}`, speech: `${T("Sie wollten", "Du wolltest")} erinnert werden: ${r.t}.`, btn: `<button type="button" class="mia-act" data-rem="done:${esc(r.id)}">Erledigt</button><button type="button" class="mia-act ghost" data-rem="later:${esc(r.id)}">Morgen wieder</button>`,
       s: `${T("Sie wollten", "Du wolltest")} erinnert werden: ${r.t}.${daysTo(r.d) < 0 ? ` Das steht schon ${Rm.when(r)} auf der Liste.` : ""}`, k: "data", m: "wink" });
-    for (const a of alarmsNow().filter(a => a.hit)) add(1, nmOf(a.sym), "Kursalarm erreicht", "yellow", { sym: a.sym, html: `<b>Kursalarm erreicht:</b> ${linkSym(a.sym)} ${a.dir === "up" ? "über" : "unter"} ${price(a.price)}${a.x ? ` (Kurs ${price(a.x.last)})` : ""}${a.note ? ` – ${esc(a.note)}` : ""}.`, speech: `Kursalarm erreicht bei ${nmOf(a.sym)}.`, btn: openBtn(a.sym),
-      s: `Kursalarm! ${nmOf(a.sym)} war ${a.dir === "up" ? "über" : "unter"} ${price(a.price)}${a.x ? `, der Kurs steht jetzt bei ${price(a.x.last)}` : ""}.`, k: "data", m: "surprise" });
+    for (const a of alarmsNow().filter(a => a.hit)) add(1, nmOf(a.sym), "Kursalarm erreicht", "yellow", { sym: a.sym, html: `<b>Kursalarm erreicht:</b> ${linkSym(a.sym)} ${a.dir === "up" ? "über" : "unter"} ${at(a.sym, a.price)}${a.x ? ` (Kurs ${price(a.x.last)})` : ""}${a.note ? ` – ${esc(a.note)}` : ""}.`, speech: `Kursalarm erreicht bei ${nmOf(a.sym)}.`, btn: openBtn(a.sym),
+      s: `Kursalarm! ${nmOf(a.sym)} war ${a.dir === "up" ? "über" : "unter"} ${at(a.sym, a.price)}${a.x ? `, der Kurs steht jetzt bei ${at(a.sym, a.x.last)}` : ""}.`, k: "data", m: "surprise" });
     for (const r of D.filter(r => r.stop > 0)) {
       const hit = r.x.last <= r.stop || (fin(r.x.lo1d) && r.x.lo1d <= r.stop), dist = (r.x.last / r.stop - 1) * 100;
       if (!hit && dist > 3) continue;
@@ -395,8 +396,8 @@
       s: `${nm(r)} meldet ${whenTxt(earnIn(r), r.x.earn.date)} Quartalszahlen. Davor nicht nachkaufen – an solchen Tagen springt der Kurs gern in beide Richtungen.`, k: "rat" });
     for (const r of D.filter(r => !r.stop && r.verdict && r.verdict.stop && r.verdict.key !== "sell").slice(0, 3)) add(3, nm(r), "Stop setzen", "", { sym: r.sym, html: `<b>Stop setzen:</b> ${link(r)} etwa ${price(r.verdict.stop)} ${cs(r)} (3 Tagesspannen unter dem Kurs).`, btn: alarmBtn(r.sym, "down", r.verdict.stop, "Stop-Alarm"),
       s: `Für ${nm(r)} fehlt ein Stop. Mein Vorschlag: ${price(r.verdict.stop)} ${cs(r)}, das sind drei Tagesspannen unter dem Kurs.`, ev: ["stop"], k: "regel", p: PR.gauge({ last: r.x.last, cur: cs(r), marks: [{ v: r.verdict.stop, l: "Stop", k: "stop" }, { v: r.buy, l: "Kauf", k: "buy" }] }) });
-    for (const a of alarmsNow().filter(a => !a.hit && fin(a.dist) && Math.abs(a.dist) <= 3)) add(3, nmOf(a.sym), "Alarm fast erreicht", "yellow", { sym: a.sym, html: `<b>Fast erreicht:</b> ${linkSym(a.sym)} – Alarm ${a.dir === "up" ? "über" : "unter"} ${price(a.price)} ist nur noch ${fmt(Math.abs(a.dist), 1)} % entfernt.`,
-      s: `${nmOf(a.sym)} ist nur noch ${fmt(Math.abs(a.dist), 1)} Prozent vom Kursalarm entfernt (${a.dir === "up" ? "über" : "unter"} ${price(a.price)}).`, k: "data" });
+    for (const a of alarmsNow().filter(a => !a.hit && fin(a.dist) && Math.abs(a.dist) <= 3)) add(3, nmOf(a.sym), "Alarm fast erreicht", "yellow", { sym: a.sym, html: `<b>Fast erreicht:</b> ${linkSym(a.sym)} – Alarm ${a.dir === "up" ? "über" : "unter"} ${at(a.sym, a.price)} ist nur noch ${fmt(Math.abs(a.dist), 1)} % entfernt.`,
+      s: `${nmOf(a.sym)} ist nur noch ${fmt(Math.abs(a.dist), 1)} Prozent vom Kursalarm entfernt (${a.dir === "up" ? "über" : "unter"} ${at(a.sym, a.price)}).`, k: "data" });
     const o = window.DTD.market && window.DTD.market.overall;
     if (o && o.light === "red") add(4, "Marktlage", "Gegenwind", "red", { html: `<b>Marktlage Gegenwind:</b> neue Käufe nur klein${fin(o.sizeFactor) ? ` (etwa ${fmt(o.sizeFactor * 100, 0)} % der üblichen Größe)` : ""}.`, speech: "Die Marktlage ist schwach, neue Käufe nur klein.",
       s: `Die Börse hat Gegenwind. Neue Käufe nur klein${fin(o.sizeFactor) ? `, etwa ${fmt(o.sizeFactor * 100, 0)} Prozent der üblichen Größe` : ""}.`, ev: ["trend"], k: "regel", m: "concern" });
@@ -487,7 +488,7 @@
 
   // ---------- Watchlist und Einstiegsplan (plan.js) ----------
   const planMarks = p => [{ v: p.stop, l: "Stop", k: "stop" }, { v: p.state === "buy" ? null : p.entry, l: "Einstieg", k: "entry" }, { v: p.target, l: "Ziel", k: "target" }];
-  const planBtns = p => [p.alarm && p.state !== "buy" && !hasAlarm(p.sym, p.alarm) ? `<button type="button" class="mia-act" data-plan-alarm="${esc(p.sym)}">Alarm ${p.alarm.dir === "up" ? "über" : "unter"} ${price(p.alarm.price)}</button>` : "", p.state === "buy" && p.alarm ? alarmBtn(p.sym, "down", p.alarm.price, "Stop-Alarm") : "",
+  const planBtns = p => [p.alarm && p.state !== "buy" && !hasAlarm(p.sym, p.alarm) ? `<button type="button" class="mia-act" data-plan-alarm="${esc(p.sym)}">Alarm ${p.alarm.dir === "up" ? "über" : "unter"} ${at(p.sym, p.alarm.price)}</button>` : "", p.state === "buy" && p.alarm ? alarmBtn(p.sym, "down", p.alarm.price, "Stop-Alarm") : "",
     window.DTD.watch && !window.DTD.watch.has(p.sym) ? `<button type="button" class="mia-act ghost" data-mia-act="watch-add" data-sym="${esc(p.sym)}">Auf die Watchlist</button>` : "", openBtn(p.sym)];
   const PLAN_WHY = { buy: ["momentum"], wait: ["momentum"], alert: ["momentum"], watch: ["trend"], avoid: ["momentum", "trend"] };
   // Wann und mit wie viel – in Mias Worten (die Regeln stehen in plan.js)
@@ -504,7 +505,7 @@
     const z = p.size, q = fin(z.qty) ? `, also etwa ${fmt(z.qty, z.qty >= 10 ? 0 : z.qty >= 1 ? 1 : 2)} Stück` : "", whole = z.src === "manual" ? "Kapitals" : "Depots";
     if (z.full) return `Und mit wie viel? Mit nichts. ${T("Sie haben", "Du hast")} davon schon ${fmt(z.part, 0)} % ${T("Ihres", "deines")} ${whole}, mehr als ${fmt(z.spec ? z.max / 2 : z.max, z.spec && z.max % 2 ? 1 : 0)} % kommen mir nicht in eine einzige${z.spec ? " spekulative" : ""} Aktie.`;
     if (z.capped) return `Mit wie viel? Rund ${eur(z.eur, false, 0)}${q}. Mehr als ${fmt(z.spec ? z.max / 2 : z.max, z.spec && z.max % 2 ? 1 : 0)} % ${T("Ihres", "deines")} ${whole} kommen mir nicht in eine einzige${z.spec ? " spekulative" : ""} Aktie.`;
-    return `Mit wie viel? Rund ${eur(z.eur, false, 0)}${q}. Greift der Stop bei ${price(p.stop)}, sind ${eur(z.loss, false, 0)} weg – genau ${fmt(z.spec ? z.risk / 2 : z.risk, z.spec || z.risk % 1 ? 1 : 0)} % ${T("Ihres", "deines")} ${whole}${z.spec ? ", die halbe Dosis, weil die Aktie spekulativ ist" : ""}.`;
+    return `Mit wie viel? Rund ${eur(z.eur, false, 0)}${q}. Greift der Stop bei ${at(p.sym, p.stop)}, sind ${eur(z.loss, false, 0)} weg – genau ${fmt(z.spec ? z.risk / 2 : z.risk, z.spec || z.risk % 1 ? 1 : 0)} % ${T("Ihres", "deines")} ${whole}${z.spec ? ", die halbe Dosis, weil die Aktie spekulativ ist" : ""}.`;
   }
   // Ein Plan in zwei Gedanken: wann (mit Kurslinie), dann mit wie viel (mit Risiko-Reglern)
   function planBeats(p, full = true) {
@@ -577,7 +578,7 @@
     lastTopic = "alarms";
     if (!L.length) return reply(`Es sind keine Kursalarme gesetzt. ${T("Sagen Sie", "Sag")} mir eine Aktie und einen Kurs, ich halte Ausschau.`, fills("Alarm, wenn NVIDIA unter 120 fällt", "Sag mir Bescheid, wenn Rheinmetall 10 % steigt"));
     const hits = L.filter(a => a.hit), near = L.find(a => !a.hit && fin(a.dist));
-    const rows = L.slice(0, 15).map(a => `<li>${linkSym(a.sym)} <span>${a.dir === "up" ? "über" : "unter"} <b class="num">${price(a.price)}</b> – ${a.hit ? '<span class="up">erreicht ✓</span>' : fin(a.dist) ? `noch ${fmt(Math.abs(a.dist), 1)} %` : "ohne Kurs"}</span></li>`).join("");
+    const rows = L.slice(0, 15).map(a => `<li>${linkSym(a.sym)} <span>${a.dir === "up" ? "über" : "unter"} <b class="num">${at(a.sym, a.price)}</b> – ${a.hit ? '<span class="up">erreicht ✓</span>' : fin(a.dist) ? `noch ${fmt(Math.abs(a.dist), 1)} %` : "ohne Kurs"}</span></li>`).join("");
     return reply(`${L.length === 1 ? "Ein Kursalarm" : `${cap(zahl(L.length))} Kursalarme`}${hits.length ? `, erreicht: ${und(hits.slice(0, 4).map(a => nmOf(a.sym)))}` : ", noch keiner erreicht"}.${near ? ` Am nächsten dran ist ${nmOf(near.sym)} mit ${fmt(Math.abs(near.dist), 1)} Prozent.` : ""}`, `<ul class="mia-wl">${rows}</ul>`, { p: near ? alarmGauge(near) : "", k: "data", m: hits.length ? "surprise" : "neutral", go: [["Verwalten", "alarme"]] });
   }
   async function alarmIntent(t, low) {
@@ -595,16 +596,20 @@
     }
     if (!target) {
       const p = P ? P.get(s.sym) : null;
-      if (p && p.alarm) return reply(`Bei welchem Kurs soll ich mich melden? Mein Vorschlag für ${name}: ${p.alarm.dir === "up" ? "über" : "unter"} ${price(p.alarm.price)}.`, "", { btn: planBtns(p), p: PR.gauge({ last: p.x.last, marks: planMarks(p) }), k: "regel" });
+      if (p && p.alarm) return reply(`Bei welchem Kurs soll ich mich melden? Mein Vorschlag für ${name}: ${p.alarm.dir === "up" ? "über" : "unter"} ${at(s.sym, p.alarm.price)}.`, "", { btn: planBtns(p), p: PR.gauge({ last: p.x.last, marks: planMarks(p) }), k: "regel" });
       return reply(`Bei welchem Kurs soll ich mich zu ${name} melden?`, fills(`Alarm ${name} 10 % tiefer`, `Alarm ${name} 10 % höher`));
     }
+    // „unter 120 Euro“ bei einer US-Aktie: zum heutigen EZB-Kurs in die Währung der Börse umrechnen; ohne Angabe gilt die Währung, in der zuletzt eingetragen wurde
+    const cur = window.DTD.pfCurrency ? window.DTD.pfCurrency(s.sym) : "", C = window.DTD.pfCur, asE = !pct && cur && cur !== "EUR" && (/€|\beuros?\b|\beur\b/i.test(t) || (!/\$|\bdollars?\b|\busd\b/i.test(t) && C && C.last() === "EUR"));
+    const rate = asE && window.DTD.pfRateOn ? window.DTD.pfRateOn(cur, null) : null, wishE = rate ? target : null;
+    if (rate) target *= rate;
     if (!dir) dir = x && fin(x.last) && target < x.last ? "down" : "up";
     target = target >= 1 ? Math.round(target * 100) / 100 : Math.round(target * 10000) / 10000;
     let ok = false;
     quiet(() => { ok = !!(window.DTD.addAlarm && window.DTD.addAlarm(s.sym, dir, target, "per Mia")); });
     if (!ok) return reply("Den Alarm konnte ich nicht anlegen. Bitte unter Werkzeuge bei den Kursalarmen eintragen.", "", { go: [["Kursalarme", "alarme"]] });
     const dist = x && fin(x.last) ? (target / x.last - 1) * 100 : null, verb = dir === "up" ? "steigt" : "fällt";
-    return reply(`Erledigt: Ich melde mich, wenn ${name} ${dir === "up" ? "über" : "unter"} ${price(target)} ${verb}.`, `<p class="small muted">${dist !== null ? `Kurs jetzt ${price(x.last)}, bis zum Alarm ${pc(dist)}. ` : ""}Erreichte Alarme zeigt die App beim Öffnen; mit eingerichtetem Handy-Push kommt die Meldung auch so.</p>`,
+    return reply(`Erledigt: Ich melde mich, wenn ${name} ${dir === "up" ? "über" : "unter"} ${wishE ? `${price(wishE)}\u00a0€ ${verb} – das sind heute ${at(s.sym, target)}` : `${at(s.sym, target)} ${verb}`}.`, `<p class="small muted">${dist !== null ? `Kurs jetzt ${at(s.sym, x.last)}, bis zum Alarm ${pc(dist)}. ` : ""}Erreichte Alarme zeigt die App beim Öffnen; mit eingerichtetem Handy-Push kommt die Meldung auch so.</p>`,
       { p: alarmGauge({ sym: s.sym, x, dir, price: target }), k: "data", m: "happy", ask: [["Alle Alarme", "alarms"], ["Einstiegsplan", `say:Wann soll ich ${name} kaufen?`]] });
   }
 
@@ -941,10 +946,10 @@
     const out = [], P = window.DTD.plan, W = watchList();
     if (P && W.length) out.push(`Watchlist mit Einstiegsplan der App:\n${W.slice(0, 15).map(sym => {
       const p = P.get(sym), [lbl] = P.label(p);
-      return `- ${nmOf(sym, p.name)} (Kürzel ${sym}): ${lbl}${fin(p.entry) ? `, Einstieg um ${price(p.entry)}` : ""}${fin(p.stop) ? `, Stop ${price(p.stop)}` : ""}${p.size && p.size.full ? ", liegt schon reichlich im Depot, nicht nachkaufen" : ""}${amounts && p.size && !p.size.need && fin(p.size.eur) ? `, Betrag nach Risikoregel ca. ${fmt(p.size.eur, 0)} €` : ""}`;
+      return `- ${nmOf(sym, p.name)} (Kürzel ${sym}): ${lbl}${fin(p.entry) ? `, Einstieg um ${at(sym, p.entry)}` : ""}${fin(p.stop) ? `, Stop ${at(sym, p.stop)}` : ""}${p.size && p.size.full ? ", liegt schon reichlich im Depot, nicht nachkaufen" : ""}${amounts && p.size && !p.size.need && fin(p.size.eur) ? `, Betrag nach Risikoregel ca. ${fmt(p.size.eur, 0)} €` : ""}`;
     }).join("\n")}`);
     const al = alarmsNow();
-    if (al.length) out.push(`Kursalarme: ${al.slice(0, 15).map(a => `${nmOf(a.sym)} ${a.dir === "up" ? "über" : "unter"} ${price(a.price)}${a.hit ? " (erreicht)" : ""}`).join("; ")}`);
+    if (al.length) out.push(`Kursalarme: ${al.slice(0, 15).map(a => `${nmOf(a.sym)} ${a.dir === "up" ? "über" : "unter"} ${at(a.sym, a.price)}${a.hit ? " (erreicht)" : ""}`).join("; ")}`);
     return out.join("\n");
   }
   function system() {
@@ -1509,7 +1514,7 @@ ${context()}`;
       if (!window.DTD.addAlarm || !fin(p) || !window.DTD.addAlarm(sym, dir, p, b.dataset.note || "per Mia")) return toast("Alarm nicht gesetzt", "Bitte unter Werkzeuge → Kursalarme eintragen.", 5000);
       b.disabled = true; b.textContent = "Alarm gesetzt ✓";
       face.mood("wink", 2500);
-      return toast("Kursalarm gesetzt", `${nmOf(sym)} ${dir === "up" ? "über" : "unter"} ${price(p)}`, 4000);
+      return toast("Kursalarm gesetzt", `${nmOf(sym)} ${dir === "up" ? "über" : "unter"} ${at(sym, p)}`, 4000);
     }
     if (a === "plan") { if (busy) return; stopSpeaking(); setView("stage"); me(`Einstiegsplan ${nmOf(sym)}`); return planView(sym); }
     if (a === "watch-add" && window.DTD.watch) { if (!window.DTD.watch.has(sym)) window.DTD.watch.toggle(sym); b.disabled = true; b.textContent = "Auf der Watchlist ✓"; face.mood("happy", 2500); return; }

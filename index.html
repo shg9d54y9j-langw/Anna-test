@@ -256,9 +256,9 @@
 
       <article class="card" data-section="Rechner">
         <h2 class="card-title">Setup-Rechner</h2>
-        <p class="muted">Werte eintragen – darunter steht genau, was Sie in eToro in welches Feld eintragen. Die Technik-Anzeige oben (15-Minuten-Kerzen) ist ein Richtungshinweis, keine Garantie.</p>
+        <p class="muted">Werte eintragen – darunter stehen die Schritte für Ihren Broker. Die Technik-Anzeige oben (15-Minuten-Kerzen) ist ein Richtungshinweis, keine Garantie.</p>
         <form id="calc" class="calc">
-          <label>Kontostand bei eToro<input type="number" id="cAccount" value="5000" min="0" step="any" data-account></label>
+          <label>Kontostand<input type="number" id="cAccount" value="5000" min="0" step="any" data-account></label>
           <label>Kontowährung
             <select id="cCur"><option value="$" selected>US-Dollar ($)</option><option value="€">Euro (€)</option></select>
           </label>
@@ -279,19 +279,19 @@
             <select id="cLev"><option value="1" selected>x1 – ohne Hebel (empfohlen)</option><option value="2">x2</option><option value="5">x5</option></select>
           </label>
         </form>
-        <p class="hint"><strong>Woher die Werte kommen:</strong> Einstiegskurs = aktueller Kurs der Aktie in eToro. ATR = die Zahl im Indikator „ATR 14“ unten im Chart (15-Minuten-Kerzen). Kontostand und Kurs in derselben Währung rechnen – US-Aktien handelt eToro in Dollar.</p>
+        <p class="hint"><strong>Woher die Werte kommen:</strong> Einstiegskurs = aktueller Kurs beim Broker. ATR = die Zahl im Indikator „ATR 14“ unten im Chart (15-Minuten-Kerzen). Kontostand, Kurs und ATR in derselben Währung eintragen – Trade Republic und Scalable zeigen Euro, eToro bei US-Aktien Dollar.</p>
         <div class="result" id="calcResult"></div>
       </article>
 
       <article class="card" id="psychCheck" data-section="Psychologie-Check"></article>
 
-      <article class="card etoro" data-section="eToro">
-        <h2 class="card-title">So tragen Sie den Trade in eToro ein</h2>
-        <p class="legend"><b>Fett</b> = Button oder Feld in eToro · <span class="v">blau hinterlegt</span> = Wert, den Sie eintragen</p>
-        <ol class="steps" id="etoroSteps"></ol>
+      <article class="card" data-section="Eintragen">
+        <div class="card-head"><h2 class="card-title">So tragen Sie den Trade ein</h2>
+          <div class="seg" role="group" aria-label="Broker"><button type="button" data-broker="eu" aria-pressed="true">Trade Republic, Scalable</button><button type="button" data-broker="etoro" aria-pressed="false">eToro</button></div></div>
+        <ol class="steps" id="brokerSteps"></ol>
         <h3>Während des Tages</h3>
-        <ol class="steps" id="etoroFollow"></ol>
-        <p class="muted small">Die Bezeichnungen in der eToro-App können je nach Version und Sprache leicht abweichen.</p>
+        <ol class="steps" id="brokerFollow"></ol>
+        <p class="muted small">Die Bezeichnungen in der App des Brokers können leicht abweichen.</p>
       </article>
     </section>
 
@@ -489,6 +489,10 @@
     <div class="drawer-body" id="drawerBody"></div>
   </aside>
   <div class="toasts" id="toasts" aria-live="polite"></div>
+
+  <!-- Dateiauswahl außerhalb der Bereiche, die neu gezeichnet werden – sonst ginge die Auswahl beim Neuzeichnen verloren -->
+  <input type="file" id="trFile" accept=".csv,text/csv,text/plain" hidden aria-label="Umsatzliste (CSV) von Trade Republic oder Scalable Capital">
+  <input type="file" id="bdFile" accept=".csv,text/csv,text/plain" hidden aria-label="Kontoauszug (CSV) der Bank">
 
   <script src="app.js"></script>
   <script src="motion.js"></script>

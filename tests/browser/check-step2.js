@@ -14,7 +14,8 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
   const tvStub = `window.TradingView = { widget: function (c) { var el = document.getElementById(c.container_id); if (el) el.innerHTML = '<div style="height:100%;display:grid;place-items:center;color:#666;font:12px monospace">TradingView ' + c.symbol + '</div>'; } };`;
   const b = await chromium.launch(), errs = [], fails = [];
   const check = (ok, msg) => { if (!ok) fails.push(msg); };
-  for (const [name, vp] of [['desk', { width: 1280, height: 900 }], ['phone', { width: 390, height: 844 }], ['small', { width: 360, height: 740 }]]) {
+  // drei Fenstergrößen gleichzeitig, jede mit eigenem Speicher
+  await Promise.all([['desk', { width: 1280, height: 900 }], ['phone', { width: 390, height: 844 }], ['small', { width: 360, height: 740 }]].map(async ([name, vp]) => {
     const ctx = await b.newContext({ viewport: vp, timezoneId: 'Europe/Vienna', locale: 'de-AT' });
     const p = await ctx.newPage();
     p.on('pageerror', e => errs.push(`${name}: ${e.message}`));
@@ -88,7 +89,7 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
     console.log(`${name} Branche im Screener: ${JSON.stringify(scr)}`);
     check(scr.v === 'tools' && scr.ind === 'Semiconductors', `${name}: Branche im Screener ${JSON.stringify(scr)}`);
     await ctx.close();
-  }
+  }));
   console.log('JS-Fehler:', JSON.stringify(errs));
   console.log(fails.length ? `FEHLER (${fails.length}):\n - ${fails.join('\n - ')}` : 'Alle Prüfungen bestanden.');
   await b.close();

@@ -15,7 +15,8 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
   const tvStub = `window.TradingView = { widget: function (c) { (window.__tv = window.__tv || []).push(JSON.parse(JSON.stringify(c))); var el = document.getElementById(c.container_id); if (el) el.innerHTML = '<div class="tv-stub" style="height:100%;display:grid;place-items:center;color:#888;font:12px monospace">TradingView ' + c.symbol + ' · ' + (c.studies || []).map(function (s) { return typeof s === 'string' ? s.split('@')[0] : s.id.split('@')[0] + '(' + s.inputs.length + ')'; }).join(', ') + (c.hide_volume ? ' · ohne Volumen' : ' · Volumen') + ' · Stil ' + c.style + '</div>'; } };`;
   const b = await chromium.launch(), errs = [], fails = [];
   const check = (ok, msg) => { if (!ok) fails.push(msg); };
-  for (const [name, vp] of [['desk', { width: 1280, height: 900 }], ['phone', { width: 390, height: 844 }], ['small', { width: 360, height: 740 }]]) {
+  // drei Fenstergrößen gleichzeitig, jede mit eigenem Speicher
+  await Promise.all([['desk', { width: 1280, height: 900 }], ['phone', { width: 390, height: 844 }], ['small', { width: 360, height: 740 }]].map(async ([name, vp]) => {
     const ctx = await b.newContext({ viewport: vp, timezoneId: 'Europe/Vienna', locale: 'de-AT' });
     const p = await ctx.newPage();
     p.on('pageerror', e => errs.push(`${name}: ${e.message}`));
@@ -106,8 +107,8 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
     res.push(await tryOpen('tools', '#toolsBody .cal-name .who-btn', 'Kalender Name'));
     res.push(await tryOpen('portfolio', '#portfolioBody .pf-card [data-open]', 'Portfolio Zeile'));
     res.push(await tryOpen('portfolio', '#jTable [data-open]', 'Journal Kürzel'));
-    res.push(await tryOpen('theorie', '#theoryBody .firm > button.chip-btn:not(.ext):not(.off)', 'Theorie Firma (eToro)'));
-    const extRes = await tryOpen('theorie', '#theoryBody .firm > button.chip-btn.ext', 'Theorie Firma (andere Börse)');
+    res.push(await tryOpen('theorie', '#theoryBody .firm button[data-open]:not(.ext)', 'Theorie Firma (mit Kennzahlen)'));
+    const extRes = await tryOpen('theorie', '#theoryBody .firm button[data-open].ext', 'Theorie Firma (andere Börse)');
     res.push(extRes);
     if (extRes) { const tvBtn = await p.$eval('#stockBody .stock-head .btn', e => e.textContent).catch(() => ''); check(/TradingView/.test(tvBtn), `${name}: andere Börse ohne TradingView-Knopf (${tvBtn})`); }
     console.log(`${name} Klicks: ${res.filter(Boolean).join(' · ')}`);
@@ -128,7 +129,7 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
     w = await p.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
     check(w[0] <= w[1], `${name}: Werkzeuge zu breit ${w}`);
     await ctx.close();
-  }
+  }));
   console.log('JS-Fehler:', JSON.stringify(errs));
   console.log(fails.length ? `FEHLER (${fails.length}):\n - ${fails.join('\n - ')}` : 'Alle Prüfungen bestanden.');
   await b.close();

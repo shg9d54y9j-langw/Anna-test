@@ -121,6 +121,11 @@
   }
 
   const price = x => (!Number.isFinite(x) ? "–" : x >= 1000 ? fmt(x, 0) : x >= 1 ? fmt(x, 2) : fmt(x, 4));
+  // Kurs in Euro, wie ihn Trade Republic und Scalable anzeigen (EZB-Kurs); null, wenn der Wechselkurs fehlt
+  const inEur = (sym, v) => { const c = currency(sym), r = c === "EUR" ? 1 : c && window.DTD.pfRateOn ? window.DTD.pfRateOn(c, null) : null; return r > 0 && Number.isFinite(v) ? v / r : null; };
+  // „187,22 $ ≈ 159,30 €“ – ohne Umrechnung nur der Kurs der Börse
+  const dual = (sym, v) => { const c = currency(sym) || "", e = c === "EUR" ? null : inEur(sym, v); return `<b class="num">${price(v)}${c ? `\u00a0${SIGN[c] || c}` : ""}</b>${e !== null ? ` <span class="muted num">≈\u00a0${price(e)}\u00a0€</span>` : ""}`; };
+  const sign = sym => { const c = currency(sym) || ""; return c ? `\u00a0${SIGN[c] || c}` : ""; };
   const eur = v => `${fmt(v, 0)}\u00a0€`;
   const dDate = iso => new Date(`${String(iso).slice(0, 10)}T12:00:00Z`).toLocaleDateString("de-DE", { day: "numeric", month: "long" });
   const SIGN = { USD: "$", EUR: "€", GBP: "£", GBX: "Pence" };
@@ -167,5 +172,5 @@
   });
 
   for (const ev of ["dtd:portfolio", "dtd:shared"]) window.addEventListener(ev, () => { seen = null; });   // neue Kurse oder Wechselkurse
-  window.DTD.plan = { get, cfg, setCfg, base, when, howMuch, amount, label, setAlarm, setupFor, rules, RISKS, MAXES };
+  window.DTD.plan = { get, cfg, setCfg, base, when, howMuch, amount, label, setAlarm, setupFor, rules, inEur, dual, sign, RISKS, MAXES };
 })();

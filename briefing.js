@@ -1,6 +1,6 @@
 // ---------- Tagesbriefing: die wichtigsten Punkte des Tages, nach Dringlichkeit ----------
 // Ganz oben auf der Startseite: Stops und Kursalarme zuerst, dann Warnungen zu Depot-Aktien, Quartalszahlen heute und morgen,
-// Zinsentscheid, Marktlage, Chancen auf der Watchlist und die fällige Sicherung. Drei Punkte sind sofort zu sehen, weitere auf
+// Zinsentscheid, Marktlage, Chancen auf der Watchlist, überschrittene Limits im Haushaltsbuch und die fällige Sicherung. Drei Punkte sind sofort zu sehen, weitere auf
 // Tipp. Daneben Mia mit „Sprechen“ und „Mein Tag“. Alles wird im Browser aus den vorhandenen Daten berechnet; nichts wird hochgeladen.
 (() => {
   const S = window.DTD.shared;
@@ -69,6 +69,9 @@
       add(o.light === "red" ? 1 : 3, o.light === "red" ? "down" : o.light === "green" ? "up" : "warn",
         `Marktlage: ${LIGHT_TXT[o.light]}${size !== null && size < 100 ? ` – neue Positionen mit ${size} % der üblichen Größe` : o.light === "green" ? " – Trendfolge-Regeln erlauben volle Positionen" : ""}.`, { href: "#markt" });
     }
+    // Haushaltsbuch: selbst gesetztes Limit überschritten
+    const over = window.DTD.budget && Object.keys(window.DTD.budget.limits()).length ? window.DTD.budget.analyze().cats.filter(c => c.limit && c.over) : [];
+    if (over.length) add(2, "warn", `${over.length === 1 ? `${over[0].n}: ${fmt(over[0].sum, 0)}\u00a0€ von ${fmt(over[0].limit, 0)}\u00a0€ – Limit` : `${over.slice(0, 3).map(c => c.n).join(", ")}: Limits`} in diesem Monat überschritten.`, { href: "#budget" });
     // Sicherung
     if (window.DTD.backupDue && window.DTD.backupDue()) add(3, "info", `${window.DTD.backupAge() === null ? "Noch keine Sicherung" : `Letzte Sicherung vor ${fmt(window.DTD.backupAge(), 0)} Tagen`} – Ihre Daten liegen nur in diesem Browser. Als Datei sichern.`, { href: "#pfBackup" });
     return out.sort((a, b) => a.rank - b.rank);

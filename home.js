@@ -193,7 +193,7 @@
     window.dispatchEvent(new Event("dtd:sections"));
   }
   window.DTD.renderHome = render;
-  for (const ev of ["dtd:shared", "dtd:watch", "dtd:smart", "dtd:backup", "dtd:layout", "dtd:market", "dtd:alarms", "dtd:reminders"]) window.addEventListener(ev, () => render());
+  for (const ev of ["dtd:shared", "dtd:watch", "dtd:smart", "dtd:backup", "dtd:layout", "dtd:market", "dtd:alarms", "dtd:reminders", "dtd:budget"]) window.addEventListener(ev, () => render());
   window.addEventListener("dtd:view", e => { if (e.detail === "home") render(); });
   document.addEventListener("DOMContentLoaded", render);
   setTimeout(render, 0);

@@ -43,7 +43,7 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
   // Depot-Hinweis
   const q = await page(fund, { width: 390, height: 844 }, [{ id: 'a', sym: 'NVDA', buy: 150, qty: 10 }, { id: 'b', sym: 'AMD', buy: 120, qty: 5 }]);
   await q.goto(`http://localhost:${port}/#pfMix`, { waitUntil: 'load' });
-  await q.waitForSelector('#pfMix .mix-warn, #pfMix .up', { timeout: 15000 }).catch(() => null);
+  await q.waitForSelector('#pfMix .mix-warn, #pfMix .up', { state: 'attached', timeout: 15000 }).catch(() => null);
   // die Ampel braucht die Kennzahlen: warten, bis sie geladen sind und die Analyse neu gezeichnet ist
   await q.waitForFunction(() => window.DTD.shared.get('fund') && /Finanzkraft/.test((document.getElementById('pfMix') || {}).innerText || ''), null, { timeout: 15000 }).catch(() => null);
   const mix = await q.$eval('#pfMix', e => e.innerText.replace(/\s+/g, ' ')).catch(() => '');

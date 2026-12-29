@@ -40,16 +40,16 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
   const today = new Date().toISOString().slice(0, 10);
   await trade('buy', 10, '100', '2026-06-01');
   let c = await card();
-  check(/Ø Kauf 125,00 · 20 Stück \(2 Käufe\)/.test(c), `Nachkauf: ${c}`);
+  check(/Ø Kauf 125,00 \$ · 20 Stück \(2 Käufe\)/.test(c), `Nachkauf: ${c}`);
   await trade('sell', 5, '200', today);
   c = await card();
   const j1 = await p.evaluate(() => JSON.parse(localStorage.getItem('daytrade-journal-v1') || '[]'));
-  check(/Ø Kauf 125,00 · 15 Stück/.test(c), `Teilverkauf ändert den Durchschnitt nicht: ${c}`);
+  check(/Ø Kauf 125,00 \$ · 15 Stück/.test(c), `Teilverkauf ändert den Durchschnitt nicht: ${c}`);
   check(j1.length === 1 && j1[0].in === 125 && j1[0].out === 200 && j1[0].qty === 5 && j1[0].sym === 'NVDA' && j1[0].ts.startsWith(today) && /Teilverkauf/.test(j1[0].note), `Journal-Eintrag: ${JSON.stringify(j1[0])}`);
-  check(/Gewinn \+375,00 USD/.test(await toastText()), 'Meldung mit Gewinn +375,00 USD');
+  check(/Gewinn \+375,00 \$/.test(await toastText()), 'Meldung mit Gewinn +375,00 $');
   await trade('buy', 5, '300', today);
   c = await card();
-  check(/Ø Kauf 168,75 · 20 Stück \(3 Käufe\)/.test(c), `gleitender Durchschnitt nach Verkauf und Nachkauf: ${c}`);
+  check(/Ø Kauf 168,75 \$ · 20 Stück \(3 Käufe\)/.test(c), `gleitender Durchschnitt nach Verkauf und Nachkauf: ${c}`);
   // zu viel verkaufen
   await trade('sell', 50, '170', today);
   check(/hatten Sie nur 20 Stück/.test(await toastText()), 'Zu viel verkaufen wird abgelehnt');
@@ -72,7 +72,7 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
   }
   await openRows(p, '#portfolioBody .pf-card[data-id]');
   const ko = await p.$$eval('#portfolioBody .pf-card[data-id]', l => l.map(x => x.querySelector('.pf-nums').innerText.replace(/\s+/g, ' ')));
-  check(dialogs.length === 1 && /KO ist schon im Depot/.test(dialogs[0]) && ko.length === 1 && /Ø Kauf 65,00 · 20 Stück \(2 Käufe\)/.test(ko[0]), `Zusammenführen: ${JSON.stringify(ko)}`);
+  check(dialogs.length === 1 && /KO ist schon im Depot/.test(dialogs[0]) && ko.length === 1 && /Ø Kauf 65,00 \$ · 20 Stück \(2 Käufe\)/.test(ko[0]), `Zusammenführen: ${JSON.stringify(ko)}`);
   // Daten bleiben nach dem Neuladen (und sind in der Sicherung)
   await p.reload(); await p.waitForSelector('.pf-card', { timeout: 15000 });
   const saved = await p.evaluate(() => JSON.parse(localStorage.getItem('dtd-portfolio')));

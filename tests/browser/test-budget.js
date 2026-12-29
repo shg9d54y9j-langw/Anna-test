@@ -88,7 +88,7 @@ const stocks = fs.readFileSync(path.join(__dirname, 'fixtures', 'stocks.json'), 
   const n1 = (await data()).items.length;
   await p.setInputFiles('#bdFile', file); await p.waitForTimeout(500);
   const again = await text(p, '#drawerBody');
-  check(n1 === n0 + 3 && !/Paul|Hofer|OMV/.test(again), `übernommen (${n1 - n0}), dieselbe Datei bringt nichts Doppeltes (${again.slice(0, 90)}…)`);
+  check(n1 === n0 + 3 && !/Paul|Hofer|OMV/.test(again) && /Nichts Neues/.test(again) && /nur Umbuchungen/.test(again), `übernommen (${n1 - n0}), dieselbe Datei bringt nichts Doppeltes (${again.slice(0, 90)}…)`);
   await p.click('#drawerBody [data-bi="close"]'); await p.waitForTimeout(400);
   await openFold('bdImport'); await p.click('[data-bi="undo"]'); await p.waitForTimeout(200);
   check((await data()).items.length === n0, 'letzter Import zurückgenommen');
@@ -106,8 +106,15 @@ const stocks = fs.readFileSync(path.join(__dirname, 'fixtures', 'stocks.json'), 
   check(JSON.stringify(rem) === '[["Steuererklärung","2026-12-15"]]', `Mia merkt sich eine Erinnerung (${JSON.stringify(rem)})`);
   await p.evaluate(() => document.querySelector('[data-mia="close"]').click()); await p.waitForTimeout(500);
 
+  // Startseite: das überschrittene Limit steht unter „Heute wichtig“ und führt ins Haushaltsbuch
+  await p.evaluate(() => { location.hash = 'home'; }); await p.waitForTimeout(700);
+  const over = await p.$$eval('#briefing .brief-row a[href="#budget"]', l => l.map(a => a.textContent.replace(/\s+/g, ' ')));
+  check(over.length === 1 && /^Lebensmittel.*: 45 € von 40 € – Limit in diesem Monat überschritten\.$/.test(over[0]), `Startseite meldet das überschrittene Limit (${over.join(' | ')})`);
+
   // 8) Sicherungsdatei enthält Haushaltsbuch und Erinnerungen
   await p.evaluate(() => { location.hash = 'pfBackup'; }); await p.waitForTimeout(900);
+  const saved = await text(p, '#pfBackup');
+  check(/\d+ Buchungen im Haushaltsbuch/.test(saved) && /1 Erinnerung\b/.test(saved), `Sicherung zählt Haushaltsbuch und Erinnerungen mit (${(saved.match(/Gespeichert sind[^.]*\./) || [''])[0]})`);
   const [dl] = await Promise.all([p.waitForEvent('download'), p.evaluate(() => document.querySelector('#pfBackup [data-act="backup"]').click())]);
   await dl.saveAs(path.join(out, 'budget-backup.json'));
   const bk = JSON.parse(fs.readFileSync(path.join(out, 'budget-backup.json'), 'utf8')), keys = JSON.stringify(bk);

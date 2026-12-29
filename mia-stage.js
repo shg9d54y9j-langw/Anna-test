@@ -140,7 +140,7 @@
       out(el, "p", `${p} %`);
       const mx = Math.max(100, need) / 100;
       el.querySelector(".neg").style.width = `${p / mx}%`; el.querySelector(".pos").style.width = `${need / mx}%`;
-      out(el, "r", `<b class="num">${pc0(need)}</b>${p === 50 ? " – eine Verdopplung" : p > 50 ? " – mehr als eine Verdopplung" : ""}.`);
+      out(el, "r", `<b class="num">${pc0(need)}</b>${p === 50 ? " – eine Verdopplung" : p > 50 ? " – mehr als eine Verdopplung" : ""}`);
       return `minus ${p} Prozent`;
     },
     risk(el) {

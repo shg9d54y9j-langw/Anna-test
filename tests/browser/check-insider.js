@@ -30,7 +30,7 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
   for (const s of ['TSM', 'NVDA', 'SONY']) {
     await p.evaluate(s => window.DTD.openStock(s), s); await p.waitForTimeout(1200);
     const t = await p.$eval('#skFund', e => e.textContent.replace(/\s+/g, ' ')).catch(() => 'fehlt');
-    const m = /([0-9.,]+\s(Bio|Mrd|Mio)\.\s\$|siehe eToro)/.exec(t);
+    const m = /([0-9.,]+\s(Bio|Mrd|Mio)\.\s\$|Börsenwert–)/.exec(t);
     if (!m || /Sitz außerhalb der USA/.test(t) !== (s === 'TSM')) fails.push(`${s}: Kennzahlen „${t.slice(0, 200)}“`);
     console.log(`${s}: Börsenwert ${m ? m[1].trim() : '?'} · Hinweis Sitz: ${/Sitz außerhalb der USA/.test(t) ? 'ja' : 'nein'}`);
   }

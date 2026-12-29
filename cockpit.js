@@ -4,7 +4,6 @@
   const RAW = "https://raw.githubusercontent.com/shg9d54y9j-langw/Anna-test/live-data/market.json";
   const get = url => fetch(url, { cache: "no-store" }).then(r => (r.ok ? r.json() : null)).catch(() => null);
   const n1 = x => fmt(x, 1), sign1 = x => (Math.round(x * 10) > 0 ? "+" : "") + fmt(x, 1);
-  const LIGHT_TEXT = { green: "Rückenwind", yellow: "Gemischt", red: "Gegenwind", unknown: "Keine Daten" };
   const SRC = (url, text) => `<a href="${url}" target="_blank" rel="noopener noreferrer">${text}</a>`;
   let market = null;
 

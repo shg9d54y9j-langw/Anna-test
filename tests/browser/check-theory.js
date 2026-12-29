@@ -18,7 +18,7 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
   const h = await p.evaluate(() => document.getElementById('theorie').scrollHeight);
   const n = await p.$$eval('#theoryBody details.acc', d => d.length);
   await p.click('#theoryBody details.acc summary'); await p.waitForTimeout(200);
-  const chips = await p.$$eval('#theoryBody details.acc[open] .firm > .chip-btn', c => c.length);
-  console.log(`Theorie am Handy: ${h}px (${Math.round(h / 844)} Bildschirme), ${n} aufklappbare Bereiche, nach Aufklappen ${chips} Firmen-Kürzel, JS-Fehler: ${JSON.stringify(errs)}${n > 10 && chips > 3 ? '' : ' FEHLER: zu wenige Bereiche oder Firmen'}`);
+  const chips = await p.$$eval('#theoryBody details.acc[open] .firm > summary', c => c.length);
+  console.log(`Theorie am Handy: ${h}px (${Math.round(h / 844)} Bildschirme), ${n} aufklappbare Bereiche, nach Aufklappen ${chips} Firmen, JS-Fehler: ${JSON.stringify(errs)}${n > 10 && chips > 3 ? '' : ' FEHLER: zu wenige Bereiche oder Firmen'}`);
   await b.close();
 })();

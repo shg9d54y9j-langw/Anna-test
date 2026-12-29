@@ -52,7 +52,7 @@
     const share = kind === "sell" ? `${fmt(sellShare(x.rec) * 100, 0)} % Verkauf` : `${fmt(buyShare(x.rec) * 100, 0)} % Kauf`;
     return foldRow({
       key: `hot-${name}-${x.sym}`, name: shortName(x.name), sub: x.sym, cls: "idea", attrs: ` data-sym="${esc(x.sym)}"`,
-      state: `<span class="light ${cls}">${label}</span>`, mid: x.rec ? share : "", val: price(x.last), small: pc(x.chg1d),
+      state: `<span class="light ${cls}">${label}</span>`, mid: x.rec ? share : "", val: `${price(x.last)}${window.DTD.plan ? window.DTD.plan.sign(x.sym) : ""}`, small: pc(x.chg1d),
       body: `${Math.abs(x.chg1d) >= 4 ? `<div class="why" data-why="${esc(x.sym)}"></div>` : ""}
         <p class="small">${why}</p>
         ${x.rec ? `<div>${recBar(x.rec, x.recPrev)}</div>` : ""}
@@ -134,9 +134,8 @@
       <ul class="checklist">
         <li><b>Analysten liegen oft daneben.</b> Die am besten bewerteten Aktien schlugen die schlechtesten vor Kosten um rund 4 % pro Jahr, nach Kosten blieb kaum etwas (${DOI("10.1111/0022-1082.00336", "Barber u. a. 2001")}). Analysten von Banken, die an der Firma verdienen, sind zu optimistisch (${DOI("10.1093/rfs/12.4.653", "Michaely &amp; Womack 1999")}).</li>
         <li><b>Deshalb nur mit Bestätigung durch den Kurs:</b> Hervorgehoben wird nur, wo Experten und Trend übereinstimmen; Änderungen zählen mehr als der Stand (${DOI("10.1111/j.1540-6261.2004.00657.x", "Jegadeesh u. a. 2004")}).</li>
-        <li><b>Kauf, Stop und Ziel:</b> Stop 3 × ATR (Platz für normale Schwankungen), Ziel 6 × ATR – Chance zu Risiko 2 : 1. Setzen Sie Stop und Ziel bei eToro direkt beim Kauf („Stop Loss“, „Take Profit“), und riskieren Sie pro Idee höchstens 1–2 % des Kontos (Rechner im Aktien-Check, fertige Pläne im Swing-Planer).</li>
+        <li><b>Kauf, Stop und Ziel:</b> Stop 3 × ATR (Platz für normale Schwankungen), Ziel 6 × ATR – Chance zu Risiko 2 : 1. Legen Sie den Stop gleich nach dem Kauf an, und riskieren Sie pro Idee höchstens 1–2 % des Depots (fertige Pläne mit Betrag stehen im Aktien-Check und auf der Watchlist).</li>
         <li><b>Streuen:</b> Lieber mehrere kleine Positionen aus verschiedenen Branchen als eine große. Einzelne Ideen scheitern oft – die Regel wirkt erst über viele Trades.</li>
-        <li><b>Weitere Expertenmeinungen:</b> In eToro beim Wert unter „Analyse“ (Kursziele der Analysten) und „Nachrichten“; Live-Nachrichten auch im Aktien-Check.</li>
       </ul>
       <p class="muted small">Keine Anlageberatung. Daten: eToro-Kurse${hasExperts ? ", Finnhub (Analysten, Quartalszahlen)" : ""}. Aktualisierung an Börsentagen gegen 6 und 14:35 Uhr.</p>
     </article>`;

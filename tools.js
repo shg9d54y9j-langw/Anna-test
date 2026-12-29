@@ -110,7 +110,7 @@
     { key: "last", label: "Kurs", num: true, opt: true, get: x => x.last, cell: x => price(x.last) },
     { key: "ret12m", label: "12 Mon.", num: true, get: x => x.ret12m, cell: x => pc(x.ret12m, 0) },
     { key: "note", label: "Note", num: true, get: x => { const s = window.DTD.score && window.DTD.score(x.sym); return s && Number.isFinite(s.note) ? s.note : null; }, cell: x => { const s = window.DTD.score && window.DTD.score(x.sym); return s && Number.isFinite(s.note) ? `<b class="${window.DTD.scoreTone(s.note)}">${s.note}</b>` : `<span class="muted">–</span>`; } },
-    { key: "dnote", label: "Δ Note", num: true, opt: true, get: x => { const h = window.DTD.noteHistory && window.DTD.noteHistory(x.sym); return h && fin(h.delta) ? h.delta : null; }, cell: x => { const h = window.DTD.noteHistory && window.DTD.noteHistory(x.sym); return h && fin(h.delta) ? `<span class="${h.delta > 0 ? "up" : h.delta < 0 ? "down" : ""}" title="zum Stand ${h.base === "m1" ? "vor einem Monat" : "vor einer Woche"}">${h.delta > 0 ? "+" : ""}${h.delta}</span>` : `<span class="muted">–</span>`; } },
+    { key: "dnote", label: "Δ Note", num: true, opt: true, get: x => { const h = window.DTD.noteHistory && window.DTD.noteHistory(x.sym); return h && fin(h.delta) ? h.delta : null; }, cell: x => { const h = window.DTD.noteHistory && window.DTD.noteHistory(x.sym); return h && fin(h.delta) ? `<span class="${h.delta > 0 ? "up" : h.delta < 0 ? "down" : ""}" title="zum Stand ${h.base === "m1" ? "vor einem Monat" : "vor einer Woche"}">${h.delta > 0 ? "+" : ""}${fmt(h.delta, 0)}</span>` : `<span class="muted">–</span>`; } },
     { key: "fs", label: "Finanz", num: true, opt: true, get: x => { const fsd = window.DTD.finStrength && window.DTD.finStrength(x.sym); return fsd ? fsd.p / fsd.n : null; }, cell: x => { const fsd = window.DTD.finStrength && window.DTD.finStrength(x.sym); return fsd ? `<span class="fs-dot ${fsd.light}" title="Finanzkraft ${fsd.label}: ${fsd.p} von ${fsd.n} Punkten" aria-label="Finanzkraft ${fsd.label}, ${fsd.p} von ${fsd.n}"></span>${fsd.p}/${fsd.n}` : `<span class="muted">–</span>`; } },
     { key: "momRank", label: "Mom.", num: true, opt: true, get: x => x.momRank, cell: x => (Number.isFinite(x.momRank) ? x.momRank : "–") },
     { key: "trend", label: "Trend", get: x => ({ up: 2, flat: 1, down: 0, nodata: -1 })[trendOf(x)], cell: x => { const [l, c] = TREND[trendOf(x)]; return `<span class="light ${c}">${l}</span>`; } },
@@ -235,6 +235,11 @@
   }
 
   // ---------- Kursalarme ----------
+  // Preise in der Währung der Börse, dazu in Euro (plan.js); das Feld nimmt beides an (portfolio.js: pfCur)
+  const two = (sym, v) => (window.DTD.plan ? window.DTD.plan.dual(sym, v) : `<b class="num">${price(v)}</b>`);
+  const C = () => window.DTD.pfCur;
+  const wish = sym => { const el = $("alPrice"), c = $("alCur"); if (C() && c && SYM.test(sym)) return C().read(el, sym, c.value, null); const v = num(el.value); return v > 0 ? { p: v, e: null } : null; };
+  const euroRate = sym => { const S = window.DTD.shared; if (S && !S.get("fx") && window.DTD.pfCurrency && !["EUR", ""].includes(window.DTD.pfCurrency(sym))) S.load("fx").then(d => { if (d) (alarms().length ? render : alNow)(); }).catch(() => null); };
   const alarms = () => { const l = store.get("dtd-alarms", []); return Array.isArray(l) ? l.filter(a => a && SYM.test(a.sym) && Number.isFinite(a.price) && (a.dir === "up" || a.dir === "down")) : []; };
   const saveAlarms = l => { store.set("dtd-alarms", l); window.dispatchEvent(new Event("dtd:alarms")); };
   const lastOf = sym => { const x = stocks ? stocks.items.find(y => y.sym === sym) : null; return x ? x : null; };
@@ -253,8 +258,8 @@
       const x = lastOf(a.sym), h = hit(a);
       const dist = x && Number.isFinite(x.last) ? (a.price / x.last - 1) * 100 : null;
       return `<div class="al-row" data-id="${esc(a.id)}">${whoBtn(a.sym, x && x.name)}
-        <div class="al-text"><b>${a.dir === "up" ? "über" : "unter"} <span class="num">${price(a.price)}</span></b>
-          <div class="muted small">Kurs ${x ? price(x.last) : "–"}${Number.isFinite(dist) ? ` · noch ${pc(dist)}` : ""}${a.note ? ` · ${esc(a.note)}` : ""}</div></div>
+        <div class="al-text">${a.dir === "up" ? "über" : "unter"} ${two(a.sym, a.price)}
+          <div class="muted small">Kurs ${x ? `${price(x.last)}${window.DTD.plan ? window.DTD.plan.sign(a.sym) : ""}` : "–"}${Number.isFinite(dist) ? ` · noch ${pc(dist)}` : ""}${a.note ? ` · ${esc(a.note)}` : ""}</div></div>
         ${h === null ? `<span class="muted small">keine Daten</span>` : h ? `<span class="light green">erreicht</span>` : `<span class="light">wartet</span>`}
         <button type="button" class="icon-btn al-del" data-act="alDel" aria-label="Alarm für ${esc(a.sym)} entfernen">✕</button></div>`;
     }).join("");
@@ -263,7 +268,7 @@
       <form id="alForm" class="al-form" autocomplete="off">
         <div class="calc">
           <label>Aktie<input id="alSym" required placeholder="z. B. Palantir" style="text-transform:uppercase"></label>
-          <label>Wunschkurs<input id="alPrice" inputmode="decimal" required placeholder="z. B. 150"></label>
+          <label>Wunschkurs<span class="with-cur"><input id="alPrice" inputmode="decimal" required placeholder="z. B. 150">${C() ? C().select('id="alCur"', "", C().last()) : ""}</span></label>
         </div>
         <p class="al-now" id="alNow" aria-live="polite"></p>
         <details class="scr-more" data-keep="alMore"><summary>Richtung und Notiz</summary>
@@ -285,17 +290,20 @@
   function alNow() {
     const box = $("alNow");
     if (!box) return;
-    const sym = $("alSym").value.trim().toUpperCase(), x = lastOf(sym), p = num($("alPrice").value);
+    const sym = $("alSym").value.trim().toUpperCase(), x = lastOf(sym);
     if (!x || !Number.isFinite(x.last)) { box.innerHTML = ""; return; }
+    euroRate(sym);
+    const w = wish(sym), p = w && w.p;
     const dir = $("alDir").value || (p > 0 ? autoDir(sym, p) : "");
-    box.innerHTML = `<span>${esc(nameOf(sym, x.name))} steht bei <b class="num">${price(x.last)}</b>.${dir ? ` Meldung, sobald der Kurs ${dir === "up" ? "über" : "unter"} <b class="num">${price(p)}</b> ${dir === "up" ? "steigt" : "fällt"}.` : ""}</span>`
+    box.innerHTML = `<span>${esc(nameOf(sym, x.name))} steht bei ${two(sym, x.last)}.${dir ? ` Meldung, sobald der Kurs ${dir === "up" ? "über" : "unter"} ${two(sym, p)} ${dir === "up" ? "steigt" : "fällt"}.` : ""}</span>`
       + [-10, -5, 5, 10].map(d => `<button type="button" class="btn ghost small-btn" data-al-pct="${d}">${d > 0 ? "+" : "−"}${Math.abs(d)} %</button>`).join("");
   }
   document.addEventListener("input", e => { if (["alSym", "alPrice", "alDir"].includes(e.target.id)) alNow(); });
+  document.addEventListener("change", e => { if (e.target.id === "alCur") alNow(); });
   document.addEventListener("click", e => {
     const b = e.target.closest("[data-al-pct]"), x = b && lastOf($("alSym").value.trim().toUpperCase());
     if (!x) return;
-    const v = x.last * (1 + Number(b.dataset.alPct) / 100);
+    const own = x.last * (1 + Number(b.dataset.alPct) / 100), c = $("alCur"), v = (c && c.value === "EUR" && window.DTD.plan && window.DTD.plan.inEur(x.sym, own)) || own;
     $("alPrice").value = fmt(v, v >= 1000 ? 0 : v >= 1 ? 2 : 4).replace(/\./g, "");
     alNow();
   });
@@ -320,7 +328,7 @@
   function render() {
     const host = $("toolsBody");
     if (!host || $("tools").hidden) { badge(); return; }
-    const kept = ["scQ", "alSym", "alPrice", "alNote"].reduce((o, id) => { const el = $(id); if (el && el.value) o[id] = el.value; return o; }, {});
+    const kept = ["scQ", "alSym", "alPrice", "alCur", "alDir", "alNote"].reduce((o, id) => { const el = $(id); if (el && el.value) o[id] = el.value; return o; }, {});
     const act = document.activeElement, focusId = act && act.id && host.contains(act) ? act.id : null;   // Tippen nicht unterbrechen
     const cmpOn = !!(window.DTD.compare && window.DTD.compare.list().length);   // gewählte Aktien oben, sonst die Erklärung weiter unten
     host.innerHTML = (stocks ? "" : `<article class="card"><div class="muted">${loading ? skel("Lade die Aktien-Daten …", 6) : "Noch keine Aktien-Daten vorhanden."}</div></article>`)
@@ -328,9 +336,12 @@
       + calendarCard() + insiderCard() + alarmCard() + (window.DTD.compare && !cmpOn ? window.DTD.compare.card() : "") + moreCard() + (window.DTD.lexiconCard ? window.DTD.lexiconCard() : "");
     if (window.DTD.compare) window.DTD.compare.charts();
     if (window.DTD.noteTrackDraw) window.DTD.noteTrackDraw();
-    for (const [id, v] of Object.entries(kept)) if ($(id)) $(id).value = v;
+    for (const [id, v] of Object.entries(kept)) if ($(id)) { $(id).value = v; if (id === "alCur") $(id).dataset.want = v; }
+    if (C()) C().sync("alSym", "alCur");
+    const foreign = alarms().find(a => window.DTD.pfCurrency && !["EUR", ""].includes(window.DTD.pfCurrency(a.sym)));
+    if (foreign) euroRate(foreign.sym);
     if (focusId && $(focusId)) $(focusId).focus({ preventScroll: true });
-    if ($("alSym") && window.DTD.attachSuggest) window.DTD.attachSuggest($("alSym"), { source: text => (stocks && text ? window.DTD.matchStocks(stocks.items, text, 8) : []), onPick: () => { alNow(); if ($("alPrice")) $("alPrice").focus(); } });
+    if ($("alSym") && window.DTD.attachSuggest) window.DTD.attachSuggest($("alSym"), { source: text => (stocks && text ? window.DTD.matchStocks(stocks.items, text, 8) : []), onPick: () => { if (C()) C().sync("alSym", "alCur"); alNow(); if ($("alPrice")) $("alPrice").focus(); } });
     alNow();
     badge();
     window.dispatchEvent(new Event("dtd:sections"));
@@ -354,16 +365,21 @@
     if (b.dataset.act === "scReset") { ui.custom = null; ui.preset = "momentum"; saveUi(); return render(); }
     if (b.dataset.act === "alDel") { const id = b.closest("[data-id]").dataset.id; saveAlarms(alarms().filter(a => a.id !== id)); return render(); }
   });
-  document.addEventListener("submit", e => {
+  document.addEventListener("submit", async e => {
     if (e.target.id !== "alForm") return;
     e.preventDefault();
-    const sym = $("alSym").value.trim().toUpperCase(), p = num($("alPrice").value);
-    if (!SYM.test(sym) || !(p > 0)) return toast("Kursalarm", "Bitte Aktie und Wunschkurs eintragen.", 5000);
+    const sym = $("alSym").value.trim().toUpperCase(), c = $("alCur");
+    if (c && SYM.test(sym) && C().needFx(sym, c.value)) await window.DTD.shared.load("fx").catch(() => null);
+    const w = wish(sym);
+    if (w && w.err) return toast("Kursalarm", w.err, 7000);
+    if (!SYM.test(sym) || !w) return toast("Kursalarm", "Bitte Aktie und Wunschkurs eintragen.", 5000);
+    const p = w.p >= 1 ? Math.round(w.p * 100) / 100 : w.p;
+    if (c && !c.disabled) C().save(c.value);
     const dir = $("alDir").value || autoDir(sym, p);
     if (!dir) { const d = $("alDir").closest("details"); if (d) d.open = true; $("alDir").focus(); return toast("Kursalarm", "Zu dieser Aktie gibt es hier keinen Kurs. Bitte wählen, ob der Kurs darüber steigen oder darunter fallen soll.", 7000); }
     window.DTD.addAlarm(sym, dir, p, $("alNote").value.trim());
     $("alSym").value = ""; $("alPrice").value = ""; $("alNote").value = "";
-    toast("Kursalarm gesetzt", `${nameOf(sym)}: Meldung, sobald der Kurs ${dir === "up" ? "über" : "unter"} ${price(p)} ${dir === "up" ? "steigt" : "fällt"}.`, 5000);
+    toast("Kursalarm gesetzt", `${nameOf(sym)}: Meldung, sobald der Kurs ${dir === "up" ? "über" : "unter"} ${price(p)}${window.DTD.plan ? window.DTD.plan.sign(sym) : ""}${w.e ? ` (${price(w.e)}\u00a0€)` : ""} ${dir === "up" ? "steigt" : "fällt"}.`, 5000);
     render();
   });
   // erreichte Alarme: Zahl am Reiter und (wenn erlaubt) Browser-Meldung, je Alarm nur einmal

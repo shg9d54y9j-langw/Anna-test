@@ -187,7 +187,7 @@
       const n = (c, one, many) => `${c} ${c === 1 ? one : many}`;
       return `<tr${P.held > 0 ? "" : ` class="muted"`}><td><input type="checkbox" data-tr-on="${esc(P.isin)}" aria-label="${esc(P.name || P.isin)} übernehmen"${on ? " checked" : ""}${P.held > 0 ? "" : " disabled"}></td>
         <td><b>${esc(P.name || "–")}</b><div class="muted small">${esc(P.isin)} · ${n(P.buys.length, "Kauf", "Käufe")}${P.sells.length ? `, ${n(P.sells.length, "Verkauf", "Verkäufe")}` : ""}</div>
-          ${P.held > 0 ? `<label class="tr-symrow small">Kürzel wie bei eToro <input id="trSym${k}" class="tr-sym" data-tr-sym="${esc(P.isin)}" value="${esc(sym)}" placeholder="wählen" spellcheck="false"></label>` : ""}</td>
+          ${P.held > 0 ? `<label class="tr-symrow small">Kürzel <input id="trSym${k}" class="tr-sym" data-tr-sym="${esc(P.isin)}" value="${esc(sym)}" placeholder="wählen" spellcheck="false"></label>` : ""}</td>
         <td class="num">${P.held > 0 ? `${fmtQ(P.held)} Stück${P.avg > 0 ? `<div class="muted small">Ø ${price(P.avg)}${P.cur ? ` ${esc(P.cur)}` : ""}</div>` : ""}` : "verkauft"}</td></tr>`;
     };
     const s = res.skipped, skip = s.noIsin + s.other + s.bad;

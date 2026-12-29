@@ -16,7 +16,9 @@
   // Währung aus dem Börsenkürzel; Londoner Werte notieren teils in Pence, teils in Dollar – dort keine Angabe
   const CUR = { DE: "EUR", PA: "EUR", AS: "EUR", MI: "EUR", MC: "EUR", BR: "EUR", LS: "EUR", HE: "EUR", VI: "EUR", NV: "EUR", ZU: "CHF", SW: "CHF", CO: "DKK", ST: "SEK", OL: "NOK", HK: "HKD", T: "JPY", KS: "KRW", KQ: "KRW" };
   const currency = sym => { const m = /\.([A-Z]+)$/.exec(sym); return m ? CUR[m[1]] || "" : "USD"; };
-  const money = (v, sym) => (Number.isFinite(v) ? `${v < 0 ? "−" : v > 0 ? "+" : ""}${fmt(Math.abs(v), 2)}${currency(sym) ? ` ${currency(sym)}` : ""}` : "–");
+  const SIGN = { USD: "$", EUR: "€", GBP: "£" };
+  const cs = sym => { const c = currency(sym); return c ? `\u00a0${SIGN[c] || c}` : ""; };
+  const money = (v, sym) => (Number.isFinite(v) ? `${v < 0 ? "−" : v > 0 ? "+" : ""}${fmt(Math.abs(v), 2)}${cs(sym)}` : "–");
 
   // Nachkäufe und Teilverkäufe: lots = Käufe {q Stück, p Preis, d Datum}, sells = Verkäufe. Kaufpreis und Stück der Position
   // ergeben sich daraus nach dem gleitenden Durchschnittspreis (so rechnet die österreichische KESt je Depot): ein Kauf mischt den
@@ -24,9 +26,10 @@
   const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
   const okTrade = l => l && Number.isFinite(l.q) && l.q > 0 && Number.isFinite(l.p) && l.p > 0;
   // t = Zeitpunkt der Eingabe: ordnet Käufe und Verkäufe am selben Tag in der Reihenfolge, in der sie eingetragen wurden;
-  // s = Depot, aus dem der Eintrag importiert wurde (tr Trade Republic, sc Scalable Capital, ot anderes) – fehlt bei Handeingaben
+  // s = Depot, aus dem der Eintrag importiert wurde (tr Trade Republic, sc Scalable Capital, ot anderes) – fehlt bei Handeingaben;
+  // e = Kaufpreis je Stück in Euro, wenn er so eingegeben wurde (dann rechnet das Depot damit statt über den Wechselkurs)
   const cleanTrades = a => (Array.isArray(a) ? a.filter(okTrade).map(l => ({ q: l.q, p: l.p, d: DAY_RE.test(l.d || "") ? l.d : null, t: Number.isFinite(l.t) ? l.t : 0,
-    ...(/^[a-z]{2}$/.test(l.s || "") ? { s: l.s } : {}) })) : []);
+    ...(/^[a-z]{2}$/.test(l.s || "") ? { s: l.s } : {}), ...(Number.isFinite(l.e) && l.e > 0 ? { e: l.e } : {}) })) : []);
   const DEPOT = { tr: "Trade Republic", sc: "Scalable Capital", ot: "anderes Depot" };
   function avgAt(h, until = null) {
     const ev = [...h.lots.map((l, i) => ({ ...l, k: "b", i })), ...(h.sells || []).map((s, i) => ({ ...s, k: "s", i: 1e4 + i }))]
@@ -63,11 +66,11 @@
     const now = rateOn(cur, null);
     if (!now) return null;
     let costEur = 0, held = 0, dated = true;
-    const lots = h.lots && h.lots.length ? h.lots : [{ q: h.qty, p: h.buy, d: h.date }];
+    const lots = h.lots && h.lots.length ? h.lots : [{ q: h.qty, p: h.buy, d: h.date, e: h.eb }];
     const ev = [...lots.map((l, i) => ({ ...l, k: "b", i })), ...(h.sells || []).map((v, i) => ({ ...v, k: "s", i: 1e4 + i }))]
       .sort((a, b) => ((a.d || "") < (b.d || "") ? -1 : (a.d || "") > (b.d || "") ? 1 : (a.t || 0) - (b.t || 0) || a.i - b.i));
     for (const e of ev) {
-      if (e.k === "b") { const r = rateOn(cur, e.d) || now; if (!e.d && cur !== "EUR") dated = false; costEur += e.q * e.p / r; held += e.q; }
+      if (e.k === "b") { const r = rateOn(cur, e.d) || now; if (!e.d && cur !== "EUR") dated = false; costEur += e.q * (cur !== "EUR" && e.e > 0 ? e.e : e.p / r); held += e.q; }
       else if (held > 0) { const q = Math.min(e.q, held); costEur *= (held - q) / held; held -= q; }
     }
     if (!(held > 0) || !(costEur > 0)) return null;
@@ -75,6 +78,9 @@
     const gain = value - costEur, fxEffect = cur === "EUR" || !dated ? 0 : h.qty * x.last * (1 / now - 1 / buyRate);
     return { cur, value, cost: costEur, gain, stock: gain - fxEffect, fx: fxEffect, dated, pct: (value / costEur - 1) * 100 };
   }
+  // Kurs in der Währung der Börse, dahinter der Euro-Kurs, wie ihn Trade Republic und Scalable anzeigen
+  const inE = (v, sym) => { const c = currency(sym), r = c && c !== "EUR" ? rateOn(c, null) : null; return r && Number.isFinite(v) ? v / r : null; };
+  const both = (v, sym) => { const e = inE(v, sym); return `<b class="num">${price(v)}${cs(sym)}</b>${e !== null ? ` <span class="muted num">≈\u00a0${price(e)}\u00a0€</span>` : ""}`; };
   const eur = (v, sign = false) => (Number.isFinite(v) ? `${sign ? (v < 0 ? "−" : v > 0 ? "+" : "±") : v < 0 ? "−" : ""}${fmt(Math.abs(v), Math.abs(v) >= 1000 ? 0 : 2)} €` : "–");
   let list = read(), stocks = null, swing = null, firms = null, loading = false, editId = null;
   const open = { exit: new Set(), news: new Set(), chart: new Set(), more: new Set() };
@@ -84,13 +90,14 @@
       .map((h, i) => {
         const o = { id: String(h.id || `p${Date.now().toString(36)}${i}`), sym: h.sym, buy: h.buy, qty: Number.isFinite(h.qty) && h.qty > 0 ? h.qty : null,
           date: DAY_RE.test(h.date || "") ? h.date : null, stop: Number.isFinite(h.stop) && h.stop > 0 ? h.stop : null, note: String(h.note || "").slice(0, 200) };
+        if (Number.isFinite(h.eb) && h.eb > 0) o.eb = h.eb;
         const lots = cleanTrades(h.lots), sells = cleanTrades(h.sells);
-        if (lots.length) { o.lots = lots; if (sells.length) o.sells = sells; return derive(o); }
+        if (lots.length) { delete o.eb; o.lots = lots; if (sells.length) o.sells = sells; return derive(o); }
         return o;
       });
   }
   // erste Aktion an einer Position ohne Kaufliste: bisherigen Kauf als ersten Eintrag übernehmen
-  const withLots = h => (h.lots && h.lots.length ? h : { ...h, lots: [{ q: h.qty, p: h.buy, d: h.date, t: 0 }], sells: [] });
+  const withLots = ({ eb, ...h }) => (h.lots && h.lots.length ? h : { ...h, lots: [{ q: h.qty, p: h.buy, d: h.date, t: 0, ...(eb ? { e: eb } : {}) }], sells: [] });
   let trade = null;   // offenes Formular { id, kind: "buy" | "sell" }
   const save = () => store.set(KEY, list);
   const item = sym => (stocks ? stocks.items.find(x => x.sym === sym) : null);
@@ -126,20 +133,20 @@
     // Stop: 3 Tagesspannen unter dem Kurs – liegt der 200-Tage-Schnitt näher (darunter wird ohnehin verkauft), knapp darunter
     const at200 = t.s200 - 0.5 * x.atr, base = x.last - 3 * x.atr;
     const pl = (x.last / h.buy - 1) * 100, ext = (x.last - t.s50) / x.atr, stop = px(at200 < x.last ? Math.max(base, at200) : base);
-    if (t.kind === "down") return { key: "sell", label: "Verkauf prüfen", cls: "red", stop, s200: t.s200, text: `Der Kurs liegt unter dem 200-Tage-Schnitt (${price(t.s200)}) und der Trend fällt. Nach den Regeln der Seite ist das ein Ausstieg – auch der Swing-Planer verkauft hier.` };
+    if (t.kind === "down") return { key: "sell", label: "Verkauf prüfen", cls: "red", stop, s200: t.s200, text: `Der Kurs liegt unter dem 200-Tage-Schnitt (${price(t.s200)}${cs(h.sym)}) und der Trend fällt. Nach den Regeln der Seite ist das ein Ausstieg – auch der Swing-Planer verkauft hier.` };
     if (t.kind === "up" && ext > 3 && pl >= 20) return { key: "secure", label: "Halten, Gewinne sichern", cls: "green", stop, s200: t.s200, text: `Starker Aufwärtstrend, aber überhitzt (${fmt(ext, 1)} Tagesspannen über dem 50-Tage-Schnitt). Stop nachziehen; wer will, verkauft ein Drittel und lässt den Rest laufen.` };
     if (t.kind === "up") return { key: "hold", label: "Halten", cls: "green", stop, s200: t.s200, text: "Aufwärtstrend intakt: über dem 200-Tage-Schnitt, der 50er darüber, Momentum positiv. Halten und den Stop mitziehen." };
-    return { key: "holdstop", label: "Halten mit Stop", cls: "yellow", stop, s200: t.s200, text: `Trend unklar. Halten, aber mit Stop – fällt der Kurs unter den 200-Tage-Schnitt (${price(t.s200)}) und dreht das Momentum, verkaufen.` };
+    return { key: "holdstop", label: "Halten mit Stop", cls: "yellow", stop, s200: t.s200, text: `Trend unklar. Halten, aber mit Stop – fällt der Kurs unter den 200-Tage-Schnitt (${price(t.s200)}${cs(h.sym)}) und dreht das Momentum, verkaufen.` };
   }
   // Hinweise: Ereignisse (mit Datum, einmal je Tag) und Zustände (melden sich einmal, bis sie vorbei sind)
   function alerts(h, x) {
     if (!x) return [];
     const out = [], add = (key, level, text) => out.push({ key: `${h.sym}:${key}`, level, text });
-    const t = trend(x), pl = (x.last / h.buy - 1) * 100;
+    const t = trend(x), eu = euro(h, x), pl = eu ? eu.pct : (x.last / h.buy - 1) * 100;
     if (x.chg1d <= -5) add(`drop:${x.asOf}`, "high", `Kurs ${sign(x.chg1d)} % am letzten Handelstag – Nachrichten prüfen.`);
     else if (x.chg1d >= 7) add(`jump:${x.asOf}`, "info", `Kurssprung ${sign(x.chg1d)} % am letzten Handelstag – Nachrichten prüfen.`);
     if (t.kind === "down") add("trend", "high", "Trend gebrochen: unter dem 200-Tage-Schnitt – Verkauf prüfen.");
-    if (h.stop && x.last <= h.stop) add(`stop:${h.stop}`, "high", `Kurs ${price(x.last)} liegt unter Ihrem Stop ${price(h.stop)} – bei eToro wäre die Position damit geschlossen worden. Prüfen Sie, ob sie noch offen ist.`);
+    if (h.stop && x.last <= h.stop) add(`stop:${h.stop}`, "high", `Kurs ${price(x.last)}${cs(h.sym)} liegt unter Ihrem Stop ${price(h.stop)}${cs(h.sym)}. Prüfen Sie beim Broker, ob die Position noch offen ist.`);
     else if (h.stop && x.last <= h.stop * 1.03) add(`nearstop:${h.stop}`, "warn", `Kurs nur ${fmt((x.last / h.stop - 1) * 100, 1)} % über Ihrem Stop ${price(h.stop)}.`);
     const earnIn = x.earn && x.earn.date ? Math.round((Date.parse(`${x.earn.date}T12:00:00Z`) - Date.now()) / 864e5) : null;
     if (earnIn !== null && earnIn >= 0 && earnIn <= 7) add(`earn:${x.earn.date}`, "info", `Quartalszahlen am ${dDate(x.earn.date)} – der Kurs kann stark springen.`);
@@ -150,19 +157,22 @@
     if (x.dHi52 >= -0.5) add(`high:${x.asOf}`, "info", "Neues Jahreshoch – Stop nachziehen.");
     return out;
   }
+  // Wer die KESt abführt (Stand Dezember 2026, Quellen im Broker-Vergleich, bot.js)
+  const KEST = "Trade Republic zieht sie seit April 2025 selbst ab, Scalable Capital seit Oktober 2026 bei neuen Konten. Bei ausländischen Brokern wie eToro gehört sie in die Beilage E1kv.";
   // Ausstiegs-Plan, wenn der Besitzer raus will
   function exitPlan(h, x, v) {
     const a = x.atr, pl = (x.last / h.buy - 1) * 100, amt = h.qty ? (x.last - h.buy) * h.qty : null;
     const dropped = x.chg1d <= -3 || x.ret1m <= -10;
     const best = v && v.key === "sell" ? (dropped ? "bounce" : "now") : "staged";
     const opt = (key, title, body) => `<div class="exit-opt${key === best ? " best" : ""}"><p class="exit-title"><b>${title}</b>${key === best ? ` <span class="light green">Empfehlung</span>` : ""}</p>${body}</div>`;
-    const res = `${pc(pl)}${amt !== null ? ` (${money(amt, h.sym)})` : ""}`;
+    const eu = euro(h, x), res = eu ? `${eur(eu.gain, true)} (${pc(eu.pct)})` : `${pc(pl)}${amt !== null ? ` (${money(amt, h.sym)})` : ""}`;
+    const n = q => fmt(q, q % 1 ? (q < 1 ? 4 : 2) : 0), at = f => `${both(px(x.last + f * a), h.sym)} (${pc(f * a / x.last * 100)})`;
     return `<div class="exit-plan">
-      <p class="small"><b>Ausstiegs-Plan</b> – ${v && v.key === "sell" ? "die Regeln sagen ohnehin: raus." : "die Regeln sagen eigentlich halten; wenn Sie trotzdem raus wollen, am besten gestaffelt."} Stand Kurs ${price(x.last)} vom ${dDate(x.asOf)}.</p>
-      ${opt("now", "1 · Sofort ganz raus", `<ol class="steps"><li>eToro → Portfolio → Position → <b>„Schließen“</b> (ganze Position).</li><li>Ergebnis jetzt etwa ${res}.</li></ol>`)}
-      ${opt("staged", "2 · Gestaffelt raus", `<ol class="steps"><li>Die Hälfte jetzt verkaufen: <b>„Schließen“ → „Teilweise schließen“</b>, 50 %.</li><li>Für den Rest: <b>Stop Loss ${price(px(x.last - 2 * a))}</b> (${pc(-2 * a / x.last * 100)}) mit Häkchen bei „Trailing Stop Loss“ und <b>Take Profit ${price(px(x.last + 2 * a))}</b> (${pc(2 * a / x.last * 100)}). Was zuerst kommt, beendet den Trade.</li></ol>`)}
-      ${dropped ? opt("bounce", "3 · Nicht am Tief verkaufen: Erholung abwarten", `<ol class="steps"><li>Nach dem Rückgang (${pc(x.chg1d)} am letzten Tag, ${pc(x.ret1m)} im Monat) nicht in Panik verkaufen.</li><li><b>Take Profit ${price(px(x.last + a))}</b> (${pc(a / x.last * 100)}) und <b>Stop Loss ${price(px(x.last - 1.5 * a))}</b> (${pc(-1.5 * a / x.last * 100)}) setzen – so sind Sie in wenigen Tagen draußen, bei einer Erholung zu einem besseren Kurs.</li></ol>`) : ""}
-      <p class="hint">Steuer (Österreich): Auf Gewinne fallen 27,5 % KESt an – bei eToro führen Sie sie selbst über die Beilage E1kv ab. Verluste lassen sich nur mit Gewinnen desselben Kalenderjahres verrechnen: Ein Verkauf mit Verlust vor dem 31.12. kann Steuern auf andere Gewinne senken. Keine Steuerberatung.</p>
+      <p class="small"><b>Ausstiegs-Plan</b> – ${v && v.key === "sell" ? "die Regeln sagen ohnehin: raus." : "die Regeln sagen eigentlich halten; wenn Sie trotzdem raus wollen, am besten gestaffelt."} Kurs vom ${dDate(x.asOf)}: ${price(x.last)}${cs(h.sym)}.</p>
+      ${opt("now", "1 · Sofort ganz raus", `<ol class="steps"><li>Beim Broker die Aktie öffnen und <b>${h.qty ? `alle ${n(h.qty)} Stück` : "alles"} verkaufen</b>.</li><li>Ergebnis jetzt etwa ${res}.</li></ol>`)}
+      ${opt("staged", "2 · Gestaffelt raus", `<ol class="steps"><li>Die Hälfte jetzt verkaufen${h.qty ? ` (${n(Math.round(h.qty / 2 * 1e4) / 1e4)} Stück)` : ""}.</li><li>Für den Rest eine <b>Stop-Order</b> bei ${at(-2)} und einen <b>Kursalarm</b> bei ${at(2)}. Was zuerst kommt, beendet den Trade.</li></ol>`)}
+      ${dropped ? opt("bounce", "3 · Nicht am Tief verkaufen: Erholung abwarten", `<ol class="steps"><li>Nach dem Rückgang (${pc(x.chg1d)} am letzten Tag, ${pc(x.ret1m)} im Monat) nicht in Panik verkaufen.</li><li><b>Kursalarm</b> zum Verkaufen bei ${at(1)} und <b>Stop-Order</b> bei ${at(-1.5)} – so sind Sie in wenigen Tagen draußen, bei einer Erholung zu einem besseren Kurs.</li></ol>`) : ""}
+      <p class="hint">Steuer in Österreich: 27,5 % KESt auf Gewinne. ${KEST} Verluste zählen nur gegen Gewinne desselben Kalenderjahres: Ein Verkauf mit Verlust vor dem 31.12. kann Steuern senken. Keine Steuerberatung.</p>
     </div>`;
   }
 
@@ -193,7 +203,7 @@
     const total = q => (q ? q.sb + q.b + q.h + q.s + q.ss : 0);
     const view = x ? [
       x.rec && total(x.rec) >= 3 ? `Analysten: ${fmt((x.rec.sb + x.rec.b) / total(x.rec) * 100, 0)} % Kauf, ${fmt(x.rec.h / total(x.rec) * 100, 0)} % Halten, ${fmt((x.rec.s + x.rec.ss) / total(x.rec) * 100, 0)} % Verkauf (${total(x.rec)})` : null,
-      Number.isFinite(x.momRank) ? `Momentum-Rang ${x.momRank} von 100 unter den beliebtesten eToro-Werten` : null,
+      Number.isFinite(x.momRank) ? `Momentum-Rang ${x.momRank} von 100` : null,
       s ? `Swing-Planer: ${{ buy: "Kaufzone", wait: "Rücksetzer abwarten", alert: "Kursalarm", watch: "beobachten", avoid: "Finger weg" }[s.state] || s.state}` : null,
       f ? `Theorie-Seite: ${{ leader: "Marktführer", supplier: "Zulieferer", challenger: "Herausforderer", spec: "spekulativ" }[f.role] || ""}` : null,
     ].filter(Boolean) : [];
@@ -204,18 +214,20 @@
         <span class="pf-who"><b>${esc(nameOf(h.sym, name))}</b>${n ? `<i class="pf-n" title="${n} ${n === 1 ? "Hinweis" : "Hinweise"}">${n}<span class="sr-only"> ${n === 1 ? "Hinweis" : "Hinweise"}</span></i>` : ""}<small>${esc(h.sym)}${qty ? ` · ${qty}` : ""}</small></span>
         <span class="pf-state">${v ? `<span class="light ${v.cls}">${v.label}</span>` : `<span class="light">Keine Daten</span>`}</span>
         <span class="pf-day">${x && Number.isFinite(x.chg1d) ? `${dayWord(x.asOf)} ${pc(x.chg1d)}` : ""}</span>
-        <span class="pf-worth"><b class="num">${e ? eur(e.value) : x ? price(x.last) : "–"}</b><small class="num">${x ? pc(pl) : "–"}</small></span>
+        <span class="pf-worth"><b class="num">${e ? eur(e.value) : x ? price(x.last) : "–"}</b><small class="num">${e ? pc(e.pct) : x ? pc(pl) : "–"}</small></span>
       </summary>
       <div class="pf-body">
       <div class="pf-nums">
-        <div><span>${h.lots && h.lots.length > 1 ? "Ø Kauf" : "Kauf"}</span> <span><b class="num">${price(h.buy)}</b>${qty ? ` · ${qty}` : ""}${h.lots && h.lots.length > 1 ? ` <span class="muted">(${h.lots.length} Käufe)</span>` : ""}</span></div>
-        <div><span>Jetzt</span> <span><b class="num">${x ? price(x.last) : "–"}</b>${x ? ` <span class="muted">(${dDate(x.asOf)})</span>` : ""}</span></div>
-        <div><span>Ergebnis</span> <span><b class="num">${x ? pc(pl) : "–"}</b>${amt !== null ? ` <span class="num">${money(amt, h.sym)}</span>` : ""}</span></div>
+        <div><span>${h.lots && h.lots.length > 1 ? "Ø Kauf" : "Kauf"}</span> <span><b class="num">${price(h.buy)}${cs(h.sym)}</b>${qty ? ` · ${qty}` : ""}${h.lots && h.lots.length > 1 ? ` <span class="muted">(${h.lots.length} Käufe)</span>` : ""}</span></div>
+        ${e && e.cur !== "EUR" ? `<div><span>In Euro bezahlt</span> <span><b class="num">${price(e.cost / h.qty)}\u00a0€</b> <span class="muted">je Stück</span></span></div>` : ""}
+        <div><span>Jetzt</span> <span>${x ? both(x.last, h.sym) : "–"}</span></div>
+        ${x && Number.isFinite(x.chg1d) ? `<div><span>${dayCap(dayWord(x.asOf, true))}</span> <span>${pc(x.chg1d)}${e ? ` <span class="num">(${eur(e.value - e.value * 100 / (100 + x.chg1d), true)})</span>` : ""}</span></div>` : ""}
+        <div><span>Ergebnis</span> <span>${e ? `<b class="num ${e.gain < 0 ? "down" : "up"}">${eur(e.gain, true)}</b> <span class="num">(${pc(e.pct)})</span>` : `<b class="num">${x ? pc(pl) : "–"}</b>${amt !== null ? ` <span class="num">${money(amt, h.sym)}</span>` : ""}`}</span></div>
+        ${e && e.cur !== "EUR" && e.dated ? `<div class="pf-eur"><span>Davon</span> <span>Kurs <span class="num">${eur(e.stock, true)}</span>, Währung <span class="num">${eur(e.fx, true)}</span></span></div>` : ""}
         ${r ? `<div><span>Risiko</span> <span class="light ${r.cls}">${r.label}</span></div>` : ""}
-        ${e ? `<div class="pf-eur"><span>In Euro</span> <span>Wert <b class="num">${eur(e.value)}</b> · Ergebnis <b class="num ${e.gain < 0 ? "down" : "up"}">${eur(e.gain, true)}</b>${e.cur !== "EUR" && e.dated ? ` <span class="muted">(Kurs ${eur(e.stock, true)}, Währung ${eur(e.fx, true)})</span>` : ""}</span></div>` : ""}
       </div>
       ${A.length ? `<ul class="pf-alerts">${A.map(a => `<li class="${a.level}">${a.text}</li>`).join("")}</ul>` : ""}
-      ${v ? `<p class="small"><b>Einschätzung:</b> ${v.text} ${v.key === "sell" ? "Wer trotzdem hält: Stop" : "Stop-Vorschlag:"} <b class="num">${price(v.stop)}</b> (${pc((v.stop / x.last - 1) * 100)})${v.stop > h.buy ? " – sichert schon Gewinn" : ""}, bei eToro mit „Trailing Stop Loss“.</p>` : `<p class="small muted">Für ${esc(h.sym)} gibt es keine Kennzahlen – der Wert ist nicht unter den rund 850 beliebtesten bei eToro. Nachrichten und Kurs gibt es trotzdem.</p>`}
+      ${v ? `<p class="small"><b>Einschätzung:</b> ${v.text} ${v.key === "sell" ? "Wer trotzdem hält: Stop" : "Stop-Vorschlag:"} ${both(v.stop, h.sym)} (${pc((v.stop / x.last - 1) * 100)})${v.stop > h.buy ? " – sichert schon Gewinn" : ""}. Steigt der Kurs, ziehen Sie ihn nach.</p>` : `<p class="small muted">Für ${esc(nameOf(h.sym, name))} liegen keine täglichen Kennzahlen vor. Nachrichten und Diagramm gibt es trotzdem.</p>`}
       ${r || f ? `<details class="pf-why" data-keep="why-${esc(h.id)}"><summary>Warum? ${r ? "Risiko, Analysten" : ""}${r && f ? " und " : ""}${f ? "Theorie" : ""}</summary>
         ${r ? `<p class="small"><b>Wie die Aktie gesehen wird:</b> ${r.label} – ${r.plain}: ${r.why.join(", ")}.${view.length ? ` ${view.join(" · ")}.` : ""}</p>` : ""}
         ${f ? `<p class="small muted"><b>Theorie:</b> ${esc(f.why)}</p>` : ""}</details>` : ""}
@@ -251,7 +263,7 @@
     if (!(h.qty > 0)) return `<p class="small pf-trade-note">Für ${sell ? "einen Teilverkauf" : "einen Nachkauf"} braucht die Position eine Stückzahl – bitte zuerst über „Bearbeiten“ eintragen.</p>`;
     return `<form class="pf-trade calc" data-id="${esc(h.id)}" data-kind="${trade.kind}" autocomplete="off">
       <label>${sell ? "Verkaufte Stück" : "Gekaufte Stück"}<input name="q" inputmode="decimal" required placeholder="${sell ? `höchstens ${fmt(h.qty, h.qty % 1 ? 2 : 0)}` : "z. B. 5"}"></label>
-      <label>${sell ? "Verkaufspreis" : "Kaufpreis"} je Stück<input name="p" inputmode="decimal" required value="${x && Number.isFinite(x.last) ? String(px(x.last)).replace(".", ",") : ""}"></label>
+      <label>${sell ? "Verkaufspreis" : "Kaufpreis"} je Stück<span class="with-cur"><input name="p" inputmode="decimal" required ${preset(h.sym, lastCur(), x ? px(x.last) : null)}>${curSelect('name="c"', h.sym, lastCur())}</span></label>
       <label>Datum<input name="d" type="date" value="${today}" max="${today}"></label>
       <div class="btn-row wide"><button type="submit">${sell ? "Verkauf speichern" : "Nachkauf speichern"}</button><button type="button" class="btn ghost" data-act="tradecancel">Abbrechen</button></div>
       <p class="hint">${sell ? "Der Gewinn oder Verlust zum Durchschnittspreis kommt ins Trade-Journal und damit in den Steuer-Schätzer. Verkaufen Sie alle Stück, verschwindet die Position aus der Liste." : "Der Kaufpreis der Position wird zum gleitenden Durchschnitt – so rechnet auch die österreichische Kapitalertragsteuer."}</p>
@@ -259,24 +271,67 @@
   }
   function tradeLog(h) {
     const ev = [...h.lots.map(l => ({ ...l, k: "Kauf" })), ...(h.sells || []).map(s => ({ ...s, k: "Verkauf" }))].sort((a, b) => ((a.d || "") < (b.d || "") ? -1 : (a.d || "") > (b.d || "") ? 1 : (a.t || 0) - (b.t || 0)));
-    return `<details class="more pf-log"><summary>Käufe und Verkäufe (${ev.length})</summary><ul class="checklist small">${ev.map(e => `<li>${e.d ? dDate(e.d) : "ohne Datum"}: <b>${e.k}</b> ${fmt(e.q, e.q % 1 ? 2 : 0)} Stück zu ${price(e.p)}${DEPOT[e.s] ? ` <span class="muted">· ${DEPOT[e.s]}</span>` : ""}</li>`).join("")}</ul></details>`;
+    return `<details class="more pf-log"><summary>Käufe und Verkäufe (${ev.length})</summary><ul class="checklist small">${ev.map(e => `<li>${e.d ? dDate(e.d) : "ohne Datum"}: <b>${e.k}</b> ${fmt(e.q, e.q % 1 ? 2 : 0)} Stück zu ${price(e.p)}${cs(h.sym)}${e.e ? ` <span class="muted">(${price(e.e)}\u00a0€)</span>` : ""}${DEPOT[e.s] ? ` <span class="muted">· ${DEPOT[e.s]}</span>` : ""}</li>`).join("")}</ul></details>`;
   }
+  // Preise von Hand: Trade Republic und Scalable rechnen in Euro ab, die Kurse hier laufen in der Währung der Börse. Die Wahl
+  // € oder $ steht am Preisfeld und gilt auch für den Stop. Umgerechnet wird zum EZB-Kurs am Kauftag; der Euro-Preis bleibt gemerkt.
+  const CUR_KEY = "dtd-pf-cur";
+  const lastCur = () => { const c = store.get(CUR_KEY, null); return c === "EUR" || c === "own" ? c : list.some(h => (h.lots || []).some(l => l.s === "tr" || l.s === "sc")) ? "EUR" : "own"; };
+  const ownSign = sym => { const c = currency(sym); return SIGN[c] || c || "Kurs"; };
+  function curSelect(attr, sym, cur) {
+    const same = sym && currency(sym) === "EUR", sel = same || cur === "EUR";
+    return `<select ${attr} class="cur-pick" data-want="${cur}" aria-label="Währung der Preise"${same ? " disabled" : ""}><option value="EUR"${sel ? " selected" : ""}>€</option><option value="own"${sel ? "" : " selected"}>${esc(sym && !same ? ownSign(sym) : "$")}</option></select>`;
+  }
+  // Vorausgefüllter Preis in beiden Währungen: Beim Umschalten wechselt nur, was noch niemand geändert hat
+  const de = v => (Number.isFinite(v) && v > 0 ? String(px(v)).replace(".", ",") : "");
+  function preset(sym, cur, own, known = null, day = "") {
+    const e = currency(sym) === "EUR" ? null : known || inE(own, sym);
+    return `value="${de(cur === "EUR" && e ? e : own)}" data-sym="${esc(sym)}" data-own="${de(own)}" data-own-n="${Number.isFinite(own) ? own : ""}" data-eur="${de(e)}" data-eur-n="${known || ""}" data-day="${esc(day)}"`;
+  }
+  // Eingabe → { p: Preis in Kurswährung, e: Euro-Preis }; unveränderte Vorgaben behalten ihren genauen Wert
+  function readPrice(el, sym, cur, day) {
+    const v = num(el.value), own = currency(sym), d = el.dataset, asE = cur === "EUR" && own !== "EUR";
+    if (!(v > 0)) return null;
+    if (d.sym === sym && Number(d.ownN) > 0 && el.value === (asE ? d.eur : d.own) && (d.day || "") === (day || "")) return { p: Number(d.ownN), e: asE && Number(d.eurN) > 0 ? Number(d.eurN) : null };
+    if (!asE) return { p: v, e: null };
+    const r = own ? rateOn(own, day) || rateOn(own, null) : null;
+    return r ? { p: Math.round(v * r * 1e4) / 1e4, e: v } : { err: own ? "Der Wechselkurs ist noch nicht geladen – bitte gleich noch einmal speichern oder den Preis in der Kurswährung eintragen." : "Für diese Börse ist die Währung nicht eindeutig – bitte den Preis in der Kurswährung eintragen." };
+  }
+  const needFx = (sym, cur) => cur === "EUR" && currency(sym) !== "EUR" && !fxData() && window.DTD.shared;
+  document.addEventListener("change", e => {
+    const c = e.target.closest && e.target.closest(".cur-pick");
+    if (!c) return;
+    c.dataset.want = c.value;
+    c.closest("form").querySelectorAll("input[data-own]").forEach(i => { const d = i.dataset; if (i.value === (c.value === "EUR" ? d.own : d.eur) && d.own && d.eur) i.value = c.value === "EUR" ? d.eur : d.own; });
+  });
+  // Kürzel geändert: Aktien in Euro brauchen keine Wahl, sonst steht die Währung der Börse zur Auswahl
+  function syncCur(from = "pfSym", to = "pfCur") {
+    const s = $(from), c = $(to);
+    if (!s || !c) return;
+    const sym = s.value.trim().toUpperCase(), same = SYM.test(sym) && currency(sym) === "EUR";
+    c.disabled = same; c.value = same ? "EUR" : c.dataset.want === "EUR" ? "EUR" : "own";
+    c.options[1].textContent = SYM.test(sym) && !same ? ownSign(sym) : "$";
+  }
+  document.addEventListener("input", e => { if (e.target.id === "pfSym") syncCur(); else if (e.target.id === "alSym") syncCur("alSym", "alCur"); });
+  // auch für das Feld der Kursalarme (tools.js) und Mia (assistant.js)
+  window.DTD.pfCur = { last: lastCur, select: curSelect, sync: syncCur, read: readPrice, needFx, save: c => store.set(CUR_KEY, c) };
   function formCard() {
     const h = editId ? list.find(x => x.id === editId) : null;
+    const eb = h ? (h.lots && h.lots.length === 1 ? h.lots[0].e : h.eb) || null : null, fc = h ? (eb ? "EUR" : "own") : lastCur();
     const v = (k, d = "") => (h && h[k] !== null && h[k] !== undefined ? esc(String(h[k]).replace(".", ",")) : d);
     return `<article class="card" data-section="Eintragen"${list.length && !h ? ' data-fold="pfForm"' : ""}>
       <div class="card-head"><h2 class="card-title">${h ? `${esc(h.sym)} bearbeiten` : "Aktie eintragen"}</h2>${h ? "" : `<span class="muted small">von Hand</span>`}</div>
       <form id="pfForm" class="calc" autocomplete="off" data-key="${h ? esc(h.id) : "neu"}">
-        <label>Kürzel wie bei eToro<input id="pfSym" required placeholder="Name oder Kürzel, z. B. Nvidia" value="${h ? esc(h.sym) : ""}" style="text-transform:uppercase"></label>
-        <label>Kaufpreis je Stück<input id="pfBuy" inputmode="decimal" required placeholder="in der Währung bei eToro" value="${v("buy")}"${h && h.lots && h.lots.length > 1 ? " readonly" : ""}></label>
+        <label>Name oder Kürzel<input id="pfSym" required placeholder="z. B. Nvidia" value="${h ? esc(h.sym) : ""}" style="text-transform:uppercase"></label>
+        <label>Kaufpreis je Stück<span class="with-cur"><input id="pfBuy" inputmode="decimal" required placeholder="wie beim Broker" ${h ? preset(h.sym, fc, h.buy, eb, h.date || "") : ""}${h && h.lots && h.lots.length > 1 ? " readonly" : ""}>${curSelect('id="pfCur"', h ? h.sym : "", fc)}</span></label>
         <label>Stück (freiwillig)<input id="pfQty" inputmode="decimal" placeholder="für Gewinn in Geld" value="${v("qty")}"${h && h.lots && h.lots.length > 1 ? " readonly" : ""}></label>
         ${h && h.lots && h.lots.length > 1 ? `<p class="small muted wide">Kaufpreis und Stück ergeben sich aus ${h.lots.length} Käufen – ändern über „Nachkauf“ und „Teilverkauf“.</p>` : ""}
         <label>Kaufdatum (freiwillig)<input id="pfDate" type="date" value="${h && h.date ? h.date : ""}"></label>
-        <label>Ihr Stop Loss bei eToro (freiwillig)<input id="pfStop" inputmode="decimal" placeholder="dann warnt die Seite" value="${v("stop")}"></label>
+        <label>Stop beim Broker (freiwillig)<input id="pfStop" inputmode="decimal" placeholder="dann warnt die App" ${h && h.stop ? preset(h.sym, fc, h.stop) : ""}></label>
         <label>Notiz (freiwillig)<input id="pfNote" maxlength="200" placeholder="z. B. warum gekauft" value="${h ? esc(h.note) : ""}"></label>
         <div class="btn-row wide"><button type="submit">${h ? "Speichern" : "Hinzufügen"}</button>${h ? `<button type="button" class="btn ghost" data-act="cancel">Abbrechen</button>` : ""}</div>
       </form>
-      <p class="hint">Ihre Liste bleibt nur in diesem Browser auf diesem Gerät – sie wird nirgends hochgeladen. Für ein zweites Gerät unten „Sichern und übertragen“ nutzen.</p>
+      <p class="hint">€ oder $ gilt für Kaufpreis und Stop. Mit Kaufdatum rechnet die App zum EZB-Kurs dieses Tages um. Ihre Liste bleibt nur in diesem Browser; für ein zweites Gerät unten „Sichern und übertragen“ nutzen.</p>
     </article>`;
   }
   function summaryCard(rows) {
@@ -305,10 +360,11 @@
   }
   // Kopf der Depot-Karte (Portfolio und Startseite): Depotwert groß, darunter Ergebnis seit Kauf und die letzte Tagesbewegung;
   // ohne Stückzahlen das mittlere Ergebnis
+  const dayCap = w => (w === "heute" ? "Heute" : w === "gestern" ? "Gestern" : w && w !== "zuletzt" ? `Am ${w}` : "Letzter Handelstag");
   function totalHead(withData) {
     const E = withData.map(r => euro(r.h, r.x)).filter(Boolean), sum = k => E.reduce((a, e) => a + e[k], 0), tone = v => (v < 0 ? "down" : "up");
     if (!E.length) return `<div class="pf-total"><span>Ø Ergebnis je Aktie</span> <b class="num">${withData.length ? pc(withData.reduce((a, r) => a + (r.x.last / r.h.buy - 1) * 100, 0) / withData.length) : "–"}</b></div>`;
-    const D = dayMove(withData), day = D && (D.word === "heute" ? "Heute" : D.word === "gestern" ? "Gestern" : D.word && D.word !== "zuletzt" ? `Am ${D.word}` : "Letzter Handelstag");
+    const D = dayMove(withData), day = D && dayCap(D.word);
     return `<div class="pf-total"><span>Depotwert in Euro</span> <b class="num">${eur(sum("value"))}</b>
         <p>Ergebnis in Euro <b class="num ${tone(sum("gain"))}">${eur(sum("gain"), true)}</b> (${pc(sum("gain") / sum("cost") * 100)})${D ? `<br>${day} <b class="num ${tone(D.eur)}">${eur(D.eur, true)}</b> (${pc(D.pct)})` : ""}</p></div>`;
   }
@@ -410,16 +466,16 @@
     const share = v => (total > 0 && Number.isFinite(v) ? -v / total * 100 : null);
     const worst = withStop.filter(r => Number.isFinite(r.loss)).sort((a, c) => a.loss - c.loss)[0];
     const advice = r => {
-      if (!r.stop) return `<span class="warn-t">Kein Stop</span>${r.suggest ? ` – Vorschlag nach den Regeln: <b class="num">${price(r.suggest)}</b> (${pc((r.suggest / r.x.last - 1) * 100)})` : ""}`;
-      if (r.stop >= r.x.last) return `<span class="warn-t">Stop über dem Kurs</span> – in eToro prüfen, ob die Position noch offen ist`;
+      if (!r.stop) return `<span class="warn-t">Kein Stop</span>${r.suggest ? ` – Vorschlag nach den Regeln: ${both(r.suggest, r.h.sym)} (${pc((r.suggest / r.x.last - 1) * 100)})` : ""}`;
+      if (r.stop >= r.x.last) return `<span class="warn-t">Stop über dem Kurs</span> – beim Broker prüfen, ob die Position noch offen ist`;
       if (!Number.isFinite(r.loss) || !(total > 0)) return `<span class="muted">Stück und Euro-Kurs nötig</span>`;
       if (-r.loss <= limit * 1.0001) return `<span class="up">passt</span> zum Budget`;
       const perShare = (r.x.last - r.stop) / r.now, maxQty = Math.floor(limit / perShare * 100) / 100;
       const fitStop = r.x.last - limit * r.now / r.h.qty;
-      return `<span class="warn-t">zu groß</span> – höchstens <b class="num">${fmt(maxQty, maxQty % 1 ? 2 : 0)}</b> Stück${fitStop > 0 ? ` oder Stop bei <b class="num">${price(fitStop)}</b>` : ""}`;
+      return `<span class="warn-t">zu groß</span> – höchstens <b class="num">${fmt(maxQty, maxQty % 1 ? 2 : 0)}</b> Stück${fitStop > 0 ? ` oder Stop bei ${both(fitStop, r.h.sym)}` : ""}`;
     };
     const rowsHtml = R.map(r => `<tr><td>${whoBtn(r.h.sym)}</td>
-      <td class="num">${r.stop ? `${price(r.stop)} <span class="muted">(${pc(r.dist)})</span>` : "–"}</td>
+      <td class="num">${r.stop ? `${price(r.stop)}${cs(r.h.sym)} <span class="muted">(${pc(r.dist)})</span>` : "–"}</td>
       <td class="num">${Number.isFinite(r.loss) ? `<span class="down">${eur(r.loss, true)}</span>` : "–"}</td>
       <td class="num opt">${Number.isFinite(r.loss) && share(r.loss) !== null ? `${fmt(share(r.loss), 1)} %` : "–"}</td>
       <td class="wrap">${advice(r)}</td></tr>`).join("");
@@ -505,20 +561,22 @@
   }
   // „3 Aktien im Depot, 12 auf der Watchlist …“ – was in einer Sicherung (oder im Browser) steckt
   function contents(data) {
-    const n = k => (Array.isArray(data[k]) ? data[k].length : 0);   // die Beispiel-Trader des Copy-Vergleichs zählen nicht mit
+    const n = k => (Array.isArray(data[k]) ? data[k].length : data[k] && Array.isArray(data[k].items) ? data[k].items.length : 0);   // die Beispiel-Trader des Copy-Vergleichs zählen nicht mit
     return [
       [n("dtd-portfolio"), "Aktie im Depot", "Aktien im Depot"],
       [n("dtd-watch"), "Aktie auf der Watchlist", "Aktien auf der Watchlist"],
       [n("daytrade-journal-v1"), "Trade im Journal", "Trades im Journal"],
       [n("dtd-alarms"), "Kursalarm", "Kursalarme"],
       [n("dtd-cmp"), "Aktie im Vergleich", "Aktien im Vergleich"],
+      [n("dtd-budget"), "Buchung im Haushaltsbuch", "Buchungen im Haushaltsbuch"],
+      [n("dtd-reminders"), "Erinnerung", "Erinnerungen"],
     ].filter(([c]) => c > 0).map(([c, one, many]) => `${fmt(c, 0)} ${c === 1 ? one : many}`);
   }
   const backupAge = () => { const at = store.get(BK_AT, null), t = at ? new Date(at).getTime() : NaN; return Number.isFinite(t) ? Math.max(0, Math.floor((Date.now() - t) / 864e5)) : null; };
-  // Sicherung empfohlen: Depot oder Journal vorhanden und noch nie bzw. vor über 30 Tagen gesichert
+  // Sicherung empfohlen: Depot, Journal oder Haushaltsbuch vorhanden und noch nie bzw. vor über 30 Tagen gesichert
   function backupDue() {
-    const j = store.get("daytrade-journal-v1", []), age = backupAge();
-    return (list.length > 0 || (Array.isArray(j) && j.length > 0)) && (age === null || age > 30);
+    const j = store.get("daytrade-journal-v1", []), b = store.get("dtd-budget", null), age = backupAge();
+    return (list.length > 0 || (Array.isArray(j) && j.length > 0) || Boolean(b && Array.isArray(b.items) && b.items.length > 9)) && (age === null || age > 30);
   }
   function undoInfo() {
     const u = store.get(BK_UNDO, null), t = u && u.at ? new Date(u.at).getTime() : NaN;
@@ -614,7 +672,6 @@
       <h3 class="swing-h3" style="margin-top:18px">Aus Trade Republic oder Scalable übernehmen</h3>
       <p class="small"><b>Trade Republic:</b> in der App unter Profil → Kontoauszüge → Transaktionsexport die CSV-Datei sichern. <b>Scalable Capital:</b> im Web-Broker am Computer unter Transaktionen als CSV exportieren (laut Scalable für PRIME und PRIME+). Dann hier wählen – je Depot eine Datei; Werte in beiden Depots werden zusammengeführt.</p>
       <p class="small muted">Die Seite liest die Datei nur in diesem Browser, zeigt Stück und Ø Kaufkurs je Wert und übernimmt erst nach Ihrer Bestätigung.</p>
-      <input type="file" id="trFile" accept=".csv,text/csv,text/plain" hidden>
       <div class="btn-row"><button type="button" class="btn ghost" data-act="tr-import">Umsatzliste (CSV) wählen</button></div>
       <h3 class="swing-h3" style="margin-top:18px">Depot-Link einfügen</h3>
       <p class="small">Ein Depot-Link (Adresse mit <code>#depot=</code>) trägt Stück und Einstandskurs je Wert. Ging er in einem anderen Browser auf – etwa in Safari statt in der App vom Home-Bildschirm –, hier einfügen; übernommen wird erst nach Ihrer Bestätigung.</p>
@@ -644,21 +701,21 @@
       return `<tr><td>${esc(y)}${y === thisYear ? " (laufend)" : ""}<div class="muted small">${Y.n} Trades<span class="mob"> · +${fmt(Y.gain, 0)} / −${fmt(-Y.loss, 0)}</span></div></td><td class="num up opt">${amount(Y.gain)}</td><td class="num down opt">${amount(Y.loss)}</td><td class="num"><b>${amount(net)}</b></td><td class="num">${amount(tax)}</td></tr>`;
     }).join("");
     const Y = years.get(thisYear), netNow = Y ? Y.gain + Y.loss : 0;
-    const losers = stocks ? list.map(h => ({ h, x: item(h.sym) })).filter(r => r.x && r.h.qty && r.x.last < r.h.buy).map(r => ({ sym: r.h.sym, loss: (r.x.last - r.h.buy) * r.h.qty })) : [];
+    const losers = stocks ? list.map(h => { const x = item(h.sym), e = x ? euro(h, x) : null; return { name: nameOf(h.sym, x && x.name), loss: e ? e.gain : null }; }).filter(r => r.loss < 0).sort((a, b) => a.loss - b.loss) : [];
     return `<article class="card" id="pfTax" data-section="Steuer" data-fold="pfTax">
       <div class="card-head"><h2 class="card-title">Steuer-Schätzer</h2><span class="muted small">27,5\u00a0% KESt</span></div>
       ${inEur ? `<p class="small" style="margin:-6px 0 10px"><span class="light green">in Euro</span> umgerechnet zum EZB-Referenzkurs am Verkaufstag.</p>` : ""}
-      <p class="muted small" style="margin:-6px 0 12px">Aus den abgeschlossenen Trades im Journal oben: Gewinne und Verluste je Kalenderjahr und die geschätzte Kapitalertragsteuer, die bei einem nicht steuereinfachen Broker wie eToro über die Beilage E1kv fällig wird.</p>
+      <p class="muted small" style="margin:-6px 0 12px">Aus den abgeschlossenen Trades im Journal oben: Gewinne und Verluste je Kalenderjahr und die geschätzte Kapitalertragsteuer. ${KEST}</p>
       ${rows ? `<div class="table-wrap"><table class="scr"><thead><tr><th>Jahr</th><th class="num opt">Gewinne</th><th class="num opt">Verluste</th><th class="num">Saldo</th><th class="num">KESt ca.</th></tr></thead><tbody>${rows}</tbody></table></div>` : `<p class="muted">Noch keine abgeschlossenen Trades im <a href="#journal">Journal</a>.</p>`}
-      ${netNow > 0 && losers.length ? `<p class="small" style="margin-top:12px"><b>Vor dem 31.12. prüfen:</b> Ihr Portfolio hat Positionen im Minus (${losers.map(l => `${esc(l.sym)} ${fmt(l.loss, 0)}`).join(", ")} in Kurswährung). Ein Verkauf noch in diesem Jahr würde den Gewinn des Jahres mindern – Verluste lassen sich nur im selben Kalenderjahr verrechnen. Nur verkaufen, wenn die Aktie ohnehin nicht mehr überzeugt.</p>` : ""}
-      <p class="hint">Grobe Schätzung: Dividenden, ausländische Quellensteuer, Währungsgewinne zwischen Kauf und Verkauf, Ausschüttungen von ETFs (auch ausschüttungsgleiche Erträge) und Nicht-Meldefonds sind nicht enthalten. Bankzinsen werden mit 25 % besteuert. eToro stellt einen Jahres-Steuerbericht mit Hinweisen für Österreich bereit (<a href="https://etoro.com/about/tax-report-faq-for-austrian-residents" target="_blank" rel="noopener noreferrer">eToro: Steuerbericht für Österreich</a>). Keine Steuerberatung.</p>
+      ${netNow > 0 && losers.length ? `<p class="small" style="margin-top:12px"><b>Vor dem 31.12. prüfen:</b> Ihr Depot hat Positionen im Minus (${losers.map(l => `${esc(l.name)} ${eur(l.loss)}`).join(", ")}). Ein Verkauf noch in diesem Jahr würde den Gewinn des Jahres mindern – Verluste lassen sich nur im selben Kalenderjahr verrechnen. Nur verkaufen, wenn die Aktie ohnehin nicht mehr überzeugt.</p>` : ""}
+      <p class="hint">Grobe Schätzung: Dividenden, ausländische Quellensteuer, Währungsgewinne zwischen Kauf und Verkauf, Ausschüttungen von ETFs (auch ausschüttungsgleiche Erträge) und Nicht-Meldefonds sind nicht enthalten. Bankzinsen werden mit 25 % besteuert. Für eToro gibt es einen <a href="https://etoro.com/about/tax-report-faq-for-austrian-residents" target="_blank" rel="noopener noreferrer">Jahres-Steuerbericht für Österreich</a>. Keine Steuerberatung.</p>
     </article>`;
   }
   function methodCard() {
     return `<article class="card" data-section="Regeln" data-fold="pfRules">
       <div class="card-head"><h2 class="card-title">Wie die Einschätzung entsteht</h2></div>
       <ul class="checklist">
-        <li><b>Halten oder raus</b> nach denselben Regeln wie der Swing-Planer: Aufwärtstrend heißt Kurs über dem 200-Tage-Schnitt, 50er darüber, Momentum (12 bis 1 Monat) positiv – dann halten. Unter dem 200-Tage-Schnitt mit fallendem Trend: Verkauf prüfen. Der Stop-Vorschlag liegt 3 Tagesspannen (ATR) unter dem Kurs – oder knapp unter dem 200-Tage-Schnitt, wenn der näher liegt – und wandert bei eToro mit dem „Trailing Stop Loss“ nach oben.</li>
+        <li><b>Halten oder raus</b> nach denselben Regeln wie der Swing-Planer: Aufwärtstrend heißt Kurs über dem 200-Tage-Schnitt, 50er darüber, Momentum (12 bis 1 Monat) positiv – dann halten. Unter dem 200-Tage-Schnitt mit fallendem Trend: Verkauf prüfen. Der Stop-Vorschlag liegt 3 Tagesspannen (ATR) unter dem Kurs – oder knapp unter dem 200-Tage-Schnitt, wenn der näher liegt – und wandert mit steigendem Kurs nach oben.</li>
         <li><b>Riskant oder solide</b> aus drei Messungen: wie stark die Aktie im Jahr schwankt, wie tief sie in 12 Monaten gefallen ist und wie stark sie mit dem Gesamtmarkt mitgeht (Beta); spekulative Firmen der Theorie-Seite zählen riskanter.</li>
         <li><b>Hinweise</b> entstehen zweimal pro Börsentag mit den Aktien-Daten (eToro, Finnhub für Analysten und Quartalszahlen). Die Nachrichten je Aktie kommen live von TradingView – dafür lädt die Seite TradingView mit dem jeweiligen Kürzel.</li>
       </ul>
@@ -667,7 +724,7 @@
   }
 
   // Eingaben überstehen ein Neuzeichnen (neue Kurse im Hintergrund), außer nach dem Speichern oder beim Wechsel zum Bearbeiten
-  const FIELDS = ["pfSym", "pfBuy", "pfQty", "pfDate", "pfStop", "pfNote", "pfText"];
+  const FIELDS = ["pfSym", "pfBuy", "pfCur", "pfQty", "pfDate", "pfStop", "pfNote", "pfText"];
   let clearForm = false;
   const keepForm = () => ($("pfForm") ? { key: $("pfForm").dataset.key, vals: Object.fromEntries(FIELDS.map(i => [i, $(i) ? $(i).value : ""])), focus: document.activeElement && document.activeElement.id } : null);
   function restoreForm(st) {
@@ -675,6 +732,7 @@
     const same = !clearForm && st.key === (editId || "neu");
     clearForm = false;
     for (const [i, v] of Object.entries(st.vals)) if ($(i) && (i === "pfText" || same)) $(i).value = v;
+    if (same && $("pfCur")) $("pfCur").dataset.want = st.vals.pfCur;
     if (st.focus && FIELDS.includes(st.focus) && $(st.focus)) $(st.focus).focus();
   }
   function render() {
@@ -682,7 +740,7 @@
     if (!host || $("portfolio").hidden) { badge(); return; }
     const kept = keepForm();
     const tf = document.querySelector("form.pf-trade");
-    const tKeep = tf ? { id: tf.dataset.id, kind: tf.dataset.kind, v: ["q", "p", "d"].map(n => tf.elements[n].value), focus: tf.contains(document.activeElement) ? document.activeElement.name : null } : null;
+    const tKeep = tf ? { id: tf.dataset.id, kind: tf.dataset.kind, v: ["q", "p", "d", "c"].map(n => tf.elements[n].value), focus: tf.contains(document.activeElement) ? document.activeElement.name : null } : null;
     const rows = list.map(h => ({ h, x: item(h.sym) }));
     const keepOpen = new Set([...host.querySelectorAll("details[open][data-keep]")].map(d => d.dataset.keep));   // aufgeklappte „Warum?“ bleiben offen
     const order = r => (!r.x ? 3 : { sell: 0, holdstop: 1, secure: 2, hold: 2 }[(verdict(r.h, r.x) || {}).key] ?? 3);
@@ -708,13 +766,13 @@
       if (el && typeof tvWidget === "function") tvWidget(el.id, "timeline", { ...COMMON, feedMode: "symbol", symbol: el.dataset.tv, displayMode: "regular", width: "100%", height: 420 });
     }
     document.querySelectorAll("#portfolioBody [data-news-fill]").forEach(el => { if (window.DTD.fillNews) window.DTD.fillNews(el, el.dataset.newsFill); });
-    restoreForm(kept);
+    restoreForm(kept); syncCur();
     if (tKeep) {
       const nf = [...document.querySelectorAll("form.pf-trade")].find(f => f.dataset.id === tKeep.id && f.dataset.kind === tKeep.kind);
-      if (nf) { ["q", "p", "d"].forEach((n, i) => { nf.elements[n].value = tKeep.v[i]; }); if (tKeep.focus && nf.elements[tKeep.focus]) nf.elements[tKeep.focus].focus(); }
+      if (nf) { ["q", "p", "d", "c"].forEach((n, i) => { nf.elements[n].value = tKeep.v[i]; }); if (tKeep.focus && nf.elements[tKeep.focus]) nf.elements[tKeep.focus].focus(); }
     }
     // Vorschläge beim Tippen: Name oder Kürzel → Kürzel eintragen, weiter zum Kaufpreis
-    if ($("pfSym") && window.DTD.attachSuggest) window.DTD.attachSuggest($("pfSym"), { source: text => (stocks && text ? window.DTD.matchStocks(stocks.items, text, 8) : []), onPick: () => { if ($("pfBuy")) $("pfBuy").focus(); } });
+    if ($("pfSym") && window.DTD.attachSuggest) window.DTD.attachSuggest($("pfSym"), { source: text => (stocks && text ? window.DTD.matchStocks(stocks.items, text, 8) : []), onPick: () => { syncCur(); if ($("pfBuy")) $("pfBuy").focus(); } });
     badge();
     window.dispatchEvent(new Event("dtd:sections"));
   }
@@ -739,28 +797,32 @@
     store.set(SEEN, A.map(a => a.key));
   }
 
-  document.addEventListener("submit", e => {
+  document.addEventListener("submit", async e => {
     if (e.target.id !== "pfForm") return;
     e.preventDefault();
-    const sym = $("pfSym").value.trim().toUpperCase(), buy = num($("pfBuy").value);
+    const sym = $("pfSym").value.trim().toUpperCase(), cur = $("pfCur").value, date = $("pfDate").value || null;
+    if (SYM.test(sym) && needFx(sym, cur)) await window.DTD.shared.load("fx").catch(() => null);
+    const B = SYM.test(sym) ? readPrice($("pfBuy"), sym, cur, date) : null, buy = B && B.p;
     if (!SYM.test(sym)) { $("pfSym").focus(); return note("Bitte ein gültiges Kürzel eintragen, z. B. NVDA oder SIE.DE."); }
-    if (!(buy > 0)) { $("pfBuy").focus(); return note("Bitte den Kaufpreis je Stück eintragen."); }
-    const rec = { sym, buy, qty: num($("pfQty").value), date: $("pfDate").value || null, stop: num($("pfStop").value), note: $("pfNote").value.trim().slice(0, 200) };
+    if (!(buy > 0)) { $("pfBuy").focus(); return note(B && B.err ? B.err : "Bitte den Kaufpreis je Stück eintragen."); }
+    const stop = readPrice($("pfStop"), sym, cur, null), eb = B.e;
+    const rec = { sym, buy, qty: num($("pfQty").value), date, stop: stop && stop.p > 0 ? stop.p : null, note: $("pfNote").value.trim().slice(0, 200) };
     if (!(rec.qty > 0)) rec.qty = null;
-    if (!(rec.stop > 0)) rec.stop = null;
+    if (currency(sym) !== "EUR") store.set(CUR_KEY, cur);
+    const lotOf = t => ({ q: rec.qty, p: rec.buy, d: rec.date, t, ...(eb ? { e: eb } : {}) });
     const same = !editId ? list.find(h => h.sym === sym) : null;
     if (editId) {
       list = list.map(h => {
         if (h.id !== editId) return h;
         if (h.lots && h.lots.length > 1) return derive({ ...h, sym, stop: rec.stop, note: rec.note });   // Kaufpreis und Stück aus den Käufen
-        if (h.lots && h.lots.length === 1) return rec.qty ? derive({ ...h, ...rec, lots: [{ q: rec.qty, p: rec.buy, d: rec.date, t: h.lots[0].t || 0 }] }) : (({ lots, sells, ...rest }) => ({ ...rest, ...rec }))(h);
-        return { ...h, ...rec };
+        if (h.lots && h.lots.length === 1) return rec.qty ? derive({ ...h, ...rec, lots: [{ ...lotOf(h.lots[0].t || 0), ...(h.lots[0].s ? { s: h.lots[0].s } : {}) }] }) : (({ lots, sells, ...rest }) => ({ ...rest, ...rec, ...(eb ? { eb } : {}) }))(h);
+        return (({ eb: _old, ...rest }) => ({ ...rest, ...rec, ...(eb ? { eb } : {}) }))(h);
       });
     } else if (same && rec.qty > 0 && same.qty > 0 && confirm(`${sym} ist schon im Depot. Als Nachkauf zur bestehenden Position zählen (Durchschnittspreis)?\n\nAbbrechen = als eigene Zeile anlegen.`)) {
       const m = withLots(same);
-      const merged = derive({ ...m, lots: [...m.lots, { q: rec.qty, p: rec.buy, d: rec.date, t: Date.now() }] });
+      const merged = derive({ ...m, lots: [...m.lots, lotOf(Date.now())] });
       list = list.map(h => (h.id === same.id ? merged : h));
-    } else list.push({ id: `p${Date.now().toString(36)}`, ...rec });
+    } else list.push({ id: `p${Date.now().toString(36)}`, ...rec, ...(eb ? { eb } : {}) });
     editId = null;
     clearForm = true;
     if (!editId && window.DTD.folds) window.DTD.folds.remember("pfForm", true);   // gleich die nächste Aktie eintragen
@@ -768,21 +830,24 @@
     render();
     note(`${sym} gespeichert.`);
   });
-  document.addEventListener("submit", e => {
+  document.addEventListener("submit", async e => {
     const f = e.target.closest && e.target.closest("form.pf-trade");
     if (!f) return;
     e.preventDefault();
     const h0 = list.find(x => x.id === f.dataset.id);
     if (!h0) return;
-    const q = num(f.elements.q.value), p = num(f.elements.p.value), today = new Date().toISOString().slice(0, 10);
+    const q = num(f.elements.q.value), cur = f.elements.c.value, today = new Date().toISOString().slice(0, 10);
     const d = DAY_RE.test(f.elements.d.value) && f.elements.d.value <= today ? f.elements.d.value : today;
-    if (!(q > 0) || !(p > 0)) return note("Bitte Stück und Preis eintragen.");
+    if (needFx(h0.sym, cur)) await window.DTD.shared.load("fx").catch(() => null);
+    const P = readPrice(f.elements.p, h0.sym, cur, d), p = P && P.p;
+    if (!(q > 0) || !(p > 0)) return note(P && P.err ? P.err : "Bitte Stück und Preis eintragen.");
+    if (currency(h0.sym) !== "EUR") store.set(CUR_KEY, cur);
     let h = withLots(h0);
     if (f.dataset.kind === "buy") {
-      h = derive({ ...h, lots: [...h.lots, { q, p, d, t: Date.now() }] });
+      h = derive({ ...h, lots: [...h.lots, { q, p, d, t: Date.now(), ...(P.e ? { e: P.e } : {}) }] });
       list = list.map(x => (x.id === h.id ? h : x));
       trade = null; save(); render();
-      return note(`${h.sym}: Nachkauf von ${fmt(q, q % 1 ? 2 : 0)} Stück gespeichert – Durchschnittspreis jetzt ${price(h.buy)}.`);
+      return note(`${h.sym}: Nachkauf von ${fmt(q, q % 1 ? 2 : 0)} Stück gespeichert – Durchschnittspreis jetzt ${price(h.buy)}${cs(h.sym)}.`);
     }
     const at = avgAt(h, d);
     if (q > at.held + 1e-9) return note(`Am ${dDate(d)} hatten Sie nur ${fmt(at.held, at.held % 1 ? 2 : 0)} Stück ${h.sym}.`);
@@ -925,7 +990,7 @@
     const rows = list.map(h => {
       const x = S ? S.item(h.sym) : null, e = x ? euro(h, x) : null, v = x ? verdict(h, x) : null, r = x ? risk(x, profile(h.sym)) : null;
       return { sym: h.sym, name: (x && x.name) || h.sym, cur: currency(h.sym), qty: h.qty, buy: h.buy, stop: h.stop, x, eur: e,
-        pl: x && Number.isFinite(x.last) ? (x.last / h.buy - 1) * 100 : null,
+        pl: e ? e.pct : x && Number.isFinite(x.last) ? (x.last / h.buy - 1) * 100 : null,   // in Euro, wenn bekannt
         verdict: v ? { key: v.key, label: v.label, text: v.text, stop: v.stop } : null, risk: r ? { label: r.label, plain: r.plain } : null,
         alerts: alerts(h, x).map(a => ({ level: a.level, text: a.text })), depots: [...new Set((h.lots || []).map(l => DEPOT[l.s]).filter(Boolean))] };
     });

@@ -131,7 +131,7 @@
     {
       e: 3, title: "Trendfolge auf ganze Märkte", horizon: "Wochen bis Monate",
       core: "Einen Index nur halten, solange er über seinem 200-Tage-Durchschnitt liegt und die 12-Monats-Rendite positiv ist – sonst Kasse. Belegt über mehr als 100 Jahre und Dutzende Märkte.",
-      how: "In eToro: Index-ETF oder Index kaufen, wenn das Cockpit „Aufwärtstrend“ zeigt; bei „Abwärtstrend“ verkaufen. Höchstens einmal pro Woche prüfen.",
+      how: "Index-ETF kaufen, wenn das Cockpit „Aufwärtstrend“ zeigt; bei „Abwärtstrend“ verkaufen. Höchstens einmal pro Woche prüfen.",
       risk: "Fehlsignale in Seitwärtsphasen kosten jedes Mal Spread; hinkt bei schnellen Erholungen hinterher.",
       signal: m => `S&amp;P 500: ${trendWord(trendOf(m, "spx"))} · Nasdaq 100: ${trendWord(trendOf(m, "ndx"))} · DAX: ${trendWord(trendOf(m, "dax"))} · Gold: ${trendWord(trendOf(m, "gold"))}`,
       src: [DOI("10.1016/j.jfineco.2011.11.003", "Moskowitz, Ooi &amp; Pedersen, JFE 2012"), A("https://www.aqr.com/Insights/Research/Journal-Article/A-Century-of-Evidence-on-Trend-Following-Investing", "Hurst, Ooi &amp; Pedersen, JPM 2017")],
@@ -179,7 +179,7 @@
     {
       e: 3, title: "Qualität und niedrige Schwankung", horizon: "Jahre",
       core: "Profitable, stabile, wenig verschuldete Firmen („Qualität“) und wenig schwankende Aktien lieferten pro Risiko mehr Rendite als ihr Gegenteil.",
-      how: "In eToro: breit gestreute Qualitäts- oder Minimum-Volatility-ETFs als ruhiger Kern neben dem Trading-Konto.",
+      how: "Breit gestreute Qualitäts- oder Minimum-Volatility-ETFs als ruhiger Kern neben dem Trading-Konto.",
       risk: "Bleibt in wilden Rallys von „Schrott-Aktien“ deutlich zurück; Faktoren haben lange Durststrecken.",
       signal: () => "",
       src: [DOI("10.1007/s11142-018-9470-2", "Asness, Frazzini &amp; Pedersen, Review of Accounting Studies 2019"), DOI("10.1016/j.jfineco.2013.10.005", "Frazzini &amp; Pedersen, JFE 2014")],
@@ -260,13 +260,14 @@
   const tvUrl = tv => `https://www.tradingview.com/symbols/${encodeURIComponent(tv.replace(":", "-"))}/`;
   const chipFor = sym => {
     const x = stockMap && stockMap.get(sym), f = firms && firms.firms[sym];
-    // nicht in den eToro-Daten: Firmen anderer Börsen verlinken den Kurs bei TradingView, sonst nur anzeigen
+    const name = nameOf(sym, (x && x.name) || (f && f.name));
+    // ohne tägliche Kennzahlen: Firmen anderer Börsen verlinken den Kurs bei TradingView, sonst nur anzeigen
     if (stockMap && stockMap.size && !x) {
-      if (f && f.tv) return `<button type="button" class="chip-btn ext" data-open="${esc(f.tv)}" title="${esc(f.listing || "")} – nicht in den eToro-Daten; Aktienübersicht mit Kurs und Diagramm von TradingView">${esc(sym)}</button>`;
-      return `<button type="button" class="chip-btn off" data-open="${esc(sym)}" title="Noch nicht in den Aktien-Daten – Aktienübersicht mit dem Diagramm von TradingView">${esc(sym)}</button>`;
+      if (f && f.tv) return `<button type="button" class="chip-btn ext" data-open="${esc(f.tv)}" title="${esc(sym)}${f.listing ? ` · ${esc(f.listing)}` : ""} – ohne tägliche Kennzahlen; Aktienübersicht mit Kurs und Diagramm von TradingView">${esc(name)}</button>`;
+      return `<button type="button" class="chip-btn off" data-open="${esc(sym)}" title="${esc(sym)} – noch nicht in den Aktien-Daten; Aktienübersicht mit dem Diagramm von TradingView">${esc(name)}</button>`;
     }
     const r = x && Number.isFinite(x.ret12m) ? ` <span class="${x.ret12m < 0 ? "down" : "up"}">${x.ret12m > 0 ? "+" : ""}${fmt(x.ret12m, 0)} %</span>` : "";
-    return `<button type="button" class="chip-btn" data-open="${esc(sym)}" title="${x ? `${esc(x.name)} – 12-Monats-Rendite, im Aktien-Check öffnen` : "im Aktien-Check öffnen"}">${esc(sym)}${r}</button>`;
+    return `<button type="button" class="chip-btn" data-open="${esc(sym)}" title="${esc(sym)}${x ? " – mit der Rendite der letzten 12 Monate" : ""}, im Aktien-Check öffnen">${esc(name)}${r}</button>`;
   };
 
   // Firmen-Steckbriefe (data/firms.json): je Sparte und je 1000-%-Idee – was die Firma macht, warum gerade sie, worauf achten, mit Quelle
@@ -280,28 +281,25 @@
   }
   const ROLE = { leader: ["Marktführer", "green"], supplier: ["Zulieferer", ""], challenger: ["Herausforderer", "yellow"], spec: ["Spekulativ", "red"] };
   const link = (u, t) => (/^https:\/\//.test(u) ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(t)}</a>` : esc(t));
-  const firstSentence = s => { const m = /^(.+?[.!?])(?:\s|$)/.exec(s || ""); return m ? m[1] : s || ""; };
-  const firmRow = sym => {
+  // eine Zeile je Firma: Name, Rolle und Rendite der letzten 12 Monate – was sie macht, warum sie und worauf achten beim Antippen
+  const firmRow = (sym, list) => {
     const f = firms && firms.firms[sym];
     if (!f) return "";
-    const R = ROLE[f.role] || ROLE.challenger;
-    return `<div class="firm">${chipFor(sym)}<details>
-        <summary><span class="firm-name">${esc(f.name)}</span> <span class="light ${R[1]}">${R[0]}</span><span class="firm-teaser">${esc(firstSentence(f.why))}</span></summary>
-        <div class="firm-body">
-          <p><b>Was sie macht:</b> ${esc(f.what)}</p>
+    const R = ROLE[f.role] || ROLE.challenger, x = stockMap && stockMap.get(sym), out = Boolean(stockMap && stockMap.size && !x), r = x && Number.isFinite(x.ret12m);
+    return foldRow({ key: `firm-${list}-${sym}`, name: nameOf(sym, f.name), cls: "firm", attrs: ` data-sym="${esc(sym)}"`, state: `<span class="light ${R[1]}">${R[0]}</span>`, val: r ? pcHtml(x.ret12m, 0) : "", small: r ? "12 Monate" : "",
+      body: `<p><b>Was sie macht:</b> ${esc(f.what)}</p>
           <p><b>Warum diese Firma:</b> ${esc(f.why)}</p>
           <p class="firm-risk"><b>Worauf achten:</b> ${esc(f.watch)}</p>
           ${where(sym, f)}
-          <p class="small"><button type="button" class="name-link" data-open="${esc(stockMap && stockMap.size && !stockMap.has(sym) && f.tv ? f.tv : sym)}">Aktienübersicht mit Diagramm öffnen →</button></p>
-          <p class="muted small">Quelle: ${(f.src || []).map(([u, t]) => link(u, t)).join(" · ")}</p>
-        </div></details></div>`;
+          <div class="btn-row pf-actions"><button type="button" class="btn ghost${out ? " ext" : ""}" data-open="${esc(out && f.tv ? f.tv : sym)}">${out ? "Kurs und Diagramm" : "Aktien-Check"}</button>${!out && window.DTD.watch ? window.DTD.watch.button(sym) : ""}</div>
+          <p class="muted small">Quelle: ${(f.src || []).map(([u, t]) => link(u, t)).join(" · ")}</p>` });
   };
-  const firmList = syms => `<div class="firm-list">${syms.map(firmRow).join("")}</div>`;
+  const firmList = (syms, id) => `<div class="pf-list firm-list">${syms.map(sym => firmRow(sym, id)).join("")}</div>`;
   // Wo es die Aktie gibt: Börse, und ob sie in den eToro-Daten ist (sonst z. B. über Interactive Brokers oder eine Bank mit Auslandsbörsen)
   function where(sym, f) {
     const onEtoro = stockMap && stockMap.has(sym);
     if (!f.listing) return "";   // US-Werte: bei eToro handelbar (fehlende kommen mit dem nächsten Datenlauf)
-    const etoro = !stockMap || !stockMap.size ? "" : onEtoro ? " · bei eToro handelbar" : " · nicht in den eToro-Daten – nur über einen Broker mit Zugang zu dieser Börse (vorher beim Broker suchen; manche Auslandsaktien gibt es auch an deutschen Börsen)";
+    const etoro = !stockMap || !stockMap.size || onEtoro ? "" : " · ohne tägliche Kennzahlen – vorher beim Broker suchen, manche Auslandsaktien gibt es auch an deutschen Börsen";
     return `<p class="small"><b>Börse:</b> ${esc(f.listing || "USA")}${etoro}${f.tv ? ` · ${link(tvUrl(f.tv), "Kurs bei TradingView")}` : ""}</p>`;
   }
   function futureHtml() {
@@ -316,11 +314,11 @@
             <p class="muted small">${L[2]}</p>
             <p>${f.why}</p>
             <p class="small"><b>Welche Sparten profitieren:</b> ${f.sparten}</p>
-            ${syms ? `<p class="small firm-intro"><b>Interessante Firmen</b> <span class="muted">– Name antippen für die Begründung</span></p>${firmList(syms)}` : `<div class="chips">${f.ex.map(chipFor).join("")}</div>`}
+            ${syms ? `<p class="small firm-intro"><b>Interessante Firmen</b> <span class="muted">– antippen für die Begründung</span></p>${firmList(syms, f.id)}` : `<div class="chips">${f.ex.map(chipFor).join("")}</div>`}
             <p class="small risk"><b>Risiko:</b> ${f.risk}</p>
             <ul class="srcs">${f.src.map(x => `<li>${x}</li>`).join("")}</ul>`); }).join("")}</div>
         <details class="info"><summary>So wird eingestuft</summary>
-          <p class="small">Zwei Fragen entscheiden: Ist die Nachfrage durch offizielle Prognosen abgesichert? Und verdienen die Firmen schon Geld damit? Je Sparte stehen interessante Firmen vom Marktführer bis zum spekulativen Wert, auch von Börsen außerhalb von eToro (Seoul, Tokio, Stockholm, Oslo …). Ein Tipp auf das Kürzel öffnet den Aktien-Check, Kürzel mit ↗ zeigen den Kurs bei TradingView; die 12-Monats-Rendite am Kürzel ist live.${firms ? ` <span class="muted">Steckbriefe: Stand ${esc(new Date(`${firms.asOf}T12:00:00Z`).toLocaleDateString("de-DE", { day: "numeric", month: "long", year: "numeric" }))}, aus Firmenangaben und Presse.</span>` : ""}</p>
+          <p class="small">Zwei Fragen entscheiden: Ist die Nachfrage durch offizielle Prognosen abgesichert? Und verdienen die Firmen schon Geld damit? Je Sparte stehen interessante Firmen vom Marktführer bis zum spekulativen Wert, auch von Börsen wie Seoul, Tokio, Stockholm oder Oslo. Rechts steht die Rendite der letzten 12 Monate, Antippen zeigt Geschäft, Begründung und Risiko.${firms ? ` <span class="muted">Steckbriefe: Stand ${esc(new Date(`${firms.asOf}T12:00:00Z`).toLocaleDateString("de-DE", { day: "numeric", month: "long", year: "numeric" }))}, aus Firmenangaben und Presse.</span>` : ""}</p>
         <p class="hint"><b>Unsere Einschätzung:</b> Am sichersten wachsen die „Schaufel-Verkäufer“ – Netze, Chips, Strom – und Bereiche mit fest beschlossenem Geld wie Verteidigung. Am meisten Fantasie, aber auch am meisten Totalverlust-Risiko steckt in Quanten, kleinen Reaktoren und Raumfahrt. Wichtig: Ein wachsender Markt heißt nicht, dass die Aktie steigt – bekannte Themen sind oft schon im Preis; Themen-ETFs verloren nach Auflage im Schnitt rund 30 % gegenüber dem Markt in fünf Jahren (${A("https://doi.org/10.1093/rfs/hhac048", "Ben-David u. a., RFS 2023")}).</p></details>
       </article>
       <article class="card" data-section="1000-%-Ideen" data-fold="thMoon">
@@ -329,10 +327,10 @@
         <p class="small" style="margin-top:10px">Je Idee die Firmen, die heute an der Börse am direktesten darauf setzen – fast alle klein, mit wenig oder keinem Umsatz und mit Kursschwankungen von 60–80 % im Jahr. Darunter jeweils der <b>sicherere Weg</b> über große Firmen, die am selben Trend verdienen.</p>
         <div class="w-evs">${MOON.map(m => { const M = firms && firms.moon && firms.moon[m.id]; return line(`m-${m.id}`, m.title, `<span class="muted small">${M ? `${M.firms.length} Firmen` : ""}</span>`, `
             <p>${m.why}</p>
-            ${M ? `${firmList(M.firms)}
+            ${M ? `${firmList(M.firms, m.id)}
             ${M.note ? `<p class="small moon-note">${esc(M.note[0])} <span class="muted">(${link(M.note[1], M.note[2])})</span></p>` : ""}
             <p class="small moon-safer">${esc(M.safer)}</p><div class="chips">${(M.saferSyms || []).map(chipFor).join("")}</div>` : `<div class="chips">${m.ex.map(chipFor).join("")}</div>`}`); }).join("")}</div>
-        ${worst.length ? `<p class="small" style="margin-top:12px"><b>Die Lehre aus 2025/26:</b> Genau solche Werte waren 2025 die großen Stars – in den letzten 12 Monaten: ${worst.map(x => `${esc(x.sym)} <span class="down">${fmt(x.ret12m, 0)} %</span>`).join(", ")}. Wer 1000 % will, muss −80 % aushalten können.</p>` : ""}
+        ${worst.length ? `<p class="small" style="margin-top:12px"><b>Die Lehre aus 2025/26:</b> Genau solche Werte waren 2025 die großen Stars – in den letzten 12 Monaten: ${worst.map(x => `${esc(nameOf(x.sym, x.name))} <span class="down">${fmt(x.ret12m, 0)} %</span>`).join(", ")}. Wer 1000 % will, muss −80 % aushalten können.</p>` : ""}
         <ul class="checklist">
           <li><b>Nur ein kleiner „Moonshot-Korb“:</b> höchstens 5–10 % Ihres Geldes, verteilt auf 10–20 Werte mit je höchstens 1 %. Ein einziger Treffer mit +1000 % gleicht viele Totalverluste aus – ein Einzelwert nicht.</li>
           <li><b>Langsam kaufen, lange halten:</b> in mehreren Schritten über Monate; solche Werte brauchen Jahre, nicht Wochen.</li>

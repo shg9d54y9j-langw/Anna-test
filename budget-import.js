@@ -141,12 +141,12 @@
     const cols = st.f.header || (st.f.rows[0] || []).map((v, i) => `Spalte ${i + 1}: ${v}`);
     const map = `<details class="scr-more" data-keep="biMap"${enough(st.f.map) ? "" : " open"}><summary>Spalten zuordnen</summary><div class="tr-map">${FIELDS.map(f => `<label>${LABEL[f]}<select data-bi-map="${f}"><option value="-1">–</option>${cols.map((h, i) => `<option value="${i}"${st.f.map[f] === i ? " selected" : ""}>${esc(String(h).slice(0, 40)) || `Spalte ${i + 1}`}</option>`).join("")}</select></label>`).join("")}</div></details>`;
     if (!G.length) return `<p role="alert">${s.known ? "Alle Buchungen aus dieser Datei stehen schon im Haushaltsbuch." : "Keine Buchungen gefunden. Bitte unten mindestens Datum und Betrag zuordnen."}</p>${map}<div class="btn-row"><button type="button" class="btn ghost" data-bi="close">Schließen</button></div>`;
-    return `<div class="pf-total"><span>${esc(day(ds[0]))} bis ${esc(day(ds[ds.length - 1]))}</span><b class="num">${words(n, "Buchung", "Buchungen")}</b><p>${eur(sum("out"))} Ausgaben, ${eur(sum("in"))} Einnahmen.${left.length ? ` Ausgelassen: ${left.join(", ")}.` : ""}</p></div>
+    return `<div class="pf-total"><span>${esc(day(ds[0]))} bis ${esc(day(ds[ds.length - 1]))}</span><b class="num">${n ? words(n, "Buchung", "Buchungen") : "Nichts Neues"}</b><p>${n ? `${eur(sum("out"))} Ausgaben, ${eur(sum("in"))} Einnahmen.` : open.length || known.length ? "Nichts ausgewählt." : "Übrig sind nur Umbuchungen zwischen eigenen Konten – sie zählen nicht als Ausgabe."}${left.length ? ` Ausgelassen: ${left.join(", ")}.` : ""}</p></div>
       ${open.length ? `<h3>Bitte zuordnen</h3><ul class="bi-list">${open.map(row).join("")}</ul>` : ""}
       ${known.length ? `<details class="scr-more" data-keep="biKnown"${open.length ? "" : " open"}><summary>Erkannt: ${words(known.length, "Händler", "Händler")}</summary><ul class="bi-list">${known.map(row).join("")}</ul></details>` : ""}
       ${own.length ? `<details class="scr-more" data-keep="biOwn"><summary>Umbuchungen: ${own.length}, nicht mitgezählt</summary><ul class="bi-list">${own.map(row).join("")}</ul></details>` : ""}
       ${map}<p class="hint">Gelesen wird nur auf diesem Gerät, die Datei wird nirgends hochgeladen. Zuordnungen merkt sich die App für das nächste Mal.</p>
-      <div class="btn-row bi-go"><button type="button" class="btn" data-bi="apply"${n ? "" : " disabled"}>${words(n, "Buchung", "Buchungen")} übernehmen</button><button type="button" class="btn ghost" data-bi="close">Abbrechen</button></div>`;
+      <div class="btn-row bi-go"><button type="button" class="btn" data-bi="apply"${n ? "" : " disabled"}>${n ? `${words(n, "Buchung", "Buchungen")} übernehmen` : "Übernehmen"}</button><button type="button" class="btn ghost" data-bi="close">Abbrechen</button></div>`;
   }
   function recompute() { st.res = entries(st.f); st.groups = groups(st.res.list); st.off = new Set(st.groups.filter(g => g.own).map(g => g.k)); }
   const paint = () => { const host = $("drawerBody"), y = host.scrollTop; redraw(host, body()); host.scrollTop = y; };
@@ -176,8 +176,7 @@
     return `<article class="card" id="bdImport" data-fold="bdImport"><div class="card-head"><h2 class="card-title">Kontoauszug einlesen</h2><span class="muted small">CSV der Bank</span></div>
       <p>Im Onlinebanking die Umsätze als CSV-Datei exportieren, hier auswählen, kurz prüfen, übernehmen. Die App ordnet die Buchungen den Kategorien zu.</p>
       <div class="btn-row"><button type="button" class="btn" data-bi="file">Datei wählen</button>${last && last.ids.length ? `<button type="button" class="btn ghost" data-bi="undo">Letzten Import zurücknehmen (${last.n})</button>` : ""}</div>
-      <p class="hint">Die Datei wird nur auf diesem Gerät gelesen und nirgends hochgeladen. Jede Bank baut ihre Datei anders auf: Passt eine Spalte nicht, lässt sie sich im nächsten Schritt ändern.</p>
-      <input type="file" id="bdFile" accept=".csv,text/csv,text/plain" hidden></article>`;
+      <p class="hint">Die Datei wird nur auf diesem Gerät gelesen und nirgends hochgeladen. Jede Bank baut ihre Datei anders auf: Passt eine Spalte nicht, lässt sie sich im nächsten Schritt ändern.</p></article>`;
   }
 
   document.addEventListener("change", e => {
