@@ -16,7 +16,7 @@
     const w = Math.min(50, Math.abs(p) * 2.5);   // 20 % Abstand füllen die halbe Leiste
     return `<div class="dist" role="img" aria-label="${sign1(p)} % zum 200-Tage-Durchschnitt"><i></i><b class="${p >= 0 ? "up" : "down"}" style="width:${w}%"></b></div>`;
   }
-  // Eine Zeile je Markt: Name und Lage links, Kurs und heutige Bewegung rechts; antippen zeigt Abstand zum Trend, 12 Monate, Schwankung
+  // Eine Zeile je Markt: Name und Lage links, Kurs und Tagesbewegung rechts; antippen zeigt Abstand zum Trend, 12 Monate, Schwankung
   const row = (key, name, light, txt, mid, val, small, body) => `<details class="pf-card mk-row" data-keep="mk-${key}">
       <summary class="pf-row"><span class="pf-who"><b>${name}</b></span><span class="pf-state"><span class="light ${light}">${txt}</span></span><span class="mk-mid">${mid}</span><span class="pf-worth"><b class="num">${val}</b><small class="num">${small}</small></span></summary>
       <div class="pf-body">${body}</div></details>`;
@@ -81,7 +81,7 @@
       } else {
         const d = market;
         redraw(host, `${heroHtml(d, false)}
-          <article class="card"><div class="card-head"><h2 class="card-title">Märkte</h2><span class="muted small">Trend und heutige Bewegung</span></div>
+          <article class="card"><div class="card-head"><h2 class="card-title">Märkte</h2><span class="muted small">Trend und Tagesbewegung</span></div>
             <div class="pf-list">${(d.assets || []).map(assetRow).join("")}</div>
             ${d.macro ? `<h3 class="row-h">Rahmen für die nächsten Monate</h3><div class="pf-list">${["curve", "nfci", "dollar"].map(k => macroRow(k, d.macro[k])).join("")}</div>` : ""}
           </article>

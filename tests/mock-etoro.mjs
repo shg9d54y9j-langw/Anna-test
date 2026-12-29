@@ -125,7 +125,8 @@ function series(id, n) {   // erfundene, reproduzierbare Tagesschlusskurse, ält
   const r = () => { s = (s * 1664525 + 1013904223) % 4294967296; return s / 4294967296; };
   const drift = id === 17 ? -0.0006 : 0.0004, vol = id === 100000 ? 0.035 : 0.011;
   const out = [];
-  const day0 = Date.UTC(2025, 0, 2);
+  // Krypto wechselt bei eToro schon um 22 Uhr UTC den Tag: Die letzte Kerze liegt in der Zukunft (zwei Tage, damit es auch um Mitternacht stimmt)
+  const day0 = id === 100000 ? Math.floor(Date.now() / 864e5) * 864e5 + (3 - n) * 864e5 : Date.UTC(2025, 0, 2);
   for (let i = 0, d = 0; out.length < n; d++) {
     const t = new Date(day0 + d * 864e5);
     if (id !== 100000 && (t.getUTCDay() === 0 || t.getUTCDay() === 6)) continue;   // Krypto auch am Wochenende

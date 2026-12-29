@@ -106,15 +106,18 @@
       return true;
     });
   }
+  // Am Handy steht der Trend unter dem Namen statt in einer eigenen Spalte: So bleibt Platz für den ganzen Namen
+  const LONG = { up: "Aufwärts", flat: "Uneinheitlich", down: "Abwärts", nodata: "" };
+  const under = x => { const t = trendOf(x); return LONG[t] ? ` <span class="mob light ${TREND[t][1]}">${LONG[t]}</span>` : ""; };
   const COLS = [
-    { key: "sym", label: "Aktie", get: x => x.sym, cell: x => `<span class="scr-who">${window.DTD.watch ? window.DTD.watch.star(x.sym, "sm") : ""}${whoBtn(x.sym, x.name, "scr-name")}</span>` },
+    { key: "sym", label: "Aktie", get: x => x.sym, cell: x => `<span class="scr-who">${window.DTD.watch ? window.DTD.watch.star(x.sym, "sm") : ""}${whoBtn(x.sym, x.name, "scr-name").replace("</small>", `${under(x)}</small>`)}</span>` },
     { key: "last", label: "Kurs", num: true, opt: true, get: x => x.last, cell: x => price(x.last) },
     { key: "ret12m", label: "12 Mon.", num: true, get: x => x.ret12m, cell: x => pc(x.ret12m, 0) },
     { key: "note", label: "Note", num: true, get: x => { const s = window.DTD.score && window.DTD.score(x.sym); return s && Number.isFinite(s.note) ? s.note : null; }, cell: x => { const s = window.DTD.score && window.DTD.score(x.sym); return s && Number.isFinite(s.note) ? `<b class="${window.DTD.scoreTone(s.note)}">${s.note}</b>` : `<span class="muted">–</span>`; } },
     { key: "dnote", label: "Δ Note", num: true, opt: true, wide: true, get: x => { const h = window.DTD.noteHistory && window.DTD.noteHistory(x.sym); return h && fin(h.delta) ? h.delta : null; }, cell: x => { const h = window.DTD.noteHistory && window.DTD.noteHistory(x.sym); return h && fin(h.delta) ? `<span class="${h.delta > 0 ? "up" : h.delta < 0 ? "down" : ""}" title="zum Stand ${h.base === "m1" ? "vor einem Monat" : "vor einer Woche"}">${h.delta > 0 ? "+" : ""}${fmt(h.delta, 0)}</span>` : `<span class="muted">–</span>`; } },
     { key: "fs", label: "Finanz", num: true, opt: true, wide: true, get: x => { const fsd = window.DTD.finStrength && window.DTD.finStrength(x.sym); return fsd ? fsd.p / fsd.n : null; }, cell: x => { const fsd = window.DTD.finStrength && window.DTD.finStrength(x.sym); return fsd ? `<span class="fs-dot ${fsd.light}" title="Finanzkraft ${fsd.label}: ${fsd.p} von ${fsd.n} Punkten" aria-label="Finanzkraft ${fsd.label}, ${fsd.p} von ${fsd.n}"></span>${fsd.p}/${fsd.n}` : `<span class="muted">–</span>`; } },
     { key: "momRank", label: "Mom.", num: true, opt: true, get: x => x.momRank, cell: x => (Number.isFinite(x.momRank) ? x.momRank : "–") },
-    { key: "trend", label: "Trend", get: x => ({ up: 2, flat: 1, down: 0, nodata: -1 })[trendOf(x)], cell: x => { const [l, c] = TREND[trendOf(x)]; return `<span class="light ${c}">${l}</span>`; } },
+    { key: "trend", label: "Trend", desk: true, get: x => ({ up: 2, flat: 1, down: 0, nodata: -1 })[trendOf(x)], cell: x => { const [l, c] = TREND[trendOf(x)]; return `<span class="light ${c}">${l}</span>`; } },
     { key: "dHi52", label: "zum Hoch", num: true, opt: true, wide: true, get: x => x.dHi52, cell: x => pc(x.dHi52, 0) },
     { key: "pe", label: "KGV", num: true, opt: true, get: x => F(x.sym).pe, cell: x => (Number.isFinite(F(x.sym).pe) ? fmt(F(x.sym).pe, 1) : "–") },
     { key: "revG", label: "Umsatz +", num: true, opt: true, wide: true, get: x => F(x.sym).revG, cell: x => pc(F(x.sym).revG, 0) },
@@ -126,7 +129,7 @@
     const f = filter(), rows = screen(f);
     const cols = COLS.filter(c => !c.only || c.only === ui.preset);
     const hide = new Set((PRESETS[ui.preset] || {}).phoneHide || []);
-    const cls = c => `${c.num ? "num " : ""}${c.opt || hide.has(c.key) ? "opt" : ""}${c.wide && c.key !== ui.sort ? " wide" : ""}`;
+    const cls = c => `${c.num ? "num " : ""}${c.opt || hide.has(c.key) ? "opt" : ""}${c.wide && c.key !== ui.sort ? " wide" : ""}${c.desk ? " desk" : ""}`;
     const col = cols.find(c => c.key === ui.sort) || cols.find(c => c.key === "momRank");
     rows.sort((a, b) => { const va = col.get(a), vb = col.get(b); if (va === vb) return 0; if (va === null || va === undefined || va === "") return 1; if (vb === null || vb === undefined || vb === "") return -1; return (va < vb ? -1 : 1) * ui.dir; });
     const inds = fund ? [...new Set(Object.values(fund.items).map(x => x.ind).filter(Boolean))].sort() : [];

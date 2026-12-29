@@ -43,7 +43,8 @@ const eur = (v, sign) => `${sign ? (v < 0 ? '−' : v > 0 ? '+' : '±') : v < 0 
   await p.route(/tradingview|finnhub\.io|news-data|fund-data|note-|swing\.json|live-data/, r => r.abort());
   await p.goto(`http://localhost:${port}/#pfRisk`, { waitUntil: 'load' });
   await p.waitForSelector('#pfRisk', { timeout: 15000 });
-  await p.waitForFunction(() => /€/.test((document.getElementById('pfRisk') || {}).innerText || ''), null, { timeout: 15000 }).catch(() => null);
+  // warten, bis die Tabelle wirklich offen dasteht: Solange die Karte noch zu ist, liefert innerText den Text ohne Abstände
+  await p.waitForFunction(() => { const t = document.querySelector('#pfRisk table'); return t && t.getClientRects().length && /€/.test(t.innerText); }, null, { timeout: 15000 }).catch(() => null);
   const text = () => p.$eval('#pfRisk', e => e.innerText.replace(/\s+/g, ' '));
 
   // Erwartung: Wert aller Positionen in Euro, Verluste bis zur Marke (AAPL: Stop über dem Kurs zählt nicht; unter der Verkaufslinie und ETF auch nicht)
