@@ -1484,7 +1484,7 @@ table.risk-t td.wrap { min-width: 220px; white-space: normal; line-height: 1.45;
 /* am Handy steht jede Aktie als Block: Name und Verlust, darunter Ausstieg und Vorschlag */
 @media (max-width: 760px) {
   table.risk-t, table.risk-t tbody { display: block; }
-  table.risk-t thead, table.risk-t .nil { display: none; }
+  table.risk-t thead { display: none; }
   table.risk-t tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 14px; padding: 13px 0; border-bottom: 1px solid var(--line); }
   table.risk-t tr:last-child { border-bottom: 0; }
   table.risk-t td { display: block; padding: 0; border: 0; }
@@ -1492,6 +1492,7 @@ table.risk-t td.wrap { min-width: 220px; white-space: normal; line-height: 1.45;
   table.risk-t td:nth-child(2) { grid-area: 2 / 1; display: flex; flex-wrap: wrap; gap: 0 7px; text-align: left; }
   table.risk-t td:nth-child(2) > div { order: -1; }
   table.risk-t td.wrap { grid-column: 1 / -1; min-width: 0; font-size: 13.5px; }
+  table.risk-t td.nil { display: none; }
   .risk-b .seg { width: 100%; } .risk-b .seg button { flex: 1; }
 }
 
@@ -2247,7 +2248,7 @@ button.mia-strip-face:active { transform: scale(.95); }
 .seg.even button { flex: 1 1 0; padding: 9px 4px; white-space: nowrap; }
 
 /* ---------- Rechner ---------- */
-.nv-cash { background: var(--accent); }
+.nv-cash { background: var(--chart-main); }
 .nv-invest { background: var(--gold); }
 .nv-fixed { background: var(--chart-ref); }
 .nv-keys { margin-bottom: 16px; }

@@ -88,7 +88,8 @@
   function mixText(D, b) {
     const w = world(), n = basket(blend(D.list, w, mixPart / 100)), a = low(b.vol), c = low(n.vol);
     if (!mixPart) return "Schieben Sie den Regler: So viel ruhiger würde das Depot mit einem Welt-ETF.";
-    return `Schwankung <b>${fmt(b.vol, 0)} → ${fmt(n.vol, 0)}\u00a0%</b>, schlechter Monat <b>${D.known ? `${eur0(a / 100 * b.value)} → ${eur0(c / 100 * b.value)}` : `${fmt(a, 0)} → ${fmt(c, 0)}\u00a0%`}</b>, Weltmarkt −20\u00a0%: <b>${fmt(beta(b, w) * -20, 0)} → ${fmt(beta(n, w) * -20, 0)}\u00a0%</b>.`;
+    const fall = [fmt(beta(b, w) * -20, 0), fmt(beta(n, w) * -20, 0)];   // gleiche Zahl vorher und nachher sagt nichts – dann weglassen
+    return `Schwankung <b>${fmt(b.vol, 0)} → ${fmt(n.vol, 0)}\u00a0%</b>, schlechter Monat <b>${D.known ? `${eur0(a / 100 * b.value)} → ${eur0(c / 100 * b.value)}` : `${fmt(a, 0)} → ${fmt(c, 0)}\u00a0%`}</b>${fall[0] === fall[1] ? "" : `, Weltmarkt −20\u00a0%: <b>${fall[0]} → ${fall[1]}\u00a0%</b>`}.`;
   }
   const rowHtml = (r, max) => `<div class="rk-row">${whoBtn(r.sym)}<span class="num">${fmt(r.money, 0)}\u00a0%</span><b class="num">${fmt(r.risk, 0)}\u00a0%</b>
       <span class="rk-bars" aria-hidden="true"><i class="m" style="width:${clamp(r.money / max * 100, 0.5, 100).toFixed(1)}%"></i><i class="r" style="width:${clamp(r.risk / max * 100, 0.5, 100).toFixed(1)}%"></i></span></div>`;

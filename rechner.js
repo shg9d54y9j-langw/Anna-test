@@ -163,6 +163,8 @@
 
   // ---------- Die sechs Rechner ----------
   const st = store.get(KEY_R, {}) || {};
+  // Zahlen aus älteren Sicherungen können als Text gespeichert sein („1.200“); „n“ ist die freie Bezeichnung
+  for (const o of Object.values(st)) if (o && typeof o === "object") for (const [k, v] of Object.entries(o)) if (typeof v === "string" && k !== "n" && /^-?[\d.]+(,\d+)?$/.test(v)) o[k] = num(v);
   const val = (t, id, d = null) => { const v = st[t] && st[t][id]; return v === undefined || v === null || v === "" ? d : v; };
   const put = (t, id, v) => { (st[t] = st[t] && typeof st[t] === "object" ? st[t] : {})[id] = v; store.set(KEY_R, st); };
   const field = (t, id, label, d, { unit = "", ph = "", text = false, cls = "" } = {}) => { const v = val(t, id, d); return `<label${cls ? ` class="${cls}"` : ""}>${label}<span class="rc-in"><input type="text" ${text ? `maxlength="40"` : `inputmode="decimal"`} data-rc="${t}.${id}" value="${esc(text ? v || "" : show(v))}"${ph ? ` placeholder="${esc(ph)}"` : ""}>${unit ? `<i aria-hidden="true">${unit}</i>` : ""}</span></label>`; };

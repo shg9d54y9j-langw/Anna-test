@@ -65,7 +65,7 @@ const fv = (start, rate, years, r) => { const g = Math.pow(1 + r / 100, 1 / 12) 
   // Navigation: eigener Hauptbereich nach dem Portfolio, Abschnitte in der Leiste
   const nav = await p.evaluate(() => ({ order: [...document.querySelectorAll('.tabs .tab')].map(t => t.dataset.tab).join(), sel: document.querySelector('.tab[aria-selected="true"]').dataset.tab, sub: [...document.querySelectorAll('#vermoegen > .subnav button')].map(x => x.textContent).join('|') }));
   check(nav.order.startsWith('home,portfolio,vermoegen') && nav.sel === 'vermoegen', `Reiter „Vermögen“ nach dem Portfolio, gewählt (${nav.order})`);
-  check(nav.sub === 'Profil|Musterportfolio|Ausblick|Sparplan|Rebalancing|Forschung|Zinsen & Inflation|Steuern', `Abschnitte: ${nav.sub}`);
+  check(nav.sub === 'Profil|Musterportfolio|Ausblick|Sparplan|Zeitmaschine|Rebalancing|Forschung|Zinsen & Inflation|Steuern', `Abschnitte: ${nav.sub}`);
 
   // Profil → Aktienquote
   const cases = [
