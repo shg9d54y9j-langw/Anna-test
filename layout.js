@@ -1,10 +1,11 @@
 // ---------- Seite anpassen: Bereiche ausblenden, Karten der Startseite ausblenden und umsortieren ----------
 // Nur in diesem Browser (dtd-layout, Teil der Sicherung). Ausgeblendete Bereiche verschwinden aus den Reitern, der Leiste unten
 // und „Alle Themen“; über Links (z. B. „Neu in RojkoMoney“) bleiben sie erreichbar. Die Übersicht lässt sich nicht ausblenden.
+// Bots und Copy-Trading sind von Anfang an ausgeblendet (bots: true blendet sie ein); im Demokonto laufen sie davon unberührt weiter.
 (() => {
   const KEY = "dtd-layout";
   const VIEWS = [...document.querySelectorAll(".tabs .tab")].map(t => ({ id: t.dataset.tab, label: (t.querySelector("span") || t).textContent.trim() }))
-    .concat(document.getElementById("botsBtn") ? [{ id: "bots", label: "Bots & Copy-Trading (Knopf oben)" }] : []);
+    .concat(document.getElementById("botsBtn") ? [{ id: "bots", label: "Bots und Copy-Trading" }] : []);
   const TOP = [["brief", "Mia und „Heute wichtig“"], ["depot", "Depot und Watchlist"], ["start", "Schnellknöpfe"], ["since", "Seit Ihrem letzten Besuch"], ["neu", "Neu in RojkoMoney"], ["alerts", "Hinweise zu Ihren Aktien"], ["today", "Neu heute und Termine"]];
   const TOP_OLD = "brief,since,neu,start,alerts,depot,today";   // Grundordnung bis 28.12.2026: wer sie nie geändert hat, bekommt die neue
   const DASH = [["market", "Marktlage"], ["sessions", "Börsen"], ["journal", "Mein Handelstag"], ["rules", "Tagesregeln"]];
@@ -17,7 +18,8 @@
   };
   function get() {
     const c = store.get(KEY, {}) || {};
-    return { hide: arr(c.hide).filter(id => id !== "home" && VIEWS.some(v => v.id === id)), homeHide: arr(c.homeHide), top: order(arr(c.top).join() === TOP_OLD ? [] : c.top, TOP), dash: order(c.dash, DASH) };
+    const bots = c.bots === true, hide = arr(c.hide).filter(id => id !== "home" && id !== "bots" && VIEWS.some(v => v.id === id));
+    return { bots, hide: bots ? hide : [...hide, "bots"], homeHide: arr(c.homeHide), top: order(arr(c.top).join() === TOP_OLD ? [] : c.top, TOP), dash: order(c.dash, DASH) };
   }
   const set = c => { store.set(KEY, c); apply(); window.dispatchEvent(new Event("dtd:layout")); };
   window.addEventListener("dtd:access", () => apply());   // Anmeldung geändert: Bots-Knopf ein- oder ausblenden
@@ -86,11 +88,12 @@
     const cb = e.target.closest("input[data-lay]");
     if (!cb) return;
     const c = get(), id = cb.dataset.id;
-    if (cb.dataset.lay === "view") c.hide = cb.checked ? c.hide.filter(x => x !== id) : [...new Set([...c.hide, id])];
+    if (id === "bots") c.bots = cb.checked;
+    else if (cb.dataset.lay === "view") c.hide = cb.checked ? c.hide.filter(x => x !== id) : [...new Set([...c.hide, id])];
     else c.homeHide = cb.checked ? c.homeHide.filter(x => x !== id) : [...new Set([...c.homeHide, id])];
     set(c);
   });
-  window.DTD.layout = { get, apply, open };
+  window.DTD.layout = { get, apply, open, botsShown: () => get().bots };
   // nav.js baut die Leiste unten und „Alle Themen“ erst später: danach noch einmal anwenden
   apply();
   document.addEventListener("DOMContentLoaded", apply);

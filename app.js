@@ -140,7 +140,7 @@ window.DTD.showGuide = () => openDrawer("Kurze Anleitung", `<ol class="guide">
   <li><b>Depot</b> – Ihre Aktien mit Gewinn, Risiko und Ausstiegs-Plan. Eintragen von Hand oder als Umsatzliste aus Trade Republic oder Scalable (unter „Sichern und übertragen“).</li>
   <li><b>Aktie</b> – Namen oder Kürzel eintippen: Note, Trend, Termine, Analysten und Nachrichten. Mit dem Stern kommt sie auf die Watchlist.</li>
   <li><b>Markt</b> – Ampel für neue Käufe, Heatmap, Nachrichten und Wirtschaftstermine.</li>
-  <li><b>Mehr</b> – Vermögensaufbau, Werkzeuge (Screener, Kalender, Kursalarme), Ideen und Bots.</li>
+  <li><b>Mehr</b> – Vermögensaufbau, Haushaltsbuch, Werkzeuge (Screener, Kalender, Kursalarme) und Ideen.</li>
   <li><b>Mia</b> – das Gesicht unten rechts: Tagesüberblick, Nachrichten und Tipps zu Ihrem Depot, auf Wunsch vorgelesen; aufs Mikrofon tippen und fragen.</li>
   </ol><p class="small muted">Tipps: Die Lupe oben sucht auf jeder Seite. Fachbegriffe mit gepunkteter Linie antippen – dann kommt die Erklärung. Am Handy wechselt Wischen nach links oder rechts den Bereich. Ihre Daten bleiben in diesem Browser.</p>`);
 let drawerReturn = null;
@@ -373,21 +373,6 @@ window.DTD.stockPool = stockPool;
 window.DTD.matchStocks = matchStocks;
 window.DTD.matchRank = matchRank;
 window.DTD.attachSuggest = attachSuggest;
-
-tvWidget("tickerTape", "ticker-tape", {
-  ...COMMON,
-  symbols: [
-    { proName: "FOREXCOM:SPXUSD", title: "S&P 500" },
-    { proName: "FOREXCOM:NSXUSD", title: "Nasdaq 100" },
-    { proName: "XETR:DAX", title: "DAX" },
-    { proName: "TVC:VIX", title: "VIX" },
-    { proName: "FX:EURUSD", title: "EUR/USD" },
-    { proName: "TVC:GOLD", title: "Gold" },
-    { proName: "BITSTAMP:BTCUSD", title: "Bitcoin" },
-  ],
-  showSymbolLogo: true,
-  displayMode: "adaptive",
-});
 
 const heatSel = $("heatmapSource");
 function loadHeatmap(source) {

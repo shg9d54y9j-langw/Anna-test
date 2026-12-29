@@ -69,7 +69,7 @@
       cat: "Verhalten", e: 3, title: "Daytrading in Zahlen",
       core: "Taiwan 1992–2006: Weniger als 1 % der Daytrader erzielten verlässlich Gewinne nach Kosten. Brasilien: Von allen, die mindestens 300 Tage Daytrading betrieben, verloren 97 % Geld.",
       means: "Daytrading als Einkommensquelle ist für fast alle unrealistisch. Wenn überhaupt: kleines Budget, strenge Regeln, ehrliche Buchführung.",
-      now: "Deshalb setzt diese Seite auf Tageslimits, Journal und geprüftes Copy-Trading statt auf schnelle Trades.",
+      now: "Deshalb setzt diese Seite auf Tageslimits, Journal und feste Regeln statt auf schnelle Trades.",
       src: [DOI("10.1016/j.finmar.2013.05.006", "Barber, Lee, Liu &amp; Odean, J. Financial Markets 2014"), A("https://papers.ssrn.com/sol3/papers.cfm?abstract_id=3423101", "Chague, De-Losso &amp; Giovannetti, SSRN 2019")],
     },
     {

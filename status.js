@@ -30,10 +30,14 @@
   }
   const ago = iso => { const m = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 6e4)); return m < 2 ? "gerade eben" : m < 90 ? `vor ${m} Min.` : m < 48 * 60 ? `vor ${Math.round(m / 60)} Std.` : `vor ${Math.round(m / 1440)} Tagen`; };
   const STATE = { ok: ["aktuell", "ds-ok"], warn: ["verspätet", "ds-warn"], stale: ["ausgefallen", "ds-bad"], missing: ["fehlt", "ds-bad"], off: ["nicht eingerichtet", "ds-off"] };
-  const failed = () => (S && Array.isArray(S.workflows) ? S.workflows.filter(w => w.conclusion === "failure" || w.conclusion === "timed_out") : []);
+  // Bots ausgeblendet („Seite anpassen“): ihre Quellen und Läufe gehören dann nicht in den Datenstand
+  const BOT_SRC = new Set(["bot", "ranking", "trend"]), BOT_WF = /^(trend-bot|daily-ranking)\.yml$/;
+  const bots = () => !window.DTD.layout || window.DTD.layout.botsShown();
+  const sources = () => S.sources.filter(s => bots() || !BOT_SRC.has(s.id));
+  const failed = () => (S && Array.isArray(S.workflows) ? S.workflows.filter(w => bots() || !BOT_WF.test(w.file || "")).filter(w => w.conclusion === "failure" || w.conclusion === "timed_out") : []);
   function health() {
     if (!S || !Array.isArray(S.sources)) return { level: "unknown", bad: 0, warn: 0 };
-    const st = S.sources.map(s => stateOf(s));
+    const st = sources().map(s => stateOf(s));
     const bad = st.filter(x => x === "stale" || x === "missing").length + failed().length, warn = st.filter(x => x === "warn").length;
     return { level: bad ? "bad" : warn ? "warn" : "ok", bad, warn };
   }
@@ -47,7 +51,7 @@
   }
   function body() {
     if (!S || !Array.isArray(S.sources)) return `<p class="muted">Der Datenstand ist noch nicht verfügbar – der Workflow „Daten-Status“ legt ihn alle zwei Stunden an.</p>`;
-    const rows = S.sources.map(s => {
+    const rows = sources().map(s => {
       const st = stateOf(s), [lbl, cls] = STATE[st];
       const when = s.mode === "due" ? `geprüft am ${new Date(`${s.updated}T12:00:00Z`).toLocaleDateString("de-AT")}${s.due ? `, nächste Prüfung ${new Date(`${s.due}T12:00:00Z`).toLocaleDateString("de-AT")}` : ""}` : s.updated ? `zuletzt ${ago(s.updated)}` : "noch keine Daten";
       return `<li class="ds-row"><span class="ds-dot ${cls}" aria-hidden="true"></span><span class="ds-main"><b>${esc(s.label)}</b><span class="muted small">${when} · ${esc(s.cadence || "")}</span></span><span class="ds-state ${cls}">${lbl}</span></li>`;
@@ -70,6 +74,7 @@
   const fromHash = () => { if (location.hash === "#datenstand") window.DTD.openDataStatus(); };
   window.addEventListener("hashchange", fromHash);
   document.addEventListener("DOMContentLoaded", () => setTimeout(fromHash, 50));
+  window.addEventListener("dtd:layout", paint);
   setTimeout(() => load(false), 3000);
   setInterval(() => { if (!document.hidden) load(true); }, 10 * 60 * 1000);
   setInterval(paint, 60 * 1000);

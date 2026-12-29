@@ -234,6 +234,7 @@
     return out;
   }
 
+  let waiting = false;
   function renderChart(rows) {
     const host = $("cmpChart"), legend = $("cmpLegend");
     host.replaceChildren();
@@ -247,6 +248,7 @@
       legend.append(item);
     }
 
+    if (!host.clientWidth) { if (!waiting) { waiting = true; whenNear(host, () => { waiting = false; renderChart(lastRows); }); } return; }   // Karte ist zugeklappt: erst beim Öffnen zeichnen
     const W = Math.max(280, host.clientWidth), H = W < 520 ? 240 : 300;
     const direct = series.length <= 4 && W >= 560;
     const m = { l: 58, r: direct ? 190 : 14, t: 12, b: 28 };
@@ -425,6 +427,7 @@
       $("tFormTitle").textContent = `Trader bearbeiten: ${t.name}`;
       $("tCancel").hidden = false;
       updateCount();
+      window.DTD.folds.open($("tForm"));
       $("tFormTitle").scrollIntoView({ behavior: "smooth", block: "start" });
     }
   });

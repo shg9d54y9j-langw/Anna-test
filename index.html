@@ -11,7 +11,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="RojkoMoney">
-  <meta name="description" content="RojkoMoney – Trading-Cockpit: Marktlage, Aktien-Check mit Kauf- und Verkaufsmarken, Heatmap, News, belegte Trade-Ideen, Finanztheorie, geprüfte Copy-Trading-Empfehlung und Journal.">
+  <meta name="description" content="RojkoMoney – Trading-Cockpit: Marktlage, Aktien-Check mit Kauf- und Verkaufsmarken, Heatmap, News, belegte Trade-Ideen, Finanztheorie, Haushaltsbuch und Journal.">
   <title>RojkoMoney</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
@@ -32,12 +32,10 @@
       <span class="wordmark">Rojko<b>Money</b></span>
     </div>
     <div class="sessions" id="sessions" aria-label="Börsenzeiten"></div>
-    <!-- Eigener Knopf, getrennt von den Hauptbereichen: Trend-Bot, Copy-Trading und Tagesempfehlung -->
-    <button type="button" class="bots-btn" id="botsBtn" aria-label="Bots &amp; Copy-Trading: Trend-Bot, Copy-Trading und Tagesempfehlung" title="Trend-Bot, Copy-Trading und Tagesempfehlung">
+    <!-- Bots und Copy-Trading: ausgeblendet, bis sie unter „Seite anpassen“ eingeschaltet werden (layout.js) -->
+    <button type="button" class="bots-btn" id="botsBtn" hidden aria-label="Bots &amp; Copy-Trading: Trend-Bot, Copy-Trading und Tagesempfehlung" title="Trend-Bot, Copy-Trading und Tagesempfehlung">
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="8" width="16" height="12" rx="2"/><path d="M12 3v5M8.5 13h.01M15.5 13h.01M9 17h6M2 13v3M22 13v3"/></svg><span class="bb-long">Bots &amp; Copy-Trading</span><span class="bb-short" aria-hidden="true">Bots</span></button>
   </header>
-
-  <div class="ticker" id="tickerTape"></div>
 
   <nav class="tabs" role="tablist" aria-label="Bereiche">
     <button class="tab" role="tab" id="tab-home" aria-controls="home" data-tab="home">
@@ -299,40 +297,41 @@
     <!-- COPY-TRADING · Tagesempfehlung, Kopie einrichten, Trader-Vergleich -->
     <section id="daily" class="view" role="tabpanel" aria-labelledby="vs-daily" hidden>
       <div class="view-head">
-        <div><p class="eyebrow">Copy-Trading · automatisch geprüft</p><h1>Wen kopieren? Tagesempfehlung &amp; Top 25</h1></div>
+        <div><p class="eyebrow">Copy-Trading · automatisch geprüft</p><h1>Wen kopieren?</h1></div>
         <p class="lead" id="dailyUpdated"></p>
       </div>
-      <div id="dailyBody" data-section="Tagesempfehlung"><p class="muted">Lade Daten …</p></div>
-      <div id="backtest" data-section="Rückblick-Test"></div>
+      <div id="dailyBody" class="stack" data-section="Tagesempfehlung"><p class="muted">Lade Daten …</p></div>
+      <div class="stack">
+        <article class="card" id="backtest" data-fold="copyRueck" data-section="Rückblick"><div class="card-head"><h2 class="card-title">Rückblick</h2></div></article>
 
-      <div class="sub-head" id="copy" data-section="Kopie einrichten">
-        <div><p class="eyebrow">Copy-Trading</p><h2 class="sub-title">Trader bei eToro kopieren</h2></div>
-        <p class="lead">eToro übernimmt die Trades eines anderen Traders, anteilig zu Ihrem Betrag.</p>
-      </div>
-      <div class="grid-2">
-        <article class="card">
-          <h2 class="card-title">1. Copy-Rechner</h2>
+        <article class="card" id="copy" data-fold="copyRechner" data-section="Kopie einrichten">
+          <div class="card-head"><h2 class="card-title">Kopie einrichten</h2><span class="muted small">Betrag und Schritte</span></div>
+          <p>eToro übernimmt die Trades eines anderen Traders, anteilig zu Ihrem Betrag. Hier rechnen Sie aus, wie viel das sein darf.</p>
           <form id="copyCalc" class="calc">
             <label>Kontostand bei eToro ($)<input type="number" id="kAccount" value="5000" min="0" step="any" data-account></label>
             <label>Anteil fürs Kopieren (%)<input type="number" id="kShare" value="10" min="1" max="100" step="1"></label>
             <label>Maximal akzeptierter Verlust ($)<input type="number" id="kLoss" value="100" min="0" step="any"></label>
           </form>
           <div class="result" id="copyResult"></div>
-        </article>
-        <article class="card">
-          <h2 class="card-title">2. Kopie in eToro eintragen</h2>
+          <h3>So tragen Sie es ein</h3>
           <ol class="steps" id="copySteps"></ol>
+          <details class="scr-more" data-keep="copyEnde"><summary>Überwachen und beenden</summary>
+        <ul class="checklist">
+          <li>Laufende Kopie ansehen: <b>„Portfolio“</b> → Trader antippen. Dort stehen alle kopierten Positionen.</li>
+          <li>In den Einstellungen der Kopie (Zahnrad) → <b>„Kopieren pausieren“</b>: keine neuen Trades mehr, offene laufen nach den Regeln des Traders weiter.</li>
+          <li><b>„Kopieren beenden“</b>: eToro fragt, ob Sie die Positionen schließen oder selbst weiterführen wollen.</li>
+          <li>Wird der Copy Stop Loss erreicht, schließt eToro automatisch alle Positionen dieser Kopie.</li>
+          <li>Wenn Sie Geld nachlegen oder abziehen, rechnet eToro den Copy Stop Loss neu – danach prüfen.</li>
+        </ul>
+        <p class="muted small">eToro-Regeln laut eToro-Website: mindestens 200 $ pro kopiertem Trader, jede kopierte Position mindestens 1 $, Copy Stop Loss einstellbar von 5 % bis 95 % (Standard 40 %). Bezeichnungen können je nach App-Version abweichen.</p>
+          </details>
         </article>
-      </div>
 
-      <article class="card">
-        <h2 class="card-title">3. Passenden Trader finden</h2>
-        <ol class="steps">
-          <li>Am einfachsten: die geprüfte <a href="#daily">Tagesempfehlung</a> nutzen – sie wird an jedem Börsentag automatisch berechnet.</li>
-          <li>Oder selbst suchen: In eToro auf <b>„Entdecken“</b> → <b>„Personen“</b> (bzw. „Top-Investoren kopieren“) gehen, einen Trader antippen und den Reiter <b>„Statistik“</b> öffnen.</li>
-          <li>Nur kopieren, wenn alle Werte passen:
-            <div class="table-wrap">
-              <table class="check">
+        <article class="card" data-fold="copyFinden" data-section="Trader finden">
+          <div class="card-head"><h2 class="card-title">Selbst suchen</h2><span class="muted small">fünf Grenzwerte</span></div>
+          <p>In eToro auf <b>„Entdecken“</b> und <b>„Personen“</b> gehen, einen Trader antippen und den Reiter <b>„Statistik“</b> öffnen. Kopieren nur, wenn alle Werte passen:</p>
+          <div class="table-wrap">
+            <table class="check">
                 <thead><tr><th>Kennzahl im Profil</th><th>Ihr Grenzwert</th></tr></thead>
                 <tbody>
                   <tr><td><b>Risiko-Score</b> (Skala 1–10)</td><td><span class="v">5 oder niedriger</span></td></tr>
@@ -342,53 +341,27 @@
                   <tr><td><b>Trades pro Woche</b></td><td><span class="v">auch in den letzten 2 Wochen gehandelt</span></td></tr>
                 </tbody>
               </table>
-            </div>
-            <span class="muted small">Die Grenzwerte sind vorsichtige Richtwerte dieser Seite, keine Vorgaben von eToro.</span>
-          </li>
-          <li>Die Werte der Kandidaten weiter unten im <a href="#compare">Trader-Vergleich</a> eintragen – dort rechnet die Seite aus, welchen Trader Sie kopieren sollten.</li>
-        </ol>
-      </article>
+          </div>
+          <p class="hint">Vorsichtige Richtwerte dieser Seite, keine Vorgaben von eToro. Mehrere Kandidaten rechnet der <a href="#compare">Trader-Vergleich</a> gegeneinander.</p>
+        </article>
 
-      <article class="card">
-        <h2 class="card-title">4. Überwachen und beenden</h2>
-        <ul class="checklist">
-          <li>Laufende Kopie ansehen: <b>„Portfolio“</b> → Trader antippen. Dort stehen alle kopierten Positionen.</li>
-          <li>In den Einstellungen der Kopie (Zahnrad) → <b>„Kopieren pausieren“</b>: keine neuen Trades mehr, offene laufen nach den Regeln des Traders weiter.</li>
-          <li><b>„Kopieren beenden“</b>: eToro fragt, ob Sie die Positionen schließen oder selbst weiterführen wollen.</li>
-          <li>Wird der Copy Stop Loss erreicht, schließt eToro automatisch alle Positionen dieser Kopie.</li>
-          <li>Wenn Sie Geld nachlegen oder abziehen, rechnet eToro den Copy Stop Loss neu – danach prüfen.</li>
-        </ul>
-        <p class="muted small">eToro-Regeln laut eToro-Website: mindestens 200 $ pro kopiertem Trader, jede kopierte Position mindestens 1 $, Copy Stop Loss einstellbar von 5 % bis 95 % (Standard 40 %). Bezeichnungen können je nach App-Version abweichen.</p>
-      </article>
-
-      <div class="sub-head" id="compare" data-section="Trader-Vergleich">
-        <div><p class="eyebrow">Eigene Kandidaten prüfen</p><h2 class="sub-title">Trader-Vergleich</h2></div>
-        <div class="btn-row">
-          <button type="button" class="btn ghost" id="cmpExamples">Beispiele laden</button>
-          <button type="button" class="btn ghost" id="cmpClear">Alle löschen</button>
-        </div>
-      </div>
-      <p class="lead">Bis zu acht Trader mit den Werten aus ihrem Profil: Können oder Glück?</p>
-
-      <div class="reco" id="cmpReco"></div>
-
-      <article class="card">
-        <h2 class="card-title">Wachstum von 100 $</h2>
-        <div class="legend-row" id="cmpLegend"></div>
-        <div class="chart-host" id="cmpChart"></div>
-      </article>
-
-      <article class="card">
-        <h2 class="card-title">Vergleich</h2>
-        <p class="muted small">Auf eine Spaltenüberschrift tippen, um zu sortieren – noch einmal tippen kehrt die Reihenfolge um.</p>
-        <div class="table-wrap">
-          <table id="cmpTable"><thead></thead><tbody></tbody></table>
-        </div>
-      </article>
-
-      <article class="card" data-section="Kandidaten eintragen">
-        <h2 class="card-title" id="tFormTitle">Trader eintragen</h2>
-        <form id="tForm" class="calc">
+        <article class="card" id="compare" data-fold="copyVergleich" data-section="Trader-Vergleich">
+          <div class="card-head"><h2 class="card-title">Trader vergleichen</h2><span class="muted small">bis zu acht</span></div>
+          <p>Bis zu acht Trader mit den Werten aus ihrem Profil. Die Rechnung sagt, wer wahrscheinlich kann, was er zeigt.</p>
+          <div class="btn-row">
+            <button type="button" class="btn ghost" id="cmpExamples">Beispiele laden</button>
+            <button type="button" class="btn ghost" id="cmpClear">Alle löschen</button>
+          </div>
+          <div class="reco" id="cmpReco"></div>
+          <h3>Wachstum von 100 $</h3>
+          <div class="legend-row" id="cmpLegend"></div>
+          <div class="chart-host" id="cmpChart"></div>
+          <h3>Alle Werte</h3>
+          <div class="table-wrap">
+            <table id="cmpTable"><thead></thead><tbody></tbody></table>
+          </div>
+          <details class="scr-more" id="tFormBox" data-keep="cmpForm" data-section="Kandidaten eintragen"><summary id="tFormTitle">Trader eintragen</summary>
+            <form id="tForm" class="calc">
           <label>Name des Traders<input id="tName" required maxlength="40" placeholder="eToro-Benutzername"></label>
           <label class="wide">Monatsrenditen in %, älteste zuerst
             <textarea id="tReturns" rows="2" required placeholder="z. B. 2,1  -0,8  3,4  1,2 … (mit Leerzeichen oder ; trennen)"></textarea>
@@ -411,10 +384,9 @@
             <button type="button" class="btn ghost" id="tCancel" hidden>Abbrechen</button>
           </div>
         </form>
-        <p class="warn" id="tError" hidden></p>
-
-        <details class="info">
-          <summary>Wo stehen die Werte in eToro?</summary>
+            <p class="warn" id="tError" hidden></p>
+          </details>
+          <details class="scr-more" data-keep="cmpWo"><summary>Wo stehen die Werte in eToro?</summary>
           <div class="table-wrap">
             <table class="check">
               <thead><tr><th>Feld hier</th><th>Im eToro-Profil</th></tr></thead>
@@ -427,10 +399,8 @@
             </table>
           </div>
           <p class="muted small">Die Bezeichnungen können je nach App-Version und Sprache leicht abweichen.</p>
-        </details>
-
-        <details class="info" open>
-          <summary>Ihre Grenzen</summary>
+          </details>
+          <details class="scr-more" data-keep="cmpGrenzen"><summary>Ihre Grenzen</summary>
           <form id="cmpSettings" class="calc">
             <label>Kontostand bei eToro ($)<input id="sAccount" type="number" value="5000" min="0" step="any" data-account></label>
             <label>Max. Anteil pro Trader (%)<input id="sShare" type="number" value="20" min="1" max="100" step="1"></label>
@@ -446,10 +416,8 @@
             <label>Zins ohne Risiko (% p.a.)<input id="sRf" type="number" value="2" min="0" step="any"></label>
           </form>
           <p class="hint">„Angesehene Trader insgesamt“: Wenn Sie 30 Profile durchgeblättert und nur die 3 besten eingetragen haben, hier 30 eintragen. Je mehr Trader man sich ansieht, desto wahrscheinlicher ist unter ihnen ein reiner Glückspilz. Die Rechnung korrigiert das.</p>
-        </details>
-
-        <details class="info">
-          <summary>So rechnet das Tool</summary>
+          </details>
+          <details class="scr-more" data-keep="cmpRechnet"><summary>So wird gerechnet</summary>
           <ul class="checklist">
             <li><b>Rendite p.a.</b>: die Monatsrenditen mit Zinseszins aufs Jahr gerechnet.</li>
             <li><b>Max. Drawdown</b>: größter Rückgang vom Höchststand. Verwendet wird der größere Wert aus Ihrer eToro-Angabe und den Monatsdaten.</li>
@@ -461,8 +429,12 @@
             <li><b>Copy Stop Loss</b> = 1,25 × größter bisheriger Rückgang (5–95 %). So beenden normale Schwankungen die Kopie nicht, ein ungewöhnlicher Absturz aber schon.</li>
             <li><b>Grenzen</b>: Vergangene Renditen garantieren nichts. Kopierer schneiden meist etwas schlechter ab (Spreads, Verzögerung). Die Rechnung ist nur so gut wie die eingetragenen Zahlen.</li>
           </ul>
-        </details>
-      </article>
+          </details>
+        </article>
+
+        <article class="card" id="copyForschung" data-fold="copyForschung" data-section="Forschung"></article>
+        <p class="muted small">Vergangene Renditen garantieren nichts. Die Sicherheit sagt, wie wahrscheinlich die bisherige Leistung Können war, nicht ob sie weitergeht.</p>
+      </div>
     </section>
 
     <!-- HOTSTUFF -->

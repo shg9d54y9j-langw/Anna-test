@@ -151,7 +151,7 @@
   function render() {
     const host = $("backtest");
     if (!host) return;
-    if (!result) { host.innerHTML = `<article class="card"><h2 class="card-title">Rückblick-Test</h2><p class="muted">${loading ? "Rechne mit allen Monatsrenditen …" : "Noch keine Monatsrenditen vorhanden."}</p></article>`; return; }
+    if (!result) { host.innerHTML = `<div class="card-head"><h2 class="card-title">Rückblick</h2><span class="muted small">hätte es früher geklappt?</span></div><p class="muted">${loading ? "Rechne mit allen Monatsrenditen …" : "Noch keine Monatsrenditen vorhanden."}</p>`; return; }
     const r = result, mt = r.matched;
     const verdict = mt.t > 2 ? `<span class="light green">Bei gleichem Risiko besser – statistisch auffällig</span>`
       : mt.mean > 0 ? `<span class="light yellow">Bei gleichem Risiko etwas besser – könnte Zufall sein</span>`
@@ -159,29 +159,27 @@
     const lessRet = r.method.cagr < r.avg.cagr, calmer = r.method.vol < r.avg.vol;
     const plain = `${lessRet ? "Weniger" : "Mehr"} Rendite als der Schnitt (${sign(r.method.cagr)} % statt ${sign(r.avg.cagr)} % pro Jahr), ${calmer ? "aber" : "und"} ${calmer ? "deutlich weniger" : "mehr"} Schwankung (${fmt(r.method.vol, 1)} % statt ${fmt(r.avg.vol, 1)} %) und ein größter Rückgang von nur ${fmt(r.method.mdd, 1)} % (Schnitt ${fmt(r.avg.mdd, 1)} %). Mit ${fmt(mt.scale, 1)}-fachem Betrag – also gleicher Schwankung wie der Schnitt – wären es ${sign(mt.cagr)} % pro Jahr gewesen (t-Wert ${fmt(mt.t, 2)}).`;
     const row = (label, f, cls) => `<tr><td>${label}</td>${["method", "avg", "naive"].map(k2 => `<td class="num ${cls ? cls(r[k2]) : ""}">${f(r[k2])}</td>`).join("")}</tr>`;
-    host.innerHTML = `<article class="card">
-      <div class="card-head"><h2 class="card-title">Rückblick-Test: Hätte die Methode früher funktioniert?</h2>${verdict}</div>
-      <p class="muted small">Jeden Monat von ${monthLabel(r.months[0])} bis ${monthLabel(r.months[r.months.length - 1])} wurde nur mit den Daten bis zum Vormonat gewählt – mit denselben Regeln wie die Tageswahl. Kosten von ${fmt(COST, 1)} % je Wechsel sind abgezogen. Im Schnitt standen ${r.pool} Trader zur Auswahl.</p>
-      <p style="margin:12px 0 0">${plain}</p>
-      <div class="table-wrap" style="margin-top:12px"><table>
-        <thead><tr><th><span class="sr-only">Kennzahl</span></th><th class="num">Tageswahl-Methode</th><th class="num">Ø aller Trader</th><th class="num">Naive Wahl</th></tr></thead>
+    redraw(host, `<div class="card-head"><h2 class="card-title">Rückblick</h2><span class="muted small">hätte es früher geklappt?</span></div>
+      <p>${verdict}</p>
+      <p>${plain}</p>
+      <div class="table-wrap"><table class="bt-table">
+        <thead><tr><th><span class="sr-only">Kennzahl</span></th><th class="num">Methode</th><th class="num">Schnitt</th><th class="num">Naiv</th></tr></thead>
         <tbody>
           ${row("Rendite pro Jahr", x => `${sign(x.cagr)} %`, x => (x.cagr < 0 ? "down" : "up"))}
           ${row("Schwankung pro Jahr", x => `${fmt(x.vol, 1)} %`)}
-          ${row("Rendite je Schwankung (Sharpe)", x => fmt(x.sharpe, 2))}
+          ${row("Rendite je Schwankung", x => fmt(x.sharpe, 2))}
           ${row("Größter Rückgang", x => `${fmt(x.mdd, 1)} %`, () => "down")}
           ${row("Aus 100 $ wurden", x => `${fmt(x.end, 0)} $`)}
         </tbody></table></div>
-      <p class="muted small">Monate, in denen die Methode besser war als der Schnitt: ${fmt(r.excess.hit * 100, 0)} %. Wechsel der Wahl: ${r.switches}. Die naive Wahl („höchste bisherige Rendite“) sieht nur wegen der Überlebens-Verzerrung so gut aus – siehe unten – und schwankte am stärksten.</p>
-      <div class="card-head" style="margin:18px 0 8px"><h3 style="margin:0">Wachstum von 100 $</h3>
-        <div class="seg" role="group" aria-label="Linien wählen">
-          <button type="button" data-naive="0" aria-pressed="${!showNaive}">Methode und Schnitt</button>
-          <button type="button" data-naive="1" aria-pressed="${showNaive}">Mit naiver Wahl</button>
-        </div></div>
+      <h3>Wachstum von 100 $</h3>
+      <div class="seg" role="group" aria-label="Linien wählen">
+        <button type="button" data-naive="0" aria-pressed="${!showNaive}">Methode und Schnitt</button>
+        <button type="button" data-naive="1" aria-pressed="${showNaive}">Mit naiver Wahl</button>
+      </div>
       <div class="legend-row"><span class="legend-item"><span class="lkey" style="background:${PAL.series1}"></span>Tageswahl-Methode</span>${showNaive ? `<span class="legend-item"><span class="lkey" style="background:${PAL.series2}"></span>Höchste bisherige Rendite (naiv)</span>` : ""}<span class="legend-item"><span class="lkey dash" style="color:${PAL.gray}"></span>Durchschnitt aller Trader</span></div>
       <div class="chart-host" id="btChart"></div>
-      <details class="info">
-        <summary>Was der Test aussagt – und was nicht</summary>
+      <details class="scr-more" data-keep="copyTest"><summary>Was der Test aussagt und was nicht</summary>
+        <p>Jeden Monat von ${monthLabel(r.months[0])} bis ${monthLabel(r.months[r.months.length - 1])} wurde nur mit den Daten bis zum Vormonat gewählt, mit denselben Regeln wie die Tageswahl. Kosten von ${fmt(COST, 1)} % je Wechsel sind abgezogen. Im Schnitt standen ${r.pool} Trader zur Auswahl, die Wahl wechselte ${r.switches}-mal. In ${fmt(r.excess.hit * 100, 0)} % der Monate war die Methode besser als der Schnitt.</p>
         <ul class="checklist">
           <li><b>Überlebens-Verzerrung:</b> Getestet wird mit den heute meistkopierten Tradern. Wer zwischendurch aufgegeben hat, fehlt. Alle drei Linien sehen deshalb besser aus als in Wirklichkeit – der <i>Vergleich</i> der Methoden bleibt aber aussagekräftig.</li>
           <li><b>Monate statt Tage:</b> Getestet wird monatlich. Die Tageswahl wechselt ohnehin nur selten.</li>
@@ -191,13 +189,11 @@
           <li><b>Fehlende Angaben:</b> Den Risiko-Score der Vergangenheit kennt die Seite nicht; geprüft wird nur der Drawdown bis ${MAX_DD} %.</li>
         </ul>
       </details>
-      <details class="info">
-        <summary>Alle Monate mit der jeweiligen Wahl</summary>
+      <details class="scr-more" data-keep="copyMonate"><summary>Alle Monate</summary>
         <div class="table-wrap"><table><thead><tr><th>Monat</th><th>Wahl der Methode</th><th class="num">Methode</th><th class="num">Ø Trader</th><th class="num">Naiv</th></tr></thead>
           <tbody>${r.rows.slice().reverse().map(x => `<tr><td>${monthLabel(x.month)}</td><td>${x.pick ? esc(x.pick) : "–"}${x.switched ? ` <span class="chip">neu</span>` : ""}</td><td class="num ${x.method < 0 ? "down" : "up"}">${sign(x.method)} %</td><td class="num">${sign(x.avg)} %</td><td class="num">${sign(x.naive)} %</td></tr>`).join("")}</tbody></table></div>
-      </details>
-    </article>`;
-    draw($("btChart"), r);
+      </details>`);
+    whenNear($("btChart"), () => { if ($("btChart") && $("btChart").clientWidth) draw($("btChart"), r); });
     host.querySelectorAll("[data-naive]").forEach(b => b.addEventListener("click", () => { showNaive = b.dataset.naive === "1"; render(); }));
   }
   const DOI = doi => `<a href="https://doi.org/${doi}" target="_blank" rel="noopener noreferrer">Harvey, Liu &amp; Zhu 2016</a>`;

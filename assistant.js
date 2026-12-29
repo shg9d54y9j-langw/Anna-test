@@ -445,8 +445,8 @@
     }
     const todo = actions(snap);
     if (todo.length) {
-      const hot = todo.filter(a => a.prio <= 2), rest = todo.length - hot.length;
-      const s = hot.length ? `${hot.length === 1 ? "Eine Sache ist" : `${cap(zahl(hot.length))} Dinge sind`} heute wichtig.${rest ? ` ${rest === 1 ? "Ein kleinerer Punkt hat" : `${cap(zahl(rest))} kleinere Punkte haben`} Zeit.` : ""}` : `Nichts Dringendes. ${rest === 1 ? "Einen kleinen Vorschlag" : `${cap(zahl(rest))} kleine Vorschläge`} hätte ich trotzdem.`;
+      const hot = todo.filter(a => a.prio === 1), rest = todo.length - hot.length;   // dringend wie auf der Startseite: Alarm erreicht, Trend gebrochen, Erinnerung fällig
+      const s = hot.length ? `${hot.length === 1 ? "Eine Sache ist" : `${cap(zahl(hot.length))} Dinge sind`} heute dringend.${rest ? ` ${rest === 1 ? "Ein weiterer Punkt hat" : `${cap(zahl(rest))} weitere Punkte haben`} Zeit.` : ""}` : `Nichts Dringendes heute. ${rest === 1 ? "Einen Vorschlag" : `${cap(zahl(rest))} Vorschläge`} habe ich trotzdem.`;
       beats.push({ s, more: todo.filter(a => a.speech).slice(0, 2).map(a => a.speech).join(" "), h: todoRows(todo, 4), ask: [[todo.length > 1 ? "Der Reihe nach durchgehen" : "Genauer, bitte", "todo"]], k: "regel", m: todo[0].m || "neutral" });
     } else beats.push({ s: "Zu tun ist heute nichts. Klingt langweilig, ist aber genau richtig so.", k: "regel", m: "wink" });
     if (W.length && P) {
@@ -1583,7 +1583,7 @@ ${context()}`;
   setTimeout(() => {
     if (store.get(SEEN, "") === today() || !(window.DTD.portfolioCount && window.DTD.portfolioCount())) return;
     let k = 0;
-    try { k = actions(snapNow()).length; } catch { k = 0; }
-    pop(k ? `${cap(zahl(k))} ${k === 1 ? "Punkt" : "Punkte"} für heute – ${T("tippen Sie", "tipp")} hier` : `${T("Ihr", "Dein")} Tagesüberblick ist bereit`, "brief", "", 9000);
+    try { k = actions(snapNow()).filter(a => a.prio === 1).length; } catch { k = 0; }   // nur was heute wirklich dringend ist
+    pop(k ? `${k === 1 ? "Eine Sache ist" : `${cap(zahl(k))} Dinge sind`} heute dringend` : `${T("Ihr", "Dein")} Tagesüberblick ist bereit`, "brief", "", 9000);
   }, 4000);
 })();
