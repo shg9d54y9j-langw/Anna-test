@@ -5,7 +5,7 @@
   const A = (url, text) => `<a href="${url}" target="_blank" rel="noopener noreferrer">${text}</a>`;
   const DOI = (doi, text) => A(`https://doi.org/${doi}`, text);
   const QUESTIONS = [
-    { id: "plan", good: "yes", q: "Stehen Einstieg, Stop-Loss und Ziel fest, bevor ich klicke?",
+    { id: "plan", good: "yes", q: "Stehen Einstieg, Stop-Loss und Ausstieg fest, bevor ich klicke?",
       why: `Ohne vorher festen Stop hält man Verlierer zu lange und verkauft Gewinner zu früh (Dispositionseffekt, ${DOI("10.1111/0022-1082.00072", "Odean 1998")}).` },
     { id: "risk", good: "yes", q: "Riskiere ich höchstens 1 % meines Kontos?",
       why: `Kleine, feste Einsätze überstehen Pechsträhnen; zu große Einsätze ruinieren auch gute Strategien (${DOI("10.1002/j.1538-7305.1956.tb03809.x", "Kelly 1956")}).` },

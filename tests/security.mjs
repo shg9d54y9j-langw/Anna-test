@@ -103,8 +103,8 @@ for (const f of scripts) {
 {
   const tj = read("trimport.js");
   ok(!/\bfetch\(|XMLHttpRequest|sendBeacon|WebSocket|EventSource|navigator\.share|\.submit\(/.test(tj), "trimport.js: der Import darf nichts senden – die Datei bleibt im Browser");
-  // Haushaltsbuch, Bank-Datei, Erinnerungen, Einstiegsplan und Mias Bühne rechnen nur im Browser: nichts senden, nichts protokollieren
-  for (const f of ["budget.js", "budget-page.js", "budget-import.js", "reminders.js", "plan.js", "mia-stage.js", "mia-wissen.js", "mia-face.js", "verlauf.js"]) {
+  // Haushaltsbuch, Bank-Datei, Erinnerungen, Einstiegsplan, Rechner, Depot-Risiko und Mias Bühne rechnen nur im Browser: nichts senden, nichts protokollieren
+  for (const f of ["budget.js", "budget-page.js", "budget-import.js", "reminders.js", "plan.js", "mia-stage.js", "mia-wissen.js", "mia-face.js", "mia-rechnen.js", "verlauf.js", "modell.js", "zeitmaschine.js", "rechner.js"]) {
     const code = read(f).replace(/(^|[^:"'`\\])\/\/[^\n]*/gm, "$1");
     ok(!/\bfetch\(|XMLHttpRequest|sendBeacon|WebSocket|EventSource|navigator\.share|\.submit\(|new Image\(/.test(code), `${f}: darf nichts senden – Ausgaben, Pläne und Positionen bleiben im Browser`);
     ok(!/console\./.test(code), `${f}: keine Protokollzeilen (Beträge, Positionen)`);

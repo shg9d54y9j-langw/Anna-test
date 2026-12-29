@@ -17,8 +17,10 @@
     wealth: t => get(`data/wealth.json?t=${t}`).then(d => (d && d.version === 1 && Array.isArray(d.evidence) && Array.isArray(d.blocks) && d.profile ? d : null)),   // Bereich Vermögen (monatlich geprüft)
     macro: t => get(`${RAW}wealth-data/macro.json?t=${t}`).then(d => (d && d.series && typeof d.series === "object" ? d : null)),   // Zinsen und Inflation (scripts/wealth-data.mjs)
     status: t => get(`${RAW}status/status.json?t=${t}`).then(d => (d && Array.isArray(d.sources) ? d : null)),   // Datenstand (scripts/data-status.mjs)
+    model: t => get(`${RAW}model-data/model.json?t=${t}`).then(d => (d && d.version === 1 && d.items && Array.isArray(d.horizons) && d.horizons.length > 1 ? d : null)),   // Rechenmodell: Schwankung, Zusammenhänge, Regel-Test (scripts/model-data.mjs, samstags)
+    history: () => get("data/history.json").then(d => (d && d.version === 1 && Array.isArray(d.x) && d.x.length > 900 ? d : null)),   // US-Aktienmarkt seit 1871 (Zeitmaschine)
   };
-  const ON_DEMAND = new Set(["fx", "wealth", "macro", "status"]);   // nur laden, wenn ein Bereich sie braucht (Depot mit Aktien in Fremdwährung)
+  const ON_DEMAND = new Set(["fx", "wealth", "macro", "status", "model", "history"]);   // nur laden, wenn ein Bereich sie braucht (Depot mit Aktien in Fremdwährung)
   const cache = {}, pending = {}, fetched = {};
   function load(name, force = false) {
     if (!SRC[name]) return Promise.resolve(null);

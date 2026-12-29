@@ -313,9 +313,10 @@
     const host = $("wealthBody");
     if (!host) return;
     if (!W) { host.innerHTML = `<article class="card"><div class="muted">${loading ? skel("Lade den Forschungsstand …", 5) : "Die Inhalte sind gerade nicht erreichbar – bitte später noch einmal."}</div></article>`; return; }
-    host.innerHTML = profileCard() + portfolioCard() + (window.DTD.sparplanCard ? window.DTD.sparplanCard() : "") + rebalCard() + researchCard() + macroCard() + taxCard();
+    host.innerHTML = profileCard() + portfolioCard() + (window.DTD.sparplanCard ? window.DTD.sparplanCard() : "") + (window.DTD.zeit ? window.DTD.zeit.card() : "") + rebalCard() + researchCard() + macroCard() + taxCard();
     update();
     if (window.DTD.sparplanDraw) window.DTD.sparplanDraw();
+    if (window.DTD.zeit) window.DTD.zeit.start();
     window.dispatchEvent(new Event("dtd:sections"));
   }
   function update() {

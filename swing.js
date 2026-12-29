@@ -86,11 +86,11 @@
         <ol class="steps">
           <li><b>Kauf:</b> ${buy}</li>
           <li><b>Betrag:</b> ${z ? `rund <b class="num">${eur(z.amount)}</b>` : "–"}, ohne Hebel.${z && z.spec ? " Spekulative Firma: halbes Risiko." : ""}${z && z.capped ? " Auf den Höchstanteil je Aktie begrenzt." : ""}</li>
-          <li><b>Stop:</b> gleich danach eine Stop-Order bei ${two(s.sym, s.stop)} (${pc(s.stopPct)}) für alle Stücke. Steigt der Kurs, ziehen Sie sie nach.${z ? ` Greift sie, verlieren Sie etwa ${eur(z.loss)}.` : ""}</li>
-          <li><b>Ziel:</b> bei ${two(s.sym, s.target)} (${pc(s.targetPct)}) die Hälfte verkaufen. Der Rest läuft weiter, solange der Trend hält.</li>
-          <li><b>Verkaufen</b> auch ohne Stop, wenn der Kurs unter den 200-Tage-Schnitt fällt (jetzt ${two(s.sym, s.s200)}); nach 3 Monaten ohne Fortschritt prüfen, ob die Theorie noch stimmt; spätestens nach 12 Monaten neu bewerten.</li>
+          <li><b>Stop:</b> gleich danach eine Stop-Order bei ${two(s.sym, s.stop)} (${pc(s.stopPct)}) für alle Stücke. Sie bleibt dort liegen.${z ? ` Greift sie, verlieren Sie etwa ${eur(z.loss)}.` : ""}</li>
+          <li><b>Verkaufen,</b> wenn der Kurs unter der Verkaufslinie schließt, dem 200-Tage-Schnitt (heute ${two(s.sym, s.s200)}). Sie steigt mit der Aktie von selbst mit, ein festes Ziel gibt es nicht.</li>
+          <li><b>Nachsehen:</b> nach 3 Monaten ohne Fortschritt, ob die Theorie noch stimmt; spätestens nach 12 Monaten neu entscheiden.</li>
         </ol>
-        <p class="muted small">Bei Trade Republic und Scalable sind Kauf und Stop zwei Aufträge, fürs Ziel reicht ein Kursalarm. Bei eToro tragen Sie Stop und Ziel gleich beim Kauf ein.</p>
+        <p class="muted small">Bei Trade Republic und Scalable sind Kauf und Stop zwei Aufträge. Bei eToro tragen Sie den Stop gleich beim Kauf ein, „Take-Profit“ brauchen Sie nicht.</p>
       </div>`;
   }
   function dataLine(s) {
@@ -109,7 +109,7 @@
       state: `<span class="light ${cls}">${lab}</span>`, mid: z ? `ca. ${eur(z.amount)}` : "", val: `${price(s.entry)}${cur(s.sym)}`, small: `Stop ${pc(s.stopPct, 0)}`,
       body: `${themeChips(s, info)}
         ${thesis(s, false)}
-        <div class="pf-nums">${num(s.entryType === "market" ? "Kauf zum Marktpreis" : s.entryType === "limit" ? "Kauf mit Limit" : "Kauf erst ab", two(s.sym, s.entry))}${num("Stop", `${two(s.sym, s.stop)} ${pc(s.stopPct)}`)}${num("Ziel für die Hälfte", `${two(s.sym, s.target)} ${pc(s.targetPct)}`)}${num("Betrag", `<b>${z ? eur(z.amount) : "–"}</b>`)}${n && Number.isFinite(n.note) ? num("Gesamtnote", `<b class="w-note ${window.DTD.scoreTone(n.note)}">${n.note}</b> <span class="muted">von 100</span>`) : ""}</div>
+        <div class="pf-nums">${num(s.entryType === "market" ? "Kauf zum Marktpreis" : s.entryType === "limit" ? "Kauf mit Limit" : "Kauf erst ab", two(s.sym, s.entry))}${num("Stop", `${two(s.sym, s.stop)} ${pc(s.stopPct)}`)}${num("Verkaufslinie, steigt mit", `${two(s.sym, s.s200)} ${pc((s.s200 / s.entry - 1) * 100)}`)}${num("Betrag", `<b>${z ? eur(z.amount) : "–"}</b>`)}${n && Number.isFinite(n.note) ? num("Gesamtnote", `<b class="w-note ${window.DTD.scoreTone(n.note)}">${n.note}</b> <span class="muted">von 100</span>`) : ""}</div>
         <details class="swing-more" data-keep="swm-${esc(s.sym)}"><summary>Theorie, Daten und Schritte beim Broker</summary>
           ${thesis(s, true)}
           ${dataLine(s)}
@@ -120,12 +120,11 @@
             { label: "Kurs jetzt", v: s.last, kind: "now" },
             s.entryType !== "market" ? { label: s.entryType === "limit" ? "Kauf-Order" : "Kursalarm", v: s.entry, kind: "buy" } : null,
             { label: "Stop Loss", v: s.stop, kind: "stop" },
-            { label: "Ziel für die Hälfte", v: s.target, kind: "target" },
             { label: "50-Tage-Schnitt", v: s.s50, kind: "avg" },
-            { label: "200-Tage-Schnitt", v: s.s200, kind: "avg" },
+            { label: "Verkaufslinie (Ø 200)", v: s.s200, kind: "stop" },
             { label: "52-Wochen-Hoch", v: s.hi52, kind: "range" },
             { label: "52-Wochen-Tief", v: s.lo52, kind: "range" },
-          ], `Kauf, Stop und Ziel neben den Trendlinien · Kurs vom ${dDate(s.asOf)}`) : ""}
+          ], `Kauf, Stop und Verkaufslinie · Kurs vom ${dDate(s.asOf)}`) : ""}
           <div class="big-chart" id="swChart-${esc(s.sym.replace(/[^A-Za-z0-9_-]/g, "_"))}"></div>
           <p class="small muted">Tageskerzen der letzten 12 Monate, live von TradingView.</p>
         </details>
@@ -189,16 +188,24 @@
       (blocks || `<p class="muted">Keine.</p>`)
       + (missing ? `<p class="small" style="margin-top:14px"><b>Ohne tägliche Kursdaten</b> (andere Börse oder noch nicht erfasst):</p><div class="chips">${missing}</div>` : ""), list.length);
   }
+  // Bilanz der Verkaufsregel, die gerade gilt. Trades der alten Regel (Stop nachgezogen, Hälfte am Ziel) stehen getrennt darunter;
+  // solange der Datenlauf noch im alten Format liefert, ist die neue Bilanz leer.
   function ledgerCard() {
-    const L = data.ledger, S = L.stats || {};
+    const L0 = data.ledger, now = L0.rule === "fix", isNew = t => t.rule === "fix", L = { startedAt: L0.startedAt, open: L0.open.filter(isNew), closed: L0.closed.filter(isNew) }, S = now ? L0.stats || {} : {};
+    const O = L0.old || (now ? null : { ...(L0.stats || {}), from: L0.startedAt, to: data.updated }), oldClosed = L0.closed.filter(t => !isNew(t));
+    const lineOf = sym => { const s = data.setups.find(x => x.sym === sym); return s && s.s200 > 0 ? price(s.s200) : "–"; };
     const kpi = (lbl, val) => `<div class="kpi"><div class="lbl">${lbl}</div><div class="val">${val}</div></div>`;
-    const open = L.open.map(t => `<tr><td>${whoBtn(t.sym)}<div class="muted small">seit ${dDate(t.opened)}</div></td><td class="num">${price(t.entry)}</td><td class="num">${price(t.stop)}</td><td class="opt">${t.half ? "✓ verkauft" : "–"}</td><td class="num">${pc(t.ret)}</td></tr>`).join("");
-    const closed = L.closed.slice(0, 12).map(t => `<tr><td>${whoBtn(t.sym)}<div class="muted small">${dDate(t.opened)} – ${dDate(t.closed)}</div></td><td class="num">${pc(t.ret)}</td><td class="wrap small">${esc(t.exitB.why)}</td></tr>`).join("");
-    return section("Bilanz", "Bilanz der Signale", `Jedes Kaufsignal wird verfolgt, als hätte man es genau so umgesetzt – mit Stop, Trailing-Stop und Teilziel, nach Kosten (${fmt(data.rules.cost, 1)} % je Trade). So sehen Sie ehrlich, ob die Regeln funktionieren. Läuft seit ${dDate(L.startedAt)}.`,
+    const open = L.open.map(t => `<tr><td>${whoBtn(t.sym)}<div class="muted small">seit ${dDate(t.opened)}</div></td><td class="num">${price(t.entry)}</td><td class="num">${price(t.stop)}</td><td class="num opt">${lineOf(t.sym)}</td><td class="num">${pc(t.ret)}</td></tr>`).join("");
+    const done = list => (list.length ? `<div class="table-wrap"><table class="swing-ledger"><thead><tr><th>Aktie</th><th class="num">Ergebnis</th><th>Grund</th></tr></thead><tbody>${list.slice(0, 12).map(t => `<tr><td>${whoBtn(t.sym)}<div class="muted small">${dDate(t.opened)} – ${dDate(t.closed)}</div></td><td class="num">${pc(t.ret)}</td><td class="wrap small">${esc(t.exitB.why)}</td></tr>`).join("")}</tbody></table></div>` : "");
+    const closed = done(L.closed);
+    const old = O && (O.n || O.open) ? `<details class="scr-more" data-keep="swOld"><summary>Alte Verkaufsregel: ${O.n || 0} abgeschlossen</summary><div>
+        <p class="small">Vom ${dDate(O.from)} bis ${dDate(O.to)} wurde der Stop nachgezogen und die Hälfte am Ziel verkauft.${O.n ? ` Von ${O.n} Käufen ${Math.round(O.n * (O.winRate || 0) / 100) === 1 ? "endete einer" : `endeten ${Math.round(O.n * (O.winRate || 0) / 100)}`} mit Gewinn, im Schnitt ${pc(O.avgRet)} je Trade.` : ""}${O.open ? ` ${O.open} ${O.open === 1 ? "ist" : "sind"} noch offen (Ø ${pc(O.openRet)}) und ${O.open === 1 ? "läuft" : "laufen"} nach der alten Regel aus.` : ""}</p>
+        <p class="small">Das war schwach. Im Test mit rund 1.000 Aktien schnitt die neue Regel deutlich besser ab. Ob sie das auch hier tut, zeigt die neue Bilanz.</p>${done(oldClosed)}</div></details>` : "";
+    return section("Bilanz", "Bilanz der Signale", `Jedes Kaufsignal wird verfolgt, als hätte man es genau so umgesetzt: fester Stop, Verkauf unter der Verkaufslinie, nach Kosten (${fmt(data.rules.cost, 1)} % je Trade). So sehen Sie ehrlich, ob die Regeln funktionieren. ${now ? `Läuft seit ${dDate(L.startedAt)}.` : "Beginnt mit dem nächsten Datenlauf."}`,
       `<div class="stats">${kpi("Abgeschlossen", S.n || 0)}${kpi("Trefferquote", S.n ? `${fmt(S.winRate, 0)} %` : "–")}${kpi("Ø je Trade", S.n ? pc(S.avgRet) : "–")}${kpi("Offen", `${S.open || 0}${Number.isFinite(S.openRet) ? ` · ${pc(S.openRet)}` : ""}`)}</div>
-      ${open ? `<h3 class="swing-h3">Offene Signale</h3><div class="table-wrap"><table class="swing-ledger"><thead><tr><th>Aktie</th><th class="num">Kauf</th><th class="num">Stop jetzt</th><th class="opt">Teilziel</th><th class="num">Stand</th></tr></thead><tbody>${open}</tbody></table></div>` : `<p class="muted" style="margin-top:12px">Noch keine offenen Signale – das erste kommt, sobald eine Firma in die Kaufzone läuft.</p>`}
-      ${closed ? `<h3 class="swing-h3">Zuletzt abgeschlossen</h3><div class="table-wrap"><table class="swing-ledger"><thead><tr><th>Aktie</th><th class="num">Ergebnis</th><th>Grund</th></tr></thead><tbody>${closed}</tbody></table></div>` : ""}
-      ${S.n >= 5 && S.theory && S.scan && S.theory.n && S.scan.n ? `<p class="hint">Mit Theorie: ${S.theory.n} Trades, Ø ${sign(S.theory.avgRet)} %. Neu entdeckt: ${S.scan.n} Trades, Ø ${sign(S.scan.avgRet)} %.</p>` : ""}`, S.n ? `${S.n} abgeschlossen` : `${S.open || 0} offen`);
+      ${open ? `<h3 class="swing-h3">Offene Signale</h3><div class="table-wrap"><table class="swing-ledger"><thead><tr><th>Aktie</th><th class="num">Kauf</th><th class="num">Stop</th><th class="num opt">Verkaufslinie</th><th class="num">Stand</th></tr></thead><tbody>${open}</tbody></table></div>` : `<p class="muted" style="margin-top:12px">Noch keine offenen Signale – das erste kommt, sobald eine Firma in die Kaufzone läuft.</p>`}
+      ${closed ? `<h3 class="swing-h3">Zuletzt abgeschlossen</h3>${closed}` : ""}
+      ${S.n >= 5 && S.theory && S.scan && S.theory.n && S.scan.n ? `<p class="hint">Mit Theorie: ${S.theory.n} Trades, Ø ${sign(S.theory.avgRet)} %. Neu entdeckt: ${S.scan.n} Trades, Ø ${sign(S.scan.avgRet)} %.</p>` : ""}${old}`, S.n ? `${S.n} abgeschlossen` : `${S.open || 0} offen`);
   }
   function methodCard() {
     const R = data.rules;
@@ -207,16 +214,21 @@
       <ul class="checklist">
         <li><b>Theorie plus Trend:</b> Eine gute Geschichte allein reicht nicht. Gekauft wird nur, wenn der Kurs über dem 200-Tage-Schnitt liegt, der 50er darüber und das Momentum (12 bis 1 Monat) positiv ist. Aktien mit starkem Momentum laufen im Schnitt 3–12 Monate weiter (${DOI("10.1111/j.1540-6261.1993.tb04702.x", "Jegadeesh &amp; Titman 1993")}), besonders nahe am 52-Wochen-Hoch (${DOI("10.1111/j.1540-6261.2004.00695.x", "George &amp; Hwang 2004")}).</li>
         <li><b>Kaufzone statt Hinterherlaufen:</b> zwischen dem 50-Tage-Schnitt und 2 Tagesspannen (ATR) darüber, am Jahreshoch bis 3 ATR. Liegt der Kurs höher, ist er überhitzt – dann eine Order an der Obergrenze der Zone. Für Käufe über dem aktuellen Kurs (Ausbruch, Rückkehr über den 50er) genügt ein Kursalarm.</li>
-        <li><b>Stop Loss ${R.stopAtr} ATR unter dem Kauf, mit Trailing Stop Loss:</b> Platz für normale Schwankungen, aber kein großer Verlust. Ein Stop um 10 % hat Momentum-Crashs in der Forschung stark gedämpft (${A("https://doi.org/10.2139/ssrn.2407199", "Han, Zhou &amp; Zhu, Arbeitspapier")}, vor Kosten); Stops helfen vor allem, wenn Kurse Trends haben (${DOI("10.1016/j.finmar.2013.07.001", "Kaminski &amp; Lo 2014")}). Läge der Stop weiter als ${R.maxStopPct} % entfernt, wartet der Planer: In unruhigen Phasen bricht Momentum am ehesten ein (${DOI("10.1016/j.jfineco.2014.11.010", "Barroso &amp; Santa-Clara 2015")}).</li>
-        <li><b>Hälfte mit Ziel, Hälfte laufen lassen:</b> Die erste Hälfte nimmt bei ${R.targetR} × Risiko Gewinn mit, die zweite folgt nur dem Trailing-Stop. Anleger verkaufen Gewinner sonst zu früh und halten Verlierer zu lange (${DOI("10.1111/j.1540-6261.1985.tb05002.x", "Shefrin &amp; Statman 1985")}).</li>
+        <li><b>Stop ${R.stopAtr} ATR unter dem Kauf, und dort bleibt er:</b> Platz für normale Schwankungen, aber kein großer Verlust. Ein Stop um 10 % hat Momentum-Crashs in der Forschung stark gedämpft (${A("https://doi.org/10.2139/ssrn.2407199", "Han, Zhou &amp; Zhu, Arbeitspapier")}, vor Kosten); Stops helfen vor allem, wenn Kurse Trends haben (${DOI("10.1016/j.finmar.2013.07.001", "Kaminski &amp; Lo 2014")}). Läge der Stop weiter als ${R.maxStopPct} % entfernt, wartet der Planer: In unruhigen Phasen bricht Momentum am ehesten ein (${DOI("10.1016/j.jfineco.2014.11.010", "Barroso &amp; Santa-Clara 2015")}).</li>
+        <li><b>Kein Ziel, sondern eine Verkaufslinie:</b> Verkauft wird, wenn der Kurs unter dem 200-Tage-Schnitt schließt; spätestens nach 12 Monaten wird neu entschieden. Die Linie steigt mit der Aktie mit. Anleger verkaufen Gewinner sonst zu früh und halten Verlierer zu lange (${DOI("10.1111/j.1540-6261.1985.tb05002.x", "Shefrin &amp; Statman 1985")}).<span id="swTest"></span></li>
         <li><b>Vor Quartalszahlen warten:</b> In den ${R.earnDays} Tagen vor Zahlen keine neuen Käufe – Kurssprünge über den Stop hinweg sind dann häufig.</li>
-        <li><b>Verkaufen, wenn der Trend bricht:</b> unter dem 200-Tage-Schnitt raus, spätestens nach 12 Monaten neu bewerten. Seltene, heftige Momentum-Crashs bleiben das größte Risiko (${DOI("10.1016/j.jfineco.2015.12.002", "Daniel &amp; Moskowitz 2016")}).</li>
+        <li><b>Was schiefgehen kann:</b> Seltene, heftige Momentum-Crashs bleiben das größte Risiko (${DOI("10.1016/j.jfineco.2015.12.002", "Daniel &amp; Moskowitz 2016")}). Und die meisten Käufe enden mit einem kleinen Verlust; wenige große Gewinner müssen das ausgleichen.</li>
         <li><b>Immer aktuell:</b> Kurse und Zustände rechnet der Planer an jedem Börsentag zweimal neu, aus eToro-Daten und Finnhub (Analysten, Quartalszahlen). Jede Woche sucht eine Recherche neue Firmen und Theorien mit Quellen und prüft die Steckbriefe der neu Entdeckten.</li>
       </ul>
       <p class="hint">Keine Anlageberatung – mechanische Regeln, die auch oft danebenliegen; deshalb hat jede Idee einen Stop, und die Bilanz zeigt ehrlich, wie sie abschneiden. Stand der Firmen-Steckbriefe: ${dDate(data.firmsAsOf)}.</p>
     </article>`;
   }
 
+  // Satz zum Regel-Test (model.json, erst auf dieser Seite geladen)
+  function fillTest() {
+    const M = window.DTD.model, el = $("swTest"), F = M && M.ruleFacts ? M.ruleFacts() : null;
+    if (el && F) el.textContent = ` Eigener Test seit ${F.from}: ${fmt(F.year, 1)} % pro Jahr investiert, mit eng nachgezogenem Stop nur ${fmt(F.trailYear, 1)} %. Dafür ging es zwischendurch tiefer hinunter (${fmt(F.dd, 0)} statt ${fmt(F.trailDd, 0)} %).`;
+  }
   function render() {
     const host = $("swingBody");
     if (!host) return;
@@ -231,6 +243,8 @@
       + section("Bald kaufbar", "Bald kaufbar", "Im Aufwärtstrend, aber noch nicht jetzt: Order oder Kursalarm setzen.", cards(soon, info, "Zurzeit keine."), soon.length)
       + section("Neu entdeckt", "Neu entdeckt", `Starke Aktien ohne Steckbrief, aus rund ${fmt(700, 0)} beliebten Aktien: Momentum unter den besten 10 %, Aufwärtstrend, höchstens 10 % unter dem Jahreshoch, Analysten nicht skeptisch. Die wöchentliche Recherche prüft die Geschichte dahinter.`, cards(found, info, "Heute erfüllt keine Aktie ohne Steckbrief alle Bedingungen."), found.length)
       + restCard(rest, info) + headCard() + themeCard(info) + ledgerCard() + methodCard());
+    fillTest();
+    if (window.DTD.model && !window.DTD.model.get()) window.DTD.model.load().then(fillTest);
     host.querySelectorAll("[data-alarm]").forEach(b => b.addEventListener("click", () => {
       const ok = window.DTD.addAlarm && window.DTD.addAlarm(b.dataset.alarm, "up", Number(b.dataset.price), `Swing-Planer: ${b.dataset.why}`);
       if (ok) { b.textContent = "Alarm gesetzt ✓"; b.disabled = true; toast("Kursalarm", `${b.dataset.alarm}: Alarm bei ${b.dataset.price} gesetzt – zu sehen unter Werkzeuge.`, 5000); }

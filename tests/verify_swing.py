@@ -1,6 +1,6 @@
 """Unabhängige Gegenrechnung des Swing-Planers (nur für die automatischen Tests).
 
-Rechnet aus denselben Aktien-Daten in Python nach: Zustand je Firma, Kauf, Stop und Teilziel, Rückenwind je Theorie,
+Rechnet aus denselben Aktien-Daten in Python nach: Zustand je Firma, Kauf, Stop und Verkaufslinie, Rückenwind je Theorie,
 die Auswahl „Neu entdeckt“ und die ersten Signale der Papier-Bilanz.
 Aufruf: python3 tests/verify_swing.py <stocks.json> <swing.json> <firms.json>
 """
@@ -12,7 +12,7 @@ swing = json.load(open(sys.argv[2], encoding="utf-8"))
 firms = json.load(open(sys.argv[3], encoding="utf-8"))
 items = {x["sym"].upper(): x for x in stocks["items"]}
 errors = []
-R = dict(zoneLow=-0.5, zoneHigh=2, extended=3, atHigh=-0.5, nearHigh=-3, stopAtr=3, targetR=2, maxStopPct=20, reclaimMax=-3)
+R = dict(zoneLow=-0.5, zoneHigh=2, extended=3, atHigh=-0.5, nearHigh=-3, stopAtr=3, maxStopPct=20, reclaimMax=-3)
 
 
 def rnd(v):
@@ -50,7 +50,7 @@ def expect(x):
     risk = R["stopAtr"] * atr
     if risk / entry * 100 > R["maxStopPct"]:
         return {"state": "watch"}
-    return {"state": state, "entry": rnd(entry), "stop": rnd(entry - risk), "target": rnd(entry + R["targetR"] * risk)}
+    return {"state": state, "entry": rnd(entry), "stop": rnd(entry - risk), "s200": rnd(last / (1 + x["d200"] / 100))}
 
 
 def close(a, b):
@@ -69,7 +69,9 @@ for sym, s in setups.items():
     if s["state"] != want["state"]:
         errors.append(f"{sym}: Zustand {s['state']}, Gegenrechnung {want['state']}")
         continue
-    for k in ("entry", "stop", "target"):
+    if "target" in s:
+        errors.append(f"{sym}: festes Ziel im Plan, das gibt es nach der Verkaufsregel nicht mehr")
+    for k in ("entry", "stop", "s200"):
         if k in want and not close(s.get(k), want[k]):
             errors.append(f"{sym} {k}: Plan {s.get(k)}, Gegenrechnung {want[k]}")
     if s["src"] == "scan":
@@ -91,7 +93,9 @@ for t in swing["themes"]:
     if t["n"] != len(data) or t["up"] != up or t["total"] != len(members):
         errors.append(f"{t['key']}: {t['up']}/{t['n']} von {t['total']}, Gegenrechnung {up}/{len(data)} von {len(members)}")
 
-# Papier-Bilanz (frisch): jedes offene Signal ist ein Kauf in der Kaufzone ohne Zahlen-Pause, zum aktuellen Kurs
+# Papier-Bilanz (frisch): jedes offene Signal ist ein Kauf in der Kaufzone ohne Zahlen-Pause, zum aktuellen Kurs, nach der neuen Regel
+if swing["ledger"].get("rule") != "fix" or any(t.get("rule") != "fix" or "target" in t for t in swing["ledger"]["open"]):
+    errors.append("Papier-Bilanz: Trades ohne Kennung der neuen Verkaufsregel")
 for t in swing["ledger"]["open"]:
     s, x = setups.get(t["sym"]), items.get(t["sym"])
     if not s or s["state"] != "buy" or s.get("earnSoon"):

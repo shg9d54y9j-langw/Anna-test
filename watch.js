@@ -32,7 +32,7 @@
   });
 
   // Eine Zeile je Aktie: links Name und Plan (wann, wie viel), rechts Kurs und Tag. Im Portfolio klappt sie auf (Satz zum Einstieg,
-  // Stop und Ziel, Note, Knöpfe), auf der Startseite führt sie direkt in den Aktien-Check.
+  // Betrag und Verkauf, Note, Knöpfe), auf der Startseite führt sie direkt in den Aktien-Check.
   const SHORT = { buy: "Kaufzone", wait: "Limit-Kauf", alert: "Alarm setzen", watch: "Beobachten", avoid: "Finger weg", nodata: "Zu wenig Daten" };
   function head(sym, x, plan) {
     const P = window.DTD.plan, much = plan && P ? P.amount(plan) : "", amt = much ? ` · ${much}` : "";
@@ -73,7 +73,7 @@
     if (!host || $("portfolio").hidden) return;
     const l = list();
     redraw(host, l.length
-      ? `<article class="card"><div class="pf-list">${l.map(s => row(s)).join("")}</div><p class="hint">Betrag: Greift der Stop, verlieren Sie höchstens ${window.DTD.plan ? fmt(window.DTD.plan.cfg().risk, window.DTD.plan.cfg().risk % 1 ? 1 : 0) : 1} % Ihres Depots. Antippen zeigt Stop, Ziel und Gründe.</p></article>`
+      ? `<article class="card"><div class="pf-list">${l.map(s => row(s)).join("")}</div><p class="hint">Betrag: Greift der Stop, verlieren Sie höchstens ${window.DTD.plan ? fmt(window.DTD.plan.cfg().risk, window.DTD.plan.cfg().risk % 1 ? 1 : 0) : 1} % Ihres Depots. Antippen zeigt Stop, Verkaufslinie und Gründe.</p></article>`
       : `<article class="card"><p class="small">Noch leer. Tippen Sie bei einer Aktie auf den Stern ☆ – im Aktien-Check, im Screener oder bei den Ideen. Oder sagen Sie Mia: „Setz Apple auf die Watchlist.“</p></article>`);
     if (window.DTD.fillWhy) window.DTD.fillWhy(host);
   }

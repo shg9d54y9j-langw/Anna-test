@@ -22,13 +22,13 @@
   const IND = [
     { k: "ma20", group: "Linien", label: "Ø 20 Tage", study: MA(20), val: x => avgOf(x, x.d20), why: "kurzfristiger Trend – Rücksetzer bis hierher sind im Aufwärtstrend normal." },
     { k: "ma50", group: "Linien", label: "Ø 50 Tage", study: MA(50), val: x => avgOf(x, x.d50), why: "mittelfristiger Trend – hier beginnt die Kaufzone des Swing-Planers." },
-    { k: "ma200", group: "Linien", label: "Ø 200 Tage", study: MA(200), val: x => avgOf(x, x.d200), why: "langfristiger Trend – darüber gilt der Aufwärtstrend, darunter kauft der Swing-Planer nicht." },
+    { k: "ma200", group: "Linien", label: "Ø 200 Tage", study: MA(200), val: x => avgOf(x, x.d200), why: "langfristiger Trend und Verkaufslinie: Schließt der Kurs darunter, ist nach den Regeln der App Verkaufen dran." },
     { k: "bb", group: "Linien", label: "Bollinger-Bänder", study: "BB@tv-basicstudies", why: "Ø 20 Tage ± 2 Standardabweichungen: Am oberen Band läuft der Kurs gerade ungewöhnlich stark, am unteren ungewöhnlich schwach." },
     { k: "vol", group: "Kennzahlen", label: "Volumen", why: "wie viel gehandelt wird – Ausbrüche mit hohem Volumen sind verlässlicher." },
     { k: "rsi", group: "Kennzahlen", label: "RSI", study: "RSI@tv-basicstudies", why: "Stärke der letzten 14 Tage: über 70 überhitzt, unter 30 überverkauft – in starken Trends bleibt er oft lange oben." },
     { k: "macd", group: "Kennzahlen", label: "MACD", study: "MACD@tv-basicstudies", why: "Schwung: Kreuzt die MACD-Linie ihre Signallinie nach oben, nimmt der Aufwärtsschwung zu." },
     { k: "atr", group: "Kennzahlen", label: "ATR", study: "ATR@tv-basicstudies", val: x => x.atr, why: "durchschnittliche Tagesspanne der letzten 14 Tage – Grundlage für den Abstand des Stop-Loss." },
-    { k: "lvl", group: "Marken", label: "Kauf, Stop, Ziel", why: "die Marken dieser Seite auf einer Skala mit Kurs, Ø-Linien und 52-Wochen-Spanne." },
+    { k: "lvl", group: "Marken", label: "Kauf, Stop, Verkaufslinie", why: "die Marken dieser Seite auf einer Skala mit Kurs, Ø-Linien und 52-Wochen-Spanne." },
   ];
   const chartSet = (() => {
     const c = store.get("dtd-stock-chart2", null) || {};
@@ -150,11 +150,11 @@
     const full = !!(z && z.full), act = !full && (p.state === "buy" || p.state === "wait" || p.state === "alert");
     const sc = window.DTD.score ? window.DTD.score(x.sym) : null, note = sc && Number.isFinite(sc.note) ? sc.note : null;
     const clash = note === null ? "" : note >= 60 && !act && !full ? `Die Note ist gut (${note}), der Kurs macht aber noch nicht mit. Darum heißt es warten.` : note < 40 && act ? `Der Kurs passt, die Note ist aber schwach (${note}). Wenn überhaupt, dann klein.` : "";
-    const need = has ? (p.entry - p.stop + p.entry * COST / 100) / (p.target - p.stop) * 100 : null;
+    const test = window.DTD.model && window.DTD.model.ruleFacts ? window.DTD.model.ruleFacts() : null;
     const rows = has ? [
       num(p.entryType === "market" ? "Kauf zum Kurs von heute" : p.entryType === "limit" ? "Kauf mit Limit" : "Kauf erst ab", `<b>${price(p.entry)}</b>${cur}`),
       num("Stop-Loss", `<b>${price(p.stop)}</b>${cur} ${pctCell(p.stopPct)}`),
-      num("Ziel für die Hälfte", `<b>${price(p.target)}</b>${cur} ${pctCell(p.targetPct)}`),
+      num("Verkaufslinie, steigt mit", `<b>${price(p.s200)}</b>${cur} ${pctCell((p.s200 / p.entry - 1) * 100)}`),
       z && !z.need && !z.full ? num("Betrag", `<b>${eur(z.eur)}</b>${Number.isFinite(z.qty) ? ` <span class="muted">${pcs(z.qty)}</span>` : ""}`) : "",
       z && !z.need && !z.full ? num("Verlust, falls der Stop greift", eur(z.loss)) : "",
     ].join("") : "";
@@ -165,15 +165,17 @@
           <h3>Trade Republic oder Scalable Capital</h3>
           <ol class="steps">
             <li><b>${esc(nameOf(x.sym, x.name))}</b> suchen und ${p.entryType === "market" ? `mit Limit nahe ${v(inEur(p.entry))} kaufen` : p.entryType === "limit" ? `eine Limit-Order bei ${v(inEur(p.entry))} aufgeben` : `erst kaufen, wenn der Kurs über ${v(inEur(p.entry))} steigt – setzen Sie dafür hier den Alarm`}.${z && !z.need && !z.full ? ` Betrag: rund ${v(eur(z.eur))}.` : ""}</li>
-            <li>Gleich nach dem Kauf eine Verkaufs-Order vom Typ „Stop“ bei ${v(inEur(p.stop))} anlegen.</li>
-            <li>Für das Ziel bei ${v(inEur(p.target))} reicht ein Kursalarm: Stop und Ziel in einem Auftrag bieten beide nicht an.</li>
+            <li>Gleich nach dem Kauf eine Verkaufs-Order vom Typ „Stop“ bei ${v(inEur(p.stop))} anlegen. Sie bleibt dort liegen.</li>
+            <li>Verkaufen, wenn der Kurs unter der Verkaufslinie schließt, heute ${v(inEur(p.s200))}. Steht die Aktie in Ihrem <a href="#pfForm">Depot</a>, meldet die App das auf der Startseite.</li>
           </ol>
-          <p class="muted small">${conv ? `In Euro umgerechnet zum EZB-Kurs; der Kurs beim Broker weicht leicht ab. ` : ""}Bei Trade Republic gelten Limit und Stop nur für ganze Stücke. Stand Dezember 2026: ${A("https://support.traderepublic.com/de-de/689-Welche-Orderarten-werden-angeboten", "Orderarten bei Trade Republic")}, ${A("https://www.broker-test.at/news/trade-republic-fuehrt-trailing-stop-und-stop-limit-ein/", "broker-test.at")}, ${A("https://at.scalable.capital/en/product-news/take-profit-stop-loss", "Stop und Ziel bei Scalable")}.</p>
+          <p class="muted small">${conv ? `In Euro umgerechnet zum EZB-Kurs; der Kurs beim Broker weicht leicht ab. ` : ""}Bei Trade Republic gelten Limit und Stop nur für ganze Stücke. Stand Dezember 2026: ${A("https://support.traderepublic.com/de-de/689-Welche-Orderarten-werden-angeboten", "Orderarten bei Trade Republic")}, ${A("https://www.broker-test.at/news/trade-republic-fuehrt-trailing-stop-und-stop-limit-ein/", "broker-test.at")}, ${A("https://at.scalable.capital/en/product-news/take-profit-stop-loss", "Stop-Orders bei Scalable")}.</p>
           <h3>eToro</h3>
           <ol class="steps">
             <li>${v(esc(x.sym))} suchen und ${A(`https://www.etoro.com/markets/${encodeURIComponent(x.sym.toLowerCase())}`, "öffnen ↗")}, „Handeln“ und „Kaufen“ wählen, Hebel ${v("x1")}.</li>
-            <li>${p.entryType === "market" ? "Als Trade eröffnen" : `Als Order zum Kurs ${v(price(p.entry))} anlegen`}, „Stop-Loss“ auf ${v(price(p.stop))}, „Take-Profit“ auf ${v(price(p.target))}.</li>
+            <li>${p.entryType === "market" ? "Als Trade eröffnen" : `Als Order zum Kurs ${v(price(p.entry))} anlegen`}, „Stop-Loss“ auf ${v(price(p.stop))}. „Take-Profit“ brauchen Sie nicht; verlangt eToro einen Wert, setzen Sie ihn weit nach oben.</li>
+            <li>Verkaufen, wenn der Kurs unter der Verkaufslinie schließt, heute ${v(price(p.s200))}.</li>
           </ol>` : "";
+    const fit = act && window.DTD.model ? window.DTD.model.fitText(x.sym, z && !z.need ? z.eur : 0) : "", tested = window.DTD.model ? window.DTD.model.ruleHtml(x.sym) : "";
     const btns = [
       p.alarm && !full ? `<button type="button" class="btn${p.state === "buy" ? " ghost" : ""}" data-plan-alarm="${esc(x.sym)}">${p.state === "buy" ? "Stop-Alarm setzen" : `Alarm ${p.alarm.dir === "up" ? "über" : "unter"} ${price(p.alarm.price)}`}</button>` : "",
       `<button type="button" class="btn ghost" data-mia-open="stock:${esc(x.sym)}">Mia fragen</button>`,
@@ -184,21 +186,23 @@
         ${clash ? `<p class="small muted">${clash}</p>` : ""}
         ${rows ? `<div class="pf-nums">${rows}</div>` : ""}
         ${full && p.entry > 0 ? `<p><b>${esc(P.howMuch(p))}</b></p>` : ""}
+        ${fit ? `<p class="small">${fit}</p>` : ""}
         ${z && z.need ? `<p class="small">Für den Betrag fehlt Ihr Depotwert: <a href="#pfForm">Depot eintragen</a> oder <button type="button" class="link-btn" data-mia-open="set:miaPlan">Kapital angeben</button>.</p>` : ""}
         <div class="btn-row">${btns}</div>
         ${x.type === "ETF" ? `<p class="small muted">Wer langfristig spart, muss keinen Einstieg abwarten: <a href="#sparplan">Sparplan rechnen</a>.</p>` : ""}
       </div>
-      ${has ? `<details class="scr-more" data-keep="skBild"><summary>Kauf, Stop und Ziel im Bild</summary>${levelLadder(ladderRows(x, p))}</details>` : ""}
+      ${has ? `<details class="scr-more" data-keep="skBild"><summary>Kauf, Stop und Verkaufslinie im Bild</summary>${levelLadder(ladderRows(x, p))}</details>` : ""}
       ${steps ? `<details class="scr-more" data-keep="skBroker"><summary>So geben Sie den Kauf ein</summary><div>${steps}</div></details>` : ""}
       <details class="scr-more" data-keep="skRegeln"><summary>Wie der Plan gerechnet ist</summary><div>
         <ul class="checklist">
           <li><b>Wann:</b> nur im Aufwärtstrend und nahe am 50-Tage-Schnitt, nicht mitten im Höhenflug. Was zuletzt gut lief, lief im Schnitt noch Monate weiter (${DOI("10.1111/j.1540-6261.1993.tb04702.x", "Jegadeesh &amp; Titman 1993")}).</li>
-          <li><b>Stop:</b> drei normale Tagesspannen (ATR) unter dem Kauf, damit gewöhnliches Schwanken ihn nicht auslöst. Stops helfen nur, wenn Kurse Trends haben (${DOI("10.1016/j.finmar.2013.07.001", "Kaminski &amp; Lo 2014")}).</li>
-          <li><b>Ziel:</b> doppelt so weit wie der Stop. Ohne echten Vorteil erreicht ein Kurs das nur in etwa einem Drittel der Fälle vor dem Stop${need ? ` – nach Kosten müssen rund ${fmt(need, 0)} % der Käufe aufgehen` : ""}.</li>
+          <li><b>Stop:</b> drei normale Tagesspannen (ATR) unter dem Kauf, damit gewöhnliches Schwanken ihn nicht auslöst. Er bleibt dort. Stops helfen nur, wenn Kurse Trends haben (${DOI("10.1016/j.finmar.2013.07.001", "Kaminski &amp; Lo 2014")}).</li>
+          <li><b>Verkauf:</b> ohne festes Ziel. Schließt der Kurs unter dem 200-Tage-Schnitt, der Verkaufslinie, wird verkauft. Sie steigt mit der Aktie von selbst mit; liegt sie über dem Stop, kommt sie zuerst. So bleiben die wenigen großen Gewinner im Depot, die das Ergebnis tragen${test ? `: Im Test endeten nur ${fmt(test.win, 0)} % der Käufe mit Gewinn, im Schnitt mit +${fmt(test.avgWin, 0)} %` : ""}.</li>
           <li><b>Betrag:</b> Greift der Stop, ist höchstens ${fmt(c0.risk, c0.risk % 1 ? 1 : 0)} % Ihres ${whole} weg; in einer Aktie stecken höchstens ${c0.max} %${z && z.spec ? ", bei spekulativen Firmen die Hälfte" : ""}. <button type="button" class="link-btn" data-mia-open="set:miaPlan">Ändern</button></li>
           ${mk ? `<li><b>Marktlage heute:</b> ${({ green: "Rückenwind", yellow: "gemischt", red: "Gegenwind" })[mk.light] || "–"} (<a href="#markt">Markt</a>). Bei Gegenwind sind kleinere Beträge vernünftig (${DOI("10.1111/jofi.12513", "Moreira &amp; Muir 2017")}).</li>` : ""}
         </ul>
         <p class="muted small">Mechanische Regel, keine Anlageberatung. Vor dem Klick: <a href="#psychCheck">Psychologie-Check</a>.</p></div></details>
+      ${tested ? `<details class="scr-more" data-keep="skTest"><summary>Hat die Regel bisher funktioniert?</summary><div>${tested}</div></details>` : ""}
       ${Number.isFinite(x.atr) && x.atr > 0 ? `<details class="scr-more" data-keep="skTag"><summary>Nur für heute: Tagestrade</summary><div>${dayHtml(x, cur)}</div></details>` : ""}`;
   }
   // Tagestrade: halbe Tagesspanne Stop, ganze Tagesspanne Ziel, vor Börsenschluss verkaufen
@@ -276,9 +280,8 @@
     { label: "Kurs jetzt", v: x.last, kind: "now" },
     p && p.entry > 0 && p.entryType !== "market" ? { label: "Kauf", v: p.entry, kind: "buy" } : null,
     p && p.stop > 0 ? { label: "Stop-Loss", v: p.stop, kind: "stop" } : null,
-    p && p.target > 0 ? { label: "Ziel", v: p.target, kind: "target" } : null,
     { label: "50-Tage-Schnitt", v: avgOf(x, x.d50), kind: "avg" },
-    { label: "200-Tage-Schnitt", v: avgOf(x, x.d200), kind: "avg" },
+    { label: "Verkaufslinie (Ø 200)", v: avgOf(x, x.d200), kind: p && p.stop > 0 ? "stop" : "avg" },
     { label: "52-Wochen-Hoch", v: x.hi52, kind: "range" },
     { label: "52-Wochen-Tief", v: x.lo52, kind: "range" },
   ];
@@ -291,7 +294,7 @@
         : ` <b class="num">${price(v)}</b>, <span class="muted">Kurs</span> ${pctCell((x.last / v - 1) * 100)} <span class="muted">${x.last >= v ? "darüber" : "darunter"}</span>`;
       return `<li><span class="tchip-dot"></span><b>${i.label}</b>${now}: ${i.why}</li>`;
     };
-    const lvl = chartSet.on.includes("lvl") && x ? levelLadder(ladderRows(x, planOf(x)), "Kauf, Stop und Ziel aus dem Plan unten") : "";
+    const lvl = chartSet.on.includes("lvl") && x ? levelLadder(ladderRows(x, planOf(x)), "Kauf, Stop und Verkaufslinie aus dem Plan unten") : "";
     return (act.length ? `<ul class="chart-legend">${act.map(line).join("")}</ul>` : `<p class="muted small">Keine Linien eingeblendet. Oben antippen, was Sie sehen möchten.</p>`) + lvl
       + `<p class="hint">Weitere Kennzahlen, Farben und Längen: im Diagramm auf „Indikatoren“ tippen. Ihre Auswahl bleibt in diesem Browser gespeichert.</p>`;
   }
@@ -357,13 +360,14 @@
         + foldCard("skZahlen", "Quartalszahlen", "Quartalszahlen", x.earn && x.earn.date ? `am ${dLong(x.earn.date)}` : "", `<div id="skEarn">${skel("Lade die Quartalszahlen …")}</div>`)
         + foldCard("skRivalen", "Konkurrenz", "Konkurrenz", "", `<div id="skPeers">${skel("Lade die Branche …")}</div>`) : ""}
       ${x ? foldCard("skAehnlich", "Ähnliche", share ? "Ähnliche Aktien" : "Ähnliche Fonds", "", `<div id="skSimilar"><p class="muted small">Suche Werte mit ähnlichem Profil …</p></div>`)
-        + foldCard("skRisiko", "Schwankung", "Schwankung", Number.isFinite(x.vol60) ? `${fmt(x.vol60, 0)} % im Jahr` : "", `<div class="pf-nums">
+        + foldCard("skRisiko", "Kursspanne", "Kursspanne", Number.isFinite(x.vol60) ? `schwankt ${fmt(x.vol60, 0)} % im Jahr` : "", `<div id="skSpan"></div>
+          <details class="scr-more" data-keep="skMehr"><summary>Weitere Werte</summary><div><div class="pf-nums">
           ${num(T("d200", "Zum 200-Tage-Schnitt"), pctCell(x.d200))}
           ${num(T("schwankung", "Schwankung, letzte 60 Tage"), `${fmt(x.vol60, 1)} % im Jahr`)}
           ${num(T("atr", "Normale Tagesspanne (ATR)"), `${fmt(x.atrPct, 2)} %`)}
           ${num(T("rueckgang", "Größter Rückgang in 12 Monaten"), pctCell(-x.mdd))}
           ${num(T("beta", "Beta"), fmt(x.beta, 2))}</div>
-          <p class="hint">Beta 1 heißt: bewegt sich etwa wie der Gesamtmarkt. Darüber stärker, darunter ruhiger.</p>`) : ""}
+          <p class="hint">Beta 1 heißt: bewegt sich etwa wie der Gesamtmarkt. Darüber stärker, darunter ruhiger.</p></div></details>`) : ""}
       ${share ? foldCard("skExperten", "Experten", "Analysten", recShort(x.rec), `
           ${x.rec ? recBar(x.rec) : `<p class="muted">Für diese Aktie liegen keine Empfehlungen vor, Finnhub liefert sie vor allem für US-Aktien.</p>`}
           <p class="small"><b>Wie viel taugt das?</b> Strategien nach den Empfehlungen brachten vor Kosten über 4 % pro Jahr Mehrrendite, nach Kosten nicht verlässlich mehr als null (${DOI("10.1111/0022-1082.00336", "Barber u. a., JF 2001")}). Analysten von Banken, die selbst an der Firma verdienen, empfehlen zu optimistisch (${DOI("10.1093/rfs/12.4.653", "Michaely &amp; Womack, RFS 1999")}).</p>
@@ -410,6 +414,7 @@
     if (window.DTD.fillNews) window.DTD.fillNews($("skNewsList"), x ? x.sym : q.trim().toUpperCase());
     if (window.DTD.fillWhy) window.DTD.fillWhy(host);
     if (x) S0.load("fx").then(drawPlan);          // Wechselkurs für die Beträge in Euro
+    if (x) fillModel(x);
     window.dispatchEvent(new CustomEvent("dtd:sections", { detail: "aktie" }));
   }
   const isOpen = x => !!current && current.query === x.sym;
@@ -428,6 +433,18 @@
       hintTo("skRivalen", pr ? `Platz ${pr.rank} von ${pr.of}` : "");
       hintTo("skAehnlich", window.DTD.similar ? window.DTD.similar(x.sym, 3).map(r => nameOf(r.sym, r.y.name)).filter(n => n.length <= 18).slice(0, 1).map(n => `z. B. ${n}`).join("") : "");
       drawPlan();                                 // Theorie-Rolle (spekulativ) und Depotwert sind jetzt da
+    });
+  }
+  // Kursspanne, Regel-Test und Wirkung aufs Depot kommen aus dem Rechenmodell (modell.js)
+  function fillModel(x) {
+    const M = window.DTD.model;
+    if (!M) return;
+    M.load().then(d => {
+      if (!d || !isOpen(x)) return;
+      M.fillSpan(x);
+      const hint = M.spanHint(x);
+      if (hint) hintTo("skRisiko", hint);
+      drawPlan();
     });
   }
   function drawPlan() {

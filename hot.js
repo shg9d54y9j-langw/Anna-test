@@ -9,7 +9,6 @@
   const sign = (x, d = 1) => (Number.isFinite(x) ? (x > 0 ? "+" : "") + fmt(x, d) : "–");
   const pc = pcHtml;
   const price = x => (!Number.isFinite(x) ? "–" : x >= 1000 ? fmt(x, 0) : x >= 10 ? fmt(x, 2) : fmt(x, 4));
-  const COST = 0.3, STOP_ATR = 3, TARGET_ATR = 6;   // Swing über Monate: weiter Stop, Chance/Risiko 2 : 1
   let data = null, plan = null, loading = false;
 
   const total = r => (r ? r.sb + r.b + r.h + r.s + r.ss : 0);
@@ -31,10 +30,6 @@
     return { fav, up, skeptic, momSet: new Set(mom.map(x => x.sym)) };
   }
 
-  function swing(x) {
-    const stopD = STOP_ATR * x.atr, tgtD = TARGET_ATR * x.atr, costD = x.last * COST / 100;
-    return { entry: x.last, stop: x.last - stopD, target: x.last + tgtD, stopPct: -stopD / x.last * 100, tgtPct: tgtD / x.last * 100, pNoEdge: stopD / (stopD + tgtD), pNeeded: (stopD + costD) / (stopD + tgtD) };
-  }
   function recBar(r, prev) {
     const n = total(r);
     if (!n) return "";
@@ -44,10 +39,12 @@
       ${part("sb", "r1", "Starker Kauf")}${part("b", "r2", "Kauf")}${part("h", "r3", "Halten")}${part("s", "r4", "Verkauf")}${part("ss", "r5", "Starker Verkauf")}</div>
       <p class="muted small">${n} Analysten · ${fmt(buyShare(r) * 100, 0)} % Kauf, ${fmt(sellShare(r) * 100, 0)} % Verkauf${d !== null ? ` · zum Vormonat ${d > 0 ? "+" : ""}${fmt(d, 0)} Prozentpunkte Kauf` : ""}</p>`;
   }
-  // eine Zeile je Aktie: Name, Einschätzung und Anteil der Kaufempfehlungen – Kauf, Stop, Ziel und Begründung beim Antippen
+  // eine Zeile je Aktie: Name, Einschätzung und Anteil der Kaufempfehlungen – beim Antippen Begründung und Plan (plan.js, derselbe wie
+  // im Aktien-Check); ohne Kaufsignal nur Trend und Momentum
   const num = (l, v) => `<div><span>${l}</span> <span class="num">${v}</span></div>`;
   function card(x, { label, kind, why }, name) {
-    const s = swing(x), g = window.DTD.score && window.DTD.score(x.sym), cls = kind === "sell" ? "red" : kind === "buy" ? "green" : "yellow";
+    const P = window.DTD.plan, p = kind !== "sell" && P ? P.get(x.sym) : null, act = p && (p.state === "buy" || p.state === "wait" || p.state === "alert");
+    const g = window.DTD.score && window.DTD.score(x.sym), cls = kind === "sell" ? "red" : kind === "buy" ? "green" : "yellow";
     const note = g && Number.isFinite(g.note) ? `<b class="w-note ${window.DTD.scoreTone(g.note)}">${g.note}</b> <span class="muted">von 100</span>` : "–";
     const share = kind === "sell" ? `${fmt(sellShare(x.rec) * 100, 0)} % Verkauf` : `${fmt(buyShare(x.rec) * 100, 0)} % Kauf`;
     return foldRow({
@@ -56,9 +53,9 @@
       body: `${Math.abs(x.chg1d) >= 4 ? `<div class="why" data-why="${esc(x.sym)}"></div>` : ""}
         <p class="small">${why}</p>
         ${x.rec ? `<div>${recBar(x.rec, x.recPrev)}</div>` : ""}
-        <div class="pf-nums">${kind === "sell"
-          ? `${num("Zum 200-Tage-Schnitt", pc(x.d200))}${num("Momentum", pc(x.mom))}`
-          : `${num("Kauf", `<b>${price(s.entry)}</b>`)}${num("Stop", `<b>${price(s.stop)}</b> ${pc(s.stopPct)}`)}${num("Ziel in 2–6 Monaten", `<b>${price(s.target)}</b> ${pc(s.tgtPct)}`)}`}${num("Gesamtnote", note)}${num("12 Monate", pc(x.ret12m))}</div>
+        <div class="pf-nums">${act
+          ? `${num(p.entryType === "market" ? "Kauf zum Kurs von heute" : p.entryType === "limit" ? "Kauf mit Limit" : "Kauf erst ab", P.dual(x.sym, p.entry))}${num("Stop", `${P.dual(x.sym, p.stop)} ${pc(p.stopPct)}`)}${num("Verkaufslinie, steigt mit", `${P.dual(x.sym, p.s200)} ${pc((p.s200 / p.entry - 1) * 100)}`)}`
+          : `${num("Zum 200-Tage-Schnitt", pc(x.d200))}${num("Momentum", pc(x.mom))}`}${num("Gesamtnote", note)}${num("12 Monate", pc(x.ret12m))}</div>
         <div class="btn-row pf-actions"><button type="button" class="btn ghost" data-open="${esc(x.sym)}">Aktien-Check</button>${window.DTD.watch ? window.DTD.watch.button(x.sym) : ""}</div>`,
     });
   }
@@ -104,7 +101,7 @@
         <span class="pf-state"><span class="light ${c}">${l}</span></span><span class="pf-worth"><b class="num">${price(s.entry)}</b><small class="num">Stop ${pc(s.stopPct, 0)}</small></span></button>`; };
     return `<article class="card" data-section="Swing-Trades" data-fold="hotSwing">
       <div class="card-head"><h2 class="card-title">Swing-Trades</h2><span class="muted small">${act.length ? `${act.length} aktiv` : plan === null ? "lade …" : "gerade keine"}</span></div>
-      <p class="small" style="margin-bottom:10px">${t ? `Stand ${t} Uhr. ` : ""}${act.length ? "Kauf und Stop aus dem Swing-Planer; dort stehen auch Betrag und Teilziel." : plan ? "Gerade ist keine Idee kaufbereit – der Planer wartet auf bessere Kurse." : ""}</p>
+      <p class="small" style="margin-bottom:10px">${t ? `Stand ${t} Uhr. ` : ""}${act.length ? "Kauf und Stop aus dem Swing-Planer; dort stehen auch Betrag und Verkaufslinie." : plan ? "Gerade ist keine Idee kaufbereit – der Planer wartet auf bessere Kurse." : ""}</p>
       ${act.length ? `<div class="hs-plan">${act.map(row).join("")}</div>` : ""}
       <div class="btn-row" style="margin-top:12px"><a class="btn ghost" href="#swing">Zum Swing-Planer →</a><a class="btn ghost" href="#tools">Screener: nach starken Zahlen →</a></div>
     </article>`;
@@ -134,7 +131,7 @@
       <ul class="checklist">
         <li><b>Analysten liegen oft daneben.</b> Die am besten bewerteten Aktien schlugen die schlechtesten vor Kosten um rund 4 % pro Jahr, nach Kosten blieb kaum etwas (${DOI("10.1111/0022-1082.00336", "Barber u. a. 2001")}). Analysten von Banken, die an der Firma verdienen, sind zu optimistisch (${DOI("10.1093/rfs/12.4.653", "Michaely &amp; Womack 1999")}).</li>
         <li><b>Deshalb nur mit Bestätigung durch den Kurs:</b> Hervorgehoben wird nur, wo Experten und Trend übereinstimmen; Änderungen zählen mehr als der Stand (${DOI("10.1111/j.1540-6261.2004.00657.x", "Jegadeesh u. a. 2004")}).</li>
-        <li><b>Kauf, Stop und Ziel:</b> Stop 3 × ATR (Platz für normale Schwankungen), Ziel 6 × ATR – Chance zu Risiko 2 : 1. Legen Sie den Stop gleich nach dem Kauf an, und riskieren Sie pro Idee höchstens 1–2 % des Depots (fertige Pläne mit Betrag stehen im Aktien-Check und auf der Watchlist).</li>
+        <li><b>Kauf und Verkauf:</b> derselbe Plan wie im Aktien-Check. Stop 3 Tagesspannen (ATR) unter dem Kauf, verkauft wird, wenn der Kurs unter dem 200-Tage-Schnitt schließt. Legen Sie den Stop gleich nach dem Kauf an, und riskieren Sie pro Idee höchstens 1–2 % des Depots.</li>
         <li><b>Streuen:</b> Lieber mehrere kleine Positionen aus verschiedenen Branchen als eine große. Einzelne Ideen scheitern oft – die Regel wirkt erst über viele Trades.</li>
       </ul>
       <p class="muted small">Keine Anlageberatung. Daten: eToro-Kurse${hasExperts ? ", Finnhub (Analysten, Quartalszahlen)" : ""}. Aktualisierung an Börsentagen gegen 6 und 14:35 Uhr.</p>

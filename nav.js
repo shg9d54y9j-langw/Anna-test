@@ -10,6 +10,7 @@
     markt: "Marktlage, Heatmap und Nachrichten", tools: "Screener, Kalender, Alarme", ideas: "Favoriten, Swing-Planer, Theorie", bots: "Trend-Bot, Copy-Trading und Tagesempfehlung" };
   const icon = id => { const t = id === "bots" ? $("botsBtn") : $(`tab-${id}`); const svg = t && t.querySelector("svg"); return svg ? svg.outerHTML : ""; };
   const PURSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5V18a2 2 0 0 0 2 2h13a1 1 0 0 0 1-1v-3M4 7.5A2.5 2.5 0 0 1 6.5 5H17v3M4 7.5A1.5 1.5 0 0 0 5.5 8H19a1 1 0 0 1 1 1v3"/><path d="M21 12h-5a2 2 0 0 0 0 4h5z"/></svg>';
+  const CALC = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M8.5 7h7M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 16.5h.01M12 16.5h.01M15.5 16.5h.01"/></svg>';
   const MORE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>';
   const go = g => window.DTD.openGroup(g);
   const hiddenViews = () => new Set(window.DTD.layout ? window.DTD.layout.get().hide : []);
@@ -38,8 +39,8 @@
   function openMore() {
     const cur = (document.querySelector("#views > .view:not([hidden])") || {}).id, curG = cur ? window.DTD.groupOf(cur) : "";
     const tile = (id, go, on, svg, name, what) => `<button type="button" class="navtile${on ? " on" : ""}" ${go}="${id}"${on ? ' aria-current="page"' : ""}>${svg}<b>${name}</b><small>${what}</small></button>`;
-    const row = g => tile(g, "data-go", g === curG && cur !== "budget", icon(g), g === "aktie" ? "Aktien-Check" : SHORT[g], WHAT[g])
-      + (g === "vermoegen" ? tile("budget", "data-hash", cur === "budget", PURSE, "Haushalt", "Ausgaben, Limits, Sparziele") : "");
+    const row = g => tile(g, "data-go", g === curG && cur !== "budget" && cur !== "rechner", icon(g), g === "aktie" ? "Aktien-Check" : SHORT[g], WHAT[g])
+      + (g === "vermoegen" ? tile("budget", "data-hash", cur === "budget", PURSE, "Haushalt", "Ausgaben, Limits, Sparziele") + tile("rechner", "data-hash", cur === "rechner", CALC, "Rechner", "Nettovermögen, Verkauf, Kredit") : "");
     const util = (act, label, sub) => `<button type="button" class="navsheet-row util" data-more-act="${act}"><span><b>${label}</b><small>${sub}</small></span></button>`;
     openDrawer("Mehr", `<nav class="navsheet navtiles" aria-label="Weitere Bereiche">${moreGroups().map(row).join("")}</nav>
       <h3 class="swing-h3">Einstellungen</h3>

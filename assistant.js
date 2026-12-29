@@ -2,8 +2,8 @@
 // Eine gezeichnete Figur (mia-face.js: eigene Gestaltung, lippensynchron) unten rechts und im Portfolio. Antippen öffnet ihre Bühne
 // (mia-stage.js): Mia sagt einen Gedanken nach dem anderen, mit Reglern, kleinen Diagrammen und Antworten zum Antippen; der große
 // Knopf „Sprechen“ hört zu (Spracherkennung des Browsers), sonst einfach schreiben. „Verlauf“ zeigt alles Gesagte.
-// Tagesgespräch: Beim ersten Öffnen am Tag erzählt Mia, was los ist – Depot heute, was zu tun ist (Verkauf prüfen, Gewinne sichern,
-// Stops, Klumpen, erreichte Kursalarme, Einstiege der Watchlist, Zahlen-Termine, auffällige Ausgaben) und fragt nach.
+// Tagesgespräch: Beim ersten Öffnen am Tag erzählt Mia, was los ist – Depot heute, was zu tun ist (Verkauf prüfen, Stops,
+// Klumpen, erreichte Kursalarme, Einstiege der Watchlist, Zahlen-Termine, auffällige Ausgaben) und fragt nach.
 // Fachfragen („Auf einmal oder in Raten?“) beantwortet sie aus mia-wissen.js: jede Aussage mit Studie, Jahr und Beweisstärke; was
 // niemand belegt hat, nennt sie Einschätzung, und was sie nicht weiß, sagt sie offen.
 // Ohne Schlüssel rechnet sie alles im Browser aus den Daten der Seite. Selbst erledigt sie – auch mit Schlüssel – was die Person direkt
@@ -373,17 +373,17 @@
         s: hit ? `${nm(r)} hat ${T("Ihren", "deinen")} Stop bei ${price(r.stop)} ${cs(r)} erreicht. Bitte beim Broker nachsehen, ob verkauft wurde.` : `${nm(r)} liegt nur noch ${fmt(dist, 1)} Prozent über ${T("Ihrem", "deinem")} Stop. Der Stop bleibt, wo er ist – nachgeben kostet meistens mehr.`, ev: ["stop"], k: "regel", m: hit ? "surprise" : "strict",
         p: PR.gauge({ last: r.x.last, cur: cs(r), marks: [{ v: r.stop, l: "Stop", k: "stop" }, { v: r.buy, l: "Kauf", k: "buy" }] }) });
     }
-    for (const r of D.filter(r => r.verdict && r.verdict.key === "sell")) add(1, nm(r), "Verkauf prüfen", "red", { sym: r.sym, html: `<b>Verkauf prüfen:</b> ${link(r)} – Trend gebrochen (unter dem 200-Tage-Schnitt).`, speech: `${nm(r)}: Verkauf prüfen, der Trend ist gebrochen.`, btn: openBtn(r.sym),
-      s: `${nm(r)}: Der Trend ist gebrochen, der Kurs liegt unter dem 200-Tage-Schnitt. Verkauf prüfen – oder bewusst entscheiden, warum ${T("Sie die Aktie halten", "du die Aktie hältst")}.`, ev: ["trend", "disposition"], k: "regel", m: "concern",
-      p: PR.gauge({ last: r.x.last, cur: cs(r), marks: [{ v: avg(r.x, "d200"), l: "200-Tage", k: "high" }, { v: r.buy, l: "Kauf", k: "buy" }] }) });
+    for (const r of D.filter(r => r.verdict && r.verdict.key === "sell")) add(1, nm(r), "Verkauf prüfen", "red", { sym: r.sym, html: `<b>Verkauf prüfen:</b> ${link(r)} – unter der Verkaufslinie (200-Tage-Schnitt).`, speech: `${nm(r)}: Verkauf prüfen, der Kurs liegt unter der Verkaufslinie.`, btn: openBtn(r.sym),
+      s: `${nm(r)} liegt unter der Verkaufslinie, dem 200-Tage-Schnitt bei ${price(r.verdict.line)} ${cs(r)}. Nach der Regel heißt das verkaufen – oder bewusst entscheiden, warum ${T("Sie die Aktie halten", "du die Aktie hältst")}.`, ev: ["regel", "disposition"], k: "regel", m: "concern",
+      p: PR.gauge({ last: r.x.last, cur: cs(r), marks: [{ v: r.verdict.line, l: "Verkaufslinie", k: "stop" }, { v: r.buy, l: "Kauf", k: "buy" }] }) });
+    for (const r of D.filter(r => r.verdict && r.verdict.key === "edge")) add(2, nm(r), "An der Verkaufslinie", "yellow", { sym: r.sym, html: `<b>An der Verkaufslinie:</b> ${link(r)} – verkaufen, wenn der Kurs mehr als 1 % darunter rutscht.`, speech: `${nm(r)} steht genau an der Verkaufslinie.`, btn: alarmBtn(r.sym, "down", +(r.verdict.line * 0.99).toPrecision(5), "Alarm"),
+      s: `${nm(r)} balanciert genau auf der Verkaufslinie bei ${price(r.verdict.line)} ${cs(r)}. Noch ist nichts verloren – rutscht der Kurs mehr als ein Prozent darunter, verkaufen.`, ev: ["regel"], k: "regel", m: "strict",
+      p: PR.gauge({ last: r.x.last, cur: cs(r), marks: [{ v: r.verdict.line, l: "Verkaufslinie", k: "stop" }, { v: r.buy, l: "Kauf", k: "buy" }] }) });
     const big = R.filter(r => fin(r.weight) && r.weight >= 25).sort((a, b) => b.weight - a.weight), r0 = big[0];
     if (big.length === 1) add(2, nm(r0), `Klumpen: ${fmt(r0.weight, 0)} %`, "yellow", { sym: r0.sym, html: `<b>Klumpenrisiko:</b> ${link(r0)} ist ${fmt(r0.weight, 0)} % des Depots – Nachkäufe lieber in andere Werte.`, speech: `${nm(r0)} ist ${fmt(r0.weight, 0)} Prozent des Depots, ein Klumpenrisiko.`,
       s: `${nm(r0)} macht ${fmt(r0.weight, 0)} Prozent ${T("Ihres", "deines")} Depots aus. Ein Klumpenrisiko – Nachkäufe bitte in andere Werte.`, ev: ["streuen"], k: "regel", m: "strict", p: PR.drop({ name: nm(r0), w: r0.weight, value: snap.value, start: 30 }) });
     else if (big.length) add(2, "Klumpenrisiko", `${big.length} Aktien über 25 %`, "yellow", { chip: "risk", html: `<b>Klumpenrisiko:</b> ${big.map(r => `${link(r)} ${fmt(r.weight, 0)} %`).join(", ")} – Nachkäufe lieber in andere Werte.`, speech: `${cap(zahl(big.length))} Aktien machen je mehr als ein Viertel des Depots aus, das sind Klumpen.`,
       s: `${und(big.map(nm))} sind je mehr als ein Viertel ${T("Ihres", "deines")} Depots. Stolpert eine davon, stolpert alles mit – Nachkäufe bitte in andere Werte.`, ev: ["streuen", "anzahl"], k: "regel", m: "strict", p: weightBars(R, 4) });
-    for (const r of D.filter(r => r.verdict && r.verdict.key === "secure")) add(2, nm(r), "Gewinne sichern", "yellow", { sym: r.sym, html: `<b>Gewinne sichern:</b> ${link(r)} – Stop nachziehen${r.verdict.stop ? ` auf etwa ${price(r.verdict.stop)} ${cs(r)}` : ""}.`, speech: `Bei ${nm(r)} Gewinne sichern.`, btn: r.verdict.stop ? alarmBtn(r.sym, "down", r.verdict.stop, "Stop-Alarm") : "",
-      s: `${nm(r)} ist heiß gelaufen. Gewinne sichern heißt hier nicht gleich verkaufen, sondern den Stop nachziehen${r.verdict.stop ? ` – auf etwa ${price(r.verdict.stop)} ${cs(r)}` : ""}.`, ev: ["disposition", "stop"], k: "regel", m: "wink",
-      p: PR.gauge({ last: r.x.last, cur: cs(r), marks: [{ v: r.verdict.stop, l: "Stop", k: "stop" }, { v: r.buy, l: "Kauf", k: "buy" }] }) });
     if (P) for (const sym of watchList()) {
       const p = P.get(sym);
       if (p.size && p.size.full) continue;   // davon liegt schon genug im Depot
@@ -394,8 +394,8 @@
     }
     for (const r of D.filter(r => { const n = earnIn(r); return n !== null && n >= 0 && n <= 7; })) add(earnIn(r) <= 1 ? 1 : 3, nm(r), `Zahlen ${whenTxt(earnIn(r), r.x.earn.date)}`, "yellow", { sym: r.sym, html: `<b>Zahlen:</b> ${link(r)} meldet ${whenTxt(earnIn(r), r.x.earn.date)} – davor nicht nachkaufen.`, speech: `${nm(r)} meldet ${whenTxt(earnIn(r), r.x.earn.date)} Zahlen.`,
       s: `${nm(r)} meldet ${whenTxt(earnIn(r), r.x.earn.date)} Quartalszahlen. Davor nicht nachkaufen – an solchen Tagen springt der Kurs gern in beide Richtungen.`, k: "rat" });
-    for (const r of D.filter(r => !r.stop && r.verdict && r.verdict.stop && r.verdict.key !== "sell").slice(0, 3)) add(3, nm(r), "Stop setzen", "", { sym: r.sym, html: `<b>Stop setzen:</b> ${link(r)} etwa ${price(r.verdict.stop)} ${cs(r)} (3 Tagesspannen unter dem Kurs).`, btn: alarmBtn(r.sym, "down", r.verdict.stop, "Stop-Alarm"),
-      s: `Für ${nm(r)} fehlt ein Stop. Mein Vorschlag: ${price(r.verdict.stop)} ${cs(r)}, das sind drei Tagesspannen unter dem Kurs.`, ev: ["stop"], k: "regel", p: PR.gauge({ last: r.x.last, cur: cs(r), marks: [{ v: r.verdict.stop, l: "Stop", k: "stop" }, { v: r.buy, l: "Kauf", k: "buy" }] }) });
+    for (const r of D.filter(r => r.verdict && r.verdict.via === "first").slice(0, 3)) add(3, nm(r), "Stop setzen", "", { sym: r.sym, html: `<b>Stop setzen:</b> ${link(r)} etwa ${price(r.verdict.stop)} ${cs(r)} (3 Tagesspannen unter dem Kaufpreis).`, btn: alarmBtn(r.sym, "down", r.verdict.stop, "Stop-Alarm"),
+      s: `Für ${nm(r)} fehlt ein Stop. Mein Vorschlag: ${price(r.verdict.stop)} ${cs(r)}, das sind drei Tagesspannen unter dem Kaufpreis. Dort bleibt er liegen, bis ihn die Verkaufslinie überholt.`, ev: ["stop", "regel"], k: "regel", p: PR.gauge({ last: r.x.last, cur: cs(r), marks: [{ v: r.verdict.stop, l: "Stop", k: "stop" }, { v: r.buy, l: "Kauf", k: "buy" }] }) });
     for (const a of alarmsNow().filter(a => !a.hit && fin(a.dist) && Math.abs(a.dist) <= 3)) add(3, nmOf(a.sym), "Alarm fast erreicht", "yellow", { sym: a.sym, html: `<b>Fast erreicht:</b> ${linkSym(a.sym)} – Alarm ${a.dir === "up" ? "über" : "unter"} ${at(a.sym, a.price)} ist nur noch ${fmt(Math.abs(a.dist), 1)} % entfernt.`,
       s: `${nmOf(a.sym)} ist nur noch ${fmt(Math.abs(a.dist), 1)} Prozent vom Kursalarm entfernt (${a.dir === "up" ? "über" : "unter"} ${at(a.sym, a.price)}).`, k: "data" });
     const o = window.DTD.market && window.DTD.market.overall;
@@ -487,7 +487,7 @@
   }
 
   // ---------- Watchlist und Einstiegsplan (plan.js) ----------
-  const planMarks = p => [{ v: p.stop, l: "Stop", k: "stop" }, { v: p.state === "buy" ? null : p.entry, l: "Einstieg", k: "entry" }, { v: p.target, l: "Ziel", k: "target" }];
+  const planMarks = p => [{ v: p.stop, l: "Stop", k: "stop" }, { v: p.state === "buy" ? null : p.entry, l: "Einstieg", k: "entry" }, { v: p.s200, l: "Verkaufslinie", k: "high" }];
   const planBtns = p => [p.alarm && p.state !== "buy" && !hasAlarm(p.sym, p.alarm) ? `<button type="button" class="mia-act" data-plan-alarm="${esc(p.sym)}">Alarm ${p.alarm.dir === "up" ? "über" : "unter"} ${at(p.sym, p.alarm.price)}</button>` : "", p.state === "buy" && p.alarm ? alarmBtn(p.sym, "down", p.alarm.price, "Stop-Alarm") : "",
     window.DTD.watch && !window.DTD.watch.has(p.sym) ? `<button type="button" class="mia-act ghost" data-mia-act="watch-add" data-sym="${esc(p.sym)}">Auf die Watchlist</button>` : "", openBtn(p.sym)];
   const PLAN_WHY = { buy: ["momentum"], wait: ["momentum"], alert: ["momentum"], watch: ["trend"], avoid: ["momentum", "trend"] };
@@ -679,7 +679,8 @@
       const [s, m] = rest < 0 ? [`Nein, das geht sich nicht aus: Frei sind noch ${eur(Math.max(0, f.v))}, es fehlen also ${eur(-rest)}.`, "strict"]
         : cap !== null && am > cap ? [`Das Geld wäre da, aber ${T("Ihr", "dein")} Limit für ${B.label("out", c)} sagt Nein: Dort ${cap >= 1 ? `sind noch ${eur(cap)}` : "ist nichts mehr"} frei.`, "strict"]
           : day < Math.max(10, f.perDay * .5) ? [`Es geht sich aus, wird aber eng. Danach bleiben ${eur(rest)}, das sind ${eur(day)} am Tag bis Monatsende.`, "concern"] : [`Ja, das geht sich aus. Danach bleiben ${eur(rest)}, das sind ${eur(day)} am Tag bis Monatsende.`, "happy"];
-      return reply(s, "", { more: rest >= 0 && am >= 50 ? "Schläft der Wunsch noch zwei Nächte, ist er echt." : "", p: flow, k: "data", src: "Haushaltsbuch", m, end: [["Wo spare ich am leichtesten?", "budget"], ["Limits", "limits"]] });
+      if (window.DTD.rechner) window.DTD.rechner.prefill("kauf", { a: am });
+      return reply(s, "", { more: am >= 50 ? [MR ? MR.hoursSay(am, an.expect) : "", rest >= 0 ? "Schläft der Wunsch noch zwei Nächte, ist er echt." : ""].filter(Boolean).join(" ") : "", p: flow, k: "data", src: "Haushaltsbuch", m, end: [["Genauer nachrechnen", "go:rc-kauf"], ["Wo spare ich am leichtesten?", "budget"], ["Limits", "limits"]] });
     }
     const big = an.up.filter(u => u.t === "out").sort((a, b) => b.a - a.a)[0];
     return reply(f.v >= 0 ? `Bis Monatsende sind noch ${eur(f.v)} frei. Das sind ${eur(f.perDay)} am Tag${f.days > 1 ? ` für ${zahl(f.days)} Tage` : ""}.` : `Nichts mehr – es sind schon ${eur(-f.v)} mehr verplant, als hereinkommt.`,
@@ -795,7 +796,7 @@
     for (const r of R.filter(r => fin(r.weight) && r.weight >= 25).sort((a, b) => b.weight - a.weight).slice(0, 1)) out.push({ s: `${nm(r)} ist mit ${fmt(r.weight, 0)} Prozent der dickste Brocken. ${T("Schieben Sie", "Schieb")} einmal, was ein Kursrutsch dort mit dem ganzen Depot macht.`, p: PR.drop({ name: nm(r), w: r.weight, value: snap.value, start: 30 }), ev: ["streuen", "anzahl"], m: "strict" });
     if (R.length < 15 && !D.some(r => r.x.type === "ETF")) out.push({ s: `${cap(zahl(R.length))} ${R.length === 1 ? "Aktie ist" : "Aktien sind"} mutig. Als Faustregel gelten 20 bis 30 – oder bequemer: ein Welt-ETF als Rumpf und die Lieblinge als Segel.`, p: weightBars(R), ev: ["anzahl", "kosten"], m: "wink", go: [["Vermögen aufbauen", "vermoegen"]] });
     const bad = D.filter(r => r.verdict && r.verdict.key === "sell" && fin(r.pl) && r.pl < 0).sort((a, b) => a.pl - b.pl)[0];
-    if (bad) out.push({ s: `Bei ${nm(bad)} ist der Trend gebrochen, ${pc(bad.pl, 0)} seit dem Kauf. Die unbequeme Frage: ${T("Würden Sie", "Würdest du")} die Aktie heute noch einmal kaufen? Wenn nicht, warum halten?`, p: PR.catchup({ start: Math.abs(bad.pl), name: nm(bad) }), ev: ["disposition", "momentum"], m: "concern", btn: [openBtn(bad.sym)] });
+    if (bad) out.push({ s: `${nm(bad)} liegt unter der Verkaufslinie, ${pc(bad.pl, 0)} seit dem Kauf. Die unbequeme Frage: ${T("Würden Sie", "Würdest du")} die Aktie heute noch einmal kaufen? Wenn nicht, warum halten?`, p: PR.catchup({ start: Math.abs(bad.pl), name: nm(bad) }), ev: ["disposition", "momentum"], m: "concern", btn: [openBtn(bad.sym)] });
     const tiny = R.filter(r => r.eur && r.eur.value < 100);
     if (tiny.length) out.push({ s: `${und(tiny.map(nm))} ${tiny.length === 1 ? "ist" : "sind"} winzig. Ein Euro Gebühr sind bei ${eur(tiny[0].eur.value)} schon ${fmt(100 / tiny[0].eur.value, 1)} Prozent – aufstocken per Sparplan oder bewusst so lassen.`, k: "rechnung" });
     if (Number(today().slice(5, 7)) === 12 && R.some(r => r.eur && r.eur.gain < 0)) out.push({ s: "Das Steuerjahr endet: Realisierte Verluste gleichen Gewinne desselben Kalenderjahres aus, danach verfallen sie. Wer ohnehin verkaufen will, prüft das jetzt und nicht erst am letzten Tag.", k: "steuer", tax: "Verluste", go: [["Steuer-Schätzer", "pfTax"]] });
@@ -827,7 +828,7 @@
     const beats = [{ s: `${nm(r)} steht bei ${price(x.last)} ${cs}, am letzten Handelstag ${pc(x.chg1d)}. ${r.eur ? `Seit ${T("Ihrem", "deinem")} Kauf sind es ${pc(r.eur.pct)}, das macht ${eur(r.eur.gain, true)}.` : fin(r.pl) ? `Seit ${T("Ihrem", "deinem")} Kauf sind es ${pc(r.pl)}.` : ""}`,
       h: `<p class="small muted">${[fin(x.ret1m) ? `1 Monat ${pc(x.ret1m)}` : "", fin(x.ret12m) ? `12 Monate ${pc(x.ret12m, 0)}` : "", fin(r.weight) ? `Anteil am Depot ${fmt(r.weight, 0)} %` : ""].filter(Boolean).join(" · ")}</p><span data-why="${esc(r.sym)}"></span>`,
       p: PR.gauge({ last: x.last, cur: cs, marks: [{ v: r.buy, l: "Kauf", k: "buy" }, { v: x.lo52, l: "Tief", k: "high" }, { v: x.hi52, l: "Hoch", k: "high" }] }), k: "data", src: x.asOf ? `Kurse vom ${dShort(x.asOf)}, Tief und Hoch aus 52 Wochen` : "", m: fin(x.chg1d) ? (x.chg1d <= -3 ? "concern" : x.chg1d >= 3 && !(r.pl < -10) ? "happy" : "neutral") : "neutral", onShow: el => { if (window.DTD.fillWhy) window.DTD.fillWhy(el); } }];
-    if (r.verdict) beats.push({ s: `Signal: ${r.verdict.label}. ${r.verdict.text}`, btn: [r.verdict.stop && r.verdict.key !== "sell" ? alarmBtn(r.sym, "down", r.verdict.stop, "Stop-Alarm") : "", openBtn(r.sym)], ev: r.verdict.key === "sell" ? ["trend", "disposition"] : ["trend", "stop"], k: "regel", m: r.verdict.key === "sell" ? "concern" : r.verdict.key === "secure" ? "wink" : "neutral" });
+    if (r.verdict) beats.push({ s: `Signal: ${r.verdict.label}. ${r.verdict.text}`, btn: [r.verdict.via === "own" || r.verdict.via === "first" ? alarmBtn(r.sym, "down", r.verdict.stop, "Stop-Alarm") : "", openBtn(r.sym)], ev: r.verdict.key === "etf" ? ["timing", "trend"] : r.verdict.key === "sell" ? ["regel", "disposition"] : r.verdict.via ? ["regel", "trend"] : ["langfrist", "timing"], k: "regel", m: r.verdict.key === "sell" ? "concern" : r.verdict.key === "run" ? "wink" : "neutral" });
     const rest = [r.risk ? `Risiko: ${r.risk.label} (${r.risk.plain}).` : "", tot >= 3 ? `Von ${tot} Analysten raten ${fmt((rec.sb + rec.b) / tot * 100, 0)} Prozent zum Kauf – ein Stimmungsbild, kein Fahrplan.` : "", n !== null && n >= 0 ? `Die nächsten Quartalszahlen kommen ${whenTxt(n, x.earn.date)}.` : ""].filter(Boolean).join(" ");
     if (rest) beats.push({ s: rest, ev: tot >= 3 ? ["kursziel"] : [], k: "data", p: fin(r.weight) ? PR.drop({ name: nm(r), w: r.weight, value: snapNow().value, start: 20 }) : "" });
     const el = scene(beats, { ask: [["Nachkaufen?", "t:nachkaufen"], ["Einstiegsplan", `say:Wann soll ich ${nm(r)} kaufen?`], ["News", "news"]] });
@@ -876,7 +877,7 @@
     return scene(tp.beats(topicCtx(t)), { ask: [...(getKey() && t ? [["Genauer mit KI", `ai:${t.slice(0, 300)}`]] : []), ...more, ["Schätzfrage", "quiz"]] });
   }
   // Passende Anschlussfragen
-  const NEXT = { raten: ["timing", "etf"], stop: ["nachkaufen", "momentum"], etf: ["kosten", "raten"], timing: ["raten", "crash"], crash: ["notgroschen", "oft"], nachkaufen: ["stop", "gewinne"], gewinne: ["nachkaufen", "stop"], dividenden: ["etf", "langfrist"], kursziele: ["finfluencer", "ki"], handeln: ["hebel", "oft"], hebel: ["handeln", "krypto"],
+  const NEXT = { raten: ["timing", "etf"], stop: ["verkaufen", "nachkaufen"], verkaufen: ["gewinne", "stop"], etf: ["kosten", "raten"], timing: ["raten", "crash"], crash: ["notgroschen", "oft"], nachkaufen: ["stop", "gewinne"], gewinne: ["nachkaufen", "stop"], dividenden: ["etf", "langfrist"], kursziele: ["finfluencer", "ki"], handeln: ["hebel", "oft"], hebel: ["handeln", "krypto"],
     anzahl: ["etf", "heimat"], notgroschen: ["sparen", "inflation"], haushaltsbuch: ["sparen", "karte"], karte: ["haushaltsbuch", "sparen"], sparen: ["zinseszins", "haushaltsbuch"], zinseszins: ["langfrist", "kosten"], inflation: ["notgroschen", "langfrist"], finfluencer: ["kursziele", "handeln"], ki: ["kursziele", "timing"], krypto: ["hebel", "anzahl"], oft: ["crash", "handeln"],
     heimat: ["anzahl", "waehrung"], waehrung: ["heimat", "etf"], kosten: ["etf", "handeln"], ausgleich: ["anzahl", "kosten"], langfrist: ["crash", "zinseszins"], momentum: ["stop", "gewinne"] };
   // Themenauswahl: sechs Fragen, je Tag andere; der Rest auf Wunsch
@@ -906,7 +907,7 @@
   // Beispielsätze: Antippen schreibt sie ins Feld, damit man sie noch ändern kann
   const fills = (...L) => `<div class="mia-fills"><span class="small muted">Zum Beispiel:</span>${L.map(t => `<button type="button" class="mia-fill" data-mia-fill="${esc(t)}">„${esc(t)}“</button>`).join("")}</div>`;
   const help = () => scene([
-    { s: `Ich bin ${cfg.name || "Mia"}. ${T("Tippen Sie", "Tipp")} auf Sprechen oder ${T("schreiben Sie", "schreib")} – ich kümmere mich um Depot, Watchlist, Alarme, Ausgaben und Erinnerungen.`, h: fills("Was soll ich heute tun?", "Alarm NVIDIA unter 120", "Wann soll ich Apple kaufen?", "45 Euro bei Billa", "Kann ich mir Schuhe um 120 Euro leisten?", "Erinnere mich am Freitag an die Steuer"), m: "happy" },
+    { s: `Ich bin ${cfg.name || "Mia"}. ${T("Tippen Sie", "Tipp")} auf Sprechen oder ${T("schreiben Sie", "schreib")} – ich kümmere mich um Depot, Watchlist, Alarme, Ausgaben und Erinnerungen.`, h: fills("Was soll ich heute tun?", "Alarm NVIDIA unter 120", "Wann soll ich Apple kaufen?", "45 Euro bei Billa", "Kann ich mir Schuhe um 120 Euro leisten?", "Auf dem Girokonto liegen 1.200 Euro", "Wie viel sind 100 Dollar in Euro?", "Erinnere mich am Freitag an die Steuer"), m: "happy" },
     { s: "Was ich über Geld und Börse behaupte, belege ich: Studie, Jahr und wie sicher es ist. Meine eigene Meinung nenne ich Einschätzung.", ask: [["Frag mich etwas", "know"], ["Schätzfrage", "quiz"]] },
     { s: getKey() ? "Alles andere beantworte ich mit der KI und suche dabei im Netz." : `Für ganz freie Fragen und aktuelle Nachrichten aus dem Netz brauche ich einen KI-Schlüssel. Ohne ihn bleibt alles auf ${T("Ihrem", "deinem")} Gerät.`, btn: getKey() ? [] : ['<button type="button" class="mia-act ghost" data-mia="settings" data-sec="miaKI">KI-Schlüssel einrichten</button>'] },
   ]);
@@ -932,7 +933,7 @@
         if (tot >= 3) bits.push(`Analysten ${fmt((rec.sb + rec.b) / tot * 100, 0)} % Kauf (${tot})`);
         if (x.earn && x.earn.date) bits.push(`nächste Zahlen ${x.earn.date}`);
       }
-      if (r.verdict) bits.push(`Signal der App: ${r.verdict.label}${r.verdict.stop ? ` (Stop-Vorschlag ${price(r.verdict.stop)} ${cs})` : ""}`);
+      if (r.verdict) bits.push(`Signal der App: ${r.verdict.label}${r.verdict.via ? ` (Verkaufslinie = 200-Tage-Schnitt bei ${price(r.verdict.line)} ${cs}${r.verdict.via === "first" ? `, davor Stop vom Kauf bei ${price(r.verdict.stop)} ${cs}` : ""})` : ""}`);
       if (r.risk) bits.push(`Risiko ${r.risk.label}`);
       if (r.stop) bits.push(`eigener Stop ${price(r.stop)} ${cs}`);
       return `- ${bits.join("; ")}`;
@@ -1148,6 +1149,8 @@ ${context()}`;
     chipsEl.classList.toggle("busy", on);
   }
 
+  const MR = window.DTD.miaRechnen ? window.DTD.miaRechnen.make({ T, eur, reply, scene, fills, PR, ready, findHolding: t => findHolding(t, snapNow().rows), nm }) : null;   // mia-rechnen.js
+
   // ---------- Eingaben verteilen ----------
   const P_NEWS = "Was gibt es Neues zu meinen Aktien? Suche aktuelle Nachrichten der letzten 7 Tage zu jeder Position im Depot und fasse das Wichtigste zusammen – je Aktie höchstens ein Satz mit Datum und Quelle, Unwichtiges weglassen. Am Ende ein Satz, was davon für mich am wichtigsten ist.";
   const P_TIPS = "Gib mir 3 bis 5 konkrete, begründete Tipps für mein Depot – auf Basis der Depot-Daten und, wo es hilft, aktueller Nachrichten. Denkanstöße, keine Anlageberatung.";
@@ -1174,12 +1177,17 @@ ${context()}`;
       if (/(setz|nimm|nehm|pack|fug|merk|hinzu|drauf|rauf|\bauf die\b|aufnehm|beobachte)/.test(low) && findStock(t)) return () => watchIntent(t, true);
       return () => watchView();
     }
+    // Depot-Risiko: „Wie riskant ist mein Depot?“ – Fragen zu einer einzelnen Aktie oder zum Dollar laufen weiter unten
+    if (!num && /(risik|riskant|gefahrlich|schwank|wie sicher)/.test(low) && /\b(mein\w*|depots?|portfolio)\b/.test(low) && !/(wahrung|dollar)/.test(low) && !findHolding(t, snapNow().rows)) return () => risk();
+    // Vermögen, Währung, Kredit, Verkauf, Dividenden, Zeitmaschine (mia-rechnen.js)
+    const calc = MR && MR.intent(t, low);
+    if (calc) return calc;
     // Einstieg: wann und mit wie viel
     const planish = /\b(einsteig|einstieg|kaufen|kaufe|kauf ich|investier|nachkauf)/.test(low) || /\bwann\b.{0,40}\b(rein|kauf)/.test(low) || /\bwie ?viel\b.{0,40}\b(kauf|investier|rein|setzen|stecken)/.test(low);
     if (planish && P) {
       const st = findStock(t);
       if (st) return () => planView(st.sym);
-      if (watchList().length && /\b(was|welche|watchlist)\b/.test(low)) return () => watchView();
+      if (watchList().length && /\b(was|welche|watchlist)\b/.test(low) && !/(gestiegen|gelaufen)/.test(low)) return () => watchView();
     }
     // Was tun?
     if (/(was soll ich (heute |jetzt |als nachstes )?(tun|machen)|was (ist|gibt es) (heute )?zu tun|was steht (heute )?an|was muss ich|to.?do|was empfiehlst du|was ratst du|was wurdest du (mir )?(empfehlen|raten)|^was tun)/.test(low)) return () => todoView();
@@ -1204,6 +1212,8 @@ ${context()}`;
     setView("stage");
     const low = fold(t);
     if (NEEDS_DATA.test(low)) await ready();
+    const own = opt.ai ? null : KNOW.exact(t);
+    if (own) { me(t); return topicView(own, t); }
     const h = intent(t, low);
     if (h) { me(t); return h(); }
     const hit = findHolding(t, snapNow().rows), key = !!getKey();
@@ -1219,7 +1229,7 @@ ${context()}`;
     if (/nachricht|news|neuigkeit|neues|meldung|schlagzeil/.test(low) && !hit) return localNews();
     if (/tipp|rat\b|ratschlag|empfehl|was soll|vorschlag|verbesser/.test(low) && !hit) return tips();
     if (hit) return stock((await ready()).rows.find(r => r.sym === hit.sym) || hit);
-    if (/risiko/.test(low)) return risk();
+    if (/risik|riskant/.test(low)) return risk();
     if (/uberblick|briefing|depot|stand|heute|mein tag|wie lauft|wie geht|wert|gewinn|verlust|stop/.test(low)) return daily();
     if (/hilfe|kannst du|wer bist|was bist|wie heisst/.test(low)) return help();
     if (/^(hallo|hi|servus|gruss|guten|griass|hey|moin|ahoi)/.test(low)) return reply(`${hello()} Was liegt an?`, "", { m: "happy", end: endAsk() });
@@ -1228,14 +1238,14 @@ ${context()}`;
     return reply(`Dazu habe ich keinen geprüften Beleg, und raten will ich nicht. ${T("Fragen Sie", "Frag")} mich etwas zum Depot – oder etwas aus meiner Sammlung.`,
       "", { btn: ['<button type="button" class="mia-act ghost" data-mia="settings" data-sec="miaKI">Freie Fragen mit KI-Schlüssel</button>'], m: "concern", end: [["Frag mich etwas", "know"], ["Was ist heute zu tun?", "todo"], ["Hilfe", "help"]] });
   }
-  const CHIPS = [["brief", "Heute"], ["todo", "Was tun?"], ["watch", "Watchlist"], ["alarms", "Alarme"], ["budget", "Ausgaben"], ["free", "Noch frei?"], ["reminders", "Erinnerungen"], ["news", "News"], ["know", "Wissen"], ["quiz", "Schätzfrage"], ["tips", "Tipps"], ["risk", "Risiko"], ["week", "Woche"], ["help", "Hilfe"]];
+  const CHIPS = [["brief", "Heute"], ["todo", "Was tun?"], ["watch", "Watchlist"], ["alarms", "Alarme"], ["budget", "Ausgaben"], ["free", "Noch frei?"], ["net", "Vermögen"], ["reminders", "Erinnerungen"], ["news", "News"], ["know", "Wissen"], ["quiz", "Schätzfrage"], ["tips", "Tipps"], ["risk", "Risiko"], ["week", "Woche"], ["help", "Hilfe"]];
   function chips() {
     chipsEl.innerHTML = CHIPS.map(([k, l]) => `<button type="button" class="mia-chip" data-mia-chip="${k}">${k === "news" && getKey() ? "Aktuelle News" : l}</button>`).join("");
   }
   // Themen und Antworten zum Antippen: Beschriftung im Verlauf, dann die Szene
   const VIEWS_ = { brief: ["Tagesüberblick", () => daily()], todo: ["Was soll ich tun?", () => todoView()], watch: ["Meine Watchlist", () => watchView()], alarms: ["Meine Kursalarme", () => alarmsView()], budget: ["Meine Ausgaben", () => budgetView()],
     free: ["Was ist noch frei?", () => freeView()], limits: ["Meine Limits", () => limitsView()], goals: ["Meine Sparziele", () => goalsView()], fix: ["Meine Fixkosten", () => fixView()], reminders: ["Meine Erinnerungen", () => remindersView()],
-    risk: ["Mein Risiko", () => risk()], help: ["Was kannst du?", () => help()], quiz: ["Eine Schätzfrage, bitte", () => quiz()], week: ["Meine Woche", () => week()], rules: ["Regeln für den Einstieg", () => rulesView()], know: ["Frag mich etwas", () => { knowAll = false; return know(); }], knowall: ["Alle Fragen", () => { knowAll = true; return know(); }] };
+    risk: ["Mein Risiko", () => risk()], net: ["Mein Vermögen", () => (MR ? MR.netView() : budgetView())], help: ["Was kannst du?", () => help()], quiz: ["Eine Schätzfrage, bitte", () => quiz()], week: ["Meine Woche", () => week()], rules: ["Regeln für den Einstieg", () => rulesView()], know: ["Frag mich etwas", () => { knowAll = false; return know(); }], knowall: ["Alle Fragen", () => { knowAll = true; return know(); }] };
   async function chip(k) {
     if (busy) return;
     lastVoiceInput = false;
@@ -1256,19 +1266,21 @@ ${context()}`;
     if (!sum) return;
     return ask(`Hier ist mein Haushaltsbuch aus der App:\n${sum}\nWo gebe ich im Vergleich zu üblichen Werten in Österreich zu viel aus, und welche 3 konkreten Spartipps passen zu mir? Kurz, ohne Websuche, wenn sie nicht nötig ist.`, "Ausgaben mit KI auswerten");
   }
-  // Risiko: größte Positionen, Rutsch zum Ausprobieren, Verlust bis zu den Stops, Dollar
+  // Risiko: größte Positionen, Rutsch zum Ausprobieren, Verlust bis zum Ausstieg, Dollar
   async function risk() {
     const snap = await ready(), R = snap.rows, beats = [];
     if (!R.length) return briefing();
     lastTopic = "risk";
-    const top = R.filter(r => fin(r.weight)).sort((a, b) => b.weight - a.weight), risky = R.filter(r => r.risk && r.risk.label === "Riskant");
+    const model = MR ? await MR.riskBeats(snap) : null;       // Schwankung und Risiko je Position; ohne Modell die Anteile
+    const top = model ? [] : R.filter(r => fin(r.weight)).sort((a, b) => b.weight - a.weight), risky = R.filter(r => r.risk && r.risk.label === "Riskant");
     if (top.length) beats.push({ s: `Größte Positionen: ${und(top.slice(0, 3).map(r => `${nm(r)} mit ${fmt(r.weight, 0)} Prozent`))}.${risky.length ? ` ${cap(zahl(risky.length))} ${risky.length === 1 ? "Wert gilt" : "Werte gelten"} als riskant: ${und(risky.slice(0, 3).map(nm))}.` : ""}`, p: weightBars(R), ev: ["streuen", "anzahl"], k: "data", m: top[0].weight >= 25 ? "strict" : "neutral" });
     beats.push({ s: `${T("Schieben Sie", "Schieb")} selbst: So sähe ein Rutsch bei allen Aktien aus. Fühlt sich das noch erträglich an? Wenn nicht, ist der Aktienanteil zu hoch.`, p: PR.drop({ whole: true, value: snap.value, start: 30 }), ev: ["praemie", "aufholen"], k: "rechnung", m: "concern" });
-    const sum = R.filter(r => r.eur && r.x && r.verdict && r.verdict.stop).reduce((a, r) => a + r.eur.value * (1 - (r.stop || r.verdict.stop) / r.x.last), 0);
-    if (snap.value && sum > 0) beats.push({ s: `Greifen alle Stops, verliert das Depot etwa ${fmt(sum / snap.value * 100, 0)} Prozent, also ${eur(-sum)}. Das ist ${T("Ihr", "dein")} Netz – wenn die Stops auch wirklich gesetzt sind.`, ev: ["stop"], k: "data", src: "eigene Stops oder Vorschläge" });
+    const out = snap.exit, late = R.filter(r => !r.stop && r.verdict && r.verdict.key === "sell");
+    if (out) beats.push({ s: `Fallen alle Aktien bis zu ihrer Verkaufsmarke, kostet das etwa ${fmt(out.pct, out.pct < 2 ? 1 : 0)} Prozent des Depots, also ${eur(out.loss)}. Mehr sollte es nicht werden, wenn dort auch wirklich verkauft wird.${late.length ? ` Schon darunter: ${und(late.slice(0, 3).map(nm))}.` : ""}`, ev: ["regel", "stop"], k: "data", src: "Stops und Verkaufslinien" });
     const us = R.filter(r => r.cur === "USD" && fin(r.weight)).reduce((a, r) => a + r.weight, 0);
     if (us >= 30) beats.push({ s: `${fmt(us, 0)} Prozent laufen in Dollar. Fällt der Dollar gegen den Euro, sinkt der Euro-Wert mit.`, ev: ["waehrung"], k: "data" });
-    beats[beats.length - 1].go = [["Risiko-Check", "pfRisk"], ["Stresstest", "pfMix"]];
+    if (model) beats.unshift(...model);
+    beats[beats.length - 1].go = [["Depot-Risiko", "pfVol"], ["Verlust bis zum Ausstieg", "pfRisk"]];
     return scene(beats, { ask: [["Regeln für den Einstieg", "rules"], ["Was tun im Crash?", "t:crash"]] });
   }
 

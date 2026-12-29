@@ -74,6 +74,7 @@
   --backdrop: rgba(23, 34, 46, .34);
   --chart-grid: rgba(23, 34, 46, .07);
   --chart-base: rgba(23, 34, 46, .26);
+  --chart-main: #2b5c98; --chart-ref: #a9b2bc;
   --r-xl: 20px;
   --r-lg: 16px;
   --r: 12px;
@@ -134,6 +135,7 @@
   --backdrop: rgba(5, 8, 12, .6);
   --chart-grid: rgba(214, 224, 235, .08);
   --chart-base: rgba(214, 224, 235, .26);
+  --chart-main: #6f9fd8; --chart-ref: #66717d;
   --shadow-card: 0 1px 2px rgba(0, 0, 0, .25);
   --shadow-pop: 0 24px 60px rgba(0, 0, 0, .5), 0 2px 10px rgba(0, 0, 0, .3);
 }
@@ -268,7 +270,7 @@ h1, .card-title, .sub-title, .hero-title, .stock-name, .reco-head, .topic h3, .d
 #home > .subnav { display: none; }   /* Startseite: kurz genug ohne Sprungleiste */
 
 /* ---------- Ansichten: sanfter Wechsel, Karten leicht gestaffelt (Klasse view-enter setzt app.js) ---------- */
-main { width: 100%; max-width: 1280px; margin: 0 auto; padding: 34px var(--pad) 72px; overflow-x: clip; }
+main { width: 100%; max-width: 1280px; min-height: 100vh; margin: 0 auto; padding: 34px var(--pad) 72px; overflow-x: clip; }
 .view { display: grid; gap: var(--gap); animation: viewin .34s var(--ease) both; }
 .view[hidden] { display: none; }
 .view > *, #dailyBody > * { min-width: 0; }
@@ -933,7 +935,7 @@ table.swing-ledger td { vertical-align: top; }
 .pf-worth b { font-size: 15.5px; font-weight: 600; }
 .pf-worth small { font-size: 13.5px; }
 .pf-body { display: grid; gap: 14px; padding: 2px 0 24px; }
-.pf-nums { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 0 34px; font-size: 14px; font-variant-numeric: tabular-nums; }
+.pf-nums { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 0 34px; font-size: 14px; font-variant-numeric: tabular-nums; }
 .pf-nums > div { display: flex; justify-content: space-between; align-items: baseline; gap: 4px 14px; padding: 9px 0; border-bottom: 1px solid var(--line); }
 .pf-nums > div > span:first-child { color: var(--muted); font-size: 13.5px; white-space: nowrap; font-variant-numeric: normal; }
 .pf-nums > div > span:last-child { text-align: right; }
@@ -1430,6 +1432,7 @@ details.more > summary { font-size: 13.5px; color: var(--text-2); }
 
 /* Seite anpassen */
 #ovSmart > [data-home] { display: contents; }
+#ovSmart.wait { min-height: 100vh; align-content: start; }
 #ovDash > :empty { display: none; }
 .home-custom { margin-top: 18px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .lay-list { list-style: none; margin: 8px 0 18px; padding: 0; display: grid; gap: 0; }
@@ -1475,9 +1478,23 @@ textarea.push-val { display: block; width: 100%; margin-top: 8px; resize: vertic
 .pc { white-space: nowrap; }
 .movers .chip-btn { min-width: 0; }
 
-/* Risiko-Check */
+/* Verlust bis zum Stop (Portfolio) */
 table.risk-t td.wrap { min-width: 220px; white-space: normal; line-height: 1.45; }
-@media (max-width: 760px) { table.risk-t .opt { display: none; } table.risk-t td.wrap { min-width: 150px; } }
+.risk-b { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; margin: 16px 0 6px; font-size: 14px; }
+/* am Handy steht jede Aktie als Block: Name und Verlust, darunter Ausstieg und Vorschlag */
+@media (max-width: 760px) {
+  table.risk-t, table.risk-t tbody { display: block; }
+  table.risk-t thead { display: none; }
+  table.risk-t tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 14px; padding: 13px 0; border-bottom: 1px solid var(--line); }
+  table.risk-t tr:last-child { border-bottom: 0; }
+  table.risk-t td { display: block; padding: 0; border: 0; }
+  table.risk-t td:nth-child(3) { grid-area: 1 / 2; }
+  table.risk-t td:nth-child(2) { grid-area: 2 / 1; display: flex; flex-wrap: wrap; gap: 0 7px; text-align: left; }
+  table.risk-t td:nth-child(2) > div { order: -1; }
+  table.risk-t td.wrap { grid-column: 1 / -1; min-width: 0; font-size: 13.5px; }
+  table.risk-t td.nil { display: none; }
+  .risk-b .seg { width: 100%; } .risk-b .seg button { flex: 1; }
+}
 
 /* Journal-Auswertung */
 .js-ins { list-style: none; margin: 14px 0 6px; padding: 0; display: grid; gap: 7px; }
@@ -2008,6 +2025,7 @@ body:has(.mia-teaser:not([hidden])) .mia-fab-ring { animation: mia-ring 1.9s eas
 .mia-ev-dot.umstritten { border-color: var(--warn); }
 .mia-ev-dot.praxis { border-style: dashed; border-color: var(--muted); }
 .mia-ev-dot.amtlich { background: var(--accent); border-radius: 2px; }
+.mia-ev-dot.eigen { border-radius: 2px; background: linear-gradient(0deg, var(--accent) 50%, transparent 50%); }
 .mia-ev-dot.rechnung { height: 6px; border-width: 1.5px 0; border-radius: 0; border-color: var(--muted); }
 .mia-ev-b { margin: 6px 0 4px; padding: 2px 0 2px 14px; border-left: 2px solid var(--gold); color: var(--text-2); animation: mia-beat .25s var(--ease); }
 .mia-ev-b b { color: var(--text); }
@@ -2224,3 +2242,58 @@ button.mia-strip-face:active { transform: scale(.95); }
   .mia-av *, .mia-fab, .mia-fab-ring, .mia-panel, .mia-panel *, .mia-teaser, .mia-spot, .scene * { animation: none !important; transition: none !important; }
   .mia-av.is-thinking .mia-dots circle { opacity: .6; }
 }
+
+/* Umschalter mit gleich breiten Knöpfen über die ganze Zeile */
+.seg.even { display: flex; flex-wrap: nowrap; }
+.seg.even button { flex: 1 1 0; padding: 9px 4px; white-space: nowrap; }
+
+/* ---------- Rechner ---------- */
+.nv-cash { background: var(--chart-main); }
+.nv-invest { background: var(--gold); }
+.nv-fixed { background: var(--chart-ref); }
+.nv-keys { margin-bottom: 16px; }
+.nv-list { margin-top: 6px; border-top: 1px solid var(--line); }
+.nv-dep { display: grid; grid-template-columns: minmax(0, 1fr) auto 14px; align-items: center; gap: 0 12px; padding: 13px 0; color: inherit; text-decoration: none; }
+.nv-dep .num { font-size: 16px; font-weight: 600; }
+.nv-dep::after { content: ""; width: 7px; height: 7px; border-right: 1.6px solid var(--muted); border-top: 1.6px solid var(--muted); transform: rotate(45deg); }
+.nv-dep + .bd-goal { border-top: 1px solid var(--line); }
+.nv-new { margin-top: 0; padding-top: 0; border-top: 0; }
+.nv-new .nv-old { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; }
+.nv-new .nv-old input { width: 20px; height: 20px; min-height: 0; margin: 0; flex: none; accent-color: var(--accent); }
+.nv-spend { display: grid; gap: 6px; max-width: 260px; font: 500 13px var(--font); color: var(--muted); }
+.rc-grid { align-items: start; margin-top: 18px; }
+.rc-row > .pf-row { grid-template-columns: minmax(0, 1fr); }
+.rc-row .pf-who { grid-column: 1; }
+.rc-form { grid-template-columns: repeat(auto-fit, minmax(min(100%, 138px), 1fr)); gap: 12px 14px; }
+.rc-in { position: relative; display: block; }
+.rc-in input { width: 100%; }
+.rc-in input:not(:last-child) { padding-right: 30px; }
+.rc-in i { position: absolute; right: 13px; top: 50%; transform: translateY(-50%); color: var(--muted); font-style: normal; font-size: 14px; pointer-events: none; }
+.rc-out { margin-top: 14px; }
+.rc-out > .pf-total { margin-bottom: 10px; }
+.rc-out > :is(p, .btn-row) { margin-top: 12px; }
+.rc-div { display: grid; grid-template-columns: minmax(0, 1fr) 84px minmax(64px, auto); align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.rc-div > .num { text-align: right; font-weight: 600; }
+.rc-y input { height: 40px; min-height: 40px; padding: 0 26px 0 10px; text-align: right; }
+.rc-y i { right: 10px; }
+
+/* ---------- Zeitmaschine ---------- */
+.zm-pick { margin: 6px 0 12px; }
+.zm-pick .rng { display: block; margin-top: -6px; }
+.zm-go { margin-top: 14px; }
+.zm-ref { paint-order: stroke; stroke: var(--surface); stroke-width: 3px; }
+
+/* ---------- Depot-Risiko und Kursspanne (modell.js) ---------- */
+.rk-note { margin: 10px 0 0; color: var(--muted); }
+.rk-list { display: grid; gap: 12px; margin: 10px 0 4px; }
+.rk-row, .rk-head { display: grid; grid-template-columns: minmax(0, 1fr) 58px 58px; gap: 5px 10px; align-items: baseline; font-size: 14px; }
+.rk-row > .num { text-align: right; font-variant-numeric: tabular-nums; }
+.rk-head { font-size: 12.5px; color: var(--muted); margin-bottom: -4px; }
+.rk-head > span { display: flex; justify-content: flex-end; align-items: center; gap: 6px; }
+.rk-head i { width: 9px; height: 9px; border-radius: 2px; flex: none; }
+.rk-bars { grid-column: 1 / -1; display: grid; gap: 2px; }
+.rk-bars i { display: block; height: 5px; border-radius: 0 3px 3px 0; transition: width .35s var(--ease); }
+:is(.rk-head, .rk-bars) i.m { background: var(--chart-ref); }
+:is(.rk-head, .rk-bars) i.r { background: var(--chart-main); }
+.rk-mix { margin-top: 20px; }
+.rk-lead { font-size: 15.5px; line-height: 1.6; margin: 12px 0 10px; }

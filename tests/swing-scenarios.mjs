@@ -1,13 +1,13 @@
 // Prüft den Swing-Planer (scripts/swing-planner.mjs) mit erfundenen Tageskennzahlen: Zustände und Einstellungen,
-// Rückenwind je Theorie, „Neu entdeckt“, und die Papier-Bilanz über mehrere Tage (Stop, Kurslücke, Teilziel, Trailing-Stop,
-// Trendbruch, 12 Monate, Sperrfrist, verpasste Läufe, gleiche Daten zweimal).
+// Rückenwind je Theorie, „Neu entdeckt“, und die Papier-Bilanz über mehrere Tage (fester Stop, Kurslücke, Verkaufslinie, 12 Monate,
+// Sperrfrist, verpasste Läufe, gleiche Daten zweimal) sowie der Wechsel von der alten Verkaufsregel (Teilziel, Trailing-Stop).
 // Aufruf: node tests/swing-scenarios.mjs
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, writeFileSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { setupFor, themeStats, plan, RULES, px } from "../scripts/swing-planner.mjs";
+import { setupFor, themeStats, plan, updateLedger, RULES, RULE, px } from "../scripts/swing-planner.mjs";
 
 let fails = 0, group = "";
 const ok = (cond, msg) => { if (!cond) { fails++; console.log(`  ✗ ${group}: ${msg}`); } };
@@ -24,8 +24,8 @@ section("Zustände und Einstellungen");
 {
   const s = setupFor(mk("A"), TODAY);
   ok(s.state === "buy" && s.entryType === "market", `Kaufzone erwartet, bekommen ${s.state}`);
-  ok(s.entry === 100 && s.stop === 94 && s.target === 112, `Kauf 100 / Stop 94 / Ziel 112, bekommen ${s.entry}/${s.stop}/${s.target}`);
-  ok(near(s.stopPct, -6) && near(s.targetPct, 12), `Stop −6 %, Ziel +12 %: ${s.stopPct}/${s.targetPct}`);
+  ok(s.entry === 100 && s.stop === 94 && near(s.stopPct, -6), `Kauf 100 / Stop 94 (−6 %), bekommen ${s.entry}/${s.stop}/${s.stopPct}`);
+  ok(!("target" in s) && !("targetPct" in s) && near(s.s200, 100 / 1.15), `kein festes Ziel, Verkaufslinie beim 200-Tage-Schnitt: ${s.s200}`);
   const atHigh = setupFor(mk("B", { d50: d50For(2.5), dHi52: 0, hi52: 100 }), TODAY);
   ok(atHigh.state === "buy", `2,5 ATR über dem 50er am Jahreshoch: kaufen, bekommen ${atHigh.state}`);
   const near52 = setupFor(mk("C", { d50: d50For(2.5), dHi52: -2, hi52: 102.04 }), TODAY);
@@ -116,29 +116,30 @@ section("Papier-Bilanz über mehrere Tage");
   const run = (asOf, t1, t4 = {}, now = asOf) => { prev = plan(day(asOf, [mk("T1", { asOf, ...t1 }), mk("T4", { asOf, d200: -5, d50: -8, mom: -10, ...t4 })]), firms, prev, new Date(`${now}T06:00:00Z`)); return prev; };
   run("2026-11-06", {});
   let t = prev.ledger.open.find(x => x.sym === "T1");
-  ok(t && t.entry === 100 && t.initStop === 94 && t.target === 112 && t.opened === "2026-11-06", "eröffnet zum Kurs 100, Stop 94, Teilziel 112");
+  ok(t && t.entry === 100 && t.initStop === 94 && t.rule === RULE && !("target" in t) && t.opened === "2026-11-06", "eröffnet zum Kurs 100, Stop 94, ohne Ziel");
   const again = JSON.stringify(run("2026-11-06", {}).ledger);
   run("2026-11-06", {});
   ok(JSON.stringify(prev.ledger) === again && prev.ledger.open.length === 1, "gleiche Daten zweimal: nichts doppelt");
   run("2026-11-06", { lo1d: 90 });
   ok(prev.ledger.open.length === 1, "die Signal-Kerze selbst löst keinen Stop aus");
-  // Teilziel, dann Trailing-Stop
+  // Gewinne laufen: kein Teilverkauf, der Stop bleibt liegen
   run("2026-11-09", { last: 113, o1d: 104, hi1d: 114, lo1d: 103.5, d50: 10 });
   t = prev.ledger.open[0];
-  ok(t.half && t.half.price === 112 && t.half.why === "Teilziel", `Teilziel erreicht: ${JSON.stringify(t.half)}`);
-  ok(t.stop === 108 && t.peak === 114, `Trailing-Stop folgt dem Hoch (114 − 6 = 108): ${t.stop}`);
-  ok(near(t.ret, (12 + 13) / 2 - RULES.cost), `offener Stand: Hälfte +12 % verkauft, Hälfte +13 %, minus Kosten: ${t.ret}`);
+  ok(t.half === null && t.stop === 94, `kein Teilverkauf, Stop bleibt bei 94: ${JSON.stringify(t.half)} ${t.stop}`);
+  ok(near(t.ret, 13 - RULES.cost), `offener Stand +13 % minus Kosten: ${t.ret}`);
   ok(prev.setups.find(x => x.sym === "T1").since === "2026-11-09", "Zustand neu (über der Kaufzone): seit heute");
   run("2026-11-10", { last: 116, o1d: 113, hi1d: 118, lo1d: 112.5, d50: 12 });
   ok(prev.setups.find(x => x.sym === "T1").since === "2026-11-09", "gleicher Zustand am Folgetag: Datum bleibt");
-  ok(prev.ledger.open[0].stop === 112, `Trailing-Stop 118 − 6 = 112: ${prev.ledger.open[0].stop}`);
-  run("2026-11-11", { last: 111, o1d: 115, hi1d: 115.5, lo1d: 110, d50: 8 });
+  run("2026-11-11", { last: 106, o1d: 115, hi1d: 115.5, lo1d: 104, d50: 8, d200: 4 });
+  ok(prev.ledger.open.length === 1 && prev.ledger.open[0].stop === 94 && !prev.ledger.closed.length, "Rückschlag um 10 % vom Hoch, noch über dem 200-Tage-Schnitt: gehalten");
+  run("2026-11-12", { last: 109, o1d: 108, hi1d: 110, lo1d: 107, d50: -1, d200: -0.1 });
   let c = prev.ledger.closed[0];
-  ok(c && c.sym === "T1" && c.exitB.why === "Trailing-Stop" && c.exitB.price === 112, `Rest beim Trailing-Stop 112 verkauft: ${c && JSON.stringify(c.exitB)}`);
-  ok(c && near(c.ret, 12 - RULES.cost) && near(c.r, (12 - RULES.cost) / 6), `Ergebnis: beide Hälften +12 % minus Kosten: ${c && c.ret} % (${c && c.r} R)`);
+  ok(c && c.sym === "T1" && c.rule === RULE && c.exitB.why === "Trend gebrochen" && c.exitB.price === 109, `erster Schluss unter der Verkaufslinie: verkauft bei 109: ${c && JSON.stringify(c.exitB)}`);
+  ok(c && near(c.ret, 9 - RULES.cost) && near(c.r, (9 - RULES.cost) / 6) && c.days === 6, `Ergebnis +9 % minus Kosten: ${c && c.ret} % (${c && c.r} R)`);
+  run("2026-11-13", {});
   ok(prev.ledger.open.length === 0, "kein neuer Kauf während der Sperrfrist");
   run("2026-11-20", {}, {}, "2026-11-20");
-  ok(prev.ledger.open.length === 0, "9 Tage nach dem Verkauf: noch gesperrt");
+  ok(prev.ledger.open.length === 0, "8 Tage nach dem Verkauf: noch gesperrt");
   run("2026-11-26", {}, {}, "2026-11-26");
   ok(prev.ledger.open.length === 1 && prev.ledger.open[0].opened === "2026-11-26", "nach 14 Tagen wieder eröffnet");
   // Kurslücke unter den Stop: Verkauf zum Eröffnungskurs
@@ -149,7 +150,35 @@ section("Papier-Bilanz über mehrere Tage");
   ok(prev.ledger.stats.n === 2 && prev.ledger.stats.wins === 1 && near(prev.ledger.stats.winRate, 50), `Bilanz: 2 Trades, 1 Gewinner: ${JSON.stringify(prev.ledger.stats)}`);
 }
 
-section("Trendbruch, 12 Monate, verpasste Läufe");
+section("Wechsel von der alten Verkaufsregel");
+{
+  const firms = { ...FIRMS, sectors: { alpha: ["T1", "T2", "T3"] }, moon: {}, firms: { T1: FIRMS.firms.T1, T2: FIRMS.firms.T2, T3: FIRMS.firms.T3 } };
+  // Bilanz von vor dem Wechsel: ohne Kennung, mit Ziel, Hoch und nachgezogenem Stop; T1 und T3 offen, T2 gestern beendet
+  const was = (sym, o = {}) => ({ sym, name: `Firma ${sym}`, src: "theory", themes: ["sector:alpha"], opened: "2026-11-02", seen: "2026-11-06", entry: 100, risk: 6, initStop: 94, stop: 94, target: 112, peak: 100, last: 100, half: null, ret: -0.3, r: -0.05, ...o });
+  const old = { startedAt: "2026-10-01", open: [was("T1"), was("T3")], closed: [{ sym: "T2", name: "Firma T2", src: "theory", themes: ["sector:alpha"], opened: "2026-10-20", closed: "2026-11-08", entry: 100, initStop: 94, target: 112, exitA: { price: 94 }, exitB: { price: 94, why: "Stop Loss" }, ret: -6.3, r: -1.05, days: 19 }],
+    stats: { n: 1, wins: 0, winRate: 0 } };
+  let prev = { ledger: old, setups: [] };
+  const run = (asOf, over = {}) => { prev = plan(day(asOf, ["T1", "T2", "T3"].map(s => mk(s, { asOf, ...over[s] }))), firms, prev, new Date(`${asOf}T20:00:00Z`)); return prev.ledger; };
+  let L = run("2026-11-09", { T1: { last: 113, o1d: 104, hi1d: 114, lo1d: 103.5, d50: 10, dHi52: 0 }, T3: { d200: 6 } });
+  const oldT1 = L.open.find(t => t.sym === "T1" && !t.rule);
+  ok(oldT1 && oldT1.half && oldT1.half.why === "Teilziel" && oldT1.stop === 108, `alter Trade läuft nach alter Regel weiter: Teilziel 112, Stop 114 − 6 = 108: ${JSON.stringify(oldT1)}`);
+  ok(L.rule === RULE && L.startedAt === "2026-11-09" && L.old && L.old.from === "2026-10-01" && L.old.to === "2026-11-09", `neue Bilanz ab heute, alte mit Zeitraum: ${L.startedAt} ${JSON.stringify(L.old)}`);
+  ok(L.old.n === 1 && L.old.wins === 0 && L.old.open === 2 && near(L.old.avgRet, -6.3), `alte Bilanz: 1 beendet, 2 offen: ${JSON.stringify(L.old)}`);
+  ok(L.stats.n === 0 && L.stats.open === L.open.filter(t => t.rule === RULE).length && L.stats.open >= 2, `neue Bilanz beginnt bei null: ${JSON.stringify(L.stats)}`);
+  ok(L.open.some(t => t.sym === "T3" && t.rule === RULE) && L.open.some(t => t.sym === "T2" && t.rule === RULE), "alte offene Trades und alte Sperrfristen bremsen die neue Bilanz nicht");
+  L = run("2026-11-10", { T1: { last: 107, o1d: 112, hi1d: 112.5, lo1d: 106, d50: 5 }, T2: { last: 104 }, T3: { last: 90, o1d: 93, hi1d: 93.5, lo1d: 89.5, d50: -3, d200: 2 } });
+  ok(L.old.open === 0 && L.old.n === 3 && L.old.wins === 1 && !L.open.some(t => !t.rule), `alte Trades beendet (Trailing-Stop und Stop): ${JSON.stringify(L.old)}`);
+  ok(L.closed.some(c => c.sym === "T1" && !c.rule && c.exitB.why === "Trailing-Stop" && c.exitB.price === 108), "Rest des alten Trades beim Trailing-Stop 108 verkauft");
+  const kept = JSON.stringify(L.old), n1 = L.stats.n;
+  L = run("2026-11-11", { T2: { last: 93, o1d: 95, hi1d: 96, lo1d: 92.5, d50: -2 } });
+  ok(JSON.stringify(L.old) === kept && L.stats.n === n1 + 1, `alte Bilanz bleibt danach stehen, neue zählt weiter: ${L.stats.n}`);
+  // zwanzig alte offene Trades füllen die Plätze der neuen Bilanz nicht
+  const many = { startedAt: "2026-10-01", open: Array.from({ length: RULES.maxOpen }, (_, i) => was(`X${i}`)), closed: [] };
+  const map = new Map([["T1", mk("T1")]]), M = updateLedger(many, [{ ...setupFor(mk("T1"), "2026-11-09"), sym: "T1", name: "T1", src: "theory", themes: [], score: 1 }], map, "2026-11-09");
+  ok(M.open.length === RULES.maxOpen + 1 && M.stats.open === 1, `volle alte Bilanz blockiert keine neuen Signale: ${M.open.length}`);
+}
+
+section("Verkaufslinie, 12 Monate, verpasste Läufe");
 {
   const firms = { ...FIRMS, sectors: { alpha: ["T1"] }, moon: {}, firms: { T1: FIRMS.firms.T1 } };
   let prev = null;
