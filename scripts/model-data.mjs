@@ -143,8 +143,8 @@ export function basketRisk(w, sds, ls) {
   return { sd: SQ(v), ratio: v > 0 ? sum / SQ(v) : 1 };
 }
 /** Prüfung an der Zukunft: Körbe aus 3–15 zufälligen Werten; Schwankung der nächsten 26 Wochen ÷ vorhergesagte. */
-export function checkFactors(R, { every = 26, ahead = 26, window = MODEL.weeks, baskets = 150, seed = 7, ...o } = {}) {
-  const T = R[0].length, rnd = random(seed), ratios = [], byDate = [], naive = [], links = [];
+export function checkFactors(R, { every = 26, ahead = 26, window = MODEL.weeks, baskets = 150, seed = 7, q05 = null, ...o } = {}) {
+  const T = R[0].length, rnd = random(seed), ratios = [], byDate = [], naive = [], links = [], mon = [0, 0], muM = Math.log(1 + MODEL.drift) * 4 / W;
   for (let end = T - ahead; end >= Math.min(window, T - ahead); end -= every) {
     const from = Math.max(0, end - window), M = factorModel(R.map(r => r.subarray ? r.subarray(from, end) : r.slice(from, end)), o);
     const ok = M.items.map((m, i) => (m && m.n >= 104 && !hasGap(R[i], end, end + ahead) ? i : -1)).filter(i => i >= 0);
@@ -156,6 +156,8 @@ export function checkFactors(R, { every = 26, ahead = 26, window = MODEL.weeks, 
       const sds = pick.map(i => recentSd(R[i], end)), p = basketRisk(w, sds, pick.map(i => M.items[i].l)).sd;
       let v = 0; for (let t = end; t < end + ahead; t++) { let r = 0; pick.forEach((i, j) => { r += w[j] * R[i][t]; }); v += r * r; }
       const real = SQ(v / ahead);
+      // „schlechter Monat“ aus der Oberfläche: Wie oft war der Verlust in 4 Wochen größer als die 1-in-20-Grenze?
+      if (q05 !== null) for (let t = end; t + 4 <= end + ahead; t += 4) { let r = 0; for (let u = t; u < t + 4; u++) pick.forEach((i, j) => { r += w[j] * R[i][u]; }); mon[1]++; if (r < muM - p * p * 2 + q05 * p * 2) mon[0]++; }
       // nur die Zusammenhänge prüfen: mit den tatsächlichen Einzelschwankungen gerechnet
       links.push(real / basketRisk(w, pick.map(i => { let s = 0; for (let t = end; t < end + ahead; t++) s += R[i][t] ** 2; return SQ(s / ahead); }), pick.map(i => M.items[i].l)).sd);
       here.push(real / p); naive.push(real / w.reduce((s, x, j) => s + x * sds[j], 0));
@@ -163,7 +165,7 @@ export function checkFactors(R, { every = 26, ahead = 26, window = MODEL.weeks, 
     ratios.push(...here); byDate.push({ end, med: quantile([...here].sort((a, b) => a - b), 0.5) });
   }
   const s = [...ratios].sort((a, b) => a - b), nv = [...naive].sort((a, b) => a - b), lk = [...links].sort((a, b) => a - b);
-  return { n: s.length, med: quantile(s, 0.5), lo: quantile(s, 0.1), hi: quantile(s, 0.9), naive: quantile(nv, 0.5), links: [quantile(lk, 0.1), quantile(lk, 0.5), quantile(lk, 0.9)], byDate };
+  return { n: s.length, med: quantile(s, 0.5), lo: quantile(s, 0.1), hi: quantile(s, 0.9), naive: quantile(nv, 0.5), links: [quantile(lk, 0.1), quantile(lk, 0.5), quantile(lk, 0.9)], month: mon[1] ? mon[0] / mon[1] * 100 : null, byDate };
 }
 const hasGap = (r, a, b) => { for (let t = a; t < b; t++) if (r[t] !== r[t]) return true; return false; };
 
@@ -321,7 +323,10 @@ export function marketOf(series) {
   for (const c of series) for (let i = 1; i < c.length; i++) { const r = c[i].c / c[i - 1].c - 1; if (Math.abs(r) < 0.8) { const x = m.get(c[i].d) || [0, 0]; x[0] += r; x[1]++; m.set(c[i].d, x); } }
   return d => { const x = m.get(d); return x && x[1] >= 5 ? x[0] / x[1] : 0; };
 }
-/** Alle Verkaufsregeln über alle Aktien; je Regel Kennzahlen je Trade, pro Jahr im Markt und die Jahre im Vergleich zur ersten Regel. */
+/**
+ * Alle Verkaufsregeln über alle Aktien; je Regel Kennzahlen je Trade, pro Jahr im Markt (year) und die Durchschnittsaktie an denselben Tagen
+ * (mkt). cap: dasselbe wie year, aber kein Trade zählt mit mehr als +100 % – so sieht man, was an wenigen Glückstreffern hängt.
+ */
 export function ruleStudy(series, D = DAILY) {
   const market = marketOf(series), prep = series.map(c => (c.length > D.year + 60 ? plansOf(c, D) : null)), out = {}, per = {};
   for (const [key, X] of Object.entries(EXITS)) {
@@ -336,7 +341,7 @@ export function ruleStudy(series, D = DAILY) {
     out[key] = {
       n: T.length, win: r0(wins.length / T.length * 100), avg: r2(sum(x => x.ret) / T.length), med: r1(quantile(srt, 0.5)), avgWin: r1(mean(wins.map(x => x.ret))), avgLoss: r1(mean(loss.map(x => x.ret))), days: r0(days / T.length),
       stop: r0(sum(x => (x.why === "stop" ? 1 : 0)) / T.length * 100), p5: r1(quantile(srt, 0.05)), worst: r0(srt[0]), best: r0(srt[srt.length - 1]),
-      year: r1(sum(x => x.ret) / days * D.perYear), mkt: r1(sum(x => x.mkt) / days * D.perYear), dd: r0(dd * 100),
+      year: r1(sum(x => x.ret) / days * D.perYear), cap: r1(sum(x => Math.min(100, x.ret)) / days * D.perYear), mkt: r1(sum(x => x.mkt) / days * D.perYear), dd: r0(dd * 100),
       years: Object.fromEntries(Object.entries(years).filter(([, a]) => a[1] >= D.perYear * 20).map(([y, a]) => [y, r1(a[0] / a[1] * D.perYear)])),
     };
   }
@@ -356,11 +361,31 @@ export function trendState(series, H = 13) {
 }
 
 // ---------- Daten ----------
-async function ohlc(id, interval, count) {
+const FIXED = [];
+async function ohlc(id, interval, count, sym = String(id)) {
   const d = await call(`/v1/market-data/instruments/${id}/history/candles/desc/${interval}/${count}`);
   const groups = Array.isArray(field(d, "candles")) ? field(d, "candles") : [];
   const list = (groups.find(g => num(field(g, "instrumentId")) === id) || groups[0] || {}).candles || [];
-  return clean(list.map(x => ({ d: String(field(x, "fromDate") || "").slice(0, 10), o: num(field(x, "open")), h: num(field(x, "high")), l: num(field(x, "low")), c: num(field(x, "close")) })));
+  return despike(clean(list.map(x => ({ d: String(field(x, "fromDate") || "").slice(0, 10), o: num(field(x, "open")), h: num(field(x, "high")), l: num(field(x, "low")), c: num(field(x, "close")) }))), d => FIXED.push(`${sym} ${d}`));
+}
+/**
+ * Einzelne Fehlkerzen glätten (z. B. ein halb bereinigter Splittag): Der Schluss springt auf weniger als 40 % oder über 250 % und steht am
+ * nächsten Tag wieder dort, wo er war – oder Eröffnung, Hoch oder Tief liegen um mehr als das Doppelte daneben, obwohl Vortag und Schluss
+ * zusammenpassen. Echte Sprünge, die bleiben, werden nicht angefasst. onFix(Datum) meldet jede Korrektur.
+ */
+export function despike(c, onFix = () => {}) {
+  const off = (a, b, k) => a / b > k || b / a > k;
+  for (let i = 1; i < c.length; i++) {
+    const p = c[i - 1], x = c[i], y = c[i + 1];
+    if (y && off(x.c, p.c, 2.5) && !off(y.c, p.c, 1.25)) { Object.assign(x, { o: p.c, h: p.c, l: p.c, c: p.c }); onFix(x.d); continue; }
+    if (off(x.c, p.c, 1.6)) continue;
+    const lo = Math.min(x.c, p.c) / 2, hi = Math.max(x.c, p.c) * 2;
+    if (x.o >= lo && x.o <= hi && x.l >= lo && x.h <= hi) continue;
+    if (x.o < lo || x.o > hi) x.o = p.c;
+    x.l = x.l < lo ? Math.min(x.o, x.c) : Math.min(x.l, x.o, x.c); x.h = x.h > hi ? Math.max(x.o, x.c) : Math.max(x.h, x.o, x.c);
+    onFix(x.d);
+  }
+  return c;
 }
 /** Nur brauchbare Kerzen, aufsteigend, jeder Tag einmal; Eröffnung fehlt → Vortagesschluss; Hoch und Tief schließen Eröffnung und Schluss ein. */
 export function clean(list) {
@@ -423,16 +448,18 @@ export function build(list, fx, now = new Date()) {
   const winE = panels.map(p => weeklyReturns(p.x.weekly, cal, conv(p.x.sym)));
   const cut = winE.map(r => r.subarray(Math.max(0, T - MODEL.weeks)));
   const M = factorModel(cut);
-  const chk = checkFactors(winE);
+  const chk = checkFactors(winE, { q05: hor[0].q[0] });
   const vE = winE.map(varPaths), mktE = quantile(vE.map(v => v[1][T]).filter(v => v > 0).sort((a, b) => a - b), 0.5);
 
   // Regel-Test: genau auf Tageskerzen (rund 3 Jahre), dieselben Regeln grob auf Wochenkerzen (seit etwa 2007)
   const stockIdx = list.map((x, i) => (x.type === "Aktie" ? i : -1)).filter(i => i >= 0);
   const study = ruleStudy(stockIdx.map(i => list[i].daily)), long = ruleStudy(stockIdx.map(i => clean(list[i].weekly.map(c => ({ ...c, d: weekOf(c.d) })))), WEEKLY);
+  // Gegenprobe ohne „Lieblingsaktien“: dieselben Regeln nur auf ETFs (Indizes, Branchen, Länder) – dort gibt es kaum Auslese im Rückblick
+  const etf = ruleStudy(list.filter(x => x.type === "ETF").map(x => clean(x.weekly.map(c => ({ ...c, d: weekOf(c.d) })))), WEEKLY);
   const res = new Array(list.length).fill(null); stockIdx.forEach((i, k) => { res[i] = study.per[USED] ? study.per[USED][k] : null; });
   const withT = res.filter(Boolean), md = k => quantile(withT.map(r => r[k]).sort((a, b) => a - b), 0.5);
   const rule = study.out[USED] ? {
-    used: USED, stocks: withT.length, daily: study.out, weekly: long.out, from: firstDay(withT), hold: r1(md("hold")), own: r1(md("rule")), holdDd: r0(md("hdd")), ownDd: r0(md("dd")),
+    used: USED, stocks: withT.length, daily: study.out, weekly: long.out, etf: etf.out, from: firstDay(withT), hold: r1(md("hold")), own: r1(md("rule")), holdDd: r0(md("hdd")), ownDd: r0(md("dd")),
     byState: Object.fromEntries(["buy", "wait", "alert"].map(s => { const l = withT.flatMap(r => r.trades).filter(x => x.state === s); return [s, l.length ? [l.length, r0(l.filter(x => x.ret > 0).length / l.length * 100), r2(mean(l.map(x => x.ret)))] : null]; })),
   } : null;
 
@@ -447,7 +474,7 @@ export function build(list, fx, now = new Date()) {
   return {
     version: 1, updated: now.toISOString(), source: "eToro-Marktdaten (Tages- und Wochenkerzen), EZB-Kurse; nur abgeleitete Zahlen",
     asOf: cal[T - 1], from: cal[0], drift: MODEL.drift * 100, quants: MODEL.quants, horizons: hor,
-    factors: { k: M.K, weeks: Math.min(T, MODEL.weeks), core: M.core, explained: M.explained.map(x => r1(x * 100)), test: chk.n ? { n: chk.n, med: r2(chk.med), lo: r2(chk.lo), hi: r2(chk.hi), naive: r2(chk.naive), links: chk.links.map(r2), dates: chk.byDate.map(d => [cal[d.end], r2(d.med)]) } : null },
+    factors: { k: M.K, weeks: Math.min(T, MODEL.weeks), core: M.core, explained: M.explained.map(x => r1(x * 100)), test: chk.n ? { n: chk.n, med: r2(chk.med), lo: r2(chk.lo), hi: r2(chk.hi), naive: r2(chk.naive), links: chk.links.map(r2), month: r1(chk.month), dates: chk.byDate.map(d => [cal[d.end], r2(d.med)]) } : null },
     rule, trend: trendState(list.filter(x => x.type === "Aktie").map(x => x.weekly)), count: Object.keys(items).length, items,
   };
 }
@@ -468,19 +495,20 @@ async function main() {
         id = hit ? num(field(hit, "instrumentId", "instrumentID")) : null;
         if (!index.has(id)) { errors.push(`${x.sym}: nicht gefunden`); continue; }
       }
-      const weekly = await ohlc(id, "OneWeek", MODEL.weekly), daily = x.type === "Aktie" ? await ohlc(id, "OneDay", MODEL.daily) : [];
+      const weekly = await ohlc(id, "OneWeek", MODEL.weekly, x.sym), daily = x.type === "Aktie" ? await ohlc(id, "OneDay", MODEL.daily, x.sym) : [];
       if (weekly.length < 30) { errors.push(`${x.sym}: nur ${weekly.length} Wochen`); continue; }
       list.push({ sym: x.sym, type: x.type, weekly, daily });
     } catch (e) { errors.push(`${x.sym}: ${e.message}`); }
   }
   log(`${list.length} Werte mit Kursen, ${errors.length} ohne: ${errors.slice(0, 12).join(" · ")}`);
+  log(`${FIXED.length} Fehlkerzen geglättet: ${FIXED.slice(0, 25).join(" · ")}`);
   const out = build(list, fx);
   if (out.error) throw new Error(out.error);
   log(`Wochen ${out.from} bis ${out.asOf}; Einflüsse ${out.factors.k} aus ${out.factors.core} Werten, erklärt ${out.factors.explained.join(" / ")} %`);
   log(`Depot-Schwankung im Test: ${JSON.stringify(out.factors.test)}`);
   for (const h of out.horizons) log(`${h.w} Wochen: Mischung ${h.mix.join("/")} (Güte ${h.fit.join(" / ")}), Quantile ${h.q.join(" ")}, Test ${JSON.stringify(h.test)}`);
-  if (out.rule) for (const [k, D] of [["Tage", out.rule.daily], ["Wochen", out.rule.weekly]]) for (const [name, r] of Object.entries(D)) log(`Regel-Test ${k} ${name}: ${JSON.stringify(r)}`);
-  if (out.rule) log(`Regel-Test je Aktie: ${JSON.stringify({ ...out.rule, daily: undefined, weekly: undefined })}`);
+  if (out.rule) for (const [k, D] of [["Tage", out.rule.daily], ["Wochen", out.rule.weekly], ["ETF-Wochen", out.rule.etf]]) for (const [name, r] of Object.entries(D)) log(`Regel-Test ${k} ${name}: ${JSON.stringify(r)}`);
+  if (out.rule) log(`Regel-Test je Aktie: ${JSON.stringify({ ...out.rule, daily: undefined, weekly: undefined, etf: undefined })}`);
   log(`Trend-Lage: ${JSON.stringify(out.trend)}`);
   if (out.count < Math.min(50, want.length * 0.6)) throw new Error(`nur ${out.count} Werte gerechnet – nichts geschrieben`);
   await writeFile(process.env.MODEL_OUT || "model.json", JSON.stringify(out));

@@ -40,4 +40,21 @@ async function tellMia(p, t) {
   for (let i = 0; i < 60 && (await p.evaluate(() => document.querySelectorAll('#mia .mia-msg').length)) < n + 2; i++) await p.waitForTimeout(80);
   return p.evaluate(() => { const l = [...document.querySelectorAll('#mia .mia-msg.mia')].pop(); return l ? l.textContent.replace(/\s+/g, ' ').trim() : ''; });
 }
-module.exports = { allOpen, showBots, openRows, text, offline, speech, tellMia };
+/**
+ * Antippen wie ein Mensch: das Element in die Mitte holen, warten, bis nichts mehr rutscht, dann klicken. Laden währenddessen Karten
+ * nach und schieben es hinter die Leiste unten, geht es von vorn los (höchstens fünfmal).
+ */
+async function tap(p, sel) {
+  for (let i = 0; ; i++) {
+    try {
+      await p.$eval(sel, e => new Promise(done => {
+        e.scrollIntoView({ block: 'center' });
+        let y = null, calm = 0, n = 0;
+        const look = () => { const top = e.getBoundingClientRect().top; calm = top === y ? calm + 1 : 0; y = top; if (calm >= 5 || ++n > 90) return done(); requestAnimationFrame(look); };
+        look();
+      }));
+      return await p.click(sel, { timeout: 1500 });
+    } catch (e) { if (i >= 4) throw e; await p.waitForTimeout(250); }
+  }
+}
+module.exports = { allOpen, showBots, openRows, text, offline, speech, tellMia, tap };

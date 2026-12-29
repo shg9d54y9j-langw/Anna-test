@@ -119,6 +119,14 @@ const day = (from, i) => new Date(Date.parse(`${from}T12:00:00Z`) + i * 864e5).t
 {
   const c = M.clean([{ d: "2025-01-03", o: 0, h: 11, l: 9, c: 10 }, { d: "2025-01-02", o: 10, h: 10.5, l: 9.8, c: 10.2 }, { d: "2025-01-03", o: 5, h: 5, l: 5, c: 5 }, { d: "kaputt", o: 1, h: 1, l: 1, c: 1 }, { d: "2025-01-06", o: 12, h: 11, l: 10, c: 10 }]);
   ok(c.length === 3 && c[1].o === 10.2 && c[2].h === 12 && c[0].d < c[1].d, `Kerzen geordnet und ergänzt (${JSON.stringify(c)})`);
+  // Fehlkerzen: halb bereinigter Splittag und Ausreißer-Schluss werden geglättet, echte Einbrüche und Sprünge bleiben
+  const K = (d, o, h, l, c) => ({ d, o, h, l, c }), fixed = [], fix = l => { fixed.length = 0; return M.despike(l.map(x => ({ ...x })), d => fixed.push(d)); };
+  const split = fix([K("1", 99, 101, 98, 100), K("2", 25, 101, 24.6, 100.5), K("3", 100, 102, 99, 101)]);
+  ok(split[1].o === 100 && split[1].l === 100 && split[1].h === 101 && split[1].c === 100.5 && fixed.join() === "2", `halb bereinigter Splittag (${JSON.stringify(split[1])})`);
+  const spike = fix([K("1", 99, 101, 98, 100), K("2", 26, 27, 24, 25), K("3", 100, 102, 99, 101)]);
+  ok(spike[1].c === 100 && spike[1].l === 100 && fixed.length === 1, "Schluss springt weg und am nächsten Tag zurück: Fehlkerze");
+  const real = [[K("1", 99, 101, 98, 100), K("2", 30, 35, 28, 32), K("3", 31, 33, 30, 31)], [K("1", 99, 101, 98, 100), K("2", 150, 260, 140, 235), K("3", 200, 210, 120, 132)], [K("1", 99, 101, 98, 100), K("2", 99, 100, 62, 95), K("3", 95, 96, 90, 94)]];
+  ok(real.every(l => JSON.stringify(fix(l)) === JSON.stringify(l) && !fixed.length), "echter Einbruch, echter Kurssprung und tiefes Tagestief bleiben unverändert");
   ok(M.weekOf("2025-06-08") === "2025-06-09" && M.weekOf("2025-06-09") === "2025-06-09" && M.weekOf("2025-06-13") === "2025-06-09", "Woche: Sonntag zählt zur neuen Woche");
   ok(M.currencyOf("AAPL") === "USD" && M.currencyOf("SAP.DE") === "EUR" && M.currencyOf("NOVO-B.CO") === "DKK" && M.currencyOf("X.XX") === null, "Währung je Börse");
   const cal = ["2025-06-02", "2025-06-09", "2025-06-16"], r = M.weeklyReturns([{ d: "2025-06-01", c: 100 }, { d: "2025-06-09", c: 110 }, { d: "2025-06-16", c: 700 }], cal, d => (d === "2025-06-09" ? 1.1 : 1));
@@ -141,6 +149,8 @@ const day = (from, i) => new Date(Date.parse(`${from}T12:00:00Z`) + i * 864e5).t
   ok(out.horizons.every((h, i) => h.w === [4, 13, 26, 52][i] && h.q.every((q, k) => !k || q > h.q[k - 1]) && h.test && h.test.h80 >= 60 && h.test.h80 <= 95), `Spannen und Trefferquoten (${JSON.stringify(out.horizons.map(h => h.test && h.test.h80))})`);
   ok(out.factors.test && Math.abs(Math.log(out.factors.test.med)) < 0.2 && Math.abs(out.factors.test.links[1] - 1) < 0.08, `Korbschwankung an der Zukunft geprüft (${JSON.stringify(out.factors.test && [out.factors.test.med, out.factors.test.links])})`);
   ok(out.rule && Object.keys(out.rule.daily).join() === "trail,half,fix,trend" && out.rule.daily.fix.n >= 20 && out.rule.weekly.fix.n >= out.rule.daily.fix.n && out.rule.stocks === 62, `Regel-Test (${out.rule && out.rule.daily.fix.n} Trades, ${out.rule && out.rule.stocks} Aktien)`);
+  ok(["trail", "half", "fix", "trend"].every(k => out.rule.daily[k].cap <= out.rule.daily[k].year + 0.05) && "etf" in out.rule && Object.keys(out.rule.etf).join() === "trail,half,fix,trend", "Gegenproben: gedeckelte Gewinne und nur ETFs");
+  ok(out.factors.test.month >= 2 && out.factors.test.month <= 9, `schlechter Monat: Grenze „1 von 20“ in ${out.factors.test.month} % der Monate übertroffen`);
   ok(out.trend.up.n > 100 && out.trend.down.n > 50 && out.trend.up.pos <= 100, "Trend-Lage");
   ok(out.asOf === "2026-12-14" || out.asOf < "2026-12-28", `letzte fertige Woche (${out.asOf})`);
   // Mitten in der Woche: die laufende Woche zählt noch nicht
