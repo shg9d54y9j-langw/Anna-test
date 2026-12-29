@@ -94,7 +94,7 @@
   const rowHtml = (r, max) => `<div class="rk-row">${whoBtn(r.sym)}<span class="num">${fmt(r.money, 0)}\u00a0%</span><b class="num">${fmt(r.risk, 0)}\u00a0%</b>
       <span class="rk-bars" aria-hidden="true"><i class="m" style="width:${clamp(r.money / max * 100, 0.5, 100).toFixed(1)}%"></i><i class="r" style="width:${clamp(r.risk / max * 100, 0.5, 100).toFixed(1)}%"></i></span></div>`;
   function howHtml() {
-    const d = data(), t = d.factors.test, day = iso => new Date(`${iso}T12:00:00Z`).toLocaleDateString("de-DE", { day: "numeric", month: "long", year: "numeric" });
+    const d = data(), t = d.factors.test, day = iso => new Date(`${iso}T12:00:00Z`).toLocaleDateString("de-AT", { day: "numeric", month: "long", year: "numeric" });
     return `<ul class="checklist">
         <li><b>Schwankung:</b> In etwa zwei von drei Jahren liegt das Ergebnis höchstens so weit über oder unter dem Durchschnitt. Gerechnet in Euro, Wechselkurse zählen also mit.</li>
         <li><b>Zusammenhänge:</b> aus den Wochenrenditen von ${fmt(d.count, 0)} Werten der letzten ${fmt(d.factors.weeks / 52, 0)} Jahre. ${fmt(d.factors.k, 0)} gemeinsame Einflüsse (Markt, Branchen, Währungen) erklären, was gemeinsam steigt und fällt. Das ist verlässlicher als jedes Aktienpaar einzeln zu messen (${DOI("10.1016/S0047-259X(03)00096-4", "Ledoit &amp; Wolf 2004")}).</li>
@@ -189,7 +189,7 @@
     const ticks = []; for (let v = y0; v <= y1 + step * 1e-6; v += step) ticks.push(+v.toPrecision(10));
     const X = i => m.l + i / N * pw, Y = v => m.t + (y1 - v) / (y1 - y0) * ph, at = (i, k) => `${X(i).toFixed(1)},${Y(pts[i][k]).toFixed(1)}`;
     const line = k => pts.map((_, i) => `${i ? "L" : "M"}${at(i, k)}`).join(""), band = (a, b) => `${line(b)}${pts.map((_, i) => i).reverse().map(i => `L${at(i, a)}`).join("")}Z`;
-    const digits = step < 0.1 ? 3 : step < 1 ? 2 : step % 1 ? 1 : 0, day = i => new Date(Date.now() + span * 7 * 864e5 * i / N), dt = (i, o = { day: "numeric", month: "short" }) => day(i).toLocaleDateString("de-DE", o);
+    const digits = step < 0.1 ? 3 : step < 1 ? 2 : step % 1 ? 1 : 0, day = i => new Date(Date.now() + span * 7 * 864e5 * i / N), dt = (i, o = { day: "numeric", month: "short" }) => day(i).toLocaleDateString("de-AT", o);
     const xt = (wide ? [0.25, 0.5, 0.75] : [0.5]).map(f => Math.round(f * N));
     const L = wide ? [[5, "günstig"], [3, "Mitte"], [1, "ungünstig"]].map(([k, t]) => ({ t, v: pts[N][k], y: Y(pts[N][k]) })).map((o, i, a) => { if (i && o.y - a[i - 1].y < 14) o.y = a[i - 1].y + 14; return o; }).map(o => `<text class="dlabel" x="${m.l + pw + 8}" y="${o.y + 4}">${fmt(o.v, digits)} ${o.t}</text>`).join("") : "";
     host.innerHTML = `<svg width="${Wd}" height="${H}" viewBox="0 0 ${Wd} ${H}" role="group" aria-label="Kursspanne für ${esc(label(x.sym))}: ${IN[span].toLowerCase()} in 8 von 10 Fällen zwischen ${p2(pts[N][1])} und ${p2(pts[N][5])}">
@@ -250,7 +250,7 @@
     if (!A) return "";
     const L = R.weekly ? R.weekly[R.used] : null, r = m && m.r, pct = (v, n = 0) => `<b class="num ${v < 0 ? "down" : v > 0 ? "up" : ""}">${v > 0 ? "+" : ""}${fmt(v, n)}\u00a0%</b>`, row = (a, b) => `<div><span>${a}</span> <span class="num">${b}</span></div>`;
     const ways = L && R.weekly.trail && R.weekly.half ? [["Stop liegen lassen, Verkauf an der Verkaufslinie", L], ["Stop eng nachziehen", R.weekly.trail], ["Hälfte am Ziel verkaufen, Rest nachziehen", R.weekly.half]] : null, etf = S().item(sym) && S().item(sym).type === "ETF" ? R.etf && R.etf[R.used] : null;
-    const since = new Date(`${R.from}T12:00:00Z`).toLocaleDateString("de-DE", { month: "long", year: "numeric" });
+    const since = new Date(`${R.from}T12:00:00Z`).toLocaleDateString("de-AT", { month: "long", year: "numeric" });
     return `${r ? `<p>Seit ${since} gab es bei <b>${esc(label(sym))}</b> ${r[0] === 1 ? "einen Kauf" : `${r[0]} Käufe`} nach diesen Regeln, ${r[1] === 0 ? "keiner" : r[1] === 1 ? "einer" : r[1]} davon mit Gewinn.</p>
       <div class="pf-nums">${row("Nach der Regel", `${pct(r[3])} <span class="muted">zwischendurch −${fmt(r[5], 0)}\u00a0%</span>`)}${row("Einfach gehalten", `${pct(r[4])} <span class="muted">zwischendurch −${fmt(r[6], 0)}\u00a0%</span>`)}</div>
       <p class="small muted">Wenige Käufe sagen wenig. Aussagekräftiger sind alle Aktien zusammen:</p>` : ""}
@@ -260,7 +260,7 @@
       ${ways ? `<h3 class="swing-h3">Warum der Stop liegen bleibt</h3>
       <div class="pf-nums">${ways.map(([t, w]) => row(t, `${pct(w.year, 1)} <span class="muted">zwischendurch −${fmt(w.dd, 0)}\u00a0%</span>`)).join("")}</div>
       <p class="small">Pro Jahr investiert, seit ${ruleFacts().from}. Der enge Stop wirft die großen Gewinner zu früh hinaus. Der Preis sind tiefere Rückschläge zwischendurch.</p>` : ""}
-      <p class="muted small">Getestet mit den Aktien, die heute in der App stehen. Die meisten Pleiten fehlen darin, darum sehen beide Zahlen zu gut aus. Entscheidend ist der Abstand zwischen ihnen. Kurse bis ${new Date(`${d.asOf}T12:00:00Z`).toLocaleDateString("de-DE", { day: "numeric", month: "long", year: "numeric" })}.</p>`;
+      <p class="muted small">Getestet mit den Aktien, die heute in der App stehen. Die meisten Pleiten fehlen darin, darum sehen beide Zahlen zu gut aus. Entscheidend ist der Abstand zwischen ihnen. Kurse bis ${new Date(`${d.asOf}T12:00:00Z`).toLocaleDateString("de-AT", { day: "numeric", month: "long", year: "numeric" })}.</p>`;
   }
   let queued = false;
   window.addEventListener("resize", () => { if (queued || !$("skCone")) return; queued = true; requestAnimationFrame(() => { queued = false; const el = $("skSpan"), x = el && S().item(el.dataset.sym); if (x) drawCone(x); }); });

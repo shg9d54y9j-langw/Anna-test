@@ -19,7 +19,7 @@
     const all = [...sr.dep, ...(cmp ? cmp[1] : [])].filter(fin), lo = Math.min(...all), hi = Math.max(...all), span = hi - lo || 1;
     const X = i => (i / N) * 300, Y = v => 4 + (hi - v) / span * 52;
     const path = a => a.map((v, i) => (fin(v) ? `${i && fin(a[i - 1]) ? "L" : "M"}${X(i).toFixed(1)} ${Y(v).toFixed(1)}` : "")).join("");
-    const end = a => a.filter(fin).pop(), since = new Date(`${sr.dates[0]}T12:00:00Z`).toLocaleDateString("de-DE", { day: "numeric", month: "long" });
+    const end = a => a.filter(fin).pop(), since = new Date(`${sr.dates[0]}T12:00:00Z`).toLocaleDateString("de-AT", { day: "numeric", month: "long" });
     return `<a class="spark" href="#pfHist" aria-label="Depot-Verlauf öffnen"><svg viewBox="0 0 300 60" preserveAspectRatio="none" aria-hidden="true"><path class="area wipe" d="${path(sr.dep)}L300 60L0 60Z"/>${cmp ? `<path class="w wipe" d="${path(cmp[1])}"/>` : ""}<path class="l wipe" d="${path(sr.dep)}"/></svg>
       <small><span>seit ${since} ${pc(end(sr.dep))}</span>${cmp ? `<span>${esc(cmp[0])} ${pc(end(cmp[1]))}</span>` : ""}</small></a>`;
   }

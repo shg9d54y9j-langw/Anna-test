@@ -1,9 +1,9 @@
 // ---------- Haushaltsbuch: Daten, Sätze verstehen, Auswertung ----------
 // Einträge, Limits, Sparziele und Fixkosten bleiben nur in diesem Browser (localStorage dtd-budget; in der Sicherungsdatei
 // enthalten, nie hochgeladen). Eingetragen wird auf der Seite (budget-page.js), bei Mia per Sprache oder Chat (assistant.js) oder
-// aus einem Kontoauszug (budget-import.js): „45 Euro bei Billa“, „gestern 60 getankt“, „Miete 750 jeden Monat“, „200 Euro für den
-// Urlaub zurückgelegt“ – Kategorie, Datum und Rhythmus werden aus Wörtern und bekannten Geschäften erkannt; was der Nutzer selbst
-// zuordnet, merkt sich die App (rules). Fixkosten bucht runFixed() am Fälligkeitstag. Die Auswertung vergleicht den Monat mit den
+// aus einem Kontoauszug oder Mitteilungen (budget-import.js, budget-auto.js): „45 Euro bei Billa“, „gestern 60 getankt“, „Miete 750
+// jeden Monat“, „200 Euro für den Urlaub zurückgelegt“ – Kategorie, Datum und Rhythmus werden aus Wörtern und bekannten Geschäften
+// erkannt; was der Nutzer selbst zuordnet, merkt sich die App (rules). Fixkosten bucht runFixed() am Fälligkeitstag. Die Auswertung vergleicht den Monat mit den
 // eigenen Limits, mit Faustregeln (50/30/20: höchstens rund 50 % für den Grundbedarf, 30 % für Wünsche, mindestens 20 % sparen;
 // Wohnen höchstens rund 30 % des Nettoeinkommens) und mit den Vormonaten. Faustregeln, keine Beratung.
 (() => {
@@ -42,6 +42,7 @@
   };
   const OUT_VERB = /\b(ausgegeben|bezahlt|gezahlt|gekauft|gekostet|kostet|kostete|getankt|eingekauft|abgebucht|ausgabe|rechnung|verbraucht|verprasst|raus)\b/;
   const IN_VERB = /\b(bekommen|verdient|eingenommen|erhalten|gutgeschrieben|einnahme|einnahmen|reinbekommen|ausbezahlt|zuruckbekommen|zuruckgezahlt|uberwiesen bekommen)\b/;
+  const BACK = /\b(zuruck(?!gelegt| gelegt)[a-z]*|(?:ruck)?erstatt[a-z]*|ruckzahlung|storniert|stornierung|storno|retour[a-z]*|refund)\b/;   // Geld zurück: mindert die Kategorie
   const SAVE_VERB = /\b(gespart|zuruckgelegt|zuruck gelegt|weggelegt|beiseite gelegt|zur seite gelegt|auf die seite gelegt|auf die seite|eingezahlt|angespart|investiert|angelegt)\b/;
   const EVERY = { 1: "jeden Monat", 3: "alle 3 Monate", 6: "alle 6 Monate", 12: "jedes Jahr" };
   const MON_N = "(?:janner|januar|feber|februar|marz|april|mai|juni|juli|august|september|oktober|november|dezember)";
@@ -63,13 +64,15 @@
   const e0 = v => `${fmt(v, 0)} €`;
 
   // ---------- Speicher ----------
-  let seq = 0;
-  const newId = p => `${p}${Date.now().toString(36)}${(seq++ % 46656).toString(36).padStart(3, "0")}`;
+  let seq = Math.floor(Math.random() * 46656);   // nicht bei null anfangen: Nach dem Neuladen oder auf einem zweiten Gerät soll keine Kennung doppelt vorkommen
+  const newId = p => `${p}${Date.now().toString(36)}${(seq++ % 46656).toString(36).padStart(3, "0")}${Math.floor(Math.random() * 1296).toString(36).padStart(2, "0")}`;
   const cents = v => Math.round(Number(v) * 100) / 100;
   const okAmount = a => a > 0 && a < 1e7;
   const cat = (t, c) => (t === "in" ? (INC[c] ? c : "sonst") : CATS[c] ? c : "other");
   const text = (s, n = 60) => String(s || "").replace(/[<>]/g, "").replace(/\s+/g, " ").trim().slice(0, n);
-  function clean(e) {   // b = Eintrag; g = Sparziel, f = Fixkosten, h = Prüfwert der Bankbuchung
+  // Eintrag: g = Sparziel, f = Fixkosten, h = Prüfwert der Bankbuchung, r = Erstattung (mindert die Kategorie), q = Kategorie noch offen,
+  // o = ursprünglicher Betrag (aufgeteilt oder geändert, für den Abgleich mit der Bank), s = abgeteilter Betrag, y = „passt so“
+  function clean(e) {
     if (!e || typeof e !== "object") return null;
     const t = e.t === "in" ? "in" : "out", a = cents(e.a);
     if (!okAmount(a) || !DAY_RE.test(e.d)) return null;
@@ -77,8 +80,13 @@
     if (o.c === "save" && G_ID.test(e.g)) o.g = e.g;
     if (F_ID.test(e.f)) o.f = e.f;
     if (/^[a-z0-9]{6,20}$/.test(e.h)) o.h = e.h;
+    if (e.r && t === "out" && o.c !== "save") o.r = 1;
+    for (const k of ["q", "s", "y"]) if (e[k]) o[k] = 1;
+    const full = cents(e.o);
+    if (okAmount(full) && full !== a) o.o = full;
     return o;
   }
+  const val = e => (e.r ? -e.a : e.a), plus = e => e.t === "in" || !!e.r;   // eine Erstattung mindert die Ausgaben; plus = Geld kam herein
   function cleanFix(e) {
     if (!e || typeof e !== "object") return null;
     const t = e.t === "in" ? "in" : "out", a = cents(e.a), day = Math.round(Number(e.day)), every = Number(e.every);
@@ -103,7 +111,7 @@
     if (!o || typeof o !== "object" || Array.isArray(o)) o = {};
     const limits = {}, rules = {};
     for (const [c, v] of Object.entries(o.limits || {})) if (CATS[c] && c !== "save" && okAmount(Number(v))) limits[c] = Math.round(Number(v));
-    for (const [k, v] of Object.entries(o.rules || {}).slice(0, 400)) { const [t, c] = String(v).split(":"); if (k.length >= 2 && (t === "in" ? INC[c] : t === "out" && CATS[c])) rules[k.slice(0, 40)] = `${t}:${c}`; }
+    for (const [k, v] of Object.entries(o.rules || {}).slice(-400)) { const [t, c] = String(v).split(":"); if (k.length >= 2 && (t === "in" ? INC[c] || c === "-" : t === "out" && (CATS[c] || c === "-"))) rules[k.slice(0, 40)] = `${t}:${c}`; }   // „-“ = zählt nicht mit
     cache = { raw, db: { items: byDay(arr(o.items).map(clean).filter(Boolean)), limits, rules, goals: arr(o.goals).map(cleanGoal).filter(Boolean).slice(0, 20), fix: arr(o.fix).map(cleanFix).filter(Boolean).slice(0, 100), nofix: arr(o.nofix).filter(k => typeof k === "string").slice(0, 100) } };
     return cache.db;
   }
@@ -135,7 +143,7 @@
   const learn = l => { const db = read(); write({ ...db, rules: l.reduce((r, e) => learned(r, e), db.rules) }); };
   function remove(id) { const db = read(), n = db.items.filter(e => e.id !== id); if (n.length === db.items.length) return false; write({ ...db, items: n }); return true; }
   function update(id, patch, learn = false) {
-    const db = read(), old = db.items.find(e => e.id === id), next = old && clean({ ...old, ...patch, id });
+    const db = read(), old = db.items.find(e => e.id === id), next = old && clean({ ...old, ...(patch.a && old.h && !old.o ? { o: old.a } : {}), ...patch, ...(patch.c ? { q: 0 } : {}), id });
     if (!next) return null;
     write({ ...db, items: db.items.map(e => (e.id === id ? next : e)), rules: learned(db.rules, learn ? next : null) });
     return next;
@@ -143,10 +151,43 @@
   // Zuordnung merken: „Trafik Huber“ → Lebensmittel, wenn der Nutzer sie selbst gewählt hat
   function learned(rules, e) {
     const k = e && e.n ? ruleKey(e.n) : "";
-    if (k.length < 2) return rules;
-    return { ...rules, [k]: `${e.t}:${e.c}` };
+    if (k.length < 2 || LABELS.has(k)) return rules;   // „Sonstiges“ ist kein Name
+    const { [k]: old, ...rest } = rules;
+    return { ...rest, [k]: `${e.r ? "out" : e.t}:${e.c}` };   // Neuestes ans Ende: über 400 fällt das Älteste weg
+  }
+  const NONAME = "Ohne Namen", LABELS = new Set([NONAME, ...[...Object.values(CATS), ...Object.values(INC)].map(c => c.n)].map(ruleKey));
+  const ruleOf = (name, t = "out") => { const v = read().rules[ruleKey(name)]; return v && v.startsWith(`${t}:`) ? v.slice(t.length + 1) : null; };   // nur selbst Zugeordnetes
+  // Kategorie für Einträge wählen und merken: „food“, „gehalt“, „r:shop“ (Erstattung) oder „-“ (zählt nicht mit: Eintrag weg, das nächste
+  // Mal auch). Gibt den vorigen Stand zurück – put() stellt ihn wieder her.
+  function setCat(ids, v) {
+    const db = read(), S = new Set(ids), hit = db.items.filter(e => S.has(e.id)), back = /^r:/.test(v), c = String(v).replace(/^r:/, "");
+    if (!hit.length || !hit.every(e => c === "-" || (plus(e) && !back ? INC[c] : CATS[c]))) return [];
+    write({ ...db, rules: hit.reduce((r, e) => learned(r, { n: e.n, t: plus(e) ? "in" : "out", c, r: back }), db.rules), items: c === "-" ? db.items.filter(e => !S.has(e.id)) : db.items.map(e => (S.has(e.id) ? clean(withCat(e, v)) : e)),
+      fix: c === "-" || back ? db.fix : db.fix.map(f => (hit.some(e => e.f === f.id && e.c === f.c) ? { ...f, c } : f)) });   // Fixkosten: gilt auch für die nächsten Male
+    return Object.assign(hit, { was: { rules: db.rules, fix: db.fix } });
+  }
+  // Frühere Fassung zurückholen (Rückgängig); drop = inzwischen neu entstandene Einträge
+  function put(olds, drop = []) { const db = read(), D = new Set([...drop, ...olds.map(e => e.id)]); write({ ...db, ...(olds.was || {}), items: [...olds, ...db.items.filter(e => !D.has(e.id))] }); }
+  // Einen Teil abspalten: „davon 20 € für Shopping“ oder „zahlt jemand anders“ (c = „-“)
+  function split(id, a, c) {
+    const db = read(), e = db.items.find(x => x.id === id), part = cents(a);
+    if (!e || e.t !== "out" || !(part > 0) || part >= e.a || (c !== "-" && !CATS[c])) return null;
+    const rest = clean({ ...e, a: e.a - part, o: e.o || e.a }), neu = c === "-" ? null : clean({ d: e.d, t: "out", a: part, c, n: e.n, r: e.r, s: 1 });
+    write({ ...db, items: [...db.items.map(x => (x.id === id ? rest : x)), ...(neu ? [neu] : [])] });
+    return { old: e, rest, neu };
   }
   const label = (t, c) => (t === "in" ? (INC[c] || INC.sonst).n : (CATS[c] || CATS.other).n);
+  // Auswahl einer Kategorie. Geld herein ist eine Einnahme oder eine Erstattung („r:shop“), Geld hinaus eine Ausgabe; „-“ zählt nicht mit
+  const valOf = e => (e.c && !e.q ? `${e.r ? "r:" : ""}${e.c}` : "");
+  function withCat(e, v) {
+    const { q, r, ...x } = e, back = /^r:/.test(v), c = String(v || "").replace(/^r:/, "");
+    if (!c) return { ...x, ...(r ? { r } : {}), c: e.c || (e.t === "in" ? "sonst" : "other"), q: 1 };
+    return !plus(e) ? { ...x, c } : back ? { ...x, t: "out", c, r: 1 } : { ...x, t: "in", c };
+  }
+  function options(isPlus, on = "", none = false) {
+    const list = (O, pre = "") => Object.entries(O).filter(([id]) => !pre || id !== "save").map(([id, c]) => `<option value="${pre}${id}"${on === pre + id ? " selected" : ""}>${esc(c.n)}</option>`).join("");
+    return `${on ? "" : '<option value="" selected>Kategorie?</option>'}${isPlus ? `<optgroup label="Einnahme">${list(INC)}</optgroup><optgroup label="Geld zurück für">${list(CATS, "r:")}</optgroup>` : list(CATS)}${none ? '<option value="-">Nicht mitzählen</option>' : ""}`;
+  }
 
   // ---------- Fixkosten: Miete, Abos, Gehalt … am Fälligkeitstag gebucht ----------
   function addFix(e) {
@@ -162,19 +203,23 @@
   function removeFix(id) { const db = read(), n = db.fix.filter(f => f.id !== id); if (n.length === db.fix.length) return false; write({ ...db, fix: n }); return true; }
   const nextMonthOf = f => (f.last ? shift(f.last, f.every) : f.from);
   function nextDue(f) { return dueIn(nextMonthOf(f), f.day); }
+  // Dieselbe laufende Zahlung mit neuem Preis: gleicher Name und nicht mehr als rund die Hälfte teurer oder ein Drittel billiger
+  const sameName = (x, y) => { const a = ruleKey(x), b = ruleKey(y); return a.length > 2 && b.length > 2 && (a === b || a.startsWith(`${b} `) || b.startsWith(`${a} `)); };
+  const near = (a, b) => a / b > .65 && a / b < 1.55, gapDays = (a, b) => Math.abs(Math.round((Date.parse(`${a}T12:00:00Z`) - Date.parse(`${b}T12:00:00Z`)) / 864e5));
   // Fällige Termine buchen. Steht dieselbe Zahlung in dem Monat schon im Buch (von Hand oder aus dem Kontoauszug), wird sie verknüpft.
   function runFixed() {
     const db = read(), now = todayIso(), items = [...db.items], added = [];
     let changed = false;
     const fix = db.fix.map(f => {
-      let m = nextMonthOf(f), last = f.last, guard = 0;
+      let m = nextMonthOf(f), last = f.last, guard = 0, a = f.a;
       while (guard++ < 36 && dueIn(m, f.day) <= now) {
-        const i = items.findIndex(e => !e.f && e.t === f.t && e.c === f.c && monthOf(e.d) === m && Math.abs(e.a - f.a) <= Math.max(f.a * .02, .01));
-        if (i >= 0) items[i] = { ...items[i], f: f.id };
+        const mine = e => !e.f && !e.r && !e.s && e.t === f.t && monthOf(e.d) === m, i0 = items.findIndex(e => mine(e) && e.c === f.c && Math.abs(e.a - f.a) <= Math.max(f.a * .02, .01));
+        const i = i0 >= 0 ? i0 : items.findIndex(e => mine(e) && sameName(e.n, f.n) && near(e.a, f.a) && gapDays(e.d, dueIn(m, f.day)) <= 10);
+        if (i >= 0) { items[i] = { ...items[i], f: f.id }; if (i0 < 0) a = items[i].a; }
         else { const it = clean({ d: dueIn(m, f.day), t: f.t, a: f.a, c: f.c, n: f.n, f: f.id, g: f.g }); items.push(it); added.push(it); }
         last = m; changed = true; m = shift(m, f.every);
       }
-      return last === f.last ? f : { ...f, last };
+      return last === f.last ? f : { ...f, last, a };
     });
     if (changed) write({ ...db, items, fix }, { fixed: added });
     return changed ? read().items.filter(e => e.f && (added.some(a => a.id === e.id) || !db.items.some(o => o.id === e.id && o.f))) : [];
@@ -185,13 +230,31 @@
     const now = todayIso();
     return read().fix.map(f => ({ f, d: dueIn(month, f.day), m: nextMonthOf(f) })).filter(x => x.m === month && x.d > now).map(({ f, d }) => ({ ...f, d })).sort((a, b) => (a.d < b.d ? -1 : 1));
   }
+  // Gehört eine eingelesene Zahlung zu Fixkosten? → { f, e } (e = schon gebuchter Eintrag, null = erst in den nächsten Tagen fällig).
+  // Ein Gehalt heißt am Konto meist wie der Arbeitgeber: Dort zählen Betrag und Tag.
+  function fixFor(x) {
+    const db = read();
+    for (const f of x.r ? [] : db.fix) {
+      if (f.t !== x.t || !(sameName(f.n, x.n) ? near(x.a, f.a) : x.t === "in" && x.a >= 300 && Math.abs(x.a / f.a - 1) < .1)) continue;
+      const e = db.items.find(i => i.f === f.id && gapDays(i.d, x.d) <= 6);
+      if (e || gapDays(nextDue(f), x.d) <= 6) return { f, e: e || null };
+    }
+    return null;
+  }
+  // … dann gilt der echte Betrag, für den Eintrag und ab jetzt für die Fixkosten. Gibt den vorigen Stand zurück (untakeFix)
+  function takeFix({ f, e }, x) {
+    const db = read(), neu = e ? clean({ ...e, a: x.a, d: x.d, h: x.h }) : clean({ ...x, c: f.c, f: f.id, g: f.g, q: 0 });
+    write({ ...db, items: e ? db.items.map(i => (i.id === e.id ? neu : i)) : [neu, ...db.items], fix: db.fix.map(o => (o.id === f.id ? { ...o, a: x.a, last: e ? o.last : monthOf(nextDue(o)) } : o)) });
+    return { f, e, id: neu.id };
+  }
+  function untakeFix({ f, e, id }) { const db = read(); write({ ...db, items: [...(e ? [e] : []), ...db.items.filter(i => i.id !== id)], fix: db.fix.map(o => (o.id === f.id ? f : o)) }); }
   const perMonth = f => f.a / f.every;
   // Regelmäßige Zahlungen erkennen: gleicher Name, ein Mal im Monat, ähnlicher Betrag, mindestens drei Monate – noch nicht als Fixkosten erfasst
   function findRecurring() {
     const db = read(), G = new Map(), from = shift(thisMonth(), -13), known = new Set(db.fix.map(f => `${f.t}|${ruleKey(f.n)}`));
     for (const e of db.items) {
       const k = `${e.t}|${ruleKey(e.n)}`;
-      if (e.f || e.c === "food" || e.c === "out" || monthOf(e.d) < from || k.length < 5 || known.has(k) || db.nofix.includes(k)) continue;
+      if (e.f || e.r || e.s || e.c === "food" || e.c === "out" || monthOf(e.d) < from || k.length < 5 || known.has(k) || db.nofix.includes(k)) continue;
       if (!G.has(k)) G.set(k, []);
       G.get(k).push(e);
     }
@@ -310,7 +373,7 @@
     // selbst gelernte Zuordnung zuerst (längster passender Name), dann die Stichwörter
     const key = ` ${ruleKey(low)} `;
     let best = null, bestLen = 0;
-    for (const [k, v] of Object.entries(read().rules)) if (v.startsWith(`${t}:`) && k.length > bestLen && key.includes(` ${k} `)) { best = v.slice(t.length + 1); bestLen = k.length; }
+    for (const [k, v] of Object.entries(read().rules)) if (v.startsWith(`${t}:`) && !v.endsWith("-") && k.length > bestLen && key.includes(` ${k} `)) { best = v.slice(t.length + 1); bestLen = k.length; }
     if (best) return best;
     let soft = null, softLen = 0;
     for (const [id, c] of Object.entries(t === "in" ? INC : CATS)) for (const k of c.kw) {
@@ -318,13 +381,13 @@
     }
     return best || (strict ? null : soft);
   }
-  const FILLER = /\b(ich|jetzt|eben|gerade|schon|auch|habe|hab|hat|heute|gestern|vorgestern|letzten|vergangenen|euro|eur|ausgegeben|bezahlt|gezahlt|gekauft|bekommen|verdient|eingenommen|erhalten|eingekauft|gegessen|getrunken|gespart|zurückgelegt|zurueckgelegt|zurückgezahlt|zurückbekommen|eingezahlt|kostet|kosten|für|fur|fuer|bei|beim|im|am|um|uhr|und|noch|mal|so|etwa|rund|ca|immer|monatlich|jährlich|vierteljährlich|halbjährlich|jeden|jedes|monat|jahr|pro|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag)\b/gi;
+  const FILLER = /\b(ich|jetzt|eben|gerade|schon|auch|habe|hab|hat|heute|gestern|vorgestern|letzten|vergangenen|euro|eur|ausgegeben|bezahlt|gezahlt|gekauft|bekommen|verdient|eingenommen|erhalten|eingekauft|gegessen|getrunken|gespart|zurückgelegt|zurueckgelegt|eingezahlt|kostet|kosten|für|fur|fuer|bei|beim|im|am|um|uhr|und|noch|mal|so|etwa|rund|ca|immer|monatlich|jährlich|vierteljährlich|halbjährlich|jeden|jedes|monat|jahr|pro|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag)\b/gi;
   const ARTICLE = /^(der|die|das|den|dem|des|ein|eine|einen|einem|mein|meine|meinen|meinem)\s+/i;
   function noteOf(text, amt) {
     const rest = (text.slice(0, amt.i) + " " + text.slice(amt.i + amt.len)).replace(/\b\d{1,2}\.\s?\d{1,2}\.(\d{2,4})?/g, " ").replace(/\b(am|jeden|zum)\s+\d{1,2}\.(?!\d)/gi, " ").replace(/\b\d{1,2}(:\d{2})?\s*uhr\b/gi, " ")
       .replace(/\b(jeden|jedes|pro|im|alle)\s+(?:\d+\s+|drei\s+|sechs\s+)?(monate?|jahr|quartal)\b/gi, " ").replace(/\s+/g, " ").trim();
     const m = /\b(?:bei|beim|im|in der|in|fur|fuer|für|fürs|furs|von|vom|an)\s+([A-Za-zÄÖÜäöüß0-9&' .-]{2,40}?)(?=[,.;!?]|\s+(?:ausgegeben|bezahlt|gezahlt|gekauft|eingekauft|bekommen|verdient|eingenommen|erhalten|gegessen|gespart|zurückgelegt|eingezahlt|heute|gestern|vorgestern|monatlich|jährlich|am)\b|$)/i.exec(rest);
-    const n = (m ? m[1] : rest.replace(FILLER, " ").replace(/(^|\s)(für|jährlich|vierteljährlich|halbjährlich|zurückgelegt)(?=\s|$)/gi, " ")).replace(/[€,;]/g, " ").replace(/\s+/g, " ").trim().replace(ARTICLE, "").replace(/^[-–.\s]+|[-–.\s]+$/g, "");
+    const n = (m ? m[1].replace(/\s(zurück[a-zäöü]*|(?:rück)?erstattet|storniert)$/i, "") : rest.replace(FILLER, " ").replace(/(^|\s)(für|jährlich|vierteljährlich|halbjährlich|zurück[a-zäöü]*|(?:rück)?erstatt[a-zäöü]*|rückzahlung|storniert|storno|geld(?=\s+zurück))(?=\s|$)/gi, " ")).replace(/[€,;]/g, " ").replace(/\s+/g, " ").trim().replace(ARTICLE, "").replace(/^[-–.\s]+|[-–.\s]+$/g, "");
     const verb = { getankt: "Tanken", eingekauft: "Einkauf", gegessen: "Essen" }[n.toLowerCase()];
     return (verb || n.charAt(0).toUpperCase() + n.slice(1)).slice(0, 40);
   }
@@ -355,10 +418,12 @@
       // ohne Hinweis auf Geld (kein €, kein Verb, keine Kategorie) ist es wohl kein Eintrag
       const every = everyOf(pl) || (parts.length > 1 && /\b(alles|jeweils|beides)\b/.test(low) ? sharedEvery : 0);
       if (!t && !am.cur && !every) continue;
+      const back = !saved && !everyOf(pl) && BACK.test(pl) && !/steuer|finanzamt|veranlagung/.test(pl) && outCat && outCat !== "save";
+      if (back) t = "out";
       const tt = t || "out", goal = tt === "out" && (saved || outCat === "save") ? findGoal(pl) : null;
       const c = saved ? "save" : (tt === "in" ? inCat : outCat) || (tt === "in" ? "sonst" : "other");
       const dated = /\b(gestern|vorgestern|am \d|\d{1,2}\.\d{1,2}\.|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag)\b/.test(pl) || new RegExp(`\\d{1,2}\\. ?${MON_N}`).test(pl);
-      const e = { t: tt, a: am.v, c, d: dated ? dateOf(pl, base) : sharedDate, n: goal ? goal.n : noteOf(p, am), sure: !!(t && (saved || (tt === "in" ? inCat : outCat))), dirKnown: !!t };
+      const e = { t: tt, a: am.v, c, d: dated ? dateOf(pl, base) : sharedDate, n: goal ? goal.n : noteOf(p, am), sure: !!(t && (saved || (tt === "in" ? inCat : outCat))), dirKnown: !!t, ...(back ? { r: 1 } : {}) };
       if (goal) e.g = goal.id;
       if (every) {
         const m = /\b(?:am|jeden|zum) (\d{1,2})\.(?!\d)/.exec(pl);
@@ -397,16 +462,17 @@
 
   // ---------- Auswertung ----------
   function sums(items, month) {
-    const r = { income: 0, out: 0, save: 0, vari: 0, cats: {}, vcats: {}, vn: {}, inc: {}, notes: {}, n: 0 };
+    const r = { income: 0, out: 0, save: 0, back: 0, vari: 0, cats: {}, vcats: {}, vn: {}, inc: {}, notes: {}, n: 0 };
     for (const e of items) {
       if (monthOf(e.d) !== month) continue;
       r.n++;
       if (e.t === "in") { r.income += e.a; r.inc[e.c] = (r.inc[e.c] || 0) + e.a; continue; }
-      r.cats[e.c] = (r.cats[e.c] || 0) + e.a;
+      r.cats[e.c] = (r.cats[e.c] || 0) + val(e);
       if (e.c === "save") { r.save += e.a; continue; }
-      r.out += e.a;
-      if (!e.f && e.c !== "wohnen") { r.vari += e.a; r.vcats[e.c] = (r.vcats[e.c] || 0) + e.a; r.vn[e.c] = (r.vn[e.c] || 0) + 1; }   // laufende Ausgaben: nur sie werden hochgerechnet
-      if (e.n) r.notes[e.n] = (r.notes[e.n] || 0) + e.a;
+      r.out += val(e);
+      if (e.r) r.back += e.a;   // Erstattungen ziehen ab, werden aber nicht hochgerechnet
+      else if (!e.f && e.c !== "wohnen") { r.vari += e.a; r.vcats[e.c] = (r.vcats[e.c] || 0) + e.a; r.vn[e.c] = (r.vn[e.c] || 0) + 1; }   // laufende Ausgaben: nur sie werden hochgerechnet
+      if (e.n) r.notes[e.n] = (r.notes[e.n] || 0) + val(e);
     }
     return r;
   }
@@ -432,7 +498,7 @@
       const more = avg !== null && avg > 0 && calm > avg * 1.25 && calm - avg >= 30;
       const mark = id === "save" ? (base ? base * c.ref / 100 : null) : limit || (base ? base * c.ref / 100 : total && cur.n >= 5 && total >= 300 ? total * c.exp / 100 : null);
       return { id, n: c.n, k: c.k, sum, share, ref: base ? c.ref : c.exp, warn: base ? c.warn : null, over, tight, more, avg, limit, left: limit ? limit - sum : null, soon, fore, mark, wide, rare: rare[id] ? sum - calm : 0 };
-    }).filter(c => c.sum > 0 || c.soon > 0 || c.limit || c.id === "save");
+    }).filter(c => c.sum !== 0 || c.soon > 0 || c.limit || c.id === "save");
     const pace = running && day < daysIn && cur.out > 0 && !early ? cur.out - cur.vari + upOut + grow(cur.vari) : null;
     const left = known > 0 || !running ? (cur.income ? cur.income - cur.out - cur.save : null) : null;
     const rest = running && base ? base - Math.max(pace || 0, cur.out + upOut) - cur.save - upSave : left;
@@ -462,7 +528,7 @@
     if (!base && total) tips.push("Auch die Einnahmen eintragen (z. B. „Gehalt 2.300 bekommen“) – dann wird mit dem Einkommen verglichen statt nur mit den Ausgaben.");
     if (tips.length < 2 && total) tips.push("Notgroschen zuerst: drei bis sechs Monatsausgaben auf einem Tagesgeldkonto, bevor investiert wird.");
     const top = Object.entries(cur.notes).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([n, s]) => ({ n, sum: s }));
-    return { month, running, day, daysIn, income: cur.income, expect, assumed, base, out: cur.out, saved: cur.save, left, rate, cats, groups, flags, tips, top, n: cur.n, prevN: prev.length, pace, free, up, upOut, upIn, upSave,
+    return { month, running, day, daysIn, income: cur.income, expect, assumed, base, out: cur.out, saved: cur.save, left, rate, cats, groups, flags, tips, top, back: cur.back, n: cur.n, prevN: prev.length, pace, free, up, upOut, upIn, upSave,
       prevOut: prev.length ? prev.reduce((a, s) => a + s.out, 0) / prev.length : null };
   }
   // Die letzten Monate im Vergleich (Ausgaben ohne Sparen, Einnahmen), älteste zuerst
@@ -480,10 +546,62 @@
     for (const g of G.slice(0, 5)) lines.push(`- Sparziel: ${fmt(g.pct, 0)} % erreicht${g.by ? `, bis ${g.by}` : ""}`);
     return lines.join("\n");
   }
+
+  // ---------- Suchen, Tage, Auffälliges, Excel ----------
+  const MONTHS = ["janner|januar|jan", "feber|februar|feb", "marz|mar", "april|apr", "mai", "juni|jun", "juli|jul", "august|aug", "september|sept|sep", "oktober|okt", "november|nov", "dezember|dez"];
+  // „billa über 50“, „november“, „#rom“, „lebensmittel letzte woche“: Wörter in Name oder Kategorie, dazu Betrag und Zeitraum
+  function find(q, items = read().items) {
+    let low = ` ${fold(q).replace(/[„“"?!]/g, " ").replace(/\s+/g, " ").trim()} `;
+    const F = [], n = s => Number(s.replace(",", ".")), N = "(\\d+(?:[.,]\\d{1,2})?)(?: ?(?:€|euro?))?(?=[ .,]|$)", now = new Date(), day = k => isoOf(new Date(now.getFullYear(), now.getMonth(), now.getDate() + k)), wd = (now.getDay() + 6) % 7;
+    const take = (re, f) => { low = low.replace(re, (...m) => { const t = f(m); if (t) F.push(t); return t ? " " : m[0]; }); };
+    const span = (a, b) => e => e.d >= a && e.d <= b, month = m => e => monthOf(e.d) === m;
+    take(new RegExp(` (?:zwischen|von) ${N} (?:und|bis) ${N}`), m => { const [a, b] = [n(m[1]), n(m[2])].sort((x, y) => x - y); return e => e.a >= a && e.a <= b; });
+    take(new RegExp(` (?:uber|ab|mehr als|mindestens|>=?) ?${N}`), m => { const v = n(m[1]), eq = /ab|mind|=/.test(m[0]); return e => (eq ? e.a >= v : e.a > v); });
+    take(new RegExp(` (?:unter|weniger als|hochstens|maximal|bis|<=?) ?${N}`), m => { const v = n(m[1]), eq = /hochst|max|bis|=/.test(m[0]); return e => (eq ? e.a <= v : e.a < v); });
+    take(/ (\d{1,2})\.(\d{1,2})\.(\d{4}|\d{2})?(?= |$)/, m => { const tail = `-${pad(+m[2])}-${pad(+m[1])}`, y = m[3] ? String(m[3]).padStart(4, "20") : ""; return e => (y ? e.d === y + tail : e.d.endsWith(tail)); });
+    take(/ (heute|vorgestern|gestern)(?= |$)/, m => { const d = day(m[1] === "heute" ? 0 : m[1] === "gestern" ? -1 : -2); return e => e.d === d; });
+    take(/ (?:(diese|letzte|vorige)r? )woche(?= |$)/, m => (m[1] === "diese" ? span(day(-wd), day(6 - wd)) : span(day(-wd - 7), day(-wd - 1))));
+    take(/ (?:(diese|letzte|vorige)[nrsm]? )(monat|jahr)(?= |$)/, m => (m[2] === "monat" ? month(shift(thisMonth(), m[1] === "diese" ? 0 : -1)) : (y => e => e.d.startsWith(y))(String(now.getFullYear() - (m[1] === "diese" ? 0 : 1)))));
+    MONTHS.forEach((w, i) => take(new RegExp(` (?:im )?(?:${w})(?: (20\\d\\d))?(?= |$)`), m => { const mm = `-${pad(i + 1)}-`; return e => e.d.slice(4, 8) === mm && (!m[1] || e.d.startsWith(m[1])); }));
+    take(/ (20\d\d)(?= |$)/, m => e => e.d.startsWith(m[1]));
+    take(/ (einnahmen?|ausgaben?|fixkosten|fix|erstattung(?:en)?|ohne kategorie)(?= |$)/, m => (/^ein/.test(m[1]) ? e => e.t === "in" : /^aus/.test(m[1]) ? e => e.t === "out" && !e.r : /^fix/.test(m[1]) ? e => !!e.f : /^erst/.test(m[1]) ? e => !!e.r : e => !!e.q));
+    take(new RegExp(` ${N}`), m => { const v = n(m[1]); return e => Math.abs(e.a - v) < .005 || (Number.isInteger(v) && Math.floor(e.a) === v); });
+    const W = low.replace(/ (?:bei|fur|am|im|in|der|die|das|und|€|euro) (?=\S)/g, " ").split(" ").filter(w => w.length > 1);
+    if (W.length) F.push(e => { const hay = fold(`${e.n} ${label(e.t, e.c)}`), H = hay.split(/[\s,&/-]+/); return W.every(w => H.some(h => h.startsWith(w)) || (w.length > 3 && w[0] !== "#" && hay.includes(w))); });
+    if (!F.length) return null;
+    const l = items.filter(e => F.every(f => f(e))), M = new Map(), sum = { out: 0, in: 0, save: 0, k: 0 };
+    for (const e of l) { if (e.t === "in") sum.in += e.a; else if (e.c === "save") sum.save += e.a; else { sum.out += val(e); if (!e.r) sum.k++; const m = monthOf(e.d); M.set(m, (M.get(m) || 0) + val(e)); } }
+    return { items: l, out: sum.out, in: sum.in, save: sum.save, n: sum.k, avg: sum.k ? sum.out / sum.k : 0, months: [...M].sort((a, b) => (a[0] < b[0] ? 1 : -1)) };
+  }
+  // Je Tag: ausgegeben (ohne Sparen, Erstattungen abgezogen), eingenommen, Anzahl
+  function days(month) {
+    const D = {};
+    for (const e of read().items) if (monthOf(e.d) === month) { const x = D[e.d] = D[e.d] || { out: 0, in: 0, n: 0 }; x.n++; if (e.t === "in") x.in += e.a; else if (e.c !== "save") x.out += val(e); }
+    return D;
+  }
+  // Zweimal dieselbe Zahlung kurz hintereinander? Ein Abo teurer als zuletzt? „Passt so“ merkt sich y am neuesten Eintrag
+  function checks(month = thisMonth()) {
+    const G = new Map(), out = [];
+    for (const e of read().items) if (e.t === "out" && !e.r && !e.s && e.c !== "save" && ruleKey(e.n).length > 1) { const k = ruleKey(e.n); if (!G.has(k)) G.set(k, []); G.get(k).push(e); }
+    for (const l of G.values()) l.forEach((e, i) => {
+      if (monthOf(e.d) !== month || e.y) return;
+      const x = l[i + 1], z = l[i + 2], full = v => v.o || v.a, twin = l.slice(i + 1).find(v => full(v) === full(e));
+      if (twin && !e.f && full(e) >= 10 && gapDays(e.d, twin.d) <= 1 && l.filter(v => full(v) === full(e) && gapDays(v.d, e.d) < 60).length === 2) out.push({ kind: "double", id: e.id, n: e.n, a: full(e), d: twin.d, d2: e.d });
+      const g = x ? gapDays(e.d, x.d) : 0, times = Math.round(365 / g);
+      if (x && g >= 25 && g < 400 && e.a >= x.a * 1.02 && e.a - x.a >= .3 && near(e.a, x.a) && ((e.f && e.f === x.f) || (z && Math.abs(z.a - x.a) < .01 && Math.abs(gapDays(x.d, z.d) - g) <= 6))) out.push({ kind: "price", id: e.id, n: e.n, a: e.a, was: x.a, more: (e.a - x.a) * times });
+    });
+    return out.sort((a, b) => (a.kind > b.kind ? 1 : -1) || (b.more || b.a) - (a.more || a.a)).slice(0, 4);
+  }
+  // Datei für Excel auf Deutsch: Strichpunkt und Dezimalkomma. Was wie eine Formel beginnt, bekommt ein Hochkomma davor
+  function csv(items) {
+    const q = s => `"${String(s ?? "").replace(/^[=+\-@]/, "'$&").replace(/"/g, '""')}"`;
+    const rows = items.slice().sort((a, b) => (a.d < b.d ? -1 : 1)).map(e => [e.d.split("-").reverse().join("."), q(e.t === "in" ? "Einnahme" : e.r ? "Erstattung" : e.c === "save" ? "Gespart" : "Ausgabe"), (plus(e) ? e.a : -e.a).toFixed(2).replace(".", ","), q(label(e.t, e.c)), q(e.n), q(e.f ? "Fixkosten" : e.q ? "Kategorie offen" : "")].join(";"));
+    return `\ufeff${["Datum", "Art", "Betrag", "Kategorie", "Name", "Hinweis"].map(q).join(";")}\r\n${rows.join("\r\n")}`;
+  }
   const monthName = m => new Date(+m.slice(0, 4), +m.slice(5, 7) - 1, 15).toLocaleDateString("de-AT", { month: "long", year: "numeric" });
 
   window.addEventListener("storage", e => { if (e.key === KEY) window.dispatchEvent(new CustomEvent("dtd:budget", { detail: null })); });
-  window.DTD.budget = { list, add, addMany, remove, removeMany, update, learn, label, monthName, thisMonth, today: todayIso, shift, EVERY, CATS, INC,
+  window.DTD.budget = { list, add, addMany, remove, removeMany, update, setCat, valOf, withCat, options, put, split, val, plus, ruleOf, NONAME, fixFor, takeFix, untakeFix, find, days, checks, csv, learn, label, monthName, thisMonth, today: todayIso, shift, EVERY, CATS, INC,
     parse, parseLimit, parseGoal, amounts, dateOf, catOf: (t, type = "out", strict = false) => catOf(foldCat(t), type, strict), fold, ruleKey,
     analyze, history, summary, limits: () => ({ ...read().limits }), setLimit, suggestLimit,
     goals, addGoal, updateGoal, removeGoal, payGoal, findGoal: t => findGoal(fold(t)),

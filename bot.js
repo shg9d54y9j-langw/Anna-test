@@ -13,7 +13,7 @@
   const SRC = (href, text) => `<a href="${href}" target="_blank" rel="noopener noreferrer">${text}</a>`;
   const DOI = (doi, text) => SRC(`https://doi.org/${doi}`, text);
   const dateDe = d => (d ? new Date(`${String(d).slice(0, 10)}T12:00:00Z`).toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" }) : "–");
-  const dayDe = d => (d ? new Date(`${String(d).slice(0, 10)}T12:00:00Z`).toLocaleDateString("de-DE", { day: "numeric", month: "long" }) : "–");
+  const dayDe = d => (d ? new Date(`${String(d).slice(0, 10)}T12:00:00Z`).toLocaleDateString("de-AT", { day: "numeric", month: "long" }) : "–");
   const timeDe = d => (d ? new Date(d).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" }) : "–");
   let st = null, loading = false, range = null;   // Standard: der längste Rückblick (aussagekräftiger als wenige Jahre)
 

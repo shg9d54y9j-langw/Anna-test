@@ -475,10 +475,10 @@
       beats.push({ s: "Eine einzelne Woche sagt übrigens fast nichts. Wer ständig nachrechnet, sieht vor allem öfter Verluste.", ev: ["oft"], m: "wink" });
     }
     if (B) {
-      const from = new Date(Date.now() - 6 * 864e5).toISOString().slice(0, 10), L = B.list().filter(e => e.t === "out" && e.c !== "save" && e.d >= from && e.d <= today()), sum = L.reduce((a, e) => a + e.a, 0), by = {};
-      for (const e of L) by[e.c] = (by[e.c] || 0) + e.a;
-      const top = Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 5);
-      if (sum) beats.push({ s: `Ausgegeben ${T("haben Sie", "hast du")} in den letzten sieben Tagen ${eur(sum)}, am meisten für ${B.label("out", top[0][0])}.`, p: PR.bars(top.map(([c, v]) => ({ name: B.label("out", c), v, t: eur(v) }))), k: "data", src: "Haushaltsbuch" });
+      const from = new Date(Date.now() - 6 * 864e5).toISOString().slice(0, 10), L = B.list().filter(e => e.t === "out" && e.c !== "save" && e.d >= from && e.d <= today()), sum = L.reduce((a, e) => a + B.val(e), 0), by = {};
+      for (const e of L) by[e.c] = (by[e.c] || 0) + B.val(e);
+      const top = Object.entries(by).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 5);
+      if (sum > 0) beats.push({ s: `Ausgegeben ${T("haben Sie", "hast du")} in den letzten sieben Tagen ${eur(sum)}, am meisten für ${B.label("out", top[0][0])}.`, p: PR.bars(top.map(([c, v]) => ({ name: B.label("out", c), v, t: eur(v) }))), k: "data", src: "Haushaltsbuch" });
     }
     const nx = Rm ? Rm.soon(7) : [];
     if (nx.length && beats.length) beats.push({ s: `Vor ${T("Ihnen", "dir")} liegt: ${und(nx.slice(0, 4).map(r => `${r.t} (${Rm.when(r)})`))}.`, k: "data", src: "Erinnerungen", ask: [["Erinnerungen", "reminders"]] });
@@ -618,6 +618,7 @@
   function spendLine(c0, e) {
     const B = window.DTD.budget, w = B.label("out", e.c);
     if (e.c === "save") return ["Sehr gut. Erst sparen, dann ausgeben – so gehört sich das.", "happy"];
+    if (e.r) return [`Geld zurück, sehr schön. ${w} liegt damit bei ${eur(Math.max(0, c0 ? c0.sum : 0))} in diesem Monat.`, "happy"];
     if (!c0) return ["", "neutral"];
     if (c0.limit && c0.sum > c0.limit) return [`Stopp mal: Für ${w} sind das jetzt ${eur(c0.sum)} – ${T("Ihr", "dein")} Limit war ${eur(c0.limit)}.`, "strict"];
     if (c0.over && e.f) return [`${w} liegt damit bei ${eur(c0.sum)} in diesem Monat.`, "neutral"];
@@ -632,23 +633,35 @@
     quiet(() => { added = entries.map(e => B.add(e)).filter(Boolean); });
     if (!added.length) return reply("Das konnte ich nicht eintragen – bitte im Haushaltsbuch versuchen.", "", { go: [["Haushaltsbuch", "budget"]] });
     const an = B.analyze(added[0].planned ? B.thisMonth() : added[0].d.slice(0, 7)), e0 = added[0];
-    const opts = e => Object.entries(e.t === "in" ? B.INC : B.CATS).map(([id, c]) => `<option value="${id}"${id === e.c ? " selected" : ""}>${esc(c.n)}</option>`).join("");
-    const lines = added.map(e => `<li><b class="num">${e.t === "in" ? "+" : "−"}${fmt(e.a, 2)} €</b> <select class="mia-cat" data-mia-budget-cat="${esc(e.id)}"${e.fix ? ` data-fix="${esc(e.fix.id)}"` : ""} aria-label="Kategorie ändern">${opts(e)}</select>${e.fix ? ` <span class="muted small">${esc(B.EVERY[e.fix.every])}</span>` : e.d !== today() ? ` <span class="muted small">${esc(dShort(e.d))}</span>` : ""} <button type="button" class="mia-ico" data-mia-act="budget-undo" data-id="${esc(e.id)}"${e.fix ? ` data-fix="${esc(e.fix.id)}"` : ""} aria-label="${esc(e.n || B.label(e.t, e.c))} rückgängig machen" title="Rückgängig">${ICON.undo}</button></li>`).join("");
+    const lines = added.map(e => `<li><b class="num">${B.plus(e) ? "+" : "−"}${fmt(e.a, 2)} €</b> <select class="mia-cat" data-mia-budget-cat="${esc(e.id)}"${e.fix ? ` data-fix="${esc(e.fix.id)}"` : ""} aria-label="Kategorie ändern">${B.options(B.plus(e), B.valOf(e))}</select>${e.fix ? ` <span class="muted small">${esc(B.EVERY[e.fix.every])}</span>` : e.d !== today() ? ` <span class="muted small">${esc(dShort(e.d))}</span>` : ""} <button type="button" class="mia-ico" data-mia-act="budget-undo" data-id="${esc(e.id)}"${e.fix ? ` data-fix="${esc(e.fix.id)}"` : ""} aria-label="${esc(e.n || B.label(e.t, e.c))} rückgängig machen" title="Rückgängig">${ICON.undo}</button></li>`).join("");
     const c0 = e0.t === "out" ? an.cats.find(c => c.id === e0.c) : null, goal = e0.g ? B.goals().find(g => g.id === e0.g) : null,
       [line, mood] = e0.planned ? [`Ich buche das ${B.EVERY[e0.fix.every]} von selbst, zum ersten Mal ${whenTxt(daysTo(e0.next), e0.next)}.`, "wink"] : e0.fix ? [`Ich buche das ab jetzt ${B.EVERY[e0.fix.every]} von selbst.`, "wink"]
         : goal ? [goal.done ? `Sparziel ${goal.n} geschafft! Darauf ${T("dürfen Sie", "darfst du")} stolz sein.` : `${goal.n}: ${eur(goal.got)} von ${eur(goal.goal)}, das sind ${fmt(goal.pct, 0)} Prozent.`, goal.done ? "surprise" : "happy"]
           : e0.t === "in" ? [`Einnahmen diesen Monat: ${eur(an.income)}.${an.free ? ` Bis Monatsende sind ${eur(an.free.v)} frei.` : ""}`, "happy"] : spendLine(c0, e0);
     const mine = new Set(added.map(e => e.c)), top = an.cats.filter(c => c.sum > 0 && c.id !== "save").sort((a, b) => mine.has(b.id) - mine.has(a.id) || b.sum - a.sum).slice(0, 3);
-    return reply(`Notiert: ${und(added.map(e => `${fmt(e.a, e.a % 1 ? 2 : 0)} Euro ${B.label(e.t, e.c)}`))}. ${line}`, `<ul class="mia-bd">${lines}</ul>`,
+    return reply(`Notiert: ${und(added.map(e => `${fmt(e.a, e.a % 1 ? 2 : 0)} Euro ${e.r ? "zurück für " : ""}${B.label(e.t, e.c)}`))}. ${line}`, `<ul class="mia-bd">${lines}</ul>`,
       { p: goal ? goalBars([goal]) : e0.t === "out" && !e0.planned && top.length > 1 ? budgetBars(an, top) : "", k: "data", src: "Haushaltsbuch", m: mood, end: goal ? [["Sparziele", "goals"], ["Auswertung", "budget"]] : e0.fix ? [["Alle Fixkosten", "fix"], ["Auswertung", "budget"]] : [["Auswertung", "budget"], ["Was ist noch frei?", "free"], ...(c0 && !c0.limit && e0.c !== "save" ? [["Limit setzen", `say:Limit für ${B.label("out", e0.c)}`]] : [])] });
   }
   function noticeView() {
-    const b = (how, text, ghost) => `<button type="button" class="mia-act${ghost ? " ghost" : ""}" data-bi="${how}">${text}</button>`;
+    const A = window.DTD.budgetAuto, on = A.state(), b = (how, text, ghost) => `<button type="button" class="mia-act${ghost ? " ghost" : ""}" data-bi="${how}">${text}</button>`;
     return scene([
       { s: "Selbst mitlesen darf ich nicht. Apple lässt keine Webseite an die Mitteilungen anderer Apps.", m: "concern" },
-      { s: `Es geht trotzdem: Ab iOS 27 sammelt ${T("Ihr", "dein")} iPhone sie selbst in einer Datei. ${T("Sie geben", "Du gibst")} sie mir, und ich erkenne Betrag, Geschäft und Kategorie.`, m: "wink", btn: [b("open:auto", "So wird es eingerichtet")] },
-      { s: `Ohne Einrichten geht es auch: den Text aus einem Bildschirmfoto kopieren oder den Kontoauszug der Bank wählen. Gelesen wird alles nur auf ${T("Ihrem", "deinem")} Gerät.`, m: "happy", btn: [b("paste", "Text einfügen"), b("open:csv", "Kontoauszug", true)] },
+      { s: on ? `Trade Republic ist eingerichtet, Stand: ${on}. Ein Tipp auf „Einlesen“, und ich trage alle neuen Zahlungen ohne Nachfrage ein.` : `Bei Trade Republic geht es fast von selbst: Ab iOS 27 sammelt ${T("Ihr", "dein")} iPhone die Mitteilungen in einer Datei. Ein Tipp auf „Einlesen“, und ich trage alles ohne Nachfrage ein.`, m: "wink",
+        btn: [`<button type="button" class="mia-act" data-ba="${A.live() ? "file" : "setup"}">${A.live() ? "Jetzt einlesen" : on ? "Ansehen" : "Trade Republic einrichten"}</button>`] },
+      { s: `Andere Banken gehen genauso, nur ${T("bestätigen Sie", "bestätigst du")} dort kurz. Oder ohne Einrichten: den Text aus einem Bildschirmfoto kopieren oder den Kontoauszug wählen. Gelesen wird alles nur auf ${T("Ihrem", "deinem")} Gerät.`, m: "happy", btn: [b("open:auto", "Andere Bank"), b("paste", "Text einfügen", true), b("open:csv", "Kontoauszug", true)] },
     ], { ask: [["Auswertung", "budget"], ["Was ist noch frei?", "free"]] });
+  }
+  // „Wie viel habe ich bei Billa ausgegeben?“ – die Suche der Karte „Einträge“ (budget.js, find)
+  const ASK_SPENT = /\b(?:ausgegeben|bezahlt|gezahlt|gekostet|verbraucht|hingelegt|eingenommen|verdient)\b/, SPENT_FILL = /\b(?:wie ?viel|was|wofur|zeig\w*|mir|mich|uns|habe?n?|hat|ich|wir|mein\w*|geld|euro|insgesamt|zusammen|schon|bisher|denn|eigentlich|bitte|so|fur|bei|beim|mit|an|ausgegeben|bezahlt|gezahlt|gekostet|verbraucht|hingelegt|eingenommen|verdient|alle|eintrage?|buchung(?:en)?|zahlung(?:en)?)\b/g;
+  const spentQuery = low => low.replace(/[?!.]+\s*$/, "").replace(SPENT_FILL, " ").replace(/\s+/g, " ").trim();
+  function spentView(q) {
+    const B = window.DTD.budget, R = B.find(q), show = `<button type="button" class="mia-act" data-mia-act="entries" data-q="${esc(q)}">Einträge ansehen</button>`, ask = [["Auswertung", "budget"], ["Was ist noch frei?", "free"]];
+    if (!R || !R.items.length) return reply(`Dazu finde ich nichts im Haushaltsbuch.`, "", { k: "data", src: "Haushaltsbuch", ask });
+    const l = R.items, N = [...new Set(l.map(e => e.n).filter(Boolean))], C = [...new Set(l.map(e => B.label(e.t, e.c)))], what = N.length === 1 ? ` bei ${N[0]}` : C.length === 1 ? ` für ${C[0]}` : "", last = l[0], M = R.months.slice(0, 6).reverse();
+    if (!R.n) return reply(R.in ? `Eingenommen: ${eur(R.in)} in ${l.length === 1 ? "einer Buchung" : `${zahl(l.length)} Buchungen`}, zuletzt am ${dShort(last.d)}` : `Das sind ${eur(R.save || Math.abs(R.out))}${R.save ? " fürs Sparen" : ", die zurückkamen"}.`, "", { btn: [show], k: "data", src: "Haushaltsbuch", ask });
+    const back = l.reduce((a, e) => a + (e.r ? e.a : 0), 0);
+    return reply(`${eur(R.out)}${what}, ${R.n === 1 ? `eine Zahlung am ${dShort(last.d)}` : `${zahl(R.n)} Zahlungen, im Schnitt ${eur(R.avg)}.`}${back ? ` Erstattungen von ${eur(back)} sind schon abgezogen.` : ""}${R.n > 1 ? ` Die letzte Buchung war am ${dShort(last.d)}` : ""}`, "",
+      { p: M.length > 1 ? PR.bars(M.map(([m, v]) => ({ name: B.monthName(m), v: Math.max(0, v), t: eur(v) }))) : "", btn: [show], k: "data", src: "Haushaltsbuch", ask });
   }
   const budgetBars = (an, L) => PR.bars(L.map(c => ({ name: c.n, v: c.share, t: `${eur(c.sum, false, 0)} · ${fmt(c.share, 0)} %`, ref: c.ref || null, over: c.over })), { refText: `Anteil ${an.income ? "am Einkommen" : "an allen Ausgaben"}, Strich = Richtwert${an.income ? " (Faustregel)" : " (Schnitt in Österreich)"}` });
   function budgetLast() {
@@ -1176,6 +1189,9 @@ ${context()}`;
     if (/(wochenruckblick|(meine|diese|letzte|vergangene) woche|wie (war|lief) die woche)/.test(low) && !num) return () => week();
     // Mitteilungen der Bank oder ein Kontoauszug (budget-import.js)
     if (!num && /(mitteilung|benachrichtigung|push.?(nachricht|meldung)|kontoauszug)/.test(low) && /(les|trag|nehm|erfass|sammel|einricht|import|automat)/.test(low)) return () => noticeView();
+    if (!num && /trade ?republic/.test(low) && /(einles|eintrag|automat|einricht|verbind|zahlung)/.test(low)) return () => noticeView();
+    // „Wie viel habe ich bei Billa ausgegeben?“, „Was hat mich Netflix 2026 gekostet?“; ohne Name oder nur „diesen Monat“ reicht die Auswertung
+    if (B && ASK_SPENT.test(low) && /^(?:und )?(?:wie ?viel|was|zeig)\b/.test(low)) { const q = spentQuery(low); if (q && !/^(?:(?:in )?diesen? monat|zu)$/.test(q) && B.find(q)) return () => spentView(q); }
     // Kursalarme
     const alarmish = /\b(kurs)?alarme?\b/.test(low) || /\b(bescheid|benachrichtig|meld(e)? dich|informier|erinner)\w*\b.{0,60}\b(wenn|falls|sobald)\b/.test(low)
       || /\b(wenn|falls|sobald)\b.{1,50}\b(unter|uber|steigt|fallt|sinkt|knackt|erreicht)\b/.test(low);
@@ -1593,6 +1609,7 @@ ${context()}`;
       b.disabled = true; b.textContent = `${n} übernommen ✓`; face.mood("happy", 2500);
       return;
     }
+    if (a === "entries" && window.DTD.budgetList) { close(); return window.DTD.budgetList.show(b.dataset.q); }
     if (a === "budget-undo" && window.DTD.budget) {
       const fixed = b.dataset.fix ? window.DTD.budget.removeFix(b.dataset.fix) : false;
       if ((b.dataset.id ? window.DTD.budget.remove(b.dataset.id) : false) || fixed) { for (const x of panel.querySelectorAll(`[data-mia-act="budget-undo"][data-id="${CSS.escape(b.dataset.id)}"]`)) { const li = x.closest("li"); if (li) li.classList.add("undone"); x.replaceWith(Object.assign(document.createElement("span"), { className: "muted small", textContent: "gelöscht" })); } }
@@ -1601,7 +1618,7 @@ ${context()}`;
   const prevMonth = () => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
   panel.addEventListener("change", e => {
     const sel = e.target.closest("[data-mia-budget-cat]");
-    if (sel && window.DTD.budget) { const f = sel.dataset.fix ? window.DTD.budget.updateFix(sel.dataset.fix, { c: sel.value }) : null, u = (sel.dataset.miaBudgetCat ? window.DTD.budget.update(sel.dataset.miaBudgetCat, { c: sel.value }, true) : null) || f; if (u) toast("Kategorie geändert", window.DTD.budget.label(u.t, u.c), 2500); }
+    if (sel && window.DTD.budget) { const f = sel.dataset.fix ? window.DTD.budget.updateFix(sel.dataset.fix, { c: sel.value }) : null, id = sel.dataset.miaBudgetCat, B = window.DTD.budget, u = (id && B.setCat([id], sel.value).length ? B.list().find(x => x.id === id) : null) || f; if (u) toast("Kategorie geändert", B.label(u.t, u.c), 2500); }
   });
   document.addEventListener("click", e => { const b = e.target.closest("[data-mia-open]"); if (b) open(b.dataset.miaOpen === "chat" ? "" : b.dataset.miaOpen); });
   // Escape: zuerst ein offenes Detail-Fenster schließen (app.js), erst danach Mia – daher vor app.js prüfen (Capture)

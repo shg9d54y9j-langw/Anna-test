@@ -35,7 +35,7 @@ const plain = x => JSON.parse(JSON.stringify(x));
 // ---------- 1. Haushaltsbuch: Sätze verstehen ----------
 {
   const { D, mem, at } = site(["budget.js"], { now: "2026-12-14T10:00:00" }), B = D.budget;
-  const P = t => plain(B.parse(t)).map(e => [e.t, e.a, e.c, e.d.slice(5), e.n, ...(e.every ? [`${e.every}M/${e.day}`] : [])]);
+  const P = t => plain(B.parse(t)).map(e => [e.t, e.a, e.c, e.d.slice(5), e.n, ...(e.every ? [`${e.every}M/${e.day}`] : []), ...(e.r ? ["zurück"] : [])]);
   for (const [t, want] of [
     ["45 Billa", [["out", 45, "food", "12-14", "Billa"]]],
     ["45,90 Euro bei Billa", [["out", 45.9, "food", "12-14", "Billa"]]],
@@ -51,7 +51,15 @@ const plain = x => JSON.parse(JSON.stringify(x));
     ["200 Euro für den Urlaub zurückgelegt", [["out", 200, "save", "12-14", "Urlaub"]]],
     ["100 € gespart", [["out", 100, "save", "12-14", ""]]],
     ["Autoversicherung 480 jährlich", [["out", 480, "health", "12-14", "Autoversicherung", "12M/14"]]],
-    ["Amazon hat 30 Euro zurückgezahlt", [["in", 30, "sonst", "12-14", "Amazon"]]],
+    // Geld zurück von einem Geschäft mindert dort die Ausgaben; von Menschen oder vom Finanzamt ist es eine Einnahme
+    ["Amazon hat 30 Euro zurückgezahlt", [["out", 30, "shop", "12-14", "Amazon", "zurück"]]],
+    ["Zalando 50 zurück", [["out", 50, "shop", "12-14", "Zalando", "zurück"]]],
+    ["gestern 49,90 Rückerstattung Zalando", [["out", 49.9, "shop", "12-13", "Zalando", "zurück"]]],
+    ["30 Euro von Amazon erstattet", [["out", 30, "shop", "12-14", "Amazon", "zurück"]]],
+    ["ÖBB 20 Euro storniert", [["out", 20, "mobil", "12-14", "ÖBB", "zurück"]]],
+    ["Paul hat 20 Euro zurückgezahlt", [["in", 20, "sonst", "12-14", "Paul"]]],
+    ["300 Euro Steuerausgleich zurückbekommen", [["in", 300, "sonst", "12-14", "Steuerausgleich"]]],
+    ["Kaution 1500 zurückbekommen", [["in", 1500, "sonst", "12-14", "Kaution"]]],
     ["Um 18 Uhr 25 Euro beim Heurigen", [["out", 25, "out", "12-14", "Heurigen"]]],
     ["Restaurant 1.250,50 gestern", [["out", 1250.5, "out", "12-13", "Restaurant"]]],
     ["Bipa 12,30, Hofer 33", [["out", 12.3, "food", "12-14", "Bipa"], ["out", 33, "food", "12-14", "Hofer"]]],
@@ -100,6 +108,89 @@ const plain = x => JSON.parse(JSON.stringify(x));
   for (const m of ["01", "02", "03", "04"]) { B.add({ t: "out", a: 11.99, c: "abo", n: "Spotify", d: `2027-${m}-05` }); B.add({ t: "in", a: 2300, c: "gehalt", n: "Gehalt", d: `2027-${m}-01` }); B.add({ t: "out", a: 40 + 9 * +m, c: "food", n: "Billa", d: `2027-${m}-03` }); }
   same(plain(B.findRecurring()).map(r => [r.n, r.a, r.day, r.every]).sort(), [["Gehalt", 2300, 1, 1], ["Spotify", 11.99, 5, 1]], "regelmäßige Buchungen erkannt, schwankende Einkäufe nicht");
   ok(!/\d\s?€/.test(B.summary(B.analyze())) && /€/.test(B.summary(B.analyze(), true)), "Text für die KI: Beträge nur mit Freigabe");
+}
+
+// ---------- 1b. Haushaltsbuch: Erstattungen, Aufteilen, Suchen, Tage, Auffälliges, Fixkosten mit neuem Preis, Excel-Datei ----------
+{
+  const { D, mem, at } = site(["budget.js"], { now: "2026-12-14T10:00:00" }), B = D.budget, db = () => JSON.parse(mem["dtd-budget"]);
+  const put = l => B.addMany(l.map(([d, t, a, c, n, x = {}]) => ({ d, t, a, c, n, ...x }))), last = () => B.list()[0], by = n => B.list().filter(e => e.n === n);
+  put([["2026-12-01", "in", 2000, "gehalt", "Beispiel GmbH"], ["2026-12-02", "out", 120, "shop", "Zalando"], ["2026-12-05", "out", 50, "food", "Billa"], ["2026-12-05", "out", 8.5, "out", "Kaffeehaus"], ["2026-12-10", "out", 100, "save", "Sparplan"], ["2026-11-20", "out", 60, "food", "Billa"]]);
+  // Erstattung: mindert die Kategorie, zählt nicht als Einnahme und wird nicht hochgerechnet
+  put([["2026-12-09", "out", 40, "shop", "Zalando", { r: 1 }]]);
+  let an = B.analyze("2026-12"); const cat = (a, id) => a.cats.find(c => c.id === id);
+  ok(an.income === 2000 && cat(an, "shop").sum === 80 && Math.abs(an.out - 138.5) < .001 && an.back === 40, `Erstattung mindert Shopping auf 80 € und die Ausgaben, die Einnahmen bleiben 2.000 € (${an.income}, ${cat(an, "shop").sum}, ${an.out})`);
+  ok(B.val({ t: "out", a: 40, r: 1 }) === -40 && B.plus({ t: "out", r: 1 }) === true && B.plus({ t: "out" }) === false, "val und plus kennen Erstattungen");
+  B.addMany([{ d: "2026-12-10", t: "out", a: 10, c: "save", n: "X", r: 1 }, { d: "2026-12-10", t: "in", a: 10, c: "sonst", n: "Y", r: 1 }]);
+  ok(by("X")[0].r === undefined && by("Y")[0].r === undefined, "beim Sparen und bei Einnahmen gibt es keine Erstattung");
+  B.removeMany([...by("X"), ...by("Y")].map(e => e.id));
+  // Kategorie wählen: gemerkt fürs nächste Mal; „zählt nicht mit“ entfernt und merkt es sich; Rückgängig stellt alles wieder her
+  put([["2026-12-11", "out", 12, "other", "Trafik Huber", { q: 1 }], ["2026-12-12", "out", 14, "other", "Trafik Huber", { q: 1 }], ["2026-12-12", "in", 30, "sonst", "About You", { q: 1 }], ["2026-12-13", "out", 200, "other", "Anna Huber", { q: 1 }]]);
+  let old = B.setCat(by("Trafik Huber").map(e => e.id), "food");
+  ok(by("Trafik Huber").every(e => e.c === "food" && !e.q) && B.ruleOf("Trafik Huber") === "food" && B.catOf("Trafik Huber Wien") === "food" && old.length === 2, "Kategorie für beide Einträge gewählt und gemerkt");
+  B.put(old); ok(by("Trafik Huber").every(e => e.c === "other" && e.q === 1) && B.list().length === 11, "Rückgängig stellt die Einträge wieder her");
+  B.setCat(by("Trafik Huber").map(e => e.id), "food");
+  B.setCat(by("About You").map(e => e.id), "r:shop");
+  ok(by("About You")[0].t === "out" && by("About You")[0].r === 1 && by("About You")[0].c === "shop" && cat(B.analyze("2026-12"), "shop").sum === 50, "„Erstattung: Shopping“ macht aus der Einnahme eine Erstattung");
+  B.setCat(by("About You").map(e => e.id), "sonst"); ok(by("About You")[0].t === "in" && !by("About You")[0].r, "und zurück zur Einnahme");
+  B.setCat(by("About You").map(e => e.id), "r:shop");
+  old = B.setCat(by("Anna Huber").map(e => e.id), "-");
+  ok(!by("Anna Huber").length && B.ruleOf("Anna Huber") === "-" && B.catOf("Anna Huber") === null && old[0].a === 200, "„Zählt nicht mit“: Eintrag weg, der Name ist gemerkt, die Kategorie bleibt offen");
+  ok(!B.setCat(["b0000"], "food").length && !B.setCat(by("Billa").map(e => e.id), "gehalt").length && by("Billa").every(e => e.c === "food"), "unbekannter Eintrag oder falsche Art: nichts passiert");
+  // Aufteilen
+  const billa = by("Billa").find(e => e.d === "2026-12-05"); B.update(billa.id, { a: 50 });
+  let sp = B.split(billa.id, 20, "shop");
+  ok(sp && by("Billa").length === 3 && by("Billa").some(e => e.a === 30 && e.o === 50 && e.c === "food") && by("Billa").some(e => e.a === 20 && e.s === 1 && e.c === "shop"), "Aufteilen: 30 € Lebensmittel und 20 € Shopping, der ganze Betrag bleibt gemerkt");
+  B.put([sp.old], [sp.neu.id]); ok(by("Billa").length === 2 && by("Billa").some(e => e.a === 50 && !e.o), "Aufteilen rückgängig");
+  sp = B.split(billa.id, 25, "-"); ok(sp.neu === null && by("Billa").length === 2 && by("Billa").some(e => e.a === 25 && e.o === 50), "„zahlt jemand anders“: nur der eigene Teil bleibt");
+  ok(B.split(billa.id, 25, "food") === null && B.split(billa.id, 0, "food") === null && B.split(billa.id, 5, "gibtsnicht") === null && B.split(by("Beispiel GmbH")[0].id, 5, "food") === null, "ungültig aufgeteilt: nichts passiert");
+  // Betrag von Hand geändert: Der Betrag der Bank bleibt für den Abgleich gemerkt
+  put([["2026-12-13", "out", 80, "out", "Gasthaus", { h: "mt123456789012" }]]); B.update(by("Gasthaus")[0].id, { a: 40 });
+  ok(by("Gasthaus")[0].a === 40 && by("Gasthaus")[0].o === 80 && by("Gasthaus")[0].h === "mt123456789012", "geänderter Betrag: der ursprüngliche bleibt gemerkt");
+  // Suchen
+  const f = (q, l) => { const r = B.find(q, l); return r ? [r.items.length, Math.round(r.out * 100) / 100, Math.round(r.in * 100) / 100] : null; };
+  for (const [q, want] of [["Billa", [2, 85, 0]], ["billa dezember", [1, 25, 0]], ["Billa im November 2026", [1, 60, 0]], ["lebensmittel", [4, 111, 0]], ["zalando", [2, 80, 0]], ["zala", [2, 80, 0]], ["über 90", [3, 120, 2000]], ["zalando über 100", [1, 120, 0]], ["unter 10", [1, 8.5, 0]],
+    ["zwischen 50 und 70 euro", [1, 60, 0]], ["8,50", [1, 8.5, 0]], ["8", [1, 8.5, 0]], ["5.12.", [2, 33.5, 0]], ["05.12.2026", [2, 33.5, 0]], ["gestern", [1, 40, 0]], ["diese Woche", [0, 0, 0]], ["letzte Woche", [6, -4, 0]], ["letzten Monat", [1, 60, 0]], ["Einnahmen", [1, 0, 2000]], ["Erstattung", [2, -70, 0]], ["gibt es nicht", [0, 0, 0]], ["", null], ["bei", [1, 0, 2000]], ["sparplan", [1, 0, 0]]])
+    ok(JSON.stringify(f(q)) === JSON.stringify(want), `Suche „${q}“ → ${JSON.stringify(f(q))}`);
+  put([["2026-12-06", "out", 300, "fun", "Hotel Roma #rom"], ["2026-10-06", "out", 80, "fun", "Trattoria #rom"]]);
+  ok(f("#rom")[1] === 380 && B.find("#rom").months.length === 2 && B.find("#rom").avg === 190 && f("ohne kategorie")[0] === 0, "Suche nach eigenem Schlagwort #rom: Summe, Schnitt, Monate");
+  ok(B.find("sparplan").save === 100, "Gespartes hat in der Suche eine eigene Summe");
+  ok([B.find("50% rabatt"), B.find("((( [a"), B.find("a".repeat(200))].every(r => r && r.items.length === 0), "seltsame Eingaben stören die Suche nicht");
+  // Tage
+  const T = B.days("2026-12"); ok(T["2026-12-05"].out === 33.5 && T["2026-12-05"].n === 2 && T["2026-12-09"].out === -40 && T["2026-12-01"].in === 2000 && T["2026-12-10"].out === 0 && !T["2026-12-03"], "Tagessummen: Erstattung zieht ab, Sparen zählt nicht als Ausgabe");
+  // Doppelt abgebucht, Abo teurer
+  put([["2026-12-12", "out", 39.9, "shop", "MediaMarkt"], ["2026-12-13", "out", 39.9, "shop", "MediaMarkt"], ["2026-10-03", "out", 12.99, "abo", "Netflix"], ["2026-11-03", "out", 12.99, "abo", "Netflix"], ["2026-12-03", "out", 15.99, "abo", "Netflix"], ["2026-12-11", "out", 2.4, "mobil", "Wiener Linien"], ["2026-12-12", "out", 2.4, "mobil", "Wiener Linien"]]);
+  let ch = plain(B.checks("2026-12"));
+  ok(ch.length === 2 && ch[0].kind === "double" && ch[0].n === "MediaMarkt" && ch[0].a === 39.9 && ch[1].kind === "price" && ch[1].was === 12.99 && ch[1].a === 15.99 && Math.abs(ch[1].more - 36) < .5, `Auffällig: MediaMarkt doppelt, Netflix 3 € teurer = 36 € im Jahr (${JSON.stringify(ch)})`);
+  B.update(ch[0].id, { y: 1 }); B.update(ch[1].id, { y: 1 }); ok(!B.checks("2026-12").length, "„Passt so“: beide Hinweise weg");
+  put([["2026-12-01", "out", 14, "out", "Kantine"], ["2026-12-02", "out", 14, "out", "Kantine"], ["2026-12-03", "out", 14, "out", "Kantine"]]); ok(!B.checks("2026-12").length, "dreimal derselbe Preis (Kantine) ist kein Verdacht");
+  // Fixkosten mit neuem Preis: die echte Zahlung zählt, nicht zweimal
+  const spo = B.addFix({ t: "out", a: 10.99, c: "abo", n: "Spotify", day: 8, every: 1, from: "2026-12" }).fix;
+  let hit = B.fixFor({ t: "out", a: 12.99, d: "2026-12-09", n: "Spotify AB" });
+  ok(hit && hit.f.id === spo.id && hit.e && hit.e.a === 10.99, "Spotify AB 12,99 € gehört zu den Fixkosten „Spotify“ 10,99 €");
+  let u = B.takeFix(hit, { t: "out", a: 12.99, d: "2026-12-09", n: "Spotify AB", h: "mtabcabcabcabc" });
+  ok(by("Spotify").length === 1 && by("Spotify")[0].a === 12.99 && by("Spotify")[0].d === "2026-12-09" && B.fixed().find(x => x.id === spo.id).a === 12.99, "ein Eintrag mit dem neuen Preis, die Fixkosten ab jetzt auch");
+  B.untakeFix(u); ok(by("Spotify")[0].a === 10.99 && by("Spotify")[0].d === "2026-12-08" && B.fixed().find(x => x.id === spo.id).a === 10.99, "Rückgängig: alter Preis wieder da");
+  const ver = B.addFix({ t: "out", a: 50, c: "health", n: "Uniqa", day: 16, every: 1, from: "2026-12" }).fix;
+  hit = B.fixFor({ t: "out", a: 52, d: "2026-12-14", n: "Uniqa Versicherung" }); u = B.takeFix(hit, { t: "out", a: 52, d: "2026-12-14", n: "Uniqa Versicherung", h: "mtabcabcabcabd" });
+  ok(hit && !hit.e && by("Uniqa Versicherung").length === 1 && by("Uniqa Versicherung")[0].f === ver.id && B.fixed().find(x => x.id === ver.id).next === "2027-01-16", "zwei Tage vor dem Termin abgebucht: verknüpft, der nächste Termin ist im Jänner");
+  at("2026-12-17T10:00:00"); B.runFixed(); ok(by("Uniqa").length === 0 && by("Uniqa Versicherung").length === 1, "am Termin kommt kein zweiter Eintrag"); at("2026-12-14T10:00:00");
+  ok(B.fixFor({ t: "out", a: 30, d: "2026-12-09", n: "Spotify" }) === null && B.fixFor({ t: "out", a: 12.99, d: "2026-12-25", n: "Spotify" }) === null && B.fixFor({ t: "out", a: 12.99, d: "2026-12-09", n: "Billa" }) === null, "viel teurer, weit weg oder anderer Name: keine Fixkosten");
+  put([["2026-11-28", "out", 22, "abo", "A1 Telekom"]]); B.addFix({ t: "out", a: 20, c: "abo", n: "A1 Telekom", day: 28, every: 1, from: "2026-11" });
+  ok(by("A1 Telekom").length === 1 && by("A1 Telekom")[0].f && B.fixed().find(x => x.n === "A1 Telekom").a === 22, "neue Fixkosten übernehmen den schon gebuchten Betrag mit neuem Preis");
+  // Kategorie eines Eintrags aus den Fixkosten geändert: die Fixkosten ziehen mit, Rückgängig stellt beides wieder her
+  const kv = B.addFix({ t: "out", a: 12, c: "other", n: "Vereinsbeitrag", day: 3, every: 1, from: "2026-12" }).fix; old = B.setCat(by("Vereinsbeitrag").map(e => e.id), "fun");
+  ok(by("Vereinsbeitrag")[0].c === "fun" && B.fixed().find(x => x.id === kv.id).c === "fun" && B.ruleOf("Vereinsbeitrag") === "fun", "Kategorie gewählt: Eintrag, Fixkosten und Gemerktes stimmen überein");
+  B.put(old); ok(by("Vereinsbeitrag")[0].c === "other" && B.fixed().find(x => x.id === kv.id).c === "other" && B.ruleOf("Vereinsbeitrag") === null, "Rückgängig: Eintrag, Fixkosten und Gemerktes wie vorher");
+  // doppelt abgebucht, dazwischen etwas anderes aus demselben Geschäft
+  put([["2026-12-08", "out", 23.45, "food", "Interspar"], ["2026-12-08", "out", 4.2, "food", "Interspar"], ["2026-12-09", "out", 23.45, "food", "Interspar"]]);
+  ch = plain(B.checks("2026-12")); ok(ch.length === 1 && ch[0].kind === "double" && ch[0].a === 23.45, `doppelte Abbuchung mit einem anderen Einkauf dazwischen (${JSON.stringify(ch)})`); B.update(ch[0].id, { y: 1 });
+  // Excel-Datei
+  const csv = B.csv([{ d: "2026-12-05", t: "out", a: 1234.5, c: "food", n: '=HYPERLINK("x")' }, { d: "2026-12-01", t: "in", a: 2000, c: "gehalt", n: "Lohn; Dezember" }, { d: "2026-12-06", t: "out", a: 40, c: "shop", n: "Zalando", r: 1 }]), L = csv.split("\r\n");
+  ok(csv.startsWith("\ufeff\"Datum\";") && L[1] === '01.12.2026;"Einnahme";2000,00;"Gehalt & Lohn";"Lohn; Dezember";""' && L[2] === `05.12.2026;"Ausgabe";-1234,50;"Lebensmittel & Drogerie";"'=HYPERLINK(""x"")";""` && L[3].startsWith('06.12.2026;"Erstattung";40,00;'), `Excel-Datei: Strichpunkt, Dezimalkomma, keine Formeln (${L[2]})`);
+  // Regeln: Bezeichnungen der Kategorien sind keine Namen; nur die letzten 400 bleiben, das Neueste zuerst gerettet
+  B.learn([{ t: "out", c: "fun", n: "Sonstiges" }]); ok(!db().rules.sonstiges, "„Sonstiges“ wird nicht als Geschäft gelernt");
+  B.learn(Array.from({ length: 420 }, (_, i) => ({ t: "out", c: "fun", n: `Laden ${"abcdefghijklmnopqrstuvwxyz"[i % 26]}${"abcdefghijklmnopqrstuvwxyz"[Math.floor(i / 26)]}x` }))); B.learn([{ t: "out", c: "food", n: "Neuester" }]);
+  ok(B.ruleOf("Neuester") === "food" && B.ruleOf("Trafik Huber") === null, "über 400 gelernte Namen: das Älteste fällt weg, das Neueste bleibt");
 }
 
 // ---------- 2. Kontoauszug ----------
@@ -219,6 +310,85 @@ const plain = x => JSON.parse(JSON.stringify(x));
   ok(!/Billa|Beispiel|23/.test(mem["dtd-notice"]), "gemerkt werden nur Prüfwerte, kein Text und kein Betrag");
   // Stichwörter: ganze Wörter statt Wortteile
   for (const [t, want] of [["Überweisung über 40 Euro", null], ["Uber", "mobil"], ["Buchung 123", null], ["Kaffee bei Hofer", "food"], ["Einkauf bei Ikea", "shop"], ["ÖBB Ticket", "mobil"]]) same(B.catOf(t), want, `Kategorie „${t}“`);
+}
+
+// ---------- 2c. Trade Republic: nur diese Mitteilungen, ohne Nachfrage, ab dem Starttag ----------
+// Der genaue Wortlaut ist nicht veröffentlicht; belegt ist nur ein Text der Form „36,99 € ausgegeben“. Alles hier ist erfunden.
+{
+  const win = { title: "", html: "" }, said = [], els = {};
+  const { D, mem, at } = site(["budget.js", "trimport.js", "budget-import.js", "mitteilungen.js", "budget-auto.js"], { now: "2026-12-30T18:00:00", dtd: { pfRateOn: c => ({ USD: 1.07 })[c] || null, matchStocks: () => [], matchRank: () => 9 },
+    extra: { $: id => els[id] || null, openDrawer(t, h) { win.title = t; win.html = h; }, closeDrawer() { win.title = ""; win.html = ""; }, toast: (t, s) => said.push(`${t}: ${s}`), navigator: {}, document: { addEventListener(k, f) { (els[`on${k}`] = els[`on${k}`] || []).push(f); }, getElementById: () => null, hidden: false } } });
+  const N = D.notices, I = D.budgetImport, B = D.budget, A = D.budgetAuto, T = "28.12.2026, 14:32; ", APP = "trade republic";
+  const read = s => { const r = N.digest(T + s, APP); return [...r.pays.map(x => `${x.t === "in" ? "+" : "−"}${x.a} ${x.who || "?"}${x.vague ? " unsicher" : ""}`), ...r.orders.map(o => `${o.order.side} ${o.order.q} ${o.order.name} ${o.order.p}`), ...r.left.map(x => x.skip)].join(" | "); };
+  for (const [s, want] of [
+    // Kartenzahlungen: Das Geschäft steht im Titel oder im Text
+    ["Billa; 36,99 € ausgegeben", "−36.99 Billa"], ["Billa; Ausgegeben: 36,99 €", "−36.99 Billa"], ["Billa; −36,99 €", "−36.99 Billa"], ["Billa; 36,99 €", "−36.99 Billa"], ["Trade Republic; Du hast 36,99 € bei Billa ausgegeben", "−36.99 Billa"],
+    ["Trade Republic; Billa; 36,99 € ausgegeben", "−36.99 Billa"], ["Billa; Spent €36.99", "−36.99 Billa"], ["PayPal; 12,00 € ausgegeben", "−12 PayPal"], ["Netflix; 13,99 € ausgegeben", "−13.99 Netflix"], ["Restaurant Goldener Hirsch Graz; 48,00 $ (44,12 €)", "−44.12 Restaurant Goldener Hirsch Graz"],
+    ["McDonald's; 7,80 € ausgegeben. 0,08 € Saveback investiert", "−7.8 McDonald's"], ["McDonald's; 7,80 € ausgegeben; 0,20 € Round up investiert", "−7.8 McDonald's"], ["Bankomat; 100,00 € abgehoben", "−100 Bankomat"],
+    // Geld zurück, Zinsen, Dividende, Überweisungen
+    ["Zalando; Rückerstattung 30,00 €", "+30 Zalando"], ["Zalando; 30,00 € zurückerhalten", "+30 Zalando"], ["Zahlung storniert; 20,00 € von Billa wurden gutgeschrieben", "+20 Billa"], ["Zinsen; Du hast im Dezember 12,34 € verdient", "+12.34 Zinsen"],
+    ["Dividende; Du hast 3,20 € für 10 Aktien von Porr erhalten", "+3.2 Porr"], ["Geld erhalten; Max Muster hat dir 20,00 € geschickt", "+20 Max Muster"], ["Geld gesendet; Du hast Max Muster 20,00 € geschickt", "−20 Max Muster"], ["Überweisung; Beispiel GmbH: 2.300,00 € erhalten", "+2300 Beispiel GmbH"],
+    // Sparpläne und Orders
+    ["Sparplan ausgeführt; Dein Sparplan über 50,00 € in iShares Core MSCI World wurde ausgeführt", "−50 Sparplan iShares Core MSCI World"], ["Round up; 3,10 € wurden investiert", "−3.1 Round up"], ["Saveback; Dein Saveback von 4,20 € wurde investiert", "bonus"],
+    ["Order ausgeführt; Kauf 2 Stück Apple zu 212,30 €", "buy 2 Apple 212.3"], ["Order erstellt; Kauf 2 Stück Apple zu 212,30 €", "later"], ["Deine Order wird ausgeführt; Kauf 2 Stück Apple zu 212,30 €", "later"], ["Sparplan nicht ausgeführt; Zu wenig Guthaben für 50,00 €", "fail"],
+    // keine Zahlung
+    ["Apple; Apple ist heute um 3 % auf 212,30 € gestiegen", "quote"], ["Netflix; Netflix ist heute um 3 % auf 612,30 $ gefallen", "quote"], ["Trade Republic; Dein Kartenlimit wurde auf 500,00 € geändert", "info"], ["Trade Republic; Verdiene 2 % Zinsen auf bis zu 50.000 €", "ad"],
+    ["Zahlung bestätigen; 45,00 € bei Zara", "ask"], ["Kartenzahlung abgelehnt; 45,00 € bei Zara", "fail"], ["Trade Republic; Lade Freunde ein und erhalte 25 €", "−25 Lade Freunde ein und erhalte unsicher"],
+  ]) same(read(s).replace(/^(\w+)$/, k => (k === "gift" ? "bonus" : k)), want, `Trade Republic „${s}“`);
+  ok(Object.keys(N.WHY).includes("info") && N.WHY.info && N.WHY.early && N.WHY.empty, "jeder Grund hat einen Text");
+  // nur Dateien, die nach Trade Republic heißen
+  same(["TradeRepublic.txt", "Trade Republic.txt", "trade_republic 2.txt", "RojkoMoney.txt", "umsaetze.csv", "Mein TradeRepublic.txt"].map(A.mine), [true, true, true, false, false, false], "nur die Datei TradeRepublic.txt wird ohne Nachfrage eingetragen");
+  // Bezahltes mit Billa vor dem Start, danach Kategorie bekannt und unbekannt, Erstattung, Sparplan, leerer Text, Umbuchung, Order, Werbung
+  const old = "28.12.2026, 08:12; Billa; 23,40 € ausgegeben", neu = ["02.01.2027, 08:12; Billa; 23,40 € ausgegeben", "02.01.2027, 19:12; Zum Goldenen Beispiel; 31,00 € ausgegeben", "03.01.2027, 10:00; Zalando; Rückerstattung 15,00 €", "04.01.2027, 09:00; Sparplan ausgeführt; Dein Sparplan über 100,00 € in Welt ETF wurde ausgeführt",
+    "04.01.2027, 10:00; Einzahlung; 500,00 € sind auf deinem Konto eingegangen", "04.01.2027, 11:00; Order ausgeführt; Kauf 3 Stück Siemens Energy zu 121,50 €", "04.01.2027, 12:00; Trade Republic; Deine neue Karte kostet einmalig 5 €", "05.01.2027, 07:00;"].join("\n");
+  ok(A.start() === "2027-01-01" && !A.live() && !A.due() && A.state() === "" && /Einrichten/.test(A.line()), "vor dem Einrichten: Start am 1. Jänner 2027 vorgeschlagen, nichts läuft");
+  await A.take(old);
+  ok(!B.list().length && /Das Einlesen klappt/.test(win.html) && /1 Zahlung<\/b>|1 Zahlung erkannt/.test(win.html) && /1\. Jänner/.test(win.html), "vor dem 1. Jänner: erkannt, aber nichts eingetragen");
+  ok(N.info().auto.on && N.info().auto.from === "2027-01-01" && A.state() === "startet am 1. Jänner" && !A.live(), "der Test hat eingerichtet, gestartet wird am 1. Jänner");
+  at("2027-01-05T18:00:00");
+  ok(A.live() && A.due() && A.state() === "vor 6 Tagen eingelesen" && /data-ba="file">Einlesen/.test(A.line()), `ab dem Starttag: ein Knopf „Einlesen“ (${A.state()})`);
+  await A.take(`${old}\n${neu}`);
+  const items = () => plain(B.list()).map(e => [e.d.slice(5), e.t, e.a, e.c, e.n, e.r || 0, e.q || 0]).sort();
+  same(items(), [["01-02", "out", 23.4, "food", "Billa", 0, 0], ["01-02", "out", 31, "other", "Zum Goldenen Beispiel", 0, 1], ["01-03", "out", 15, "shop", "Zalando", 1, 0], ["01-04", "out", 100, "save", "Sparplan Welt ETF", 0, 0]], "ohne Nachfrage eingetragen: Einkauf, Lokal ohne Kategorie, Erstattung, Sparplan; nichts vor dem Start");
+  ok(/4 Zahlungen/.test(win.html) && /Wofür war das\?/.test(win.html) && /Nicht sicher eine Zahlung/.test(win.html) && /Für Ihr Depot/.test(win.html) && /Kauf: 3 Stück Siemens Energy/.test(win.html) && /1 Mitteilung kam<\/b>|1 Mitteilung kam ohne Text an/.test(win.html), "Fenster danach: Summe, offene Kategorie, Unsicheres, Order nur zum Prüfen, Hinweis auf leere Texte");
+  ok(/zwischen eigenen Konten|eigenes Konto|eigene/i.test(win.html) && !/<script/i.test(win.html), "die Einzahlung vom eigenen Konto steht unter „Ausgelassen“");
+  ok(!/Billa|Zalando|Beispiel|23[.,]4|Siemens/.test(mem["dtd-notice"]), "gemerkt werden nur Prüfwerte, kein Text und kein Betrag");
+  ok(A.state() === "heute eingelesen, 4 Zahlungen" && !A.due(), `Stand: ${A.state()}`);
+  // dieselbe Datei noch einmal: nichts Doppeltes; wächst sie, kommt nur das Neue
+  said.length = 0; const n1 = B.list().length; await A.take(`${old}\n${neu}\n05.01.2027, 17:00; Hofer; 12,00 € ausgegeben`);
+  ok(B.list().length === n1 + 1 && B.list().some(e => e.n === "Hofer" && e.a === 12), "gewachsene Datei: nur die neue Zahlung kommt dazu");
+  I.undo(); ok(B.list().length === n1 && !B.list().some(e => e.n === "Hofer"), "Rückgängig nimmt nur den letzten Lauf zurück");
+  await A.take(`${old}\n${neu}\n05.01.2027, 17:00; Hofer; 12,00 € ausgegeben`); ok(B.list().length === n1 + 1, "nach dem Rückgängig lässt sie sich wieder eintragen");
+  // Einstellungen überleben, die Prüfwerte auch
+  const a0 = plain(N.info().auto); N.remember(["mtabcabcabcabc"]); N.forget(["mtabcabcabcabc"]); ok(N.info().auto.on === a0.on && N.info().auto.from === a0.from, "Einstellungen bleiben beim Merken und Vergessen erhalten");
+  // Fixkosten mit neuem Preis: die Zahlung ersetzt den Eintrag, ein Hinweis erscheint, Rückgängig stellt den alten Preis her
+  B.addFix({ t: "out", a: 12.99, c: "abo", n: "Netflix", day: 4, every: 1, from: "2027-01" }); const nf = () => B.list().filter(e => e.n === "Netflix").map(e => e.a), n2 = B.list().length;
+  await A.take("05.01.2027, 06:00; Netflix; 15,99 € ausgegeben");
+  same([nf(), B.fixed().find(f => f.n === "Netflix").a, B.list().length - n2, /kostet jetzt 15,99.€ statt 12,99.€/.test(win.html)], [[15.99], 15.99, 0, true], "Netflix teurer: ein Eintrag mit dem neuen Preis, Fixkosten angepasst");
+  I.undo(); same([nf(), B.fixed().find(f => f.n === "Netflix").a], [[12.99], 12.99], "Rückgängig: alter Preis");
+  // „zählt nicht mit“ gilt beim nächsten Mal
+  B.setCat(B.list().filter(e => e.n === "Zum Goldenen Beispiel").map(e => e.id), "-"); const n3 = B.list().length;
+  await A.take("05.01.2027, 20:00; Zum Goldenen Beispiel; 18,00 € ausgegeben"); ok(B.list().length === n3 && /Nichts Neues/.test(said[said.length - 1]), "einmal „zählt nicht mit“ gewählt: bleibt beim nächsten Mal draußen, ohne neue Nachfrage");
+  // ein ungültiges Startdatum oder eine kaputte Einstellung ändert nichts
+  N.setAuto({ from: "quatsch" }); ok(/^\d{4}-\d\d-\d\d$/.test(A.start()), "kaputtes Startdatum wird nicht übernommen");
+}
+
+// ---------- 2d. Transaktionsexport von Trade Republic: Branchencode, Sparplan, Bonus, Wertpapiere ----------
+// Spalten nach öffentlich beschriebenem Aufbau (23 Spalten, englische Namen); Reihenfolge und Werte erfunden
+{
+  const { D } = site(["budget.js", "trimport.js", "budget-import.js", "mitteilungen.js"], { now: "2027-01-31T10:00:00", dtd: { pfRateOn: () => null }, extra: { $: () => null, openDrawer() {}, closeDrawer() {}, navigator: {} } }), B = D.budget, I = D.budgetImport;
+  const H = "datetime,date,account_type,category,type,asset_class,name,symbol,shares,price,amount,fee,tax,currency,original_amount,original_currency,fx_rate,description,transaction_id,counterparty_name,counterparty_iban,payment_reference,mcc_code".split(",");
+  const line = o => H.map(k => `"${o[k] === undefined ? "" : o[k]}"`).join(","), at = d => ({ datetime: `2027-01-${d}T10:00:00Z`, date: `2027-01-${d}`, account_type: "DEFAULT", currency: "EUR" });
+  const L = [{ ...at("04"), category: "CASH", type: "CARD_TRANSACTION", amount: "-31.00", description: "Zum Goldenen Beispiel", counterparty_name: "Zum Goldenen Beispiel", mcc_code: "5812" }, { ...at("05"), category: "CASH", type: "CARD_TRANSACTION", amount: "-18.40", counterparty_name: "BILLA DANKT 1234", mcc_code: "5411" },
+    { ...at("06"), category: "CASH", type: "CARD_TRANSACTION_REFUND", amount: "15.00", counterparty_name: "Beispiel Mode", mcc_code: "5651" }, { ...at("07"), category: "TRADING", type: "BUY", asset_class: "STOCK", name: "Beispiel AG", symbol: "AT0000652011", shares: "2", price: "30.00", amount: "-60.00", fee: "-1.00" },
+    { ...at("08"), category: "TRADING", type: "SAVINGS_PLAN", asset_class: "FUND", name: "Welt ETF", symbol: "IE00B4L5Y983", shares: "0.5", price: "100.00", amount: "-50.00" }, { ...at("09"), category: "CASH", type: "SAVEBACK", amount: "4.20", description: "Saveback" },
+    { ...at("10"), category: "CASH", type: "INTEREST_PAYMENT", amount: "3.10", description: "Interest" }, { ...at("11"), category: "CASH", type: "DIVIDEND", asset_class: "STOCK", name: "Beispiel AG", symbol: "AT0000652011", amount: "2.40" }, { ...at("12"), category: "CASH", type: "CUSTOMER_INBOUND", amount: "500.00", description: "Einzahlung" }];
+  const run = have => plain(I.entries(I.read([H.map(h => `"${h}"`).join(","), ...L.map(line)].join("\n")), have || B.list())), R = run();
+  const put = R.list.filter(e => !e.own).map(e => [e.d.slice(8), e.t, e.a, e.c, e.r || 0]);
+  same(put, [["04", "out", 31, "out", 0], ["05", "out", 18.4, "food", 0], ["06", "out", 15, "shop", 1], ["08", "out", 50, "save", 0], ["10", "in", 3.1, "kapital", 0], ["11", "in", 2.4, "kapital", 0]], `Export: Kategorie aus dem Branchencode, Sparplan gespart, Erstattung, Zinsen und Dividende (${JSON.stringify(put)})`);
+  ok(R.skip.gift === 1 && R.list.filter(e => e.own).map(e => e.a).sort().join() === "500,60", "Bonus zählt nicht, Aktienkauf und Einzahlung sind Umbuchungen");
+  B.addMany([{ t: "out", a: 31, d: "2027-01-04", c: "out", n: "Zum Goldenen Beispiel", h: "mt000000000001" }, { t: "out", a: 18.4, d: "2027-01-04", c: "food", n: "Billa", h: "mt000000000002" }]);
+  same([run().skip.known, run().list.filter(e => !e.own).length], [2, 4], "was schon aus Mitteilungen eingetragen ist, kommt durch den Export nicht doppelt");
 }
 
 // ---------- 3. Erinnerungen ----------

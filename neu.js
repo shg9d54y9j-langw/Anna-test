@@ -6,6 +6,8 @@
   const NEW_USER = !store.get(SEEN, "") && window.DTD.isNewUser && window.DTD.isNewUser();   // erster Besuch: Liste gilt als gelesen
   // neueste zuerst; href = Sprungziel (Bereich oder Abschnitt), act = besondere Aktion
   const NEW = [
+    { id: "2026-12-30-traderepublic", t: "Trade Republic trägt sich selbst ein", d: "Ab 1. Jänner: Das iPhone sammelt die Mitteilungen, ein Tipp auf „Einlesen“ bucht alle Zahlungen nach Kategorien. Keine Anmeldung, kein Zugriff auf Ihr Konto.", act: "traderepublic" },
+    { id: "2026-12-30-eintraege", t: "Einträge suchen, aufteilen, im Kalender sehen", d: "Suche über alle Monate mit Summe, Tage mit und ohne Ausgaben, Erstattungen, geteilte Rechnungen, Hinweise auf doppelte Abbuchungen und teurere Abos, dazu eine Excel-Datei.", href: "#bdListe" },
     { id: "2026-12-29-mitteilungen", t: "Einlesen statt tippen", d: "Mitteilungen Ihrer Bank oder der Kontoauszug werden zu fertigen Einträgen mit Geschäft und Kategorie. Gelesen wird nur auf Ihrem Gerät.", act: "import" },
     { id: "2026-12-29-ordnung", t: "Neue Ordnung: Start, Depot, Ideen, Geld", d: "Vier Bereiche statt sieben, „Mehr“ ist weg. Jede Aktie öffnet sich als eigene Seite, und „Zurück“ bringt Sie genau dorthin, wo Sie waren.", act: "guide" },
     { id: "2026-12-29-kaufideen", t: "Kaufideen: eine Liste statt zwei", d: "HotStuff und Swing-Planer sind zusammengelegt. Zu jeder Aktie steht dort, warum sie eine Idee ist, wie viel Geld passt und wo der Stop liegt.", href: "#ideen" },
@@ -64,6 +66,7 @@
     if (a && a.dataset.wnAct === "account" && window.DTD.openAccount) return window.DTD.openAccount();
     if (a && a.dataset.wnAct === "guide" && window.DTD.showGuide) return window.DTD.showGuide();
     if (a && a.dataset.wnAct === "import" && window.DTD.budgetImport) return window.DTD.budgetImport.open();
+    if (a && a.dataset.wnAct === "traderepublic") return window.DTD.budgetAuto.setup();
     if (a && a.dataset.wnAct === "mia" && window.DTD.openMia) return window.DTD.openMia();
     if (a && a.dataset.wnAct === "search") {
       const box = document.querySelector(".qs"), input = document.getElementById("qsInput");

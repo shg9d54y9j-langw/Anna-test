@@ -295,7 +295,7 @@
     const pick = d.pick && okName(d.pick.userName) ? { ...d.pick } : null;
     if (pick && pick.previous && !okName(pick.previous)) pick.previous = null;
     const ageDays = (Date.now() - new Date(d.updated)) / 864e5;
-    $("dailyUpdated").textContent = `Stand ${new Date(d.updated).toLocaleString("de-DE", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })} Uhr`;
+    $("dailyUpdated").textContent = `Stand ${new Date(d.updated).toLocaleString("de-AT", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })} Uhr`;
     const acc = account();
     const notes = [];
     if (ageDays > 4) notes.push(`Die Daten sind ${fmt(ageDays, 0)} Tage alt – läuft die GitHub-Aktion „Tagesempfehlung“ noch?`);

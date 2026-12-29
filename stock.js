@@ -139,7 +139,7 @@
   const CUR = { USD: "$", EUR: "€", GBP: "£", GBX: "Pence" };
   const curOf = sym => { const c = window.DTD.pfCurrency ? window.DTD.pfCurrency(sym) : ""; return CUR[c] || c || ""; };
   const eur = v => `${fmt(v, 0)}\u00a0€`;
-  const dLong = iso => new Date(`${String(iso).slice(0, 10)}T12:00:00Z`).toLocaleDateString("de-DE", { day: "numeric", month: "long" });
+  const dLong = iso => new Date(`${String(iso).slice(0, 10)}T12:00:00Z`).toLocaleDateString("de-AT", { day: "numeric", month: "long" });
   const num = (l, v) => `<div><span>${l}</span> <span class="num">${v}</span></div>`;
   const pcs = q => `≈ ${fmt(q, q >= 10 ? 0 : q >= 1 ? 1 : 2)} Stück`;
   const planOf = x => (x && window.DTD.plan ? window.DTD.plan.get(x.sym) : null);
@@ -248,11 +248,11 @@
   // Quartalszahlen: letzte 4 Quartale Ist gegen Erwartung (Finnhub, nachts), nächster Termin aus den Aktien-Daten
   function earnHtml(x, it) {
     const e = it && Array.isArray(it.earn) ? it.earn : [];
-    const next = x.earn && x.earn.date ? `<p class="small"><b>Nächste Zahlen:</b> ${new Date(`${x.earn.date}T12:00:00Z`).toLocaleDateString("de-DE", { weekday: "long", day: "2-digit", month: "long" })}${x.earn.hour === "bmo" ? ", vor Börsenbeginn" : x.earn.hour === "amc" ? ", nach Börsenschluss" : ""}${Number.isFinite(x.earn.eps) ? ` · erwartet ${fmt(x.earn.eps, 2)} je Aktie` : ""}</p>` : "";
+    const next = x.earn && x.earn.date ? `<p class="small"><b>Nächste Zahlen:</b> ${new Date(`${x.earn.date}T12:00:00Z`).toLocaleDateString("de-AT", { weekday: "long", day: "2-digit", month: "long" })}${x.earn.hour === "bmo" ? ", vor Börsenbeginn" : x.earn.hour === "amc" ? ", nach Börsenschluss" : ""}${Number.isFinite(x.earn.eps) ? ` · erwartet ${fmt(x.earn.eps, 2)} je Aktie` : ""}</p>` : "";
     if (!e.length) return `${next}<p class="muted small">${x.sym.includes(".") ? "Die Quartalszahlen-Historie gibt es nur für US-Aktien." : "Die Quartalszahlen-Historie kommt mit dem nächsten nächtlichen Lauf."}</p>`;
     const beats = e.filter(q => q.a > q.e).length, sps = e.map(q => q.sp).filter(Number.isFinite), avg = sps.length ? sps.reduce((s, v) => s + v, 0) / sps.length : null;
     const max = Math.max(1, ...sps.map(v => Math.min(Math.abs(v), 100)));
-    const rows = e.map(q => { const v = Number.isFinite(q.sp) ? Math.max(-100, Math.min(100, q.sp)) : null; return `<tr><td>${q.q && q.y ? `Q${q.q} ${q.y}` : esc(q.p)}<div class="muted small">bis ${new Date(`${q.p}T12:00:00Z`).toLocaleDateString("de-DE", { month: "short", year: "numeric" })}</div></td><td class="num"><b>${fmt(q.a, 2)}</b><div class="muted small">erwartet ${fmt(q.e, 2)}</div></td>
+    const rows = e.map(q => { const v = Number.isFinite(q.sp) ? Math.max(-100, Math.min(100, q.sp)) : null; return `<tr><td>${q.q && q.y ? `Q${q.q} ${q.y}` : esc(q.p)}<div class="muted small">bis ${new Date(`${q.p}T12:00:00Z`).toLocaleDateString("de-AT", { month: "short", year: "numeric" })}</div></td><td class="num"><b>${fmt(q.a, 2)}</b><div class="muted small">erwartet ${fmt(q.e, 2)}</div></td>
       <td class="num">${Number.isFinite(q.sp) ? `<span class="${q.sp < 0 ? "down" : "up"}">${q.sp > 0 ? "+" : ""}${fmt(q.sp, 0)} %</span>` : "–"}${v !== null ? `<span class="eb" aria-hidden="true"><i class="${v < 0 ? "neg" : "pos"}" style="${v < 0 ? "right:50%" : "left:50%"};width:${(Math.abs(v) / max * 50).toFixed(1)}%"></i></span>` : ""}</td></tr>`; }).join("");
     return `${next}<p class="small">In <b>${beats} von ${e.length}</b> Quartalen über der Erwartung der Analysten${avg !== null ? ` · im Schnitt <span class="${avg < 0 ? "down" : "up"}">${avg > 0 ? "+" : ""}${fmt(avg, 0)} %</span>` : ""}. ${beats === e.length ? "Durchgehend übertroffen – das ist bei großen Firmen häufig, weil sie die Erwartungen gezielt niedrig halten." : beats <= 1 ? "Meist enttäuscht – ein Warnsignal." : ""}</p>
       <div class="table-wrap"><table class="scr earn-t"><thead><tr><th>Quartal</th><th class="num">Gewinn je Aktie</th><th class="num">Überraschung</th></tr></thead><tbody>${rows}</tbody></table></div>

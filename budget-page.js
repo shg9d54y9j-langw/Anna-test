@@ -1,10 +1,11 @@
 // ---------- Haushaltsbuch: die Seite ----------
 // Oben, was bis Monatsende noch frei ist; darunter eine Zeile zum Eintragen („45 Billa“ – Kategorie, Datum und Rhythmus erkennt die
-// App und zeigt sie als Auswahl zum Ändern) mit „Einlesen“ für Kontoauszug und Mitteilungen (budget-import.js), Auffälliges mit Tipps,
-// die Kategorien mit Limits, Sparziele, Fixkosten und alle Einträge. Rechnen und Speichern: budget.js.
+// App und zeigt sie als Auswahl zum Ändern) mit „Einlesen“ für Kontoauszug und Mitteilungen (budget-import.js) und Trade Republic
+// (budget-auto.js), alle Einträge als Liste oder Kalender (budget-list.js), Auffälliges mit Tipps, die Kategorien mit Limits, Sparziele
+// und Fixkosten. Rechnen und Speichern: budget.js.
 (() => {
   const B = window.DTD.budget;
-  const UI = { month: B.thisMonth(), all: false, pick: {}, undo: null, fresh: "" };
+  const UI = { month: B.thisMonth(), pick: {}, fresh: "" };
   const fin = Number.isFinite;
   const eur = (v, d = 0) => `${fmt(v, d)}\u00a0€`, eur2 = v => eur(v, 2);
   const pad = n => String(n).padStart(2, "0");
@@ -52,9 +53,9 @@
   // Startseite: noch frei und dieselbe Zeile zum Eintragen (nur, wer das Haushaltsbuch benutzt)
   const PLUS = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>`;
   function homeCard() {
-    if (!B.list().length && !B.fixed().length) return "";
+    if (!B.list().length && !B.fixed().length && !window.DTD.budgetAuto.due()) return "";
     return `<article class="card" id="homeGeld"><div class="card-head"><h2 class="card-title">Haushalt</h2><a class="small" href="#budget">Öffnen →</a></div>
-      <div class="hg">${headline(B.analyze()).html}
+      <div class="hg">${headline(B.analyze()).html}${window.DTD.budgetAuto.due() ? window.DTD.budgetAuto.line() : ""}
       <form id="hgForm" autocomplete="off"><label class="small muted" for="hgLine">Ausgabe eintragen</label><span class="bd-field"><input id="hgLine" type="text" maxlength="300" enterkeyhint="done" placeholder="45 Billa"><button type="submit" class="mia-send" aria-label="Eintragen">${PLUS}</button></span></form></div></article>`;
   }
   // Erkennt die App Betrag und Kategorie, ist es gebucht; sonst geht es zum Auswählen auf die Seite „Haushalt“
@@ -70,7 +71,7 @@
     if (!done) return toast("Nicht gespeichert", "Diese Angabe passt nicht.", 3000);
     UI.month = B.thisMonth(); UI.fresh = done.id;
     const f = B.analyze().free;
-    toast(done.planned ? "Vorgemerkt" : "Eingetragen", `${done.t === "in" ? "+" : "−"}${eur2(done.a)} · ${B.label(done.t, done.c)}${f && f.v >= 0 ? `, noch ${eur(f.v)} frei` : ""}`, 3200);
+    toast(done.planned ? "Vorgemerkt" : done.r ? "Erstattung eingetragen" : "Eingetragen", `${B.plus(done) ? "+" : "−"}${eur2(done.a)} · ${B.label(done.t, done.c)}${f && f.v >= 0 ? `, noch ${eur(f.v)} frei` : ""}`, 3200);
   });
 
   // ---------- Eintragen: eine Zeile ----------
@@ -86,7 +87,15 @@
       <form id="bdForm" autocomplete="off"><div class="bd-line"><button type="button" class="btn bd-say" data-bd-say aria-label="Mia sagen">${MIC()}</button>
         <span class="bd-field"><input id="bdLine" type="text" maxlength="300" enterkeyhint="done" placeholder="45 Billa" aria-label="Betrag und wofür, zum Beispiel 45 Billa"><button type="submit" class="mia-send" aria-label="Eintragen">${PLUS}</button></span></div>
         <div class="bd-picks" id="bdPicks" aria-live="polite"></div></form>
-      <div id="bdOften"></div><div id="bdLast"></div></article>`;
+      <div id="bdOften"></div><div id="bdLast"></div><div id="bdAuto"></div></article>`;
+  }
+  // Erkanntes und selbst Gewähltes zusammen; „Geld zurück“ ist eine Erstattung und mindert die Kategorie
+  const wayOf = e => (e.r ? "back" : e.t);
+  function chosen(x, P) {
+    const { t, ...o } = P, e = { ...x, ...o };
+    if (t && t !== wayOf(x)) { const was = e.t; delete e.r; e.t = t === "in" ? "in" : "out"; if (t === "back") e.r = 1; if (!P.c && was !== e.t) e.c = t === "in" ? "gehalt" : "other"; }
+    if (e.r || !e.every) { delete e.every; delete e.day; }
+    return e;
   }
   // Was erkannt wurde – jedes Stück lässt sich antippen und ändern
   function picks() {
@@ -95,40 +104,33 @@
     const l = lineEntries(), P = UI.pick;
     if (!l.length) { host.innerHTML = $("bdLine").value.trim() ? '<p class="hint">Noch ein Betrag, z. B. „45 Billa“.</p>' : ""; return; }
     if (l.length > 1) { host.innerHTML = `<p class="hint">${l.length} Einträge: ${l.map(e => `${eur2(e.a)} ${esc(B.label(e.t, e.c))}`).join(", ")}</p>`; return; }
-    const e = { ...l[0], ...P }, every = P.every !== undefined ? P.every : e.every || 0;
-    if (P.t && P.t !== l[0].t && !P.c) e.c = P.t === "in" ? "gehalt" : "other";
+    const e = chosen(l[0], P), way = wayOf(e), every = e.every || 0;
     if (host.contains(document.activeElement)) { host.querySelector(".bd-pick-a").textContent = eur2(e.a); return; }
     host.innerHTML = `<b class="num bd-pick-a">${eur2(e.a)}</b>
-      <select data-pick="t" aria-label="Art">${opts({ out: "Ausgabe", in: "Einnahme" }, e.t)}</select>
+      <select data-pick="t" aria-label="Art">${opts({ out: "Ausgabe", in: "Einnahme", back: "Geld zurück" }, way)}</select>
       <select data-pick="c" aria-label="Kategorie"${l[0].sure || P.c ? "" : ' class="ask"'}>${l[0].sure || P.c ? "" : '<option value="" selected>Kategorie?</option>'}${catOpts(e.t, l[0].sure || P.c ? e.c : "")}</select>
-      <select data-pick="every" aria-label="Wie oft">${opts(EVERY, every)}</select>
+      ${way === "back" ? "" : `<select data-pick="every" aria-label="Wie oft">${opts(EVERY, every)}</select>`}
       ${every ? `<label>am <select data-pick="day" aria-label="Tag im Monat">${Array.from({ length: 31 }, (_, i) => `<option value="${i + 1}"${i + 1 === (P.day || e.day || +e.d.slice(8, 10)) ? " selected" : ""}>${i + 1}.</option>`).join("")}</select></label>` : `<input type="date" data-pick="d" value="${e.d}" max="${todayIso()}" aria-label="Datum">`}`;
   }
   // Häufiges zum Antippen: Name und letzter Betrag
   function often() {
     const G = new Map();
-    for (const e of B.list().slice(0, 300)) { if (!e.n || e.f || e.t === "in" || e.c === "save" || e.c === "abo") continue; const k = B.fold(e.n), g = G.get(k); if (g) g.k++; else G.set(k, { n: e.n, a: e.a, k: 1 }); }
+    for (const e of B.list().slice(0, 300)) { if (!e.n || e.f || e.s || B.plus(e) || e.c === "save" || e.c === "abo") continue; const k = B.fold(e.n), g = G.get(k); if (g) g.k++; else G.set(k, { n: e.n, a: e.a, k: 1 }); }
     return [...G.values()].filter(g => g.k >= 2).sort((a, b) => b.k - a.k).slice(0, 4);
   }
-  function entryRow(e, where) {
-    const s = e.t === "in" ? "+" : "−", nm = e.n || B.label(e.t, e.c);
-    return `<details class="bd-e${e.id === UI.fresh ? " fresh" : ""}" data-keep="${where}-${esc(e.id)}"><summary><span class="bd-e-d">${esc(dayName(e.d))}</span><span class="bd-e-n"><b>${esc(nm)}</b>${e.n ? `<small>${esc(B.label(e.t, e.c))}${e.f ? " · fix" : ""}</small>` : ""}</span><b class="num ${e.t === "in" ? "up" : ""}">${s}${eur2(e.a)}</b></summary>
-      <div class="bd-edit" data-bd-edit="${esc(e.id)}"><label>Betrag (€)<input type="text" inputmode="decimal" data-ed="a" value="${fmt(e.a, 2)}"></label><label>Name<input type="text" maxlength="60" data-ed="n" value="${esc(e.n)}"></label>
-        <label>Kategorie<select data-ed="c">${catOpts(e.t, e.c)}</select></label><label>Datum<input type="date" data-ed="d" value="${e.d}" max="${todayIso()}"></label>
-        <div class="btn-row">${e.f || e.c === "save" ? "" : '<button type="button" class="btn ghost" data-bd-repeat>Kommt jeden Monat</button>'}<button type="button" class="btn ghost bd-x" data-bd-del>Löschen</button></div></div></details>`;
-  }
   function updateQuick() {
-    const o = often(), last = B.list().slice(0, 3);
+    const o = often();
     if ($("bdOften")) $("bdOften").innerHTML = o.length ? `<div class="wrap-seg bd-often" role="group" aria-label="Häufig">${o.map(g => `<button type="button" class="chip-btn" data-bd-fill="${esc(`${fmt(g.a, g.a % 1 ? 2 : 0)} ${g.n}`)}"><span class="c-n">${esc(g.n)}</span> ${eur(g.a, g.a % 1 ? 2 : 0)}</button>`).join("")}</div>` : B.list().length ? "" : '<p class="hint">Zum Beispiel „45 Billa“, „gestern 60 getankt“ oder „Miete 750 jeden Monat am 1.“ – oder auf das Mikrofon tippen und es Mia sagen.</p>';
-    if ($("bdLast")) redraw($("bdLast"), `${window.DTD.budgetImport ? window.DTD.budgetImport.lastLine() : ""}${UI.undo ? `<p class="bd-undo">${esc(eur2(UI.undo.a))} ${esc(UI.undo.n || B.label(UI.undo.t, UI.undo.c))} gelöscht <button type="button" class="link-btn" data-bd-undo>Rückgängig</button></p>` : ""}${last.length ? `<div class="bd-es">${last.map(e => entryRow(e, "l")).join("")}</div>` : ""}`);
+    $("bdLast").innerHTML = window.DTD.budgetImport.lastLine();
+    $("bdAuto").innerHTML = window.DTD.budgetAuto.line();
   }
 
   // ---------- Auffälliges und Kategorien ----------
   function flagsCard(an) {
     if (!an.n) return "";
-    const F = an.flags.slice(0, 4), t = an.tips.find(x => !F.some(f => f.tip === x));
-    const rows = F.map(f => `<details class="w-ev acc" data-keep="fl-${esc(f.id)}"><summary><span class="w-ev-title">${esc(f.n)}<small class="${f.rank >= 3 ? "down" : "warn-t"}">${esc(f.text)}</small></span></summary><p>${esc(f.tip)}</p>${B.CATS[f.id] && !f.limit ? `<div class="btn-row"><button type="button" class="btn ghost" data-bd-cat="${esc(f.id)}">Limit setzen</button></div>` : ""}</details>`).join("");
-    return `<article class="card" id="bdFlags"><div class="card-head"><h2 class="card-title">Das fällt auf</h2><span class="muted small">${F.length ? (F.length === 1 ? "ein Punkt" : `${F.length} Punkte`) : "alles im Rahmen"}</span></div>
+    const F = an.flags.slice(0, 4), C = window.DTD.budgetList.checks(an.month), n = F.length + C.length, t = an.tips.find(x => !F.some(f => f.tip === x));
+    const rows = F.map(f => `<details class="w-ev acc" data-keep="fl-${esc(f.id)}"><summary><span class="w-ev-title">${esc(f.n)}<small class="${f.rank >= 3 ? "down" : "warn-t"}">${esc(f.text)}</small></span></summary><p>${esc(f.tip)}</p>${B.CATS[f.id] && !f.limit ? `<div class="btn-row"><button type="button" class="btn ghost" data-bd-cat="${esc(f.id)}">Limit setzen</button></div>` : ""}</details>`).join("") + C.join("");
+    return `<article class="card" id="bdFlags"><div class="card-head"><h2 class="card-title">Das fällt auf</h2><span class="muted small">${n ? (n === 1 ? "ein Punkt" : `${n} Punkte`) : "alles im Rahmen"}</span></div>
       ${rows ? `<div class="w-evs">${rows}</div>` : `<p>Keine Kategorie liegt über einem Limit oder deutlich über den Faustregeln${an.prevN ? " und dem eigenen Schnitt" : ""}.</p>`}
       ${t ? `<p class="bd-tip"><b>Tipp:</b> ${esc(t)}</p>` : ""}</article>`;
   }
@@ -141,19 +143,19 @@
     return [`${fmt(c.share, 0)} % ${an.base ? "vom Einkommen" : "der Ausgaben"}`, "muted"];
   }
   function catRow(c, an, max) {
-    const [txt, cls] = stateOf(c, an), w = v => `${Math.min(100, v / max * 100).toFixed(1)}%`, red = c.over && c.mark && c.sum > c.mark;
+    const [txt, cls] = stateOf(c, an), w = v => `${Math.min(100, Math.max(0, v / max * 100)).toFixed(1)}%`, red = c.over && c.mark && c.sum > c.mark;
     const line = (l, v) => `<div><span>${l}</span><b class="num">${v}</b></div>`, s = c.id === "save" ? null : B.suggestLimit(c.id, an), lim = c.limit || 0;
     const top = Math.max(100, Math.ceil(Math.max(lim * 2, c.sum * 1.6, s ? s.v * 2 : 0) / 50) * 50), rec = B.list().filter(e => e.t === "out" && e.c === c.id && e.d.slice(0, 7) === an.month).slice(0, 4);
     return `<details class="bd-cat" data-keep="c-${c.id}" id="bdc-${c.id}"><summary><span class="bd-cat-n"><b>${esc(c.n)}</b><small class="${cls}">${txt}</small></span><b class="num">${eur(c.sum)}</b>
         <span class="bd-track"><i class="bd-fill${c.id === "save" ? " save" : ""}" style="width:${w(red ? c.mark : c.sum)}"></i>${red ? `<i class="bd-fill over" style="left:${w(c.mark)};width:${w(c.sum - c.mark)}"></i>` : ""}${c.mark ? `<i class="bd-ref" style="left:${w(c.mark)}"></i>` : ""}</span></summary>
-      <div class="bd-cat-b"><div class="pf-nums">${line(an.base ? "Anteil am Einkommen" : "Anteil an den Ausgaben", `${fmt(c.share, 0)} %`)}${c.ref ? line(an.base ? "Richtwert (Faustregel)" : "Schnitt in Österreich", `${an.base && c.id === "save" ? "ab " : "etwa "}${c.ref} %`) : ""}${c.avg ? line("Schnitt der Vormonate", eur(c.avg)) : ""}${c.soon ? line("Kommt noch (Fixkosten)", eur(c.soon)) : ""}${an.running && c.fore > c.sum * 1.05 ? line("Voraussichtlich bis Monatsende", eur(c.fore)) : ""}${c.rare ? line("davon Jahres- oder Quartalszahlung", eur(c.rare)) : ""}</div>
+      <div class="bd-cat-b"><div class="pf-nums">${line(an.base ? "Anteil am Einkommen" : "Anteil an den Ausgaben", `${fmt(Math.max(0, c.share), 0)} %`)}${c.ref ? line(an.base ? "Richtwert (Faustregel)" : "Schnitt in Österreich", `${an.base && c.id === "save" ? "ab " : "etwa "}${c.ref} %`) : ""}${c.avg ? line("Schnitt der Vormonate", eur(c.avg)) : ""}${c.soon ? line("Kommt noch (Fixkosten)", eur(c.soon)) : ""}${an.running && c.fore > c.sum * 1.05 ? line("Voraussichtlich bis Monatsende", eur(c.fore)) : ""}${c.rare ? line("davon Jahres- oder Quartalszahlung", eur(c.rare)) : ""}</div>
         ${c.id === "save" ? "" : `<div class="rng bd-limit"><label>Limit im Monat <b class="num" data-bd-lo="${c.id}">${lim ? eur(lim) : "keines"}</b><input type="range" data-bd-lim="${c.id}" min="0" max="${top}" step="10" value="${lim}" aria-label="Limit im Monat für ${esc(c.n)}" aria-valuetext="${lim ? eur(lim) : "kein Limit"}"></label></div>
         ${s && !lim ? `<p class="small muted">Vorschlag: ${eur(s.v)}, ${esc(s.why)}. <button type="button" class="link-btn" data-bd-take="${c.id}:${s.v}">Übernehmen</button></p>` : ""}`}
         <p class="bd-tip"><b>Tipp:</b> ${esc(B.CATS[c.id].tip)}</p>
-        ${rec.length ? `<ul class="bd-rec">${rec.map(e => `<li><span>${esc(dayName(e.d))}</span><span>${esc(e.n || B.label(e.t, e.c))}</span><b class="num">${eur2(e.a)}</b></li>`).join("")}</ul>` : ""}</div></details>`;
+        ${rec.length ? `<ul class="bd-rec">${rec.map(e => `<li><span>${esc(dayName(e.d))}</span><span>${esc(e.n || B.label(e.t, e.c))}</span><b class="num${e.r ? " up" : ""}">${e.r ? "+" : ""}${eur2(e.a)}</b></li>`).join("")}</ul>` : ""}</div></details>`;
   }
   function catsCard(an) {
-    const rows = an.cats.filter(c => c.sum > 0 || c.limit || c.soon).sort((a, b) => (a.id === "save") - (b.id === "save") || b.sum - a.sum);
+    const rows = an.cats.filter(c => c.sum || c.limit || c.soon).sort((a, b) => (a.id === "save") - (b.id === "save") || b.sum - a.sum);
     if (!rows.length) return "";
     const max = Math.max(...rows.map(c => Math.max(c.sum, c.mark || 0)), 1), g = an.groups;
     const rule = g ? [["Grundbedarf", g.need, 50, "höchstens"], ["Wünsche", g.want, 30, "höchstens"], ["Sparen und übrig", Math.max(0, g.save || 0), 20, "mindestens"]] : null;
@@ -196,25 +198,19 @@
       <p class="hint">${F.length ? "Neue" : "So geht es:"} oben eintragen und „jeden Monat“ wählen, z. B. „Netflix 13,99 jeden Monat“. Gebucht wird am Fälligkeitstag von selbst.</p></article>`;
   }
 
-  // ---------- Alle Einträge ----------
-  function listCard(an) {
-    const l = B.list().filter(e => e.d.slice(0, 7) === an.month), shown = UI.all ? l : l.slice(0, 12);
-    if (!l.length) return "";
-    return `<article class="card" id="bdListe" data-fold="bdListe"><div class="card-head"><h2 class="card-title">Alle Einträge</h2><span class="muted small">${l.length} im ${esc(B.monthName(an.month).split(" ")[0])}</span></div>
-      <div class="bd-es">${shown.map(e => entryRow(e, "a")).join("")}</div>${l.length > 12 ? `<button type="button" class="link-btn" data-bd-all>${UI.all ? "Weniger zeigen" : `Alle ${l.length} zeigen`}</button>` : ""}</article>`;
-  }
-
   // ---------- Zeichnen ----------
   function render() {
     const host = $("budgetBody");
     if (!host || $("budget").hidden) return;
     const first = !$("bdTopHost");
-    if (first) host.innerHTML = `<div id="bdTopHost"></div>${quick()}<div id="bdRest" class="stack"></div>`;
+    if (first) host.innerHTML = `<div id="bdTopHost"></div>${quick()}${window.DTD.budgetList.card()}<div id="bdRest" class="stack"></div>`;
     const an = B.analyze(UI.month), a = document.activeElement, rest = $("bdRest"), key = a && rest.contains(a) ? a.dataset.bdLim || "" : "";
     host.classList.toggle("bd-new-user", !B.list().length && !B.fixed().length);
     redraw($("bdTopHost"), top(an));
     updateQuick();
-    redraw(rest, `${flagsCard(an)}${catsCard(an)}${monthsCard()}${goalsCard()}${fixCard()}${listCard(an)}`);
+    window.DTD.budgetList.paint(UI.month, UI.fresh);
+    UI.fresh = "";
+    redraw(rest, `${flagsCard(an)}${catsCard(an)}${monthsCard()}${goalsCard()}${fixCard()}`);
     rest.querySelectorAll('input[type="range"]').forEach(rangeFill);
     if (key) { const el = rest.querySelector(`[data-bd-lim="${key}"]`); if (el) el.focus({ preventScroll: true }); }
     if (first) window.dispatchEvent(new Event("dtd:sections"));
@@ -238,12 +234,12 @@
       t.blur(); picks(); return;
     }
     if (t.dataset.bdLim) { B.setLimit(t.dataset.bdLim, Number(t.value)); return; }
-    const k = t.dataset.ed, box = t.closest("[data-bd-edit],[data-bd-fedit],[data-bd-gedit]");
+    const k = t.dataset.ed, box = t.closest("[data-bd-fedit],[data-bd-gedit]");
     if (!k || !box) return;
     let v = k === "a" || k === "goal" ? amountOf(t.value) : k === "day" ? Number(t.value) : t.value;
     if ((k === "a" || k === "goal") && !v) { toast("Betrag fehlt", "Bitte einen Betrag eintragen, z. B. 45,90.", 3000); return; }
     if (k === "by") v = v || null;
-    const ok = box.dataset.bdEdit ? B.update(box.dataset.bdEdit, { [k]: v }, k === "c") : box.dataset.bdFedit ? B.updateFix(box.dataset.bdFedit, { [k]: v }) : B.updateGoal(box.dataset.bdGedit, { [k]: v });
+    const ok = box.dataset.bdFedit ? B.updateFix(box.dataset.bdFedit, { [k]: v }) : B.updateGoal(box.dataset.bdGedit, { [k]: v });
     if (!ok) { toast("Nicht gespeichert", "Diese Angabe passt nicht.", 3000); render(); }
   });
   document.addEventListener("submit", e => {
@@ -255,15 +251,12 @@
       if (!l.length) { toast("Betrag fehlt", "Zum Beispiel „45 Billa“ oder „Miete 750 jeden Monat“.", 3500); $("bdLine").focus(); return; }
       let done = null;
       for (const x of l) {
-        const y = l.length === 1 ? { ...x, ...P, learn: !!P.c && !!x.n } : x;
-        if (l.length === 1 && P.t && P.t !== x.t && !P.c) y.c = P.t === "in" ? "gehalt" : "other";
-        if (l.length === 1 && P.every === 0) { delete y.every; delete y.day; }
-        done = B.add(y) || done;
+        done = B.add(l.length === 1 ? { ...chosen(x, P), learn: !!P.c && !!x.n } : x) || done;
       }
       if (!done) { toast("Nicht gespeichert", "Diese Angabe passt nicht.", 3000); return; }
-      UI.pick = {}; UI.undo = null; UI.fresh = done.id; UI.month = done.planned ? B.thisMonth() : done.d.slice(0, 7);
+      UI.pick = {}; UI.fresh = done.id; UI.month = done.planned ? B.thisMonth() : done.d.slice(0, 7);
       $("bdLine").value = ""; $("bdLine").blur(); picks(); render();
-      toast(done.planned ? "Vorgemerkt" : "Eingetragen", done.planned ? `${done.n || B.label(done.t, done.c)}: ${eur2(done.a)}, erstes Mal am ${shortDay(done.next)}` : `${done.t === "in" ? "+" : "−"}${eur2(done.a)} · ${B.label(done.t, done.c)}${done.fix ? `, ${B.EVERY[done.fix.every]}` : ""}`, 2600);
+      toast(done.planned ? "Vorgemerkt" : done.r ? "Erstattung eingetragen" : "Eingetragen", done.planned ? `${done.n || B.label(done.t, done.c)}: ${eur2(done.a)}, erstes Mal am ${shortDay(done.next)}` : `${B.plus(done) ? "+" : "−"}${eur2(done.a)} · ${B.label(done.t, done.c)}${done.fix ? `, ${B.EVERY[done.fix.every]}` : ""}`, 2600);
       return;
     }
     if (f.id === "bdGoalForm") {
@@ -279,18 +272,10 @@
     const d = t.dataset;
     if (d.bdSay !== undefined) { if (window.DTD.mia && window.DTD.mia.talk) window.DTD.mia.talk("budget"); return; }
     if (d.bdFill !== undefined) return fill(d.bdFill);
-    if (d.bdMonth) { UI.month = B.shift(UI.month, Number(d.bdMonth)); if (UI.month > B.thisMonth()) UI.month = B.thisMonth(); UI.all = false; return render(); }
-    if (d.bdGo) { UI.month = d.bdGo; UI.all = false; render(); $("bdTopHost").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }); return; }
-    if (d.bdAll !== undefined) { UI.all = !UI.all; return render(); }
+    if (d.bdMonth) { UI.month = B.shift(UI.month, Number(d.bdMonth)); if (UI.month > B.thisMonth()) UI.month = B.thisMonth(); return render(); }
+    if (d.bdGo) { UI.month = d.bdGo; render(); $("bdTopHost").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }); return; }
     if (d.bdCat) { const el = $(`bdc-${d.bdCat}`); if (el) { el.open = true; el.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" }); const r = el.querySelector('input[type="range"]'); if (r) r.focus({ preventScroll: true }); } return; }
     if (d.bdTake) { const [c, v] = d.bdTake.split(":"); if (B.setLimit(c, Number(v))) toast("Limit gesetzt", `${B.label("out", c)}: ${eur(Number(v))} im Monat`, 2600); return; }
-    if (d.bdDel !== undefined) { const id = t.closest("[data-bd-edit]").dataset.bdEdit, old = B.list().find(x => x.id === id); UI.undo = old || null; B.remove(id); return; }
-    if (d.bdUndo !== undefined && UI.undo) { const u = UI.undo; UI.undo = null; B.add(u); return; }
-    if (d.bdRepeat !== undefined) {
-      const id = t.closest("[data-bd-edit]").dataset.bdEdit, x = B.list().find(y => y.id === id), r = x && B.addFix({ t: x.t, a: x.a, c: x.c, n: x.n, day: +x.d.slice(8, 10), every: 1, from: x.d.slice(0, 7) });
-      if (r) toast("Fixkosten", `${x.n || B.label(x.t, x.c)}: ${eur2(x.a)}, das nächste Mal am ${shortDay(r.next)}`, 3000);
-      return;
-    }
     if (d.bdGdel) { B.removeGoal(d.bdGdel); return; }
     if (d.bdFdel) { B.removeFix(d.bdFdel); toast("Beendet", "Schon gebuchte Einträge bleiben.", 2600); return; }
     if (d.bdRec) { B.takeRecurring(d.bdRec, true); return; }
