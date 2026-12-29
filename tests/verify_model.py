@@ -1,7 +1,7 @@
 """Unabhängige Gegenrechnung des Rechenmodells (scripts/model-data.mjs) gegen den Test-Server.
 
 Holt dieselben Wochen- und Tageskerzen direkt und rechnet in Python nach: Schwankung je Horizont (8 und 52 Wochen
-Halbwertszeit, Marktübliches, veröffentlichte Mischung), Schwankung in Euro, Halten und größter Rückgang im Regel-Test,
+Halbwertszeit, Marktübliches auf eigener Höhe, veröffentlichte Mischung), Schwankung in Euro, Halten und größter Rückgang im Regel-Test,
 Trend-Lage und die Zusammenhänge zwischen Werten. Prüft außerdem, dass nur abgeleitete Zahlen in der Datei stehen.
 Aufruf: python3 tests/verify_model.py --csv <ecb-hist.csv>                       erfundene EZB-Datei schreiben
         python3 tests/verify_model.py <stocks.json> <model.json> <http://localhost:PORT>
@@ -88,13 +88,42 @@ def ewma(r, half):
     return s / sw
 
 
+def slow(r):
+    """Jahresvarianz (Halbwertszeit 52 Wochen) vor jeder Woche, erst ab 26 Wochen; Gewichte rückwärts wie Zinseszins aufsummiert."""
+    out, top, low, n, g = [], 0.0, 0.0, 0, 2 ** (1 / 52)
+    for t, x in enumerate(r + [None]):
+        out.append(top / low if n >= 26 else None)
+        if x is not None:
+            top, low, n = top + g ** t * x * x, low + g ** t, n + 1
+    return out
+
+
+KIND = {x["sym"]: x["type"] for x in stocks}
+
+
+def levels(rs):
+    """Marktübliches je Woche nach Art, dann je Wert mal dem bisherigen Verhältnis zur eigenen Schwankung (13 Wochen Vorgabe, Deckel 25)."""
+    paths = {s: slow(r) for s, r in rs.items()}
+    out = {}
+    for s, r in rs.items():
+        usual = []
+        for t in range(len(r) + 1):
+            every = [p[t] for p in paths.values() if p[t]]
+            same = [p[t] for q, p in paths.items() if p[t] and KIND[q] == KIND[s]]
+            usual.append(med(same if len(same) >= 5 else every) if len(every) >= 5 else None)
+        seen = [(x, m) for x, m in zip(r, usual) if x is not None and m]
+        ratio = sum(min(x * x, 25 * m) for x, m in seen) / sum(m for _, m in seen) if seen else 1
+        out[s] = usual[-1] * ratio ** (len(seen) / (len(seen) + 13)) if usual[-1] else None
+    return out
+
+
 R = {s: returns(s) for s in weeks}
 V = {s: (ewma(r, 8), ewma(r, 52)) for s, r in R.items() if sum(x is not None for x in r) >= 26}
-market = med([v[1] for v in V.values()])
+L = levels({s: R[s] for s in R})
 for s, it in model["items"].items():
     for h, got in zip(model["horizons"], it["v"]):
         a, b, c = h["mix"]
-        v = math.sqrt((a * V[s][0] + b * V[s][1] + c * market) * 52) * 100
+        v = math.sqrt((a * V[s][0] + b * V[s][1] + c * L[s]) * 52) * 100
         if abs(v - got) > 0.06:
             errors.append(f"{s} Schwankung {h['w']} Wochen: Lauf {got}, Gegenrechnung {v:.2f}")
 
@@ -112,11 +141,11 @@ E = {s: returns(s, rate(s)) for s in weeks if rate(s)}
 # Schwankung in Euro (3-Monats-Mischung): Marktübliches aus allen Werten, deshalb nur, wenn jede Währung bekannt ist
 fixed = {s for s in weeks if rate(s) is None}
 VE = {s: (ewma(r, 8), ewma(r, 52)) for s, r in {**{s: R[s] for s in fixed}, **E}.items() if sum(x is not None for x in r) >= 26}
-me = med([v[1] for v in VE.values()])
+LE = levels({**{s: R[s] for s in fixed}, **E})
 a, b, c = model["horizons"][1]["mix"]
 for s, it in model["items"].items():
     if s not in fixed:
-        v = math.sqrt((a * VE[s][0] + b * VE[s][1] + c * me) * 52) * 100
+        v = math.sqrt((a * VE[s][0] + b * VE[s][1] + c * LE[s]) * 52) * 100
         if abs(v - it["e"]) > 0.15:
             errors.append(f"{s} Schwankung in Euro: Lauf {it['e']}, Gegenrechnung {v:.2f}")
 

@@ -73,6 +73,10 @@ const eur = (v, sign) => `${sign ? (v < 0 ? '−' : v > 0 ? '+' : '±') : v < 0 
   const add = async o => { await q.fill('#pfSym', o.sym); await q.keyboard.press('Escape'); await q.fill('#pfBuy', o.buy); if (o.cur) await q.selectOption('#pfCur', o.cur); await q.fill('#pfQty', o.qty); await q.fill('#pfDate', o.date || ''); await q.fill('#pfStop', o.stop || ''); await q.click('#pfForm button[type=submit]'); await q.waitForTimeout(500); };
   await q.fill('#pfSym', 'SAP.DE'); const s1 = await sel(); await q.fill('#pfSym', 'NVDA'); const s2 = await sel();
   check(s1.off && s1.v === 'EUR' && !s2.off && s2.own === '$' && s2.v === 'own', `Währung am Preisfeld: Euro-Aktie fest in €, US-Aktie wählbar (${JSON.stringify([s1, s2])})`);
+  // Neue Kurse zeichnen das Formular neu, während eine Euro-Aktie im Feld steht: Das feste „€“ darf nicht zur eigenen Wahl werden
+  await q.fill('#pfSym', 'SAP.DE'); await q.evaluate(() => window.DTD.startPortfolio()); await q.waitForTimeout(300); const s3 = await sel();
+  await q.fill('#pfSym', 'NVDA'); const s4 = await sel();
+  check(s3.off && s3.v === 'EUR' && !s4.off && s4.v === 'own', `Währungswahl übersteht neue Kurse beim Tippen (${JSON.stringify([s3, s4])})`);
   await add({ sym: 'NVDA', buy: '131,40', cur: 'EUR', qty: '5,5', date: '2026-01-02', stop: '120' });
   const n1 = await pos('NVDA'), rate2 = rate('USD', '2026-01-02');
   check(n1 && Math.abs(n1.buy - 131.4 * rate2) < 0.001 && n1.eb === 131.4 && Math.abs(n1.stop - 120 * rN) < 0.001 && n1.date === '2026-01-02', `in Euro eingetragen: ${n1 && n1.buy} $ zum Kurs vom Kauftag, Stop ${n1 && n1.stop} $`);

@@ -62,13 +62,27 @@ const day = (from, i) => new Date(Date.parse(`${from}T12:00:00Z`) + i * 864e5).t
 // ---------- Kursspannen: normalverteilte Renditen mit bekannter Schwankung ----------
 {
   const T = 700, yearOf = t => 2007 + Math.floor(t / 52);
-  const P = Array.from({ length: 60 }, () => { const s = 0.02 + 0.03 * rnd(), r = Float64Array.from({ length: T }, () => 0.004 + s * g()); return { r, v: M.varPaths(r) }; });   // Rendite der Vergangenheit absichtlich hoch (+23 % im Jahr)
-  const mkt = Float64Array.from({ length: T + 1 }, () => 0.035 ** 2), fit = M.fitMix(P, mkt, 13, 26, T), z = M.standardized(P, mkt, 13, fit.mix, 26, T);
+  const P = Array.from({ length: 60 }, () => { const s = 0.02 + 0.03 * rnd(), r = Float64Array.from({ length: T }, () => 0.004 + s * g()); return { r, v: M.varPaths(r), m: new Float64Array(T + 1).fill(0.035 ** 2) }; });   // Rendite der Vergangenheit absichtlich hoch (+23 % im Jahr)
+  const fit = M.fitMix(P, 13, 26, T), z = M.standardized(P, 13, fit.mix, 26, T);
   ok(Math.abs(fit.mix.reduce((a, b) => a + b, 0) - 1) < 1e-9 && fit.mix[1] >= 0.6, `bei gleichbleibender Schwankung zählt vor allem das lange Fenster (${fit.mix})`);
   const S = M.shapeOf(z, 0.035 ** 2 * 13), cov = M.coverage(z, { q: S.q.map(q => q + S.shift) }, yearOf);
   near(S.q[5] - S.q[1], 2 * 1.2816, 0.15, "80-%-Breite wie bei der Normalverteilung"); near(cov.h80, 80, 3, "80 % der Verläufe in der 80-%-Spanne"); near(cov.h50, 50, 3, "50 % in der 50-%-Spanne");
   ok(S.shift > 0.2 && Math.abs(S.q[3]) < 0.1, `hohe Rendite der Vergangenheit fließt nicht in die Mitte ein (Verschiebung ${S.shift.toFixed(2)})`);
   ok(cov.worst[1] <= cov.h80 && cov.best[1] >= cov.h80 && cov.worst[0] >= 2007, "schlechtestes und bestes Jahr");
+}
+
+// ---------- Eigene Höhe: ein ruhiger Wert bleibt ruhig, auch wenn das Marktübliche mitzählt ----------
+{
+  const T = 500, walk = (s, f = () => 1) => Float64Array.from({ length: T }, (_, t) => s * f(t) * g()), wild = t => (t >= 300 ? 2 : 1);   // ab Woche 300 ist der ganze Aktienmarkt doppelt so unruhig
+  const R = [...Array.from({ length: 40 }, (_, i) => walk(0.03 + 0.001 * i, wild)), ...Array.from({ length: 8 }, () => walk(0.018)), walk(0.0015)], kinds = R.map((_, i) => (i < 40 ? "Aktie" : "ETF")), V = R.map(M.varPaths), U = M.usualPaths(kinds, V);
+  const L = R.map((r, i) => M.levelPath(r, U[kinds[i]])), sd = (i, t) => Math.sqrt(L[i][t]);
+  near(sd(48, 290) / 0.0015, 1, 0.45, "Geldmarkt-Wert: marktübliche Unruhe auf eigener Höhe"); ok(Math.sqrt(U.all[290]) / 0.0015 > 20, "ohne eigene Höhe wäre die Vorhersage über 20-mal zu hoch");
+  near(sd(45, 290) / 0.018, 1, 0.2, "ETF auf eigener Höhe"); near(sd(0, 290) / 0.03, 1, 0.2, "ruhige Aktie auf eigener Höhe"); near(sd(39, 290) / 0.069, 1, 0.2, "unruhige Aktie auf eigener Höhe");
+  ok(sd(0, 480) > sd(0, 290) * 1.6 && sd(48, 480) < 0.0024, "steigt mit dem ganzen Aktienmarkt, der Geldmarkt-Wert nicht");
+  near(L[0][27], U.Aktie[27] * (Math.min(R[0][26] ** 2, 25 * U.Aktie[26]) / U.Aktie[26]) ** (1 / 14), 1e-12, "wenig Geschichte: 13 Wochen zählen als typisch");
+  const cut = Float64Array.from(R[0]); for (let t = 200; t < T; t++) cut[t] *= 5; ok([50, 120, 199, 200].every(t => M.levelPath(cut, U.Aktie)[t] === L[0][t]), "eigene Höhe: kein Blick in die Zukunft");
+  const jump = Float64Array.from(R[0]); jump[100] = 3; ok(M.levelPath(jump, U.Aktie)[290] < L[0][290] * 1.3, "eine Fehlkerze verzerrt die eigene Höhe nicht");
+  const few = M.usualPaths(["Aktie", "Aktie", "Aktie", "Aktie", "Aktie", "Aktie", "ETF"], V.slice(0, 7)); ok(few.ETF[200] === few.all[200], "unter fünf Werten einer Art zählen alle");
 }
 
 // ---------- Regel-Test Kerze für Kerze ----------

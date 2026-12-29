@@ -314,7 +314,7 @@
   }
   document.addEventListener("input", e => { if (e.target.id === "pfSym") syncCur(); else if (e.target.id === "alSym") syncCur("alSym", "alCur"); });
   // auch für das Feld der Kursalarme (tools.js) und Mia (assistant.js)
-  window.DTD.pfCur = { last: lastCur, select: curSelect, sync: syncCur, read: readPrice, needFx, save: c => store.set(CUR_KEY, c) };
+  window.DTD.pfCur = { last: lastCur, select: curSelect, sync: syncCur, wish: c => wishCur(c), read: readPrice, needFx, save: c => store.set(CUR_KEY, c) };
   function formCard() {
     const h = editId ? list.find(x => x.id === editId) : null;
     const eb = h ? (h.lots && h.lots.length === 1 ? h.lots[0].e : h.eb) || null : null, fc = h ? (eb ? "EUR" : "own") : lastCur();
@@ -726,13 +726,15 @@
   // Eingaben überstehen ein Neuzeichnen (neue Kurse im Hintergrund), außer nach dem Speichern oder beim Wechsel zum Bearbeiten
   const FIELDS = ["pfSym", "pfBuy", "pfCur", "pfQty", "pfDate", "pfStop", "pfNote", "pfText"];
   let clearForm = false;
-  const keepForm = () => ($("pfForm") ? { key: $("pfForm").dataset.key, vals: Object.fromEntries(FIELDS.map(i => [i, $(i) ? $(i).value : ""])), focus: document.activeElement && document.activeElement.id } : null);
+  // Bei einer Euro-Aktie steht „€“ fest im Feld; gemerkt wird dann die eigene Wahl, nicht dieser Zwang
+  const wishCur = c => (c.disabled ? c.dataset.want : c.value);
+  const keepForm = () => ($("pfForm") ? { key: $("pfForm").dataset.key, vals: Object.fromEntries(FIELDS.map(i => [i, !$(i) ? "" : i === "pfCur" ? wishCur($(i)) : $(i).value])), focus: document.activeElement && document.activeElement.id } : null);
   function restoreForm(st) {
     if (!st) { clearForm = false; return; }
     const same = !clearForm && st.key === (editId || "neu");
     clearForm = false;
     for (const [i, v] of Object.entries(st.vals)) if ($(i) && (i === "pfText" || same)) $(i).value = v;
-    if (same && $("pfCur")) $("pfCur").dataset.want = st.vals.pfCur;
+    if (same && $("pfCur")) { $("pfCur").dataset.want = st.vals.pfCur; syncCur(); }
     if (st.focus && FIELDS.includes(st.focus) && $(st.focus)) $(st.focus).focus();
   }
   function render() {

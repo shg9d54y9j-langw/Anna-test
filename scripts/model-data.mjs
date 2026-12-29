@@ -7,7 +7,8 @@
 //     eigener Rest. So passt die Korrelation von über 1.000 Werten in eine kleine Datei, und Zufall in einzelnen Paaren schlägt
 //     nicht durch (Problem der reinen Stichproben-Kovarianz: Ledoit & Wolf 2004).
 //  2. Schwankung: Mischung aus letzten Wochen, letztem Jahr und dem Marktüblichen – Schwankung kehrt langsam zum Mittel zurück
-//     (Corsi 2009). Die Gewichte wählt das Programm dort, wo die Vorhersage am besten war.
+//     (Corsi 2009). Das Marktübliche zählt auf der eigenen Höhe des Werts, sonst bekäme ein Geldmarkt-ETF die Unruhe einer Aktie.
+//     Die Gewichte wählt das Programm dort, wo die Vorhersage am besten war.
 //  3. Kursspannen für 1, 3, 6 und 12 Monate: Wie weit liefen Kurse früher, gemessen an der vorhergesagten Schwankung? Die Lage der
 //     Mitte kommt nicht aus der Vergangenheit (heutige Lieblingsaktien sehen im Rückblick zu gut aus), sondern aus einer festen,
 //     vorsichtigen Annahme: 6 % Rendite im Jahr. Geprüft an Jahren, die bei der Eichung nicht dabei waren.
@@ -15,7 +16,7 @@
 //     Kauf erst am nächsten Tag, mit Kosten – im Vergleich zum einfachen Halten derselben Aktie.
 //  5. Trend-Lage seit etwa 2007: Wie ging es in den 3 Monaten danach weiter, wenn ein Kurs über bzw. unter dem 200-Tage-Schnitt lag?
 //
-// Ehrliche Grenze, die in der App steht: Getestet wird mit den Aktien, die heute beliebt sind. Pleiten und Vergessenes fehlen.
+// Ehrliche Grenze, die in der App steht: Getestet wird mit den Aktien, die heute in der App stehen. Die meisten Pleiten fehlen darin.
 // Aufruf: STOCKS_IN=stocks.json FX_CSV=eurofxref-hist.csv MODEL_OUT=model.json node scripts/model-data.mjs (Schlüssel ETORO_API_KEY, ETORO_USER_KEY)
 import { readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
@@ -28,6 +29,7 @@ export const MODEL = {
   weeks: 208, half: 78, factors: 10, minWeeks: 52,          // Zusammenhänge: 4 Jahre, Halbwertszeit 1,5 Jahre, 10 Einflüsse, mindestens 1 Jahr Daten
   horizons: [4, 13, 26, 52],                                // Wochen: 1, 3, 6 und 12 Monate
   quants: [0.05, 0.1, 0.25, 0.5, 0.75, 0.9, 0.95],
+  levelPrior: 13, levelCap: 25,                             // eigene Höhe: erstes Vierteljahr zählt als typisch, eine Woche höchstens wie das Fünffache der üblichen Schwankung
   drift: 0.06,                                              // angenommene mittlere Rendite pro Jahr
   daily: 1000, weekly: 1000,
 };
@@ -142,18 +144,18 @@ export function basketRisk(w, sds, ls) {
   const v = S.reduce((s, x) => s + x * x, 0) + own;
   return { sd: SQ(v), ratio: v > 0 ? sum / SQ(v) : 1 };
 }
-/** Prüfung an der Zukunft: Körbe aus 3–15 zufälligen Werten; Schwankung der nächsten 26 Wochen ÷ vorhergesagte. */
-export function checkFactors(R, { every = 26, ahead = 26, window = MODEL.weeks, baskets = 150, seed = 7, q05 = null, ...o } = {}) {
+/** Prüfung an der Zukunft: Körbe aus 3–15 zufälligen Werten; Schwankung der nächsten 26 Wochen ÷ vorhergesagte. sdAt: Vorhersage je Wert (Stand Woche end). */
+export function checkFactors(R, { every = 26, ahead = 26, window = MODEL.weeks, baskets = 150, seed = 7, q05 = null, sdAt = (i, end) => recentSd(R[i], end), ...o } = {}) {
   const T = R[0].length, rnd = random(seed), ratios = [], byDate = [], naive = [], links = [], mon = [0, 0], muM = Math.log(1 + MODEL.drift) * 4 / W;
   for (let end = T - ahead; end >= Math.min(window, T - ahead); end -= every) {
     const from = Math.max(0, end - window), M = factorModel(R.map(r => r.subarray ? r.subarray(from, end) : r.slice(from, end)), o);
-    const ok = M.items.map((m, i) => (m && m.n >= 104 && !hasGap(R[i], end, end + ahead) ? i : -1)).filter(i => i >= 0);
+    const ok = M.items.map((m, i) => (m && m.n >= 104 && !hasGap(R[i], end, end + ahead) && sdAt(i, end) > 0 ? i : -1)).filter(i => i >= 0);
     if (ok.length < 30) break;
     const here = [];
     for (let b = 0; b < baskets; b++) {
       const n = 3 + Math.floor(rnd() * 13), pick = []; while (pick.length < n) { const i = ok[Math.floor(rnd() * ok.length)]; if (!pick.includes(i)) pick.push(i); }
       const raw = pick.map(() => 0.3 + rnd()), sum = raw.reduce((s, x) => s + x, 0), w = raw.map(x => x / sum);
-      const sds = pick.map(i => recentSd(R[i], end)), p = basketRisk(w, sds, pick.map(i => M.items[i].l)).sd;
+      const sds = pick.map(i => sdAt(i, end)), p = basketRisk(w, sds, pick.map(i => M.items[i].l)).sd;
       let v = 0; for (let t = end; t < end + ahead; t++) { let r = 0; pick.forEach((i, j) => { r += w[j] * R[i][t]; }); v += r * r; }
       const real = SQ(v / ahead);
       // „schlechter Monat“ aus der Oberfläche: Wie oft war der Verlust in 4 Wochen größer als die 1-in-20-Grenze?
@@ -187,13 +189,39 @@ export function varPaths(r) {
   });
   return out;
 }
-/** Beste Mischung je Horizont (Raster in Zehnteln, Maß QLIKE) auf den Wochen from…to. panels: [{ r, v: varPaths }], mkt: Marktübliches je Woche. */
-export function fitMix(panels, mkt, H, from, to, step = 2) {
+/** Marktübliches: mittlere Varianz (Median) je Woche nach Art (Aktie, ETF) und über alle (all); unter fünf Werten einer Art zählen alle. */
+export function usualPaths(kinds, vs) {
+  const n = vs[0][1].length, med = l => quantile(l.sort((a, b) => a - b), 0.5), out = { all: new Float64Array(n).fill(NaN) };
+  for (const k of new Set(kinds)) out[k] = new Float64Array(n).fill(NaN);
+  for (let t = 0; t < n; t++) {
+    const all = [], by = {};
+    vs.forEach((v, i) => { const x = v[1][t]; if (x > 0) { all.push(x); (by[kinds[i]] ||= []).push(x); } });
+    if (all.length < 5) continue;
+    for (const k of new Set(kinds)) out[k][t] = by[k] && by[k].length >= 5 ? med(by[k]) : med([...all]);
+    out.all[t] = med(all);
+  }
+  return out;
+}
+/**
+ * Das Marktübliche m auf der eigenen Höhe: mal dem bisherigen Verhältnis „eigene ÷ übliche Schwankung“ (Stand vor Woche t). So steigt die
+ * Vorhersage, wenn der ganze Markt unruhig wird, aber ein ruhiger Wert bleibt ruhig. Wenig Geschichte zählt zum Teil als typisch
+ * (Verhältnis hoch n ÷ (n + Vorgabe), damit auch sehr ruhige Werte nicht nach oben gezogen werden).
+ */
+export function levelPath(r, m, { levelPrior: prior, levelCap: cap } = MODEL) {
+  const T = r.length, out = new Float64Array(T + 1).fill(NaN); let own = 0, usual = 0, n = 0;
+  for (let t = 0; t <= T; t++) {
+    if (m[t] > 0) out[t] = m[t] * (n ? (own / usual) ** (n / (n + prior)) : 1);
+    if (t < T && r[t] === r[t] && m[t] > 0) { own += Math.min(r[t] * r[t], cap * m[t]); usual += m[t]; n++; }
+  }
+  return out;
+}
+/** Beste Mischung je Horizont (Raster in Zehnteln, Maß QLIKE) auf den Wochen from…to. panels: [{ r, v: varPaths, m: levelPath }]. */
+export function fitMix(panels, H, from, to, step = 2) {
   const grid = []; for (let a = 0; a <= 10; a++) for (let b = 0; a + b <= 10; b++) grid.push([a / 10, b / 10, (10 - a - b) / 10]);
   const loss = new Float64Array(grid.length); let n = 0;
   for (const p of panels) {
     for (let t = from; t + H <= to; t += step) {
-      const x = p.v[0][t], y = p.v[1][t], m = mkt[t];
+      const x = p.v[0][t], y = p.v[1][t], m = p.m[t];
       if (!(x > 0 && y > 0 && m > 0)) continue;
       let s = 0, k = 0; for (let u = t; u < t + H; u++) if (p.r[u] === p.r[u]) { s += p.r[u] ** 2; k++; }
       if (k < H * 0.9) continue;
@@ -209,16 +237,16 @@ export function fitMix(panels, mkt, H, from, to, step = 2) {
 const blend = (mix, x, y, m) => mix[0] * x + mix[1] * y + mix[2] * m;
 
 // ---------- 3. Kursspannen ----------
-/** Standardisierte Wege: (Rendite − Mitte) ÷ (Schwankung·√H); Mitte nach der festen Annahme, je Woche alle Werte. */
-export function standardized(panels, mkt, H, mix, from, to, step = 1) {
+/** Standardisierte Wege: (Rendite − Mitte) ÷ (Schwankung·√H); Mitte nach der festen Annahme, je Woche alle Werte: [Weg, Woche, Art]. */
+export function standardized(panels, H, mix, from, to, step = 1) {
   const out = [], muA = Math.log(1 + MODEL.drift) * H / W;
   for (const p of panels) for (let t = from; t + H <= to; t += step) {
-    const x = p.v[0][t], y = p.v[1][t], m = mkt[t];
+    const x = p.v[0][t], y = p.v[1][t], m = p.m[t];
     if (!(x > 0 && y > 0 && m > 0)) continue;
     let s = 0, ok = true; for (let u = t; u < t + H; u++) { if (p.r[u] !== p.r[u]) { ok = false; break; } s += p.r[u]; }
     if (!ok) continue;
     const v = blend(mix, x, y, m) * H;
-    out.push([(s - (muA - v / 2)) / SQ(v), t]);
+    out.push([(s - (muA - v / 2)) / SQ(v), t, p.kind]);
   }
   return out;
 }
@@ -426,30 +454,31 @@ export function build(list, fx, now = new Date()) {
   const cnt = new Map(); for (const x of list) for (const c of x.weekly) { const k = weekOf(c.d); cnt.set(k, (cnt.get(k) || 0) + 1); }
   const need = Math.max(3, list.length * 0.05), cal = [...cnt].filter(([, n]) => n >= need).map(([k]) => k).sort();
   const T = cal.length, conv = sym => { const c = currencyOf(sym); return !c || c === "EUR" ? () => 1 : d => rateOn(fx, c, new Date(Date.parse(`${d}T12:00:00Z`) + 4 * 864e5).toISOString().slice(0, 10)); };
-  const panels = list.map(x => { const r = weeklyReturns(x.weekly, cal); return { x, r, v: varPaths(r) }; });
-  // Marktübliches: mittlere Jahresvarianz aller Werte je Woche
-  const mkt = Float64Array.from({ length: T + 1 }, (_, t) => { const s = panels.map(p => p.v[1][t]).filter(v => v > 0).sort((a, b) => a - b); return s.length >= 5 ? quantile(s, 0.5) : NaN; });
+  const panels = list.map(x => { const r = weeklyReturns(x.weekly, cal); return { x, r, kind: x.type, v: varPaths(r) }; }), kinds = panels.map(p => p.kind), usual = usualPaths(kinds, panels.map(p => p.v));
+  for (const p of panels) p.m = levelPath(p.r, usual[p.kind]);
   const yearOf = t => Number(cal[Math.min(T - 1, t)].slice(0, 4));
 
   // Schwankung und Kursspannen; Eichung für die Prüfung nur aus der ersten Hälfte, die veröffentlichte Eichung aus allem
-  const mid = Math.floor(T / 2), hor = [];
+  const mid = Math.floor(T / 2), hor = []; let mixA = null;
   for (const H of MODEL.horizons) {
-    const first = fitMix(panels, mkt, H, 26, mid), all = fitMix(panels, mkt, H, 26, T);
-    const typical = quantile(Float64Array.from(mkt).filter(v => v > 0).sort(), 0.5) * H;
-    const zA = standardized(panels, mkt, H, first.mix, 26, mid), zB = standardized(panels, mkt, H, first.mix, mid, T);
-    const test = zA.length > 500 && zB.length > 500 ? coverage(zB, shapeOf(zA, typical), yearOf) : null;
-    const zAll = standardized(panels, mkt, H, all.mix, 26, T);
+    const first = fitMix(panels, H, 26, mid), all = fitMix(panels, H, 26, T);
+    const typical = quantile(Float64Array.from(usual.all).filter(v => v > 0).sort(), 0.5) * H;
+    const zA = standardized(panels, H, first.mix, 26, mid), zB = standardized(panels, H, first.mix, mid, T), zE = zB.filter(z => z[2] === "ETF"), shapeA = shapeOf(zA, typical);
+    const test = zA.length > 500 && zB.length > 500 ? coverage(zB, shapeA, yearOf) : null, etf = test && zE.length > 500 ? coverage(zE, shapeA, yearOf) : null;
+    if (H === MODEL.horizons[1]) mixA = first.mix;
+    const zAll = standardized(panels, H, all.mix, 26, T);
     if (zAll.length < 500) return { error: `zu wenige Verläufe für ${H} Wochen (${zAll.length})` };
     const shape = shapeOf(zAll, typical);
-    hor.push({ w: H, mix: all.mix, q: shape.q.map(r3), n: shape.n, test: test && { from: yearOf(mid), n: test.n, h50: r0(test.h50), h80: r0(test.h80), h90: r0(test.h90), worst: test.worst && [test.worst[0], r0(test.worst[1])], best: test.best && [test.best[0], r0(test.best[1])] }, fit: [r3(all.loss), r3(all.only8), r3(all.only52)] });
+    hor.push({ w: H, mix: all.mix, q: shape.q.map(r3), n: shape.n, test: test && { from: yearOf(mid), n: test.n, h50: r0(test.h50), h80: r0(test.h80), h90: r0(test.h90), worst: test.worst && [test.worst[0], r0(test.worst[1])], best: test.best && [test.best[0], r0(test.best[1])], ...(etf ? { etf: { n: etf.n, h50: r0(etf.h50), h80: r0(etf.h80), h90: r0(etf.h90) } } : {}) }, fit: [r3(all.loss), r3(all.only8), r3(all.only52)] });
   }
 
   // Zusammenhänge: Renditen in Euro
   const winE = panels.map(p => weeklyReturns(p.x.weekly, cal, conv(p.x.sym)));
   const cut = winE.map(r => r.subarray(Math.max(0, T - MODEL.weeks)));
   const M = factorModel(cut);
-  const chk = checkFactors(winE, { q05: hor[0].q[0] });
-  const vE = winE.map(varPaths), mktE = quantile(vE.map(v => v[1][T]).filter(v => v > 0).sort((a, b) => a - b), 0.5);
+  // Schwankung in Euro; für die Prüfung mit der Mischung aus der ersten Hälfte, in der App mit der aus allen Jahren
+  const vE = winE.map(varPaths), usualE = usualPaths(kinds, vE), mE = winE.map((r, i) => levelPath(r, usualE[kinds[i]])), sdE = (mix, i, t) => SQ(blend(mix, vE[i][0][t], vE[i][1][t], mE[i][t]));
+  const chk = checkFactors(winE, { q05: hor[0].q[0], sdAt: (i, end) => sdE(mixA, i, end) });
 
   // Regel-Test: genau auf Tageskerzen (rund 3 Jahre), dieselben Regeln grob auf Wochenkerzen (seit etwa 2007)
   const stockIdx = list.map((x, i) => (x.type === "Aktie" ? i : -1)).filter(i => i >= 0);
@@ -465,9 +494,9 @@ export function build(list, fx, now = new Date()) {
 
   const items = {};
   list.forEach((x, i) => {
-    const m = M.items[i], p = panels[i], v = hor.map(h => r1(SQ(blend(h.mix, p.v[0][T], p.v[1][T], mkt[T]) * W) * 100)), r = res[i];
+    const m = M.items[i], p = panels[i], v = hor.map(h => r1(SQ(blend(h.mix, p.v[0][T], p.v[1][T], p.m[T]) * W) * 100)), r = res[i];
     if (!m || !v.every(Number.isFinite)) return;
-    const e = SQ(blend(hor[1].mix, vE[i][0][T], vE[i][1][T], mktE) * W) * 100;
+    const e = sdE(hor[1].mix, i, T) * SQ(W) * 100;
     // v: Schwankung pro Jahr in % je Horizont (Börsenwährung), e: in Euro, l: Ladungen in Hundertsteln, n: Wochen, r: Regel-Test
     items[x.sym] = { v, e: r1(e), l: m.l.map(y => Math.round(y * 100)), n: m.n, ...(r && r.trades.length ? { r: [r.trades.length, r.trades.filter(x => x.ret > 0).length, r1(mean(r.trades.map(x => x.ret))), r0(r.rule), r0(r.hold), r0(r.dd), r0(r.hdd)] } : {}) };
   });

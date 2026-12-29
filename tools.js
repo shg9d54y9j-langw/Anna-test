@@ -328,7 +328,7 @@
   function render() {
     const host = $("toolsBody");
     if (!host || $("tools").hidden) { badge(); return; }
-    const kept = ["scQ", "alSym", "alPrice", "alCur", "alDir", "alNote"].reduce((o, id) => { const el = $(id); if (el && el.value) o[id] = el.value; return o; }, {});
+    const kept = ["scQ", "alSym", "alPrice", "alCur", "alDir", "alNote"].reduce((o, id) => { const el = $(id); if (el && el.value) o[id] = id === "alCur" && C() ? C().wish(el) : el.value; return o; }, {});
     const act = document.activeElement, focusId = act && act.id && host.contains(act) ? act.id : null;   // Tippen nicht unterbrechen
     const cmpOn = !!(window.DTD.compare && window.DTD.compare.list().length);   // gewählte Aktien oben, sonst die Erklärung weiter unten
     host.innerHTML = (stocks ? "" : `<article class="card"><div class="muted">${loading ? skel("Lade die Aktien-Daten …", 6) : "Noch keine Aktien-Daten vorhanden."}</div></article>`)
