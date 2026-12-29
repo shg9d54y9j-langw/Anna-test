@@ -134,6 +134,20 @@ function series(id, n) {   // erfundene, reproduzierbare Tagesschlusskurse, ält
   }
   return out;
 }
+// Wochenkerzen der Aktien und ETFs für das Rechenmodell: 520 Wochen bis zur laufenden, gemeinsamer Markt plus eigener Anteil.
+// Fallen: STK005 hat nur 20 Wochen (fällt weg), STK006 nur 80 (junge Aktie), europäische Kerzen tragen den Sonntag als Datum.
+const SHORT_WEEKS = { 2005: 20, 2006: 80 };
+function stockWeeks(id, n) {
+  const gen = seed => { let s = seed % 4294967296; return () => { s = (s * 1664525 + 1013904223) % 4294967296; return s / 4294967296; }; }, bell = r => (r() + r() + r() + r() - 2) * 1.73;
+  const total = 520, m = gen(20260101), own = gen(id * 2654435761), beta = 0.6 + (id % 7) / 8, vol = 0.015 + (id % 5) * 0.006, end = new Date(); end.setUTCHours(0, 0, 0, 0);
+  const monday = new Date(end - ((end.getUTCDay() + 6) % 7) * 864e5), europe = id % 10 === 3, out = [];
+  let x = 40 + id % 90;
+  for (let i = 0; i < total; i++) {
+    const o = x; x *= Math.exp(0.0012 + beta * 0.02 * bell(m) + vol * bell(own));
+    out.push({ fromDate: new Date(+monday - (total - 1 - i) * 7 * 864e5 - (europe ? 864e5 : 0)).toISOString(), open: o, high: Math.max(o, x) * 1.01, low: Math.min(o, x) * 0.99, close: Math.round(x * 10000) / 10000, volume: 1000 });
+  }
+  return out.slice(-Math.min(n, SHORT_WEEKS[id] || total));
+}
 // ---------- ETFs für den Trend-Bot (erfundene Kurse, werktags bis heute) ----------
 // EFA meldet absichtlich den falschen Typ – der Bot muss auf VEA ausweichen.
 // Wie bei eToro: DBC gibt es, aber ohne Kurshistorie (der Bot muss auf PDBC ausweichen); VNQ hat eine kürzere Historie.
@@ -455,6 +469,13 @@ http.createServer(async (req, res) => {
   if (tc && trendSeries[Number(tc[1])]) {
     const list = NO_CANDLES.has(Number(tc[1])) ? [] : trendCandles(Number(tc[1]), tc[3], Math.min(1000, Number(tc[4])));
     return send(200, { interval: tc[3], candles: [{ instrumentId: Number(tc[1]), candles: tc[2] === "desc" ? list.reverse() : list }] });
+  }
+  const weeks = /^\/api\/v1\/market-data\/instruments\/(\d+)\/history\/candles\/(asc|desc)\/OneWeek\/(\d+)$/.exec(url.pathname);
+  if (weeks) {
+    const id = Number(weeks[1]);
+    if (![...UNIVERSE, ...UNSEARCHED].some(u => u.instrumentId === id)) return send(404, { error: "unknown instrument" });
+    const list = stockWeeks(id, Math.min(1000, Number(weeks[3])));
+    return send(200, { interval: "OneWeek", candles: [{ instrumentId: id, candles: weeks[2] === "desc" ? list.reverse() : list }] });
   }
   const candles = /^\/api\/v1\/market-data\/instruments\/(\d+)\/history\/candles\/(asc|desc)\/OneDay\/(\d+)$/.exec(url.pathname);
   if (candles && candleOverride[Number(candles[1])]) {

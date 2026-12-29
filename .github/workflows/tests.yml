@@ -156,6 +156,22 @@ jobs:
       - name: Wechselkurse (EZB) – Auswahl, Lücken, Wochenenden, Prüfungen
         run: node tests/fx-data.mjs
 
+      - name: Rechenmodell – Zusammenhänge, Kursspannen und Regel-Test mit bekannter Wahrheit, Lauf gegen den Test-Server, unabhängige Gegenrechnung
+        env:
+          ETORO_API_BASE: http://localhost:8796/api
+          ETORO_THROTTLE_MS: "0"
+          ETORO_API_KEY: test-public-key-0000
+          ETORO_USER_KEY: test-user-key-0000
+          STOCKS_IN: /tmp/stocks.json      # aus dem Aktien-Daten-Schritt
+          FX_CSV: /tmp/ecb-hist.csv        # erfunden, im Format der EZB
+          MODEL_OUT: /tmp/model.json
+        run: |
+          node tests/model-data.mjs
+          node tests/mock-etoro.mjs 8796 & sleep 1
+          python3 tests/verify_model.py --csv /tmp/ecb-hist.csv
+          node scripts/model-data.mjs
+          python3 tests/verify_model.py /tmp/stocks.json /tmp/model.json http://localhost:8796
+
       - name: Zinsen und Inflation (EZB) – CSV, Alter, Pflicht-Reihen, Plausibilität
         run: node tests/wealth-data.mjs
 

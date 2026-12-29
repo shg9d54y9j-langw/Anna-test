@@ -1,0 +1,105 @@
+name: Rechenmodell
+
+# Einmal pro Woche: gemeinsame Einflüsse aller Werte (Depot-Risiko), Kursspannen für 1 bis 12 Monate, Regel-Test des
+# Einstiegsplans und Trend-Lage – aus Tages- und Wochenkerzen von eToro und den EZB-Kursen. Auf den Zweig model-data kommen
+# nur abgeleitete Zahlen, keine Kursreihen.
+on:
+  schedule:
+    - cron: "40 6 * * 6"      # samstags 06:40 UTC, nach der letzten Börsenwoche
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: model-data
+  cancel-in-progress: false
+
+jobs:
+  # Kennt die eToro-Schlüssel, darf im Repository nichts ändern.
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    outputs:
+      ready: ${{ steps.calc.outputs.ready }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Aktien-Daten und Verlaufsdatei der EZB holen
+        run: |
+          git fetch -q --depth=1 origin stock-data
+          git show FETCH_HEAD:stocks.json > "$RUNNER_TEMP/stocks.json"
+          for i in 1 2 3; do
+            curl -fsS --max-time 60 -o "$RUNNER_TEMP/hist.zip" https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist.zip && break
+            if [ "$i" = 3 ]; then echo "::error::EZB nicht erreichbar"; exit 1; fi
+            sleep $((i * 10))
+          done
+          unzip -o -q "$RUNNER_TEMP/hist.zip" -d "$RUNNER_TEMP"
+
+      - name: Kurse laden und rechnen
+        id: calc
+        env:
+          ETORO_API_KEY: ${{ secrets.ETORO_API_KEY }}
+          ETORO_USER_KEY: ${{ secrets.ETORO_USER_KEY }}
+          ETORO_THROTTLE_MS: "560"
+          STOCKS_IN: ${{ runner.temp }}/stocks.json
+          FX_CSV: ${{ runner.temp }}/eurofxref-hist.csv
+          MODEL_OUT: ${{ runner.temp }}/model.json
+        run: |
+          node scripts/model-data.mjs
+          if [ -f "$MODEL_OUT" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Ergebnis an den Veröffentlichungs-Schritt übergeben
+        if: steps.calc.outputs.ready == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: model
+          path: ${{ runner.temp }}/model.json
+          retention-days: 1
+          if-no-files-found: error
+
+  # Veröffentlicht das Ergebnis auf dem Zweig model-data – ohne Schlüssel.
+  save:
+    needs: fetch
+    if: needs.fetch.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: model
+          path: incoming
+
+      - name: Rechenmodell veröffentlichen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          mkdir out && cd out
+          cp ../incoming/model.json .
+          # ${…} gehört zum JavaScript, nicht zur Shell:
+          # shellcheck disable=SC2016
+          node -e '
+            const fs = require("fs"), txt = fs.readFileSync("model.json", "utf8"), d = JSON.parse(txt);
+            const known = ["asOf", "count", "drift", "factors", "from", "horizons", "items", "quants", "rule", "source", "trend", "updated", "version"];
+            const items = Object.values(d.items || {});
+            // nur bekannte Felder und je Wert höchstens ein paar Kennzahlen – nie Kursreihen
+            const small = items.every(x => Object.keys(x).every(k => "velnr".includes(k)) && x.v.length === 4 && x.l.length === d.factors.k && (!x.r || x.r.length === 7));
+            if (d.version !== 1 || d.count < 200 || items.length !== d.count || !small || Object.keys(d).sort().join() !== known.join() || txt.length > 900000) { console.log("::error::Rechenmodell unvollständig oder mit fremden Feldern – nichts veröffentlicht"); process.exit(1); }
+            console.log(`${d.count} Werte, Woche bis ${d.asOf}, ${txt.length} Zeichen`);
+          '
+          git init -q -b model-data
+          git add model.json
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Rechenmodell $(date -u +%FT%TZ)"
+          for i in 1 2 3 4 5; do
+            git push -fq "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" HEAD:model-data && break
+            [ "$i" = 5 ] && exit 1
+            sleep $((i * 4))
+          done
