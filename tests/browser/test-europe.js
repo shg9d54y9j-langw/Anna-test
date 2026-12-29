@@ -37,11 +37,13 @@ const stocks = JSON.stringify({ ...base, items: [...base.items,
   await p.route(/raw\.githubusercontent\.com/, r => r.fulfill({ status: 404, body: '' }));
   await p.route('**/stock-data/stocks.json*', r => r.fulfill({ status: 200, contentType: 'application/json', body: stocks }));
   await p.route(/tradingview|finnhub\.io/, r => r.abort());
-  await p.goto(`http://localhost:${port}/#aktie`, { waitUntil: 'load' });
+  await p.goto(`http://localhost:${port}/#suchen`, { waitUntil: 'load' });
   await p.waitForFunction(() => window.DTD.stockData && window.DTD.stockData(), null, { timeout: 15000 });
+  const search = async () => { if (await p.$eval('#suchen', e => e.hidden)) { await p.evaluate(() => { location.hash = 'suchen'; }); await p.waitForTimeout(300); } };
 
   // 1) Vorschläge beim Tippen
   const suggest = async q => {
+    await search();
     await p.fill('#stockInput', ''); await p.type('#stockInput', q, { delay: 10 }); await p.waitForTimeout(200);
     return p.$$eval('#stockInput-vorschlaege [role="option"]', l => l.map(o => o.innerText.replace(/\s+/g, ' ')));
   };
@@ -53,7 +55,7 @@ const stocks = JSON.stringify({ ...base, items: [...base.items,
   check((await suggest('erste')).some(t => /EBO\.DE/.test(t)) && (await suggest('apple')).some(t => /AAPL/.test(t)), 'Erste Group gefunden, US-Werte unverändert');
 
   // 2) Enter ohne Auswahl: bester Treffer, Herkunft im Aktien-Check
-  const open = async q => { await p.fill('#stockInput', q); await p.press('#stockInput', 'Escape'); await p.evaluate(() => document.getElementById('stockForm').requestSubmit()); await p.waitForTimeout(600); };
+  const open = async q => { await search(); await p.fill('#stockInput', q); await p.press('#stockInput', 'Escape'); await p.evaluate(() => document.getElementById('stockForm').requestSubmit()); await p.waitForTimeout(600); };
   await open('Münchener Rück');
   let head = await p.$eval('#stockBody .stock-head', e => e.innerText.replace(/\s+/g, ' ')).catch(() => '');
   check(/Aktie · MUV2\.DE/.test(head) && /Firma aus Deutschland · Kurs von Xetra · auch: Munich Re · Münchner Rück/.test(head), `Münchener Rück geöffnet mit Herkunft (${head.slice(0, 160)})`);
@@ -99,10 +101,10 @@ const stocks = JSON.stringify({ ...base, items: [...base.items,
   check(/VIE:OMV/.test(qsOmv[0] || ''), `Schnellsuche findet OMV (${(qsOmv[0] || '–').slice(0, 50)})`);
   await p.press('#qsInput', 'Enter'); await p.waitForTimeout(700);
   head = await p.$eval('#stockBody .stock-head', e => e.innerText.replace(/\s+/g, ' ')).catch(() => '');
-  check(await p.evaluate(() => location.hash) === '#aktie' && /VIE:OMV/.test(head), 'Enter in der Schnellsuche öffnet OMV im Aktien-Check');
+  check(await p.evaluate(() => decodeURIComponent(location.hash)) === '#aktie/VIE:OMV' && /VIE:OMV/.test(head), 'Enter in der Schnellsuche öffnet die Seite von OMV');
 
   // 4) Screener: Länder und Regionen
-  await p.goto(`http://localhost:${port}/#tools`, { waitUntil: 'load' });
+  await p.goto(`http://localhost:${port}/#screener`, { waitUntil: 'load' });
   await p.waitForSelector('#screener tbody tr', { timeout: 15000 });
   // Vorlage „Alle“ (keine weiteren Bedingungen), dann Region und optional ein Suchwort; die Liste zeigt höchstens 120 Zeilen
   const region = async (r, q = '') => {

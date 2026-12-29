@@ -8,6 +8,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
+const { tap } = require('./helpers');
 const stocks = fs.readFileSync(path.join(__dirname, 'fixtures', 'stocks.json'), 'utf8');
 
 const SB = 'https://testproj01.supabase.co';
@@ -81,9 +82,12 @@ async function supabase(route) {
     await p.waitForTimeout(900);
     return p;
   }
-  const acc = p => p.$eval('.acc-btn', e => e.dataset.acc).catch(() => null);
+  const acc = p => p.evaluate(() => window.DTD.accountState()).catch(() => null);
   const drawer = p => p.$eval('#drawerBody', e => e.innerText.replace(/\s+/g, ' ')).catch(() => '');
-  const openAcc = async p => { if (await p.$eval('#drawer', e => e.hidden)) { await p.click('.acc-btn'); await p.waitForTimeout(200); } };
+  const openAcc = async p => { if (await p.$eval('#drawer', e => e.hidden)) {   // Einstellungen → „Konto und App teilen“
+    await p.evaluate(() => { location.hash = 'einstellungen'; }); await p.waitForSelector('[data-set="account"]'); await p.waitForTimeout(400);
+    await tap(p, '[data-set="account"]'); await p.waitForTimeout(250);
+  } };
   const submit = async (p, sel, val) => { await p.fill(sel, val); await p.press(sel, 'Enter'); await p.waitForTimeout(700); };
   async function signIn(p, email) {
     await openAcc(p);
@@ -146,7 +150,7 @@ async function supabase(route) {
   await C.fill('#accPass', 'Geheim-Passwort-123'); await C.press('#accPass', 'Enter');
   await C.waitForTimeout(3000);
   const gotC = await C.evaluate(() => ({ pf: JSON.parse(localStorage.getItem('dtd-portfolio') || 'null'), undo: JSON.parse(localStorage.getItem('dtd-restore-undo') || 'null') }));
-  check(/unterschiedliche Daten: Portfolio/.test(asked) && gotC.pf[0].sym === 'NVDA' && gotC.undo && /KO/.test(gotC.undo.data['dtd-portfolio']), `erster Abgleich mit eigenen Daten: Rückfrage, Konto übernommen, alter Stand aufgehoben`);
+  check(/unterschiedliche Daten: Depot/.test(asked) && gotC.pf[0].sym === 'NVDA' && gotC.undo && /KO/.test(gotC.undo.data['dtd-portfolio']), `erster Abgleich mit eigenen Daten: Rückfrage, Konto übernommen, alter Stand aufgehoben`);
 
   // 3b) Anmelden mit dem Passwort aus der Einladung (ohne Mailversand), dann ein eigenes Anmelde-Passwort festlegen
   const P = await device();

@@ -1,11 +1,12 @@
 // Browser-Test (Playwright) – läuft in der Rechenkontrolle über tests/browser/run.sh
-// Wischen am Handy mit echten Touch-Ereignissen: links = nächster Bereich bzw. Teil, rechts = vorheriger; Teile zusammengelegter
-// Bereiche einzeln, in einen Bereich von links hinein = sein erster Teil; Bots nur unter sich; nichts am Bildschirmrand, bei eher
-// senkrechter Bewegung, in Tabellen, bei offenem Fenster; ausgeblendete Bereiche übersprungen; abschaltbar unter „Seite
-// anpassen“; kein Neuladen durch „Ziehen zum Aktualisieren“; am Computer ohne Wirkung. node test-swipe.js <port> <ausgabe>
+// Wischen am Handy mit echten Touch-Ereignissen: links = nächste Seite, rechts = vorherige, über die Bereiche hinweg in der
+// Reihenfolge des Menüs; auf der Seite einer Aktie nach rechts = zurück; Bots nur unter sich; nichts am Bildschirmrand, bei eher
+// senkrechter Bewegung, in Tabellen, bei offenem Fenster; ausgeblendete Seiten übersprungen; abschaltbar in den Einstellungen;
+// kein Neuladen durch „Ziehen zum Aktualisieren“; am Computer ohne Wirkung. node test-swipe.js <port> <ausgabe>
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
+const { tap } = require('./helpers');
 const stocks = fs.readFileSync(path.join(__dirname, 'fixtures', 'stocks.json'), 'utf8');
 
 (async () => {
@@ -52,9 +53,9 @@ const stocks = fs.readFileSync(path.join(__dirname, 'fixtures', 'stocks.json'), 
 
   const p = await open();
   await left(p);
-  check(await hash(p) === '#portfolio', `Startseite, nach links gewischt: Portfolio (${await hash(p)})`);
+  check(await hash(p) === '#portfolio', `Startseite, nach links gewischt: Depot (${await hash(p)})`);
   await left(p);
-  check(await hash(p) === '#vermoegen', `weiter: Vermögen (${await hash(p)})`);
+  check(await hash(p) === '#watchlist', `weiter: Watchlist (${await hash(p)})`);
   await right(p); await right(p);
   check(await hash(p) === '#home', 'zweimal nach rechts: zurück zur Startseite');
   await right(p);
@@ -65,45 +66,48 @@ const stocks = fs.readFileSync(path.join(__dirname, 'fixtures', 'stocks.json'), 
   check(await hash(p) === '#home', 'eher senkrecht: nichts');
   await swipe(p, 300, 420, 90, 430, 1500);
   check(await hash(p) === '#home', 'zu langsam (1,5 s): nichts');
-  // Teile zusammengelegter Bereiche
-  await goto(p, 'aktie'); await left(p);
-  check(await hash(p) === '#setup', `Aktien-Check → Trade planen (${await hash(p)})`);
-  await left(p);
-  check(await hash(p) === '#markt', `Trade planen → Markt (${await hash(p)})`);
-  await goto(p, 'tools'); await left(p);
-  check(await hash(p) === '#hot', `Werkzeuge → Ideen beginnt beim ersten Teil (${await hash(p)})`);
-  await left(p);
-  check(await hash(p) === '#swing', 'HotStuff → Swing-Planer');
-  await goto(p, 'theorie'); await left(p);
-  check(await hash(p) === '#theorie', 'letzter Teil: bleibt');
+  // über die Bereiche hinweg
+  await goto(p, 'journal'); await left(p);
+  check(await hash(p) === '#ideen', `letzte Seite im Depot → erste Seite der Ideen (${await hash(p)})`);
+  await goto(p, 'wissen'); await left(p);
+  check(await hash(p) === '#budget', `letzte Seite der Ideen → Haushalt (${await hash(p)})`);
+  await right(p);
+  check(await hash(p) === '#wissen', 'und wieder zurück');
+  await goto(p, 'rechner'); await left(p);
+  check(await hash(p) === '#rechner', 'letzte Seite: bleibt');
+  // Seite einer Aktie: nach rechts = zurück, nach links = nichts
+  await goto(p, 'markt'); await goto(p, 'aktie/KO'); await left(p);
+  check(await hash(p) === '#aktie/KO', `Seite einer Aktie, nach links: bleibt (${await hash(p)})`);
+  await right(p); await p.waitForTimeout(400);
+  check(await hash(p) === '#markt', `nach rechts: zurück zur Seite davor (${await hash(p)})`);
   // Bots nur unter sich
   await goto(p, 'bot'); await left(p);
   check(await hash(p) === '#daily', 'Trend-Bot → Copy-Trading');
   await left(p);
   check(await hash(p) === '#daily', 'nicht aus den Bots hinaus in die Hauptbereiche');
   // in einer Tabelle wischen gehört der Tabelle
-  await goto(p, 'tools');
+  await goto(p, 'suchen');
   const tbl = await p.$('#screener .table-wrap');
   await tbl.scrollIntoViewIfNeeded(); await p.waitForTimeout(200);
   const box = await tbl.boundingBox();
   await swipe(p, Math.min(330, box.x + box.width - 20), box.y + 12, 90, box.y + 16);
-  check(await hash(p) === '#tools', 'in einer Tabelle: kein Bereichswechsel');
+  check(await hash(p) === '#suchen', 'in einer Tabelle: kein Seitenwechsel');
   // offenes Fenster
   await goto(p, 'home');
-  await p.click('#home .home-custom [data-layout-open]'); await p.waitForTimeout(300);
+  await tap(p, '#home .home-custom [data-layout-open]'); await p.waitForTimeout(400);
   await left(p);
   check(await hash(p) === '#home', 'bei offenem Fenster: nichts');
-  // abschalten unter „Seite anpassen“
-  await p.click('[data-swipe-toggle]'); await p.waitForTimeout(100);
-  await p.click('#drawerClose'); await p.waitForTimeout(200);
-  await left(p);
+  await p.click('#drawerClose'); await p.waitForTimeout(500);
+  // abschalten in den Einstellungen
+  await goto(p, 'einstellungen'); await tap(p, '.switch:has([data-swipe-toggle])'); await p.waitForTimeout(200);
+  await goto(p, 'home'); await left(p);
   check(await hash(p) === '#home' && await p.evaluate(() => localStorage.getItem('dtd-swipe')) === '"off"', 'abgeschaltet: Wischen wirkt nicht');
   await p.evaluate(() => window.DTD.swipe.set(true));
-  // ausgeblendeter Bereich wird übersprungen
-  await p.evaluate(() => { localStorage.setItem('dtd-layout', JSON.stringify({ hide: ['vermoegen'] })); });
+  // ausgeblendete Seite wird übersprungen
+  await p.evaluate(() => { localStorage.setItem('dtd-layout', JSON.stringify({ v: 2, hide: ['watchlist'] })); });
   await p.reload({ waitUntil: 'load' }); await p.waitForTimeout(700);
   await goto(p, 'portfolio'); await left(p);
-  check(await hash(p) === '#aktie', `Vermögen ausgeblendet: Portfolio → Aktien-Check (${await hash(p)})`);
+  check(await hash(p) === '#journal', `Watchlist ausgeblendet: Depot → Journal (${await hash(p)})`);
   check(await p.evaluate(() => window.__stay === 1), 'kein Neuladen durch „Ziehen zum Aktualisieren“');
   // Computer: ohne Wirkung
   const d = await open({ width: 1280, height: 900 }, true);

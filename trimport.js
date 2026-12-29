@@ -254,7 +254,7 @@
     const pf = store.get("dtd-portfolio", []), byHand = h => !h.lots || !h.lots.length || h.lots.some(l => !l.s) || (h.sells || []).some(l => !l.s);
     const same = recs.filter(r => (Array.isArray(pf) ? pf : []).some(h => h && h.sym === r.sym && byHand(h))).map(r => r.sym);
     if (same.length && !confirm(`${same.length} Wert(e) stehen schon von Hand eingetragen im Depot (${same.slice(0, 6).join(", ")}${same.length > 6 ? " …" : ""}) und werden durch den Import ersetzt. Käufe aus anderen Depots bleiben. Weiter?`)) return;
-    const r = window.DTD.pfImport(recs, `dem Import aus ${DEPOTS[st.src]}`, st.src, drop);
+    const r = window.DTD.pfImport(recs, `Umsatzliste aus ${DEPOTS[st.src]}`, st.src, drop);
     closeDrawer();
     toast("Import", `${r.added} Wert(e) aus ${DEPOTS[st.src]} übernommen${r.merged ? `, ${r.merged} mit einem anderen Depot zusammengeführt` : ""}${r.replaced ? `, ${r.replaced} ersetzt` : ""}.${problems.length ? ` Nicht übernommen: ${problems.slice(0, 3).join("; ")}${problems.length > 3 ? " …" : ""}.` : ""}${left.length ? ` Nicht ausgewählt: ${left.length}.` : ""} Rückgängig: „Sichern und übertragen“ → „Stand vor dem Laden zurückholen“.`, 10000);
   }

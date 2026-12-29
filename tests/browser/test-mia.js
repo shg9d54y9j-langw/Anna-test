@@ -283,7 +283,7 @@ const SPEECH = () => {
   check(/, mein Herr!/.test(herr), `Begrüßung mit „mein Herr“ (${herr.slice(0, 40)}…)`);
   await p2.close();
 
-  // 12) Handy: Knopf über der Leiste, Fenster unten über die ganze Breite, Eintrag unter „Mehr“, ohne Bewegung
+  // 12) Handy: Knopf über der Leiste, Fenster unten über die ganze Breite, ohne Bewegung
   const mob = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' });
   const q = await mob.newPage();
   q.on('pageerror', e => errs.push(e.message));
@@ -298,12 +298,8 @@ const SPEECH = () => {
   const mg = await q.evaluate(() => { const f = document.querySelector('.mia-fab').getBoundingClientRect(), n = document.querySelector('.bottomnav').getBoundingClientRect(), near = [...document.querySelectorAll('.bottomnav button')].some(e => { const r = e.getBoundingClientRect(); return r.left < f.right - 1 && r.right > f.left + 1; }); return { mid: Math.abs((f.left + f.right) / 2 - innerWidth / 2), out: n.top - f.top, bottom: f.bottom, h: innerHeight, near, anim: getComputedStyle(document.querySelector('.mia-fab .mia-body')).animationName }; });
   check(mg.mid <= 1.5 && mg.out > 4 && mg.bottom <= mg.h && !mg.near, `Handy: Knopf in der Mitte der Leiste, ohne einen anderen Knopf zu verdecken (${JSON.stringify(mg)})`);
   check(mg.anim === 'none', `„Bewegung reduzieren“: Figur steht still (${mg.anim})`);
-  await q.click('.bottomnav [data-more]');
-  await q.waitForTimeout(400);
-  const row = await q.$('[data-more-act="mia"]');
-  check(!!row, 'Eintrag „Mia“ unter „Mehr“');
-  if (row) await row.click();
-  await q.waitForTimeout(500);
+  await q.tap('.mia-fab');
+  await q.waitForTimeout(700);
   const mp = await q.evaluate(() => { const r = document.getElementById('mia').getBoundingClientRect(); return { open: !document.getElementById('mia').hidden, w: Math.round(r.width), bottom: Math.round(r.bottom), h: innerHeight, vw: innerWidth, drawer: document.getElementById('drawer').hidden }; });
   check(mp.open && mp.w === mp.vw && mp.bottom === mp.h && mp.drawer, `Handy: Mia unten über die ganze Breite (${mp.w}×…, unten ${mp.bottom}/${mp.h})`);
   await q.screenshot({ path: path.join(out, 'mia-mobile.png') });

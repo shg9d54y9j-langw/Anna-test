@@ -631,6 +631,8 @@
     if (Date.now() - t > WEEK) { try { localStorage.removeItem(BK_UNDO); } catch { /* egal */ } return null; }
     return { ...u, t };
   }
+  // nur das Depot wurde ersetzt: Es kam aus einer Broker-Datei oder einem Depot-Link, nicht aus einer Sicherung
+  const importUndo = () => { const u = undoInfo(); return u && Object.keys(u.data).join() === KEY ? u : null; };
   function downloadBackup() {
     const data = snapshot(), now = new Date(), what = contents(data);
     const file = { app: BK_APP, kind: "Sicherung", version: 1, created: now.toISOString(), contents: what, data };
@@ -685,7 +687,8 @@
   }
   function undoRestore() {
     const u = undoInfo();
-    if (!u || !confirm(`Den Stand von vor dem Laden der Sicherung (geladen am ${new Date(u.t).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}) zurückholen?`)) return;
+    const at = u && new Date(u.t).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+    if (!u || !confirm(importUndo() ? `Ihr Depot von vor dem Import (${at}) zurückholen?` : `Den Stand von vor dem Laden der Sicherung (geladen am ${at}) zurückholen?`)) return;
     for (const [k, v] of Object.entries(u.data)) {
       if (!BK.test(k) || BK_SKIP.has(k)) continue;
       try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, String(v)); } catch { /* Speicher voll */ }
@@ -715,8 +718,10 @@
   }
   // Aktien aus dem Broker oder von einem anderen Gerät übernehmen (Seite „Depot“)
   function importCard() {
+    const u = importUndo();
     return `<article class="card" id="pfImport" data-section="Übernehmen" data-fold="pfImport">
       <div class="card-head"><h2 class="card-title">Vom Broker übernehmen</h2><span class="muted small">CSV, Link</span></div>
+      ${u ? `<p class="bd-undo">Zuletzt übernommen: ${esc(u.from || "Import")}, ${new Date(u.t).toLocaleDateString("de-DE", { day: "numeric", month: "long" })} <button type="button" class="link-btn" data-act="undo-restore">Rückgängig</button></p>` : ""}
       <h3 class="swing-h3">Trade Republic und Scalable</h3>
       <p class="small"><b>Trade Republic:</b> in der App unter Profil → Kontoauszüge → Transaktionsexport die CSV-Datei sichern. <b>Scalable Capital:</b> im Web-Broker am Computer unter Transaktionen als CSV exportieren (laut Scalable für PRIME und PRIME+). Dann hier wählen – je Depot eine Datei; Werte in beiden Depots werden zusammengeführt.</p>
       <p class="small muted">Die Seite liest die Datei nur in diesem Browser, zeigt Stück und Ø Kaufkurs je Wert und übernimmt erst nach Ihrer Bestätigung.</p>

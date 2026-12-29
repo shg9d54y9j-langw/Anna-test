@@ -101,12 +101,12 @@ const usdOn = d => { let k = fx.dates.findIndex(x => x > d); k = k < 0 ? fx.date
   check(nv2 && nv2.qty === 3 && nv2.lots.length === 2 && scLot && scLot.p === 150 && scLot.d === '2026-03-02', `anderes Depot zusammengeführt, Dollar-Link ohne Umrechnung (${nv2 && nv2.qty} Stück, Scalable-Kauf ${scLot && scLot.p} $)`);
   await A.ctx.close();
 
-  // 5) Einfügen von Hand unter „Sichern und übertragen“
+  // 5) Einfügen von Hand unter „Vom Broker übernehmen“
   const B = await page();
   await B.p.goto(`http://localhost:${port}/#portfolio`, { waitUntil: 'load' });
   await B.p.waitForTimeout(800);
-  await B.p.evaluate(() => { window.DTD.folds.open(document.getElementById('pfBackup')); });
-  await B.p.click('#pfBackup [data-act="depot-link"]');
+  await B.p.evaluate(() => { window.DTD.folds.open(document.getElementById('pfImport')); });
+  await B.p.click('#pfImport [data-act="depot-link"]');
   await B.p.waitForTimeout(300);
   await B.p.fill('#dlText', 'nur Text ohne Link');
   await B.p.click('[data-dl-act="read"]');

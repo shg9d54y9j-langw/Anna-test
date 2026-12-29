@@ -106,7 +106,7 @@ const CSV_DE = '﻿' + [
   await p.waitForTimeout(600);
   const pf = await p.evaluate(() => JSON.parse(localStorage.getItem('dtd-portfolio') || '[]'));
   const nv = pf.find(h => h.sym === 'NVDA'), om = pf.find(h => h.sym === 'OMV.VI'), ap = pf.find(h => h.sym === 'AAPL');
-  check(dialogs.some(m => /von Hand eingetragen im Portfolio \(NVDA\)/.test(m)), `Rückfrage vor dem Ersetzen (${dialogs.join(' | ').slice(0, 100)})`);
+  check(dialogs.some(m => /von Hand eingetragen im Depot \(NVDA\)/.test(m)), `Rückfrage vor dem Ersetzen (${dialogs.join(' | ').slice(0, 100)})`);
   const want = (10 * 100 * usd('2025-03-03') + 10 * 120 * usd('2025-06-02')) / 20;
   check(nv && nv.qty === 15 && nv.lots.length === 2 && nv.sells.length === 1 && Math.abs(nv.buy - Math.round(want * 100) / 100) < 0.011 && Math.abs(nv.lots[0].p - 100 * usd('2025-03-03')) < 0.001,
     `NVDA in Dollar zum EZB-Kurs je Kauftag: ${nv && nv.qty} Stück, Ø ${nv && nv.buy} (erwartet ${want.toFixed(2)})`);
@@ -117,7 +117,8 @@ const CSV_DE = '﻿' + [
   const toasts = await p.$eval('#toasts', e => e.innerText.replace(/\s+/g, ' ')).catch(() => '');
   check(/3 Wert\(e\) aus Trade Republic übernommen, 1 ersetzt/.test(toasts) && /Nicht ausgewählt: 1/.test(toasts), `Meldung nennt Übernommenes und Ausgelassenes (${toasts.slice(0, 160)})`);
   const cards = await p.$$eval('#portfolio [data-id], #portfolio .pf-card', l => l.length).catch(() => 0);
-  check(cards >= 4 && await p.$('[data-act="undo-restore"]').then(Boolean), `Portfolio zeigt die Werte, „Stand vor dem Laden zurückholen“ ist da (${cards})`);
+  const back = await p.$eval('#pfImport .bd-undo', e => e.innerText.replace(/\s+/g, ' ')).catch(() => '');
+  check(cards >= 4 && /^Zuletzt übernommen: .*Trade Republic.* Rückgängig$/.test(back) && await p.$('#pfImport [data-act="undo-restore"]').then(Boolean), `Depot zeigt die Werte, „Rückgängig“ steht gleich beim Import (${cards} · ${back})`);
 
   // 4) Scalable Capital: Depot erkannt, Storno zählt nicht, mit Trade Republic zusammengeführt – ohne Rückfrage
   const nDialogs = dialogs.length;
