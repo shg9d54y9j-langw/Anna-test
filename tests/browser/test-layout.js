@@ -24,38 +24,51 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
   console.log('  Start:', JSON.stringify(await topOrder()));
   await p.click('[data-layout-open]');
   await p.waitForSelector('#layBody');
-  check(await p.$$eval('#layBody input[data-lay="view"]', l => l.length) === 7, 'alle 6 Bereiche außer der Übersicht und der Knopf „Bots & Copy-Trading“ wählbar');
+  check(await p.$$eval('#layBody input[data-lay="view"]', l => l.length) === 7, 'alle 6 Bereiche außer der Übersicht und „Bots und Copy-Trading“ wählbar');
   try { await (await p.$('.drawer, #layBody')).screenshot({ path: `${out}/layout-drawer.png` }).catch(() => null); } catch { /* Bildschirmfoto nur zur Ansicht */ }
-  // Knopf „Bots & Copy-Trading“ ausblenden
+  // „Bots und Copy-Trading“ sind von Haus aus ausgeblendet; ein Haken blendet den Knopf ein
+  const bots = () => p.evaluate(() => ({ hidden: document.getElementById('botsBtn').hidden, shown: getComputedStyle(document.getElementById('botsBtn')).display !== 'none' }));
+  const b0 = await bots(), c0 = await p.$eval('#layBody input[data-lay="view"][data-id="bots"]', e => e.checked);
+  check(b0.hidden && !b0.shown && !c0, `Bots von Haus aus ausgeblendet (${JSON.stringify(b0)}, Haken ${c0})`);
   await p.click('#layBody input[data-lay="view"][data-id="bots"]');
-  const vis = await p.evaluate(() => ({ btn: document.getElementById('botsBtn').hidden, shown: getComputedStyle(document.getElementById('botsBtn')).display }));
-  check(vis.btn && vis.shown === 'none', `Knopf „Bots & Copy-Trading“ ausgeblendet (${JSON.stringify(vis)})`);
+  const b1 = await bots();
+  check(!b1.hidden && b1.shown, `Haken gesetzt: Knopf „Bots & Copy-Trading“ erscheint (${JSON.stringify(b1)})`);
   // Karten: Börsen und „Neu heute“ aus, „Seit Ihrem letzten Besuch“ nach oben, Tagesregeln nach oben
   await p.click('#layBody input[data-lay="dash"][data-id="sessions"]');
   await p.click('#layBody input[data-lay="top"][data-id="today"]');
   await p.click('#layBody [data-lay-move="top"][data-id="depot"][data-dir="-1"]');
   await p.click('#layBody [data-lay-move="dash"][data-id="rules"][data-dir="-1"]');
   await p.waitForTimeout(300);
-  const st = await p.evaluate(() => ({ live: getComputedStyle(document.querySelector('#home [data-home="sessions"]')).display, rulesOrder: getComputedStyle(document.querySelector('#ovDash > [data-home="rules"]')).order, journalOrder: getComputedStyle(document.querySelector('#ovDash > [data-home="journal"]')).order }));
+  const st = await p.evaluate(() => ({ live: getComputedStyle(document.querySelector('#home [data-home="sessions"]')).display, dash: [...document.querySelectorAll('#ovDash > [data-home]')].map(e => e.dataset.home) }));
   const t1 = await topOrder();
   console.log('  Danach:', JSON.stringify(t1), JSON.stringify(st));
   check(st.live === 'none', 'Karte „Börsen“ ausgeblendet');
   check(!t1.includes('today') && t1.indexOf('depot') < t1.indexOf('alerts'), 'Neu heute ausgeblendet, Depot vor den Hinweisen');
-  check(Number(st.rulesOrder) < Number(st.journalOrder), 'Tagesregeln vor „Mein Handelstag“');
+  check(st.dash.indexOf('rules') >= 0 && st.dash.indexOf('rules') < st.dash.indexOf('journal'), 'Tagesregeln vor „Mein Handelstag“ – auch in der Reihenfolge für Tastatur und Vorlesen');
   // bleibt nach dem Neuladen
   await p.reload(); await p.waitForSelector('#ovSmart [data-home="depot"]', { timeout: 15000 });
   const after = await p.evaluate(() => ({ btn: document.getElementById('botsBtn').hidden, live: getComputedStyle(document.querySelector('#home [data-home="sessions"]')).display }));
-  check(after.btn && after.live === 'none' && JSON.stringify(await topOrder()) === JSON.stringify(t1), 'Einstellungen bleiben nach dem Neuladen');
+  check(!after.btn && after.live === 'none' && JSON.stringify(await topOrder()) === JSON.stringify(t1), 'Einstellungen bleiben nach dem Neuladen');
+  await p.click('[data-layout-open]'); await p.waitForSelector('#layBody');
+  await p.click('#layBody input[data-lay="view"][data-id="bots"]');
+  check((await bots()).hidden, 'Haken entfernt: Knopf wieder weg');
+  // Karten: „Alles offen“ klappt jede Karte auf, „Übersichtlich“ wieder zu
+  const folded = () => p.$$eval('#home .is-folded', l => l.length);
+  const f0 = await folded(); await p.click('#layBody [data-folds-set="true"]'); await p.waitForTimeout(400);
+  const f1 = await folded(); await p.click('#layBody [data-folds-set="false"]'); await p.waitForTimeout(400);
+  const f2 = await folded();
+  check(f0 > 0 && f1 === 0 && f2 === f0, `„Alles offen“ und „Übersichtlich“ (${f0} → ${f1} → ${f2} zugeklappte Karten)`);
+  await p.click('#drawerClose'); await p.waitForTimeout(300);
   // ausgeblendeter Bereich über Link erreichbar
   await p.evaluate(() => { location.hash = 'bot'; }); await p.waitForTimeout(500);
-  check(await p.evaluate(() => !document.getElementById('bot').hidden), 'Trend-Bot über Link trotzdem erreichbar');
+  check(await p.evaluate(() => !document.getElementById('bot').hidden && document.getElementById('botsBtn').hidden), 'Trend-Bot über Link trotzdem erreichbar');
   check(await p.evaluate(() => !document.querySelector('#home [data-home="reco"], #home [data-home="live"]')), 'Startseite ohne Copy-Trading-Karten (Tagesempfehlung, Live-Wächter)');
   // zurücksetzen
   await p.evaluate(() => { location.hash = 'home'; }); await p.waitForTimeout(300);
   await p.click('[data-layout-open]'); await p.waitForSelector('#layBody');
   await p.click('#layBody [data-lay-reset]'); await p.waitForTimeout(300);
   const reset = await p.evaluate(() => ({ btn: document.getElementById('botsBtn').hidden, live: getComputedStyle(document.querySelector('#home [data-home="sessions"]')).display }));
-  check(!reset.btn && reset.live !== 'none' && (await topOrder()).includes('today'), 'Zurücksetzen zeigt alles wieder');
+  check(reset.btn && reset.live !== 'none' && (await topOrder()).includes('today'), 'Zurücksetzen zeigt alle Karten wieder, Bots bleiben ausgeblendet');
   // Knopf unten auf der Startseite öffnet das Fenster wieder
   await p.click('#drawerClose'); await p.waitForTimeout(300);
   await p.click('#home .home-custom [data-layout-open]'); await p.waitForTimeout(300);

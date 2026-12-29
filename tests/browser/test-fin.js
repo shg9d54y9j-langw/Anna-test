@@ -36,7 +36,7 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
   // Screener-Vorlage
   await p.goto(`http://localhost:${port}/#screener`); await p.waitForSelector('#toolsBody [data-preset="finance"]', { timeout: 15000 });
   await p.click('#toolsBody [data-preset="finance"]'); await p.waitForTimeout(400);
-  const syms = await p.$$eval('#toolsBody [data-section="Screener"] tbody tr td:first-child .chip-btn', l => l.map(x => x.textContent));
+  const syms = await p.$$eval('#toolsBody [data-section="Screener"] tbody tr td:first-child [data-open]', l => l.map(x => x.dataset.open));
   check(syms.includes('AAPL') && !syms.includes('NVDA') && !syms.includes('AMD') && !syms.includes('KO'), `Vorlage „Finanzstark“ (grün und Aufwärtstrend; NVDA grün, aber im Abwärtstrend): ${syms.join(',')}`);
   const head = await p.$$eval('#toolsBody [data-section="Screener"] thead th', l => l.map(x => x.textContent.trim()));
   check(head.some(h => /Finanz/.test(h)), 'Spalte „Finanz“ im Screener');

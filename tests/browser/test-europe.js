@@ -8,6 +8,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
+const { allOpen } = require('./helpers');
 const base = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'stocks.json'), 'utf8'));
 // drei Werte der Europa-Liste dazu (Kennzahlen von SAP.DE übernommen), dazu ein Schweizer Wert ohne Liste (Land aus der Börse)
 const like = base.items.find(x => x.sym === 'SAP.DE');
@@ -30,6 +31,7 @@ const stocks = JSON.stringify({ ...base, items: [...base.items,
   const b = await chromium.launch(), errs = [], fails = [];
   const check = (ok, msg) => { console.log(`${ok ? '✓' : '✗'} ${msg}`); if (!ok) fails.push(msg); };
   const p = await (await b.newContext({ viewport: { width: 1280, height: 900 }, locale: 'de-AT' })).newPage();
+  await allOpen(p);   // der Screener zeigt sonst nur die ersten 15 Zeilen
   p.on('pageerror', e => errs.push(e.message));
   // zuletzt angelegte Regel gilt zuerst: erst alles andere von GitHub abweisen, dann die Aktien-Daten liefern
   await p.route(/raw\.githubusercontent\.com/, r => r.fulfill({ status: 404, body: '' }));
@@ -86,7 +88,7 @@ const stocks = JSON.stringify({ ...base, items: [...base.items,
   await open('DOC');
   head = await p.$eval('#stockBody .stock-head', e => e.innerText.replace(/\s+/g, ' ')).catch(() => '');
   check(/Healthpeak/.test(head), 'DOC bleibt das US-Kürzel');
-  check(await p.evaluate(() => !document.querySelector('#stockBody img, #stockInput-vorschlaege img, #stockInput-vorschlaege b:not(.sugg-sym)')), 'kein eingeschleustes HTML aus der Liste');
+  check(await p.evaluate(() => !document.querySelector('#stockBody img, #stockInput-vorschlaege img, #stockInput-vorschlaege b:not(.sugg-name), #stockInput-vorschlaege .sugg-name *, #stockInput-vorschlaege .sugg-sym *')), 'kein eingeschleustes HTML aus der Liste');
 
   // 3) Schnellsuche in der Kopfzeile
   await p.click('#qsInput'); await p.type('#qsInput', 'münchner rück', { delay: 10 }); await p.waitForTimeout(250);

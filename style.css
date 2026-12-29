@@ -1504,7 +1504,7 @@ table.risk-t td.wrap { min-width: 220px; white-space: normal; line-height: 1.45;
 
 /* ---------- Sparplan-Rechner ---------- */
 .sp-lead { margin: 0 0 14px; }
-.sp-in, .sp-more .calc { grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); }
+.sp-in, .sp-more .calc { grid-template-columns: repeat(auto-fit, minmax(min(100%, 128px), 1fr)); }
 .sp-presets { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; }
 @media (max-width: 760px) { .sp-presets .sp-word { display: none; } }
 .sp-more .calc { margin-top: 12px; }

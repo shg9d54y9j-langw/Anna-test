@@ -30,9 +30,9 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
     const rows = await p.$$eval('#pfMix table.stress tbody tr', r => r.map(x => x.innerText.replace(/\s+/g, ' ').trim()));
     const txt = await p.$eval('#pfMix', e => e.innerText.replace(/\s+/g, ' ')).catch(() => '');
     console.log(`  ${name}: ${JSON.stringify(rows)}`);
-    check(rows.length === 3 && rows[1].includes(`-${want20.replace('-', '')} %`) || rows[1] && rows[1].includes(`${want20} %`), `${name}: Depot bei −20 % ≈ ${want20} % (Beta ${depBeta.toFixed(2)})`);
+    check(rows.length === 3 && /^Markt −20 %/.test(rows[1]) && rows[1].includes(`−${want20.replace(/[-−]/, '')} %`), `${name}: Depot bei −20 % ≈ ${want20} % (Beta ${depBeta.toFixed(2)})`);
     check(rows.every(r => /USD/.test(r)), `${name}: Betrag in USD (eine Währung, Stückzahlen vorhanden)`);
-    check(/Am stärksten trifft es bei −20 %: NVDA/.test(txt), `${name}: NVDA als stärkster Treffer`);
+    check(/Am stärksten trifft es bei −20 %: NVIDIA/.test(txt), `${name}: NVDA als stärkster Treffer`);
     const ov = await p.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
     check(ov[0] <= ov[1], `${name}: kein seitliches Scrollen`);
     try { if (name === 'phone') { const el = await p.$('#pfMix table.stress'); if (el) await (await el.evaluateHandle(e => e.closest('.table-wrap').parentElement)).asElement().screenshot({ path: `${out}/stress-phone.png` }); } } catch { /* Bildschirmfoto nur zur Ansicht */ }

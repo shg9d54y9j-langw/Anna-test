@@ -105,7 +105,7 @@ const usdOn = d => { let k = fx.dates.findIndex(x => x > d); k = k < 0 ? fx.date
   const B = await page();
   await B.p.goto(`http://localhost:${port}/#portfolio`, { waitUntil: 'load' });
   await B.p.waitForTimeout(800);
-  await B.p.evaluate(() => { document.getElementById('pfBackup').open = true; });
+  await B.p.evaluate(() => { window.DTD.folds.open(document.getElementById('pfBackup')); });
   await B.p.click('#pfBackup [data-act="depot-link"]');
   await B.p.waitForTimeout(300);
   await B.p.fill('#dlText', 'nur Text ohne Link');

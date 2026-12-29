@@ -339,11 +339,11 @@
     ];
     const big = [...withData].sort((a, b) => share(b) - share(a))[0];
     const warn = [];
-    if (share(big) > 25) warn.push(`Größte Position: <b>${esc(big.h.sym)}</b> mit ${fmt(share(big), 0)} % – über 25 % in einer Aktie ist ein Klumpenrisiko.`);
+    if (share(big) > 25) warn.push(`Größte Position: <b>${esc(nameOf(big.h.sym, big.x.name))}</b> mit ${fmt(share(big), 0)} % – über 25 % in einer Aktie ist ein Klumpenrisiko.`);
     if (dims[0][1][0] && dims[0][1][0][1] > 40 && withData.length >= 3) warn.push(`${fmt(dims[0][1][0][1], 0)} % in einer Branche (${esc(dims[0][1][0][0])}) – ein Rückschlag dort trifft das ganze Depot.`);
     const risky = (dims[3][1].find(([k]) => k === "Riskant") || [0, 0])[1];
     if (risky > 50) warn.push(`${fmt(risky, 0)} % riskante Aktien – mehr als die Hälfte schwankt stark.`);
-    const weak = withData.filter(r => { const fsd = window.DTD.finStrength && window.DTD.finStrength(r.h.sym); return fsd && fsd.light === "red"; }).map(r => r.h.sym);
+    const weak = withData.filter(r => { const fsd = window.DTD.finStrength && window.DTD.finStrength(r.h.sym); return fsd && fsd.light === "red"; }).map(r => nameOf(r.h.sym, r.x.name));
     if (weak.length) warn.push(`Schwache Finanzkraft (rote Ampel): <b>${weak.map(esc).join(", ")}</b> – Bilanz im Aktien-Check prüfen.`);
     if ((dims[1][1][0] || [])[1] === 100 && dims[1][1][0][0] === "USA") warn.push("Alles in US-Aktien: Fällt der Dollar gegen den Euro, sinkt der Wert in Euro – auch wenn die Kurse gleich bleiben.");
     const avgW = get => { let s = 0, n = 0; for (const r of withData) { const v = get(r); if (Number.isFinite(v)) { s += v * share(r); n += share(r); } } return n ? s / n : null; };
@@ -354,12 +354,12 @@
     const betaOf = r => (Number.isFinite(r.x.beta) ? Math.max(0, Math.min(3, r.x.beta)) : 1);
     const depBeta = withData.reduce((s, r) => s + share(r) / 100 * betaOf(r), 0);
     const curName = byValue ? currency(withData[0].h.sym) : "";
-    const stressRow = m => { const d = depBeta * m; return `<tr><td>Markt ${m} %</td><td class="num"><b class="down">${fmt(d, 1)} %</b></td>${byValue ? `<td class="num">≈ −${fmt(Math.abs(tot * d / 100), 0)}${curName ? ` ${curName}` : ""}</td>` : ""}</tr>`; };
+    const stressRow = m => { const d = depBeta * m; return `<tr><td>Markt ${fmt(m, 0)} %</td><td class="num"><b class="down">${fmt(d, 1)} %</b></td>${byValue ? `<td class="num">≈ −${fmt(Math.abs(tot * d / 100), 0)}${curName ? ` ${curName}` : ""}</td>` : ""}</tr>`; };
     const hit = [...withData].map(r => ({ r, c: share(r) / 100 * betaOf(r) * 20 })).filter(o => o.c >= 0.05).sort((a, b) => b.c - a.c).slice(0, 3);
     const mddW = avgW(r => r.x.mdd);
     const stress = `<h3 class="swing-h3" style="margin-top:18px">Stresstest: Wenn der Markt fällt</h3>
       <div class="table-wrap"><table class="scr stress"><thead><tr><th>S&amp;P 500</th><th class="num">Ihr Depot etwa</th>${byValue ? `<th class="num">in ${curName || "Währung"}</th>` : ""}</tr></thead><tbody>${[-10, -20, -30].map(stressRow).join("")}</tbody></table></div>
-      <p class="small" style="margin-top:8px">${hit.length ? `Am stärksten trifft es bei −20 %: ${hit.map(o => `${esc(o.r.h.sym)} <span class="down">−${fmt(o.c, 1)} Punkte</span> <span class="muted">(Beta ${Number.isFinite(o.r.x.beta) ? fmt(o.r.x.beta, 2) : "unbekannt, 1 angenommen"}, ${fmt(share(o.r), 0)} % Anteil)</span>`).join(" · ")}.` : ""}${Number.isFinite(mddW) ? ` Im letzten Jahr fielen Ihre Aktien zeitweise um durchschnittlich ${fmt(mddW, 0)} % (gewichtet).` : ""}</p>
+      <p class="small" style="margin-top:8px">${hit.length ? `Am stärksten trifft es bei −20 %: ${hit.map(o => `${esc(nameOf(o.r.h.sym, o.r.x.name))} <span class="down">−${fmt(o.c, 1)} Punkte</span> <span class="muted">(Beta ${Number.isFinite(o.r.x.beta) ? fmt(o.r.x.beta, 2) : "unbekannt, 1 angenommen"}, ${fmt(share(o.r), 0)} % Anteil)</span>`).join(" · ")}.` : ""}${Number.isFinite(mddW) ? ` Im letzten Jahr fielen Ihre Aktien zeitweise um durchschnittlich ${fmt(mddW, 0)} % (gewichtet).` : ""}</p>
       <p class="hint">Grobe Schätzung aus dem Beta der letzten 12 Monate. In echten Krisen laufen Aktien stärker im Gleichschritt – rechnen Sie mit mehr. Währungen bleiben außen vor.</p>`;
     return `<article class="card" id="pfMix" data-section="Aufteilung" data-fold="pfMix">
       <div class="card-head"><h2 class="card-title">Depot-Analyse</h2><span class="muted small">${[Number.isFinite(note) ? `Note ${fmt(note, 0)}` : "", warn.length ? `<span class="warn-t">${warn.length} ${warn.length === 1 ? "Hinweis" : "Hinweise"}</span>` : ""].filter(Boolean).join(", ") || `größte Position ${fmt(share(big), 0)}\u00a0%`}</span></div>

@@ -6,6 +6,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
+const { showBots } = require('./helpers');
 const stocks = fs.readFileSync(path.join(__dirname, 'fixtures', 'stocks.json'), 'utf8');
 const NOW = '2026-11-11T12:00:00Z';   // Mittwoch
 const S = (id, label, updated, o = {}) => ({ id, label, updated, mode: 'work', warn: 20, stale: 30, cadence: 'Mo–Fr zweimal täglich', ...o });
@@ -27,10 +28,11 @@ const ALLOK = { ...STATUS, sources: STATUS.sources.slice(0, 1).concat(STATUS.sou
   const [port, out] = process.argv.slice(2);
   const b = await chromium.launch(), errs = [], fails = [];
   const check = (ok, msg) => { console.log(`${ok ? '✓' : '✗'} ${msg}`); if (!ok) fails.push(msg); };
-  async function open(status, { width = 1280, hash = 'home' } = {}) {
+  async function open(status, { width = 1280, hash = 'home', bots = false } = {}) {
     const p = await (await b.newContext({ viewport: { width, height: 900 }, timezoneId: 'Europe/Vienna', locale: 'de-AT' })).newPage();
     await p.clock.setFixedTime(new Date(NOW));
     p.on('pageerror', e => errs.push(e.message));
+    if (bots) await showBots(p);
     await p.route('**/status/status.json*', r => (status ? r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(status) }) : r.fulfill({ status: 404, body: '' })));
     await p.route('**/stock-data/stocks.json*', r => r.fulfill({ status: 200, contentType: 'application/json', body: stocks }));
     await p.route(/tradingview|finnhub\.io|news-data|fund-data|note-|swing\.json|live-data|fx-data|wealth-data/, r => r.abort());
@@ -40,8 +42,16 @@ const ALLOK = { ...STATUS, sources: STATUS.sources.slice(0, 1).concat(STATUS.sou
   }
   const chip = p => p.$eval('.livechip', e => ({ tag: e.tagName, health: e.dataset.health, label: e.getAttribute('aria-label') }));
 
-  const p = await open(STATUS);
-  let c = await chip(p);
+  // von Haus aus sind die Bots verborgen: ihr fehlgeschlagener Lauf zählt dann nicht mit
+  const quiet = await open(STATUS);
+  let c = await chip(quiet);
+  check(c.health === 'bad' && c.label === 'Datenstand anzeigen – 1 Problem', `Bots verborgen: nur der ausgefallene Wechselkurs zählt (${JSON.stringify(c)})`);
+  await quiet.click('.livechip'); await quiet.waitForTimeout(300);
+  check(!/Trend-Bot/.test(await quiet.$eval('#drawerBody', e => e.innerText)), 'Bots verborgen: kein Trend-Bot in der Übersicht');
+  await quiet.context().close();
+
+  const p = await open(STATUS, { bots: true });
+  c = await chip(p);
   check(c.tag === 'BUTTON' && c.health === 'bad' && c.label === 'Datenstand anzeigen – 2 Probleme', `Live-Uhr als Knopf mit rotem Punkt (${JSON.stringify(c)})`);
   await p.click('.livechip'); await p.waitForTimeout(300);
   check(await p.$eval('#drawerTitle', e => e.textContent) === 'Datenstand' && await p.$eval('#drawer', e => !e.hidden), 'Knopf öffnet die Übersicht');
@@ -54,7 +64,7 @@ const ALLOK = { ...STATUS, sources: STATUS.sources.slice(0, 1).concat(STATUS.sou
   check(wf.length === 1 && /Trend-Bot/.test(wf[0].t) && wf[0].href === 'https://github.com/x/y/actions/runs/1' && /noopener/.test(wf[0].rel), 'fehlgeschlagener Lauf mit Link zum Protokoll');
   check(/Mindestens eine Auswertung ist ausgefallen/.test(await p.$eval('#drawerBody', e => e.innerText)), 'Zusammenfassung oben');
   try { await (await p.$('#drawer')).screenshot({ path: `${out}/status-drawer.png` }); } catch { /* Bildschirmfoto nur zur Ansicht */ }
-  await p.keyboard.press('Escape'); await p.waitForTimeout(200);
+  await p.keyboard.press('Escape'); await p.waitForTimeout(500);
   check(await p.$eval('#drawer', e => e.hidden), 'Escape schließt die Übersicht');
 
   // alles aktuell

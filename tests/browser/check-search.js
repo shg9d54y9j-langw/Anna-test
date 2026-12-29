@@ -3,6 +3,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
+const { allOpen, openRows } = require('./helpers');
 // Testdaten: feste Dateien in tests/browser/fixtures, abgeleitete aus make-fixtures.mjs (FIXTURES_TMP)
 const FX = { 'stocks-2053.json': 'stocks.json', 'fund-cty.json': 'fund.json', 'swing-2053.json': 'swing.json', 'fund-earn.json': 'fund-earn.json' };
 const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(process.env.FIXTURES_TMP || '/tmp/rojko-fixtures', n));
@@ -19,6 +20,7 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
     const p = await ctx.newPage();
     p.on('pageerror', e => errs.push(`${name}: ${e.message}`));
     p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|net::ERR/.test(m.text())) errs.push(`${name} console: ${m.text()}`); });
+    await allOpen(p);
     await p.addInitScript(() => {
       if (localStorage.getItem('seeded')) return;
       localStorage.setItem('seeded', '1');
@@ -61,6 +63,7 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
     const fmtCfg = c => c ? `${c.symbol} Stil ${c.style} · ${(c.studies || []).map(s => typeof s === 'string' ? s : `${s.id}(${s.inputs.length})`).join(', ')} · hide_volume ${c.hide_volume}` : 'kein Diagramm';
     console.log(`${name} Diagramm Start: ${fmtCfg(c)}`);
     check(c && c.symbol === 'TSLA' && c.interval === 'D' && c.studies.length === 2 && c.studies[0].inputs.length === 50 && c.studies[1].inputs.length === 200 && c.hide_volume === false, `${name}: Start-Diagramm ${fmtCfg(c)}`);
+    await openRows(p, '#stockBody details:has(#skTools)');   // „Diagramm einstellen“
     const h0 = await p.$eval('#skChart', e => e.offsetHeight);
     await p.click('#skTools [data-ind="rsi"]'); await p.click('#skTools [data-ind="ma20"]'); await p.click('#skTools [data-ind="vol"]'); await p.click('#skTools [data-cstyle="2"]'); await p.waitForTimeout(300);
     c = await tvLast();
@@ -80,13 +83,14 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
     const pressed = await p.$$eval('#skTools [aria-pressed="true"]', b => b.map(x => x.dataset.ind || 'stil' + x.dataset.cstyle).join(','));
     check(pressed === 'stil2,ma20,ma50,ma200,rsi,lvl', `${name}: nach Neuladen gewählt ${pressed}`);
     // zurück auf Standard für die nächsten Prüfungen
+    await openRows(p, '#stockBody details:has(#skTools)');
     for (const k of ['ma20', 'rsi', 'lvl', 'vol']) await p.click(`#skTools [data-ind="${k}"]`);
     await p.click('#skTools [data-cstyle="1"]');
 
     // 3) Namen in allen Bereichen führen zur Aktienübersicht
     const tryOpen = async (hash, sel, label) => {
       await p.goto(`http://localhost:${port}/#${hash}`, { waitUntil: 'load' });
-      await p.waitForTimeout(800); await p.evaluate(() => document.querySelectorAll('details.more').forEach(d => { d.open = true; }));   // aufklappbare Bereiche öffnen
+      await p.waitForTimeout(800); await openRows(p, '.view:not([hidden])');   // Zeilen und kleine Klappen öffnen
       const el = await p.waitForSelector(sel, { timeout: 15000 }).catch(() => null);
       if (!el) { fails.push(`${name}: ${label} – kein ${sel}`); return; }
       const want = await el.evaluate(e => e.dataset.open);
@@ -96,12 +100,12 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
       return `${label}: ${want} → ${nm}`;
     };
     const res = [];
-    res.push(await tryOpen('hot', '#hotBody .hs-plan-row .name-link', 'HotStuff Planer-Name'));
-    res.push(await tryOpen('swing', '#swingBody .idea-name.name-link', 'Swing-Planer Name'));
+    res.push(await tryOpen('hot', '#hotBody .hs-plan-row[data-open]', 'HotStuff Planer-Name'));
+    res.push(await tryOpen('swing', '#swingBody .idea [data-open]', 'Swing-Planer Name'));
     res.push(await tryOpen('tools', '#toolsBody button.scr-name', 'Screener Name'));
-    res.push(await tryOpen('tools', '#toolsBody .cal-name .name-link', 'Kalender Name'));
-    res.push(await tryOpen('portfolio', '#portfolioBody .idea-name.name-link', 'Portfolio Name'));
-    res.push(await tryOpen('portfolio', '#jTable .name-link', 'Journal Kürzel'));
+    res.push(await tryOpen('tools', '#toolsBody .cal-name .who-btn', 'Kalender Name'));
+    res.push(await tryOpen('portfolio', '#portfolioBody .pf-card [data-open]', 'Portfolio Zeile'));
+    res.push(await tryOpen('portfolio', '#jTable [data-open]', 'Journal Kürzel'));
     res.push(await tryOpen('theorie', '#theoryBody .firm > button.chip-btn:not(.ext):not(.off)', 'Theorie Firma (eToro)'));
     const extRes = await tryOpen('theorie', '#theoryBody .firm > button.chip-btn.ext', 'Theorie Firma (andere Börse)');
     res.push(extRes);

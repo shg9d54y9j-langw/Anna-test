@@ -3,6 +3,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
+const { allOpen } = require('./helpers');
 // Testdaten: feste Dateien in tests/browser/fixtures, abgeleitete aus make-fixtures.mjs (FIXTURES_TMP)
 const FX = { 'stocks-2053.json': 'stocks.json', 'fund-cty.json': 'fund.json', 'swing-2053.json': 'swing.json', 'fund-earn.json': 'fund-earn.json' };
 const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(process.env.FIXTURES_TMP || '/tmp/rojko-fixtures', n));
@@ -18,6 +19,7 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
     const p = await ctx.newPage();
     p.on('pageerror', e => errs.push(`${name}: ${e.message}`));
     p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|net::ERR/.test(m.text())) errs.push(`${name} console: ${m.text()}`); });
+    await allOpen(p);
     await p.route('**/stocks.json*', r => r.fulfill({ status: 200, contentType: 'application/json', body: stocks }));
     await p.route('**/swing.json*', r => r.fulfill({ status: 200, contentType: 'application/json', body: swing }));
     await p.route('**/fund-data/fund.json*', r => r.fulfill({ status: 200, contentType: 'application/json', body: fund }));
@@ -34,7 +36,7 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
     await p.waitForSelector('#skPeers table.peers tbody tr', { timeout: 15000 });
     await p.waitForTimeout(2000);   // Marktlage zeichnet den Aktien-Check einmal neu
     await p.waitForSelector('#skPeers table.peers tbody tr', { timeout: 15000 });
-    const peers = await p.evaluate(() => ({ intro: document.querySelector('#skPeers > p').textContent, says: [...document.querySelectorAll('#skPeers .peer-says li')].map(l => l.textContent), rows: [...document.querySelectorAll('#skPeers tbody tr')].map(r => r.querySelector('.chip-btn').textContent), me: document.querySelector('#skPeers tr.me .chip-btn').textContent }));
+    const peers = await p.evaluate(() => ({ intro: document.querySelector('#skPeers > p').textContent, says: [...document.querySelectorAll('#skPeers .peer-says li')].map(l => l.textContent), rows: [...document.querySelectorAll('#skPeers tbody tr')].map(r => r.querySelector('[data-open]').dataset.open), me: document.querySelector('#skPeers tr.me [data-open]').dataset.open }));
     console.log(`${name} Konkurrenz: ${peers.rows.join(', ')}`);
     if (name === 'desk') { console.log(`  ${peers.intro}`); console.log(`  ${JSON.stringify(peers.says)}`); }
     check(peers.rows.length >= 4 && peers.me === 'NVDA', `${name}: Konkurrenz ${JSON.stringify(peers.rows)}`);
@@ -51,7 +53,7 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
     console.log(`${name} Vergleich: „${pill1}“ → „${pill2}“`);
     check(/1/.test(pill1) && /2/.test(pill2), `${name}: Vergleichs-Hinweis ${pill1} / ${pill2}`);
     await p.click('.cmp-pill'); await p.waitForSelector('#vergleich table.cmp', { timeout: 15000 }); await p.waitForTimeout(400);
-    const cmp = await p.evaluate(() => ({ cols: [...document.querySelectorAll('#vergleich thead .cmp-col .chip-btn')].map(b => b.textContent), rows: document.querySelectorAll('#vergleich tbody tr').length, best: document.querySelectorAll('#vergleich td.best').length, charts: document.querySelectorAll('#vergleich [data-tv]').length, top: Math.round(document.getElementById('vergleich').getBoundingClientRect().top), pillHidden: document.querySelector('.cmp-pill').hidden }));
+    const cmp = await p.evaluate(() => ({ cols: [...document.querySelectorAll('#vergleich thead .cmp-col [data-open]')].map(b => b.textContent.trim()), rows: document.querySelectorAll('#vergleich tbody tr').length, best: document.querySelectorAll('#vergleich td.best').length, charts: document.querySelectorAll('#vergleich [data-tv]').length, top: Math.round(document.getElementById('vergleich').getBoundingClientRect().top), pillHidden: document.querySelector('.cmp-pill').hidden }));
     console.log(`${name} Vergleichstabelle: ${cmp.cols.join(' vs ')} · ${cmp.rows} Zeilen · ${cmp.best} beste Werte · ${cmp.charts} Diagramme · oben ${cmp.top}px`);
     check(cmp.cols.length === 2 && cmp.rows >= 25 && cmp.best >= 10 && cmp.charts === 2 && cmp.pillHidden && (await view()) === 'tools', `${name}: Vergleich ${JSON.stringify(cmp)}`);
     try { if (name !== 'small') await (await p.$('#vergleich')).screenshot({ path: `${out}/${name}-compare.png` }); } catch { /* Bildschirmfoto nur zur Ansicht */ }
@@ -67,7 +69,6 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
     const sec = await p.evaluate(() => [...document.querySelectorAll('#branchen .sec-row summary')].slice(0, 5).map(s => s.innerText.replace(/\s+/g, ' ')));
     console.log(`${name} Branchen (3 M): ${JSON.stringify(sec.slice(0, 3))}`);
     await p.click('#branchen [data-sec-sort="r12"]'); await p.waitForTimeout(150);
-    const sorted = await p.evaluate(() => [...document.querySelectorAll('#branchen .sec-row summary')].map(s => { const t = s.querySelectorAll('.sec-vals .num, .sec-vals span'); return s.innerText; }).length);
     await p.click('#branchen [data-sec-mode="theme"]'); await p.waitForTimeout(150);
     const themes = await p.$$eval('#branchen .sec-row summary .sec-name', s => s.map(x => x.textContent.trim().slice(0, 40)));
     console.log(`${name} Theorie-Themen: ${themes.length} · ${JSON.stringify(themes.slice(0, 3))}`);
@@ -78,7 +79,6 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
     try { if (name !== 'small') await (await p.$('#branchen')).screenshot({ path: `${out}/${name}-sectors.png` }); } catch { /* Bildschirmfoto nur zur Ansicht */ }
     await p.click('#branchen [data-sec-mode="ind"]'); await p.click('#branchen [data-sec-sort="r3"]');
     await width('Branchen');
-    if (chip) { const want = await (await p.$('#branchen .sec-row summary')).evaluate(() => 0); }
 
     // Branche im Screener
     await p.goto(`http://localhost:${port}/#aktie`, { waitUntil: 'load' }); await p.waitForFunction(() => window.DTD.stockData && window.DTD.stockData());
@@ -87,7 +87,6 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
     const scr = await p.evaluate(() => ({ v: [...document.querySelectorAll('.view')].filter(v => !v.hidden).map(v => v.id).join(), ind: (document.getElementById('scInd') || {}).value, count: (document.querySelector('#screener .card-head .muted') || {}).textContent }));
     console.log(`${name} Branche im Screener: ${JSON.stringify(scr)}`);
     check(scr.v === 'tools' && scr.ind === 'Semiconductors', `${name}: Branche im Screener ${JSON.stringify(scr)}`);
-    await p.evaluate(() => { const l = JSON.parse(localStorage.getItem('dtd-tools') || '{}'); });
     await ctx.close();
   }
   console.log('JS-Fehler:', JSON.stringify(errs));

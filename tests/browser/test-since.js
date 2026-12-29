@@ -4,6 +4,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
+const { allOpen } = require('./helpers');
 // Testdaten: feste Dateien in tests/browser/fixtures, abgeleitete aus make-fixtures.mjs (FIXTURES_TMP)
 const FX = { 'stocks-2053.json': 'stocks.json', 'fund-cty.json': 'fund.json', 'swing-2053.json': 'swing.json', 'fund-earn.json': 'fund-earn.json' };
 const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(process.env.FIXTURES_TMP || '/tmp/rojko-fixtures', n));
@@ -19,6 +20,7 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, timezoneId: 'Europe/Vienna' });
     const p = await ctx.newPage();
     p.on('pageerror', e => errs.push(e.message));
+    await allOpen(p);
     await p.addInitScript(v => {
       if (localStorage.getItem('seeded')) return;
       localStorage.setItem('seeded', '1');
@@ -32,7 +34,7 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
     await p.route('**/fund-data/fund.json*', r => r.fulfill({ status: 200, contentType: 'application/json', body: fund }));
     await p.route(/tradingview|finnhub\.io|news-data|note-track/, r => r.abort());
     await p.goto(`http://localhost:${port}/#home`, { waitUntil: 'load' });
-    await p.waitForSelector('#ovSmart .card .stats', { timeout: 15000 }).catch(() => null);
+    await p.waitForSelector('#ovSmart [data-home="depot"] .pf-total', { timeout: 15000 }).catch(() => null);
     await p.waitForTimeout(600);
     // „Neu in RojkoMoney“ als gelesen markieren, damit die Reihenfolge der übrigen Karten geprüft werden kann
     if (await p.$('#ovSmart .whatsnew [data-wn-done]')) { await p.click('#ovSmart .whatsnew [data-wn-done]'); await p.evaluate(() => window.DTD.renderHome && window.DTD.renderHome()); await p.waitForTimeout(200); }
@@ -49,18 +51,18 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
   check(!!card && /gestern|heute/.test(txt), 'Karte erscheint mit Zeitpunkt des letzten Besuchs');
   check(/Ihr Depot im Schnitt \+2,4 %/.test(txt) && /2 Aktien/.test(txt), 'Depot-Schnitt +2,4 % (NVDA +5 %, KO −0,2 %)');
   const rows = card ? await card.$$eval('.al-row', r => r.map(x => x.innerText.replace(/\s+/g, ' '))) : [];
-  check(rows.length === 3 && /^NVDA/.test(rows[0]) && /Kurs \+5,0 %/.test(rows[0]) && new RegExp(`Gesamtnote ${notes.NVDA - 8} → ${notes.NVDA} ▲`).test(rows[0]) && /DEPOT/i.test(rows[0]), `NVDA zuerst mit Kurs und Note: ${rows[0]}`);
-  check(rows.some(r => /^AAPL/.test(r) && /Kurs [−-]3,0 %/.test(r) && /MERKLISTE/i.test(r)), 'AAPL −3 % (Watchlist)');
-  check(rows.some(r => /^TSLA/.test(r) && !/Kurs/.test(r) && new RegExp(`Gesamtnote ${notes.TSLA + 6} → ${notes.TSLA} ▼`).test(r)), 'TSLA: nur die Note fiel um 6 Punkte (ohne Kurszeile)');
-  check(!rows.some(r => /^KO/.test(r)), 'KO (−0,2 %, Note gleich) nicht aufgeführt');
-  check(await A.p.$eval('#ovSmart', e => { const c = e.querySelector('[data-section="Seit dem letzten Besuch"]'); return c && c.closest('#ovSmart > [data-home]') === [...e.children].find(k => k.dataset.home !== 'brief'); }), 'steht oben auf der Startseite (gleich nach „Heute wichtig“)');
+  check(rows.length === 3 && /^NVIDIA NVDA/.test(rows[0]) && /Kurs \+5,0 %/.test(rows[0]) && new RegExp(`Gesamtnote ${notes.NVDA - 8} → ${notes.NVDA} ▲`).test(rows[0]) && /DEPOT/i.test(rows[0]), `NVIDIA zuerst mit Kurs und Note: ${rows[0]}`);
+  check(rows.some(r => /^Apple AAPL/.test(r) && /Kurs −3,0 %/.test(r) && /WATCHLIST/i.test(r)), 'AAPL −3 % (Watchlist)');
+  check(rows.some(r => /^Tesla.* TSLA/.test(r) && !/Kurs/.test(r) && new RegExp(`Gesamtnote ${notes.TSLA + 6} → ${notes.TSLA} ▼`).test(r)), 'TSLA: nur die Note fiel um 6 Punkte (ohne Kurszeile)');
+  check(!rows.some(r => /^Coca/.test(r)), 'KO (−0,2 %, Note gleich) nicht aufgeführt');
+  check(await A.p.$eval('#ovSmart', e => { const c = e.querySelector('[data-section="Seit dem letzten Besuch"]'); return c && [...e.children].map(k => k.dataset.home).join().startsWith('brief,depot,start,since'); }), 'steht auf der Startseite gleich nach „Heute wichtig“, Depot und Schnellknöpfen');
   try { await card.screenshot({ path: `${out}/since-phone.png` }); } catch { /* Bildschirmfoto nur zur Ansicht */ }
   // Verlassen → neuer Vergleichsstand
   await A.p.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')); });
   const saved = await A.p.evaluate(() => JSON.parse(localStorage.getItem('dtd-visit')));
   check(saved && Date.now() - Date.parse(saved.at) < 60e3 && saved.data && Math.abs(saved.px.NVDA - (saved.px.NVDA)) === 0 && Object.keys(saved.px).sort().join() === 'AAPL,KO,NVDA,TSLA', `beim Verlassen gespeichert (${saved && Object.keys(saved.px).join(',')})`);
   await A.p.evaluate(() => { delete document.hidden; });
-  await A.p.reload(); await A.p.waitForSelector('#ovSmart .card .stats', { timeout: 15000 }); await A.p.waitForTimeout(500);
+  await A.p.reload(); await A.p.waitForSelector('#ovSmart [data-home="depot"] .pf-total', { timeout: 15000 }); await A.p.waitForTimeout(500);
   check(!(await A.p.$('#ovSmart [data-section="Seit dem letzten Besuch"]')), 'gleich danach wieder geöffnet: keine Karte');
 
   // 2) Besuch vor 1 Stunde: keine Karte, Vergleichsstand bleibt

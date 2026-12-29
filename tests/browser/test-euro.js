@@ -5,6 +5,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
+const { allOpen, openRows, text } = require('./helpers');
 const stocks = fs.readFileSync(path.join(__dirname, 'fixtures', 'stocks.json'), 'utf8');
 const fxBody = fs.readFileSync(path.join(process.env.FIXTURES_TMP || '/tmp/rojko-fixtures', 'fx.json'), 'utf8');
 const FX = JSON.parse(fxBody), ST = JSON.parse(stocks);
@@ -21,6 +22,7 @@ const eur = (v, sign) => `${sign ? (v < 0 ? '−' : v > 0 ? '+' : '±') : v < 0 
     const p = await (await b.newContext({ viewport: { width: 1280, height: 900 }, timezoneId: 'Europe/Vienna', locale: 'de-AT' })).newPage();
     const fxReq = [];
     p.on('pageerror', e => errs.push(e.message));
+    await allOpen(p);
     await p.addInitScript(s => { if (localStorage.getItem('seeded')) return; localStorage.setItem('seeded', '1'); for (const [k, v] of Object.entries(s)) localStorage.setItem(k, JSON.stringify(v)); }, seed);
     await p.route('**/stock-data/stocks.json*', r => r.fulfill({ status: 200, contentType: 'application/json', body: stocks }));
     await p.route('**/fx-data/fx.json*', r => { fxReq.push(r.request().url()); r.fulfill({ status: 200, contentType: 'application/json', body: fxBody }); });
@@ -28,9 +30,9 @@ const eur = (v, sign) => `${sign ? (v < 0 ? '−' : v > 0 ? '+' : '±') : v < 0 
     await p.goto(`http://localhost:${port}/#portfolio`, { waitUntil: 'load' });
     await p.waitForSelector('#portfolioBody [data-section="Überblick"]', { timeout: 15000 });
     await p.waitForTimeout(1200);
+    await openRows(p, '#portfolioBody [data-section="Überblick"], #portfolioBody .pf-card');
     return { p, fxReq };
   }
-  const text = (p, sel) => p.$eval(sel, e => e.innerText.replace(/\s+/g, ' ')).catch(() => '');
 
   // Erwartung nachrechnen: NVDA 10 Stück zu 150 USD am 2.1.2026, SAP.DE 4 Stück zu 200 EUR, AAPL ohne Stückzahl
   const rB = rate('USD', '2026-01-02'), rN = rate('USD', '2026-11-09');
@@ -48,9 +50,9 @@ const eur = (v, sign) => `${sign ? (v < 0 ? '−' : v > 0 ? '+' : '±') : v < 0 
   check(sum.includes(`Ergebnis in Euro ${eur(nv.gain + sap.gain, true)}`), `Ergebnis in Euro ${eur(nv.gain + sap.gain, true)}`);
   check(sum.includes(`= Kurs ${eur(nv.stock + sap.gain, true)} + Währung ${eur(nv.fx, true)}`) && /1 Position ohne Stückzahl oder Währung nicht enthalten/.test(sum), 'Aufteilung in Kurs und Währung, AAPL ohne Stückzahl außen vor');
   const nvRow = await text(p, '#portfolioBody .pf-card[data-id="a"] .pf-eur');
-  check(nvRow === `In Euro: Wert ${eur(nv.value)} · Ergebnis ${eur(nv.gain, true)} (Kurs ${eur(nv.stock, true)}, Währung ${eur(nv.fx, true)})`, `NVDA in Euro: ${nvRow}`);
+  check(nvRow === `In Euro Wert ${eur(nv.value)} · Ergebnis ${eur(nv.gain, true)} (Kurs ${eur(nv.stock, true)}, Währung ${eur(nv.fx, true)})`, `NVDA in Euro: ${nvRow}`);
   const sapRow = await text(p, '#portfolioBody .pf-card[data-id="b"] .pf-eur');
-  check(sapRow === `In Euro: Wert ${eur(sap.value)} · Ergebnis ${eur(sap.gain, true)}`, `SAP.DE ohne Währungsteil: ${sapRow}`);
+  check(sapRow === `In Euro Wert ${eur(sap.value)} · Ergebnis ${eur(sap.gain, true)}`, `SAP.DE ohne Währungsteil: ${sapRow}`);
   check(!(await p.$('#portfolioBody .pf-card[data-id="c"] .pf-eur')), 'AAPL ohne Stückzahl: keine Euro-Zeile');
   // Steuer-Schätzer: AMD +60 USD am 2.11.2026 → Euro
   const tax = await text(p, '#pfTax');

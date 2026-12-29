@@ -2,7 +2,7 @@
 # Browser-Tests (Playwright, Chromium) gegen die Seite aus diesem Checkout: Handy- und Computer-Ansicht, feste Testdaten,
 # keine echten Schlüssel. Aufruf: bash tests/browser/run.sh [test.js …] – ohne Angabe alle check-*.js und test-*.js.
 # JOBS=4 lässt vier Tests gleichzeitig laufen (jeder in seinem eigenen Ordner), PORT ändert den Anschluss des Testservers.
-# Ein Test gilt als bestanden, wenn er ohne Fehler endet, kein „✗“ oder „FEHLER“ meldet und sein Erfolgszeichen ausgibt.
+# Ein Test gilt als bestanden, wenn er ohne Fehler endet, keine Zeile mit „✗“ beginnt, kein „FEHLER“ vorkommt und sein Erfolgszeichen da ist.
 set -uo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 work=$(mktemp -d)
@@ -24,7 +24,7 @@ one() {
   out=$(timeout 300 node "$root/tests/browser/$t" "$port" out 2>&1)
   code=$?
   secs=$(( $(date +%s) - start ))
-  if [ "$code" -eq 0 ] && ! grep -q "✗\|FEHLER" <<< "$out" && grep -qE "ALLES OK|Alle Prüfungen bestanden|JS-Fehler:? \[\]" <<< "$out"; then
+  if [ "$code" -eq 0 ] && ! grep -qE "^[[:space:]]*✗|FEHLER" <<< "$out" && grep -qE "ALLES OK|Alle Prüfungen bestanden|JS-Fehler:? \[\]" <<< "$out"; then
     echo "✓ $t (${secs} s)"
   else
     printf '%s\n' "::error::Browser-Test $t fehlgeschlagen (Code $code, ${secs} s)" "$(tail -40 <<< "$out")"

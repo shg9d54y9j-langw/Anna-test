@@ -3,6 +3,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
+const { openRows } = require('./helpers');
 // Testdaten: feste Dateien in tests/browser/fixtures, abgeleitete aus make-fixtures.mjs (FIXTURES_TMP)
 const FX = { 'stocks-2053.json': 'stocks.json', 'fund-cty.json': 'fund.json', 'swing-2053.json': 'swing.json', 'fund-earn.json': 'fund-earn.json' };
 const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(process.env.FIXTURES_TMP || '/tmp/rojko-fixtures', n));
@@ -46,7 +47,8 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
     // Watchlist: MU mit eingeordneter Meldung (nicht „general“), NVDA ohne (zu alt / kleine Bewegung)
     await p.goto(`http://localhost:${port}/#merkliste`, { waitUntil: 'load' });
     await p.waitForSelector('#watchBody .w-row', { timeout: 15000 }); await p.waitForTimeout(800);
-    const wl = await p.$$eval('#watchBody .w-row', r => r.map(x => ({ sym: x.querySelector('.chip-btn').textContent, why: (x.querySelector('.why-btn') || {}).innerText || '' })));
+    await openRows(p, '#watchBody .w-row');
+    const wl = await p.$$eval('#watchBody .w-row', r => r.map(x => ({ sym: x.dataset.sym, why: (x.querySelector('.why-btn') || {}).innerText || '' })));
     console.log(`${name} Watchlist: ${JSON.stringify(wl)}`);
     check(/beats estimates/.test(wl.find(w => w.sym === 'MU').why) && !wl.find(w => w.sym === 'NVDA').why, `${name}: Watchlist-Warum ${JSON.stringify(wl)}`);
     // Schnellsuche

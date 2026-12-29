@@ -1280,7 +1280,7 @@ ${context()}`;
       <div class="btn-row"><button type="button" class="btn ghost" data-mia="voice-test">Stimme probieren</button></div>
       <label class="mia-check small"><input type="checkbox" id="miaSpeak" ${cfg.speak ? "checked" : ""}> Antworten vorlesen</label>
       <label class="mia-check small"><input type="checkbox" id="miaHands" ${cfg.handsfree ? "checked" : ""}${SR ? "" : " disabled"}> Freihändig: nach einer gesprochenen Frage danach wieder zuhören${SR ? "" : " (in diesem Browser ohne Spracheingabe)"}</label>
-      <label class="mia-check small"><input type="checkbox" id="miaFab" ${cfg.fab ? "checked" : ""}> Knopf in der Leiste zeigen (sonst über „Mehr“ und das Portfolio)</label>
+      <label class="mia-check small"><input type="checkbox" id="miaFab" ${cfg.fab ? "checked" : ""}> Knopf in der Leiste zeigen (sonst über „Mehr“ und die Startseite)</label>
       <h3 class="mia-h" id="miaPlan">Einstieg und Watchlist</h3>
       ${planSettings()}
       <h3 class="mia-h" id="miaKI">Freie Fragen: KI-Schlüssel</h3>

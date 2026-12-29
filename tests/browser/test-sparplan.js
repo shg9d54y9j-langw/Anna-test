@@ -7,6 +7,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
+const { allOpen } = require('./helpers');
 const stocks = fs.readFileSync(path.join(__dirname, 'fixtures', 'stocks.json'), 'utf8');
 const de0 = v => Math.abs(v).toLocaleString('de-DE', { maximumFractionDigits: 0 });
 const eur = v => `${v < 0 ? '−' : ''}${de0(v)} €`;
@@ -21,6 +22,7 @@ const MONTHS = ['Jänner', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', '
     const p = await ctx.newPage();
     await p.clock.setFixedTime(new Date('2026-11-11T10:00:00Z'));
     p.on('pageerror', e => errs.push(e.message));
+    await allOpen(p);
     await p.route('**/stock-data/stocks.json*', r => r.fulfill({ status: 200, contentType: 'application/json', body: stocks }));
     await p.route(/tradingview|finnhub\.io|news-data|fund-data|note-|swing\.json|live-data|fx-data|wealth-data/, r => r.abort());
     await p.goto(`http://localhost:${port}/#sparplan`, { waitUntil: 'load' });
