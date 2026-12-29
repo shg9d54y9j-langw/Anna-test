@@ -1,5 +1,6 @@
 // ---------- Aktien-Check ----------
-// Symbol eingeben → Überblick, Termine, Experten & Nachrichten, Theorie & Faktoren, Kauf- und Verkaufsmarken.
+// Symbol eingeben → Kurs mit Diagramm, Gesamtnote und Plan (wann und mit wie viel, dieselbe Rechnung wie Watchlist und Mia).
+// Alles Weitere sind Zeilen mit kurzer Angabe, die beim Antippen aufgehen: Finanzkraft, Kennzahlen, Quartalszahlen, Konkurrenz …
 // Kennzahlen aus stocks.json (2× pro Börsentag aus eToro-Tageskerzen, über den gemeinsamen Lader data.js), Live-Grafiken von
 // TradingView für jedes Symbol.
 // Suche mit Vorschlägen (Name oder Kürzel), Diagramm mit ein- und ausblendbaren Linien und Kennzahlen.
@@ -7,10 +8,11 @@
   const A = (url, text) => `<a href="${url}" target="_blank" rel="noopener noreferrer">${text}</a>`;
   const DOI = (doi, text) => A(`https://doi.org/${doi}`, text);
   const sign = (x, d = 1) => (Number.isFinite(x) ? (x > 0 ? "+" : "") + fmt(x, d) : "–");
-  const pctCell = (x, d = 1) => (Number.isFinite(x) ? `<span class="${x < 0 ? "down" : "up"}">${sign(x, d)} %</span>` : "–");
+  const pctCell = pcHtml;
   const price = x => (!Number.isFinite(x) ? "–" : x >= 1000 ? fmt(x, 0) : x >= 10 ? fmt(x, 2) : fmt(x, 4));
   const COST = 0.3;   // geschätzte Kosten hin und zurück in % (Spread)
-  let data = null, current = null, style = store.get("dtd-stock-style", "swing");
+  const S0 = window.DTD.shared;
+  let data = null, current = null;
   const RECENT = "dtd-stock-recent";
   const recent = () => { const r = store.get(RECENT, []); return Array.isArray(r) ? r.filter(v => typeof v === "string").slice(0, 8) : []; };
 
@@ -92,7 +94,7 @@
     const host = $("stockQuick");
     if (!host) return;
     const top = data ? data.items.filter(x => x.type === "Aktie").slice(0, 8).concat(data.items.filter(x => x.type === "ETF").slice(0, 3)) : [];
-    host.innerHTML = top.length ? `<span class="muted small">Beliebt bei eToro:</span> ${top.map(x => `<button type="button" class="chip-btn" data-sym="${esc(x.sym)}">${esc(x.sym)}</button>`).join("")}` : "";
+    host.innerHTML = top.length ? `<span class="muted small">Beliebt:</span> ${top.map(x => `<button type="button" class="chip-btn" data-sym="${esc(x.sym)}" title="${esc(x.name || x.sym)} (${esc(x.sym)})">${esc(nameOf(x.sym, x.name))}</button>`).join("")}` : "";
     host.querySelectorAll("[data-sym]").forEach(b => b.addEventListener("click", () => { $("stockInput").value = b.dataset.sym; show(b.dataset.sym); }));
   }
 
@@ -131,22 +133,81 @@
     return out;
   }
 
-  // ---------- Kauf- und Verkaufsmarken ----------
-  function levels(x) {
-    const acc = account() || 0, risk = Math.min(5, Math.max(0.1, parseFloat($("skRisk") ? $("skRisk").value : "1") || 1));
-    const day = style === "day", mStop = day ? 0.5 : 2, mTarget = day ? 1 : 4;
-    const entry = x.last, stopD = mStop * x.atr, tgtD = mTarget * x.atr;
-    const stop = entry - stopD, target = entry + tgtD;
-    const m = window.DTD.market, size = m && m.overall && Number.isFinite(m.overall.sizeFactor) ? m.overall.sizeFactor : 1;
-    // Betrag statt Stückzahl (eToro erlaubt Bruchteile): Risiko ÷ Stop-Abstand, angepasst an die Marktlage, höchstens 20 % des Kontos
-    const byRisk = acc > 0 ? acc * risk / 100 / (stopD / entry) * size : 0, cap = acc * 0.2;
-    const amount = Math.floor(Math.min(byRisk, cap));
-    const costD = entry * COST / 100;
-    return {
-      day, entry, stop, target, stopPct: stopD / entry * 100, tgtPct: tgtD / entry * 100, amount, units: amount / entry, capped: byRisk > cap, size, risk,
-      pNoEdge: stopD / (stopD + tgtD), pNeeded: (stopD + costD) / (stopD + tgtD), lossMax: amount * (stopD + costD) / entry,
-      trendOk: x.d200 > 0 && x.mom > 0, trendDown: x.d200 < 0 && x.mom < 0,
-    };
+  // ---------- Plan: wann und mit wie viel (plan.js – gleiche Rechnung wie Watchlist, Swing-Planer und Mia) ----------
+  const CUR = { USD: "$", EUR: "€", GBP: "£", GBX: "Pence" };
+  const curOf = sym => { const c = window.DTD.pfCurrency ? window.DTD.pfCurrency(sym) : ""; return CUR[c] || c || ""; };
+  const eur = v => `${fmt(v, 0)}\u00a0€`;
+  const dLong = iso => new Date(`${String(iso).slice(0, 10)}T12:00:00Z`).toLocaleDateString("de-DE", { day: "numeric", month: "long" });
+  const num = (l, v) => `<div><span>${l}</span> <span class="num">${v}</span></div>`;
+  const pcs = q => `≈ ${fmt(q, q >= 10 ? 0 : q >= 1 ? 1 : 2)} Stück`;
+  const planOf = x => (x && window.DTD.plan ? window.DTD.plan.get(x.sym) : null);
+  function planHtml(x) {
+    const P = window.DTD.plan, p = planOf(x);
+    if (!p || p.state === "nodata") return `<p class="muted">Für diesen Wert gibt es zu wenig Kursdaten. Im <a href="#setup">Trade-Setup</a> können Sie Kurs und Schwankung selbst eintragen.</p>`;
+    const [lab, cls] = P.label(p), c = curOf(x.sym), cur = c ? `\u00a0${c}` : "", z = p.size, c0 = P.cfg(), has = p.entry > 0 && !(z && z.full);
+    const whole = z && z.src === "manual" ? "Kapitals" : "Depots", mk = window.DTD.market && window.DTD.market.overall;
+    const own = window.DTD.pfSnapshot ? (window.DTD.pfSnapshot().rows || []).find(r => r.sym === x.sym) : null;
+    const full = !!(z && z.full), act = !full && (p.state === "buy" || p.state === "wait" || p.state === "alert");
+    const sc = window.DTD.score ? window.DTD.score(x.sym) : null, note = sc && Number.isFinite(sc.note) ? sc.note : null;
+    const clash = note === null ? "" : note >= 60 && !act && !full ? `Die Note ist gut (${note}), der Kurs macht aber noch nicht mit. Darum heißt es warten.` : note < 40 && act ? `Der Kurs passt, die Note ist aber schwach (${note}). Wenn überhaupt, dann klein.` : "";
+    const need = has ? (p.entry - p.stop + p.entry * COST / 100) / (p.target - p.stop) * 100 : null;
+    const rows = has ? [
+      num(p.entryType === "market" ? "Kauf zum Kurs von heute" : p.entryType === "limit" ? "Kauf mit Limit" : "Kauf erst ab", `<b>${price(p.entry)}</b>${cur}`),
+      num("Stop-Loss", `<b>${price(p.stop)}</b>${cur} ${pctCell(p.stopPct)}`),
+      num("Ziel für die Hälfte", `<b>${price(p.target)}</b>${cur} ${pctCell(p.targetPct)}`),
+      z && !z.need && !z.full ? num("Betrag", `<b>${eur(z.eur)}</b>${Number.isFinite(z.qty) ? ` <span class="muted">${pcs(z.qty)}</span>` : ""}`) : "",
+      z && !z.need && !z.full ? num("Verlust, falls der Stop greift", eur(z.loss)) : "",
+    ].join("") : "";
+    // Kurse in Euro für Broker, die in Euro abrechnen (Trade Republic, Scalable)
+    const code = window.DTD.pfCurrency ? window.DTD.pfCurrency(x.sym) : "", rate = code === "EUR" ? 1 : code && window.DTD.pfRateOn ? window.DTD.pfRateOn(code, null) : null;
+    const inEur = v => (rate > 0 ? `${price(v / rate)}\u00a0€` : `${price(v)}${cur}`), conv = code !== "EUR" && rate > 0;
+    const steps = act ? `
+          <h3>Trade Republic oder Scalable Capital</h3>
+          <ol class="steps">
+            <li><b>${esc(nameOf(x.sym, x.name))}</b> suchen und ${p.entryType === "market" ? `mit Limit nahe ${v(inEur(p.entry))} kaufen` : p.entryType === "limit" ? `eine Limit-Order bei ${v(inEur(p.entry))} aufgeben` : `erst kaufen, wenn der Kurs über ${v(inEur(p.entry))} steigt – setzen Sie dafür hier den Alarm`}.${z && !z.need && !z.full ? ` Betrag: rund ${v(eur(z.eur))}.` : ""}</li>
+            <li>Gleich nach dem Kauf eine Verkaufs-Order vom Typ „Stop“ bei ${v(inEur(p.stop))} anlegen.</li>
+            <li>Für das Ziel bei ${v(inEur(p.target))} reicht ein Kursalarm: Stop und Ziel in einem Auftrag bieten beide nicht an.</li>
+          </ol>
+          <p class="muted small">${conv ? `In Euro umgerechnet zum EZB-Kurs; der Kurs beim Broker weicht leicht ab. ` : ""}Bei Trade Republic gelten Limit und Stop nur für ganze Stücke. Stand Dezember 2026: ${A("https://support.traderepublic.com/de-de/689-Welche-Orderarten-werden-angeboten", "Orderarten bei Trade Republic")}, ${A("https://www.broker-test.at/news/trade-republic-fuehrt-trailing-stop-und-stop-limit-ein/", "broker-test.at")}, ${A("https://at.scalable.capital/en/product-news/take-profit-stop-loss", "Stop und Ziel bei Scalable")}.</p>
+          <h3>eToro</h3>
+          <ol class="steps">
+            <li>${v(esc(x.sym))} suchen und ${A(`https://www.etoro.com/markets/${encodeURIComponent(x.sym.toLowerCase())}`, "öffnen ↗")}, „Handeln“ und „Kaufen“ wählen, Hebel ${v("x1")}.</li>
+            <li>${p.entryType === "market" ? "Als Trade eröffnen" : `Als Order zum Kurs ${v(price(p.entry))} anlegen`}, „Stop-Loss“ auf ${v(price(p.stop))}, „Take-Profit“ auf ${v(price(p.target))}.</li>
+          </ol>` : "";
+    const btns = [
+      p.alarm && !full ? `<button type="button" class="btn${p.state === "buy" ? " ghost" : ""}" data-plan-alarm="${esc(x.sym)}">${p.state === "buy" ? "Stop-Alarm setzen" : `Alarm ${p.alarm.dir === "up" ? "über" : "unter"} ${price(p.alarm.price)}`}</button>` : "",
+      `<button type="button" class="btn ghost" data-mia-open="stock:${esc(x.sym)}">Mia fragen</button>`,
+    ].join("");
+    return `<div class="sk-plan">
+        <p class="sk-state"><span class="light ${cls}">${lab}</span>${own ? `<span class="muted small">In Ihrem Depot: ${esc(own.verdict ? own.verdict.label : `${fmt(own.qty, 2)} Stück`)}</span>` : ""}</p>
+        <p>${esc(P.when(p))}${own && own.verdict ? ` <a href="#portfolio">Zu Ihrer Position</a>` : ""}</p>
+        ${clash ? `<p class="small muted">${clash}</p>` : ""}
+        ${rows ? `<div class="pf-nums">${rows}</div>` : ""}
+        ${full && p.entry > 0 ? `<p><b>${esc(P.howMuch(p))}</b></p>` : ""}
+        ${z && z.need ? `<p class="small">Für den Betrag fehlt Ihr Depotwert: <a href="#pfForm">Depot eintragen</a> oder <button type="button" class="link-btn" data-mia-open="set:miaPlan">Kapital angeben</button>.</p>` : ""}
+        <div class="btn-row">${btns}</div>
+        ${x.type === "ETF" ? `<p class="small muted">Wer langfristig spart, muss keinen Einstieg abwarten: <a href="#sparplan">Sparplan rechnen</a>.</p>` : ""}
+      </div>
+      ${has ? `<details class="scr-more" data-keep="skBild"><summary>Kauf, Stop und Ziel im Bild</summary>${levelLadder(ladderRows(x, p))}</details>` : ""}
+      ${steps ? `<details class="scr-more" data-keep="skBroker"><summary>So geben Sie den Kauf ein</summary><div>${steps}</div></details>` : ""}
+      <details class="scr-more" data-keep="skRegeln"><summary>Wie der Plan gerechnet ist</summary><div>
+        <ul class="checklist">
+          <li><b>Wann:</b> nur im Aufwärtstrend und nahe am 50-Tage-Schnitt, nicht mitten im Höhenflug. Was zuletzt gut lief, lief im Schnitt noch Monate weiter (${DOI("10.1111/j.1540-6261.1993.tb04702.x", "Jegadeesh &amp; Titman 1993")}).</li>
+          <li><b>Stop:</b> drei normale Tagesspannen (ATR) unter dem Kauf, damit gewöhnliches Schwanken ihn nicht auslöst. Stops helfen nur, wenn Kurse Trends haben (${DOI("10.1016/j.finmar.2013.07.001", "Kaminski &amp; Lo 2014")}).</li>
+          <li><b>Ziel:</b> doppelt so weit wie der Stop. Ohne echten Vorteil erreicht ein Kurs das nur in etwa einem Drittel der Fälle vor dem Stop${need ? ` – nach Kosten müssen rund ${fmt(need, 0)} % der Käufe aufgehen` : ""}.</li>
+          <li><b>Betrag:</b> Greift der Stop, ist höchstens ${fmt(c0.risk, c0.risk % 1 ? 1 : 0)} % Ihres ${whole} weg; in einer Aktie stecken höchstens ${c0.max} %${z && z.spec ? ", bei spekulativen Firmen die Hälfte" : ""}. <button type="button" class="link-btn" data-mia-open="set:miaPlan">Ändern</button></li>
+          ${mk ? `<li><b>Marktlage heute:</b> ${({ green: "Rückenwind", yellow: "gemischt", red: "Gegenwind" })[mk.light] || "–"} (<a href="#markt">Markt</a>). Bei Gegenwind sind kleinere Beträge vernünftig (${DOI("10.1111/jofi.12513", "Moreira &amp; Muir 2017")}).</li>` : ""}
+        </ul>
+        <p class="muted small">Mechanische Regel, keine Anlageberatung. Vor dem Klick: <a href="#psychCheck">Psychologie-Check</a>.</p></div></details>
+      ${Number.isFinite(x.atr) && x.atr > 0 ? `<details class="scr-more" data-keep="skTag"><summary>Nur für heute: Tagestrade</summary><div>${dayHtml(x, cur)}</div></details>` : ""}`;
+  }
+  // Tagestrade: halbe Tagesspanne Stop, ganze Tagesspanne Ziel, vor Börsenschluss verkaufen
+  function dayHtml(x, cur) {
+    const P = window.DTD.plan, base = P.base().value, c = P.cfg(), stopD = x.atr / 2, tgtD = x.atr, last = x.last, stopPct = stopD / last * 100;
+    const amount = base ? Math.min(base * c.risk / stopPct, base * c.max / 100) : null, need = (stopD + last * COST / 100) / (stopD + tgtD) * 100;
+    const ev = window.DTD.miaWissen ? window.DTD.miaWissen.chip("handeln") : "";
+    return `<div class="pf-nums">${num("Kauf zum Kurs von heute", `<b>${price(last)}</b>${cur}`)}${num("Stop-Loss", `<b>${price(last - stopD)}</b>${cur} ${pctCell(-stopPct, 2)}`)}${num("Ziel", `<b>${price(last + tgtD)}</b>${cur} ${pctCell(tgtD / last * 100, 2)}`)}${amount ? num("Betrag", `<b>${eur(amount)}</b>`) : ""}${num("Nötige Trefferquote nach Kosten", `${fmt(need, 0)} %`)}</div>
+      <p class="small">Stop eine halbe, Ziel eine ganze normale Tagesspanne entfernt, spätestens 15 Minuten vor Börsenschluss verkaufen. Ehrlich gesagt: Von den Daytradern in Brasilien, die länger als 300 Tage durchhielten, verloren 97 % Geld.</p>${ev}`;
   }
 
   function recBar(r) {
@@ -156,7 +217,7 @@
     return `<div class="recbar" role="img" aria-label="${r.sb} starker Kauf, ${r.b} Kauf, ${r.h} Halten, ${r.s} Verkauf, ${r.ss} starker Verkauf">
       ${part(r.sb, "r1", "Starker Kauf")}${part(r.b, "r2", "Kauf")}${part(r.h, "r3", "Halten")}${part(r.s, "r4", "Verkauf")}${part(r.ss, "r5", "Starker Verkauf")}</div>
       <div class="recleg"><span>Starker Kauf ${r.sb}</span><span>Kauf ${r.b}</span><span>Halten ${r.h}</span><span>Verkauf ${r.s}</span><span>Starker Verkauf ${r.ss}</span></div>
-      <p class="muted small">${total} Analysten, Stand ${esc(r.period || "")} · Quelle: Finnhub</p>`;
+      <p class="muted small">${total} Analysten${/^\d{4}-\d\d-\d\d/.test(r.period || "") ? `, Stand ${dLong(r.period)}` : ""}, Quelle Finnhub</p>`;
   }
 
   // Kennzahlen (nächtlich von Finnhub, nur US-Aktien) und Links zu Insider-, Investoren- und Konferenz-Werkzeugen
@@ -167,10 +228,10 @@
     if (!e.length) return `${next}<p class="muted small">${x.sym.includes(".") ? "Die Quartalszahlen-Historie gibt es nur für US-Aktien." : "Die Quartalszahlen-Historie kommt mit dem nächsten nächtlichen Lauf."}</p>`;
     const beats = e.filter(q => q.a > q.e).length, sps = e.map(q => q.sp).filter(Number.isFinite), avg = sps.length ? sps.reduce((s, v) => s + v, 0) / sps.length : null;
     const max = Math.max(1, ...sps.map(v => Math.min(Math.abs(v), 100)));
-    const rows = e.map(q => { const v = Number.isFinite(q.sp) ? Math.max(-100, Math.min(100, q.sp)) : null; return `<tr><td>${q.q && q.y ? `Q${q.q} ${q.y}` : esc(q.p)}<div class="muted small">bis ${new Date(`${q.p}T12:00:00Z`).toLocaleDateString("de-DE")}</div></td><td class="num">${fmt(q.e, 2)}</td><td class="num"><b>${fmt(q.a, 2)}</b></td>
+    const rows = e.map(q => { const v = Number.isFinite(q.sp) ? Math.max(-100, Math.min(100, q.sp)) : null; return `<tr><td>${q.q && q.y ? `Q${q.q} ${q.y}` : esc(q.p)}<div class="muted small">bis ${new Date(`${q.p}T12:00:00Z`).toLocaleDateString("de-DE", { month: "short", year: "numeric" })}</div></td><td class="num"><b>${fmt(q.a, 2)}</b><div class="muted small">erwartet ${fmt(q.e, 2)}</div></td>
       <td class="num">${Number.isFinite(q.sp) ? `<span class="${q.sp < 0 ? "down" : "up"}">${q.sp > 0 ? "+" : ""}${fmt(q.sp, 0)} %</span>` : "–"}${v !== null ? `<span class="eb" aria-hidden="true"><i class="${v < 0 ? "neg" : "pos"}" style="${v < 0 ? "right:50%" : "left:50%"};width:${(Math.abs(v) / max * 50).toFixed(1)}%"></i></span>` : ""}</td></tr>`; }).join("");
     return `${next}<p class="small">In <b>${beats} von ${e.length}</b> Quartalen über der Erwartung der Analysten${avg !== null ? ` · im Schnitt <span class="${avg < 0 ? "down" : "up"}">${avg > 0 ? "+" : ""}${fmt(avg, 0)} %</span>` : ""}. ${beats === e.length ? "Durchgehend übertroffen – das ist bei großen Firmen häufig, weil sie die Erwartungen gezielt niedrig halten." : beats <= 1 ? "Meist enttäuscht – ein Warnsignal." : ""}</p>
-      <div class="table-wrap"><table class="scr earn-t"><thead><tr><th>Quartal</th><th class="num">Erwartet</th><th class="num">Tatsächlich</th><th class="num">Überraschung</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <div class="table-wrap"><table class="scr earn-t"><thead><tr><th>Quartal</th><th class="num">Gewinn je Aktie</th><th class="num">Überraschung</th></tr></thead><tbody>${rows}</tbody></table></div>
       <p class="hint">Gewinn je Aktie (bereinigt) laut Finnhub. Nach deutlichen Überraschungen driftet der Kurs oft noch Wochen in dieselbe Richtung – bei großen Aktien heute schwächer.</p>`;
   }
   async function fillFund(x) {
@@ -188,6 +249,9 @@
     ].filter(Boolean).join(" · ");
     const ee = $("skEarn");
     if (ee) ee.innerHTML = earnHtml(x, it);
+    hintTo("skWerte", it && Number.isFinite(it.pe) ? `KGV ${fmt(it.pe, it.pe >= 100 ? 0 : 1)}` : it && it.ind ? indName(it.ind) : "");
+    hintTo("skFirma", it && it.ind ? indName(it.ind) : "");
+    if (!(x.earn && x.earn.date) && it && Array.isArray(it.earn) && it.earn.length) hintTo("skZahlen", `${it.earn.filter(q => q.a > q.e).length} von ${it.earn.length} über Erwartung`);
     if (!it) {
       el.innerHTML = `<p class="muted small">${us ? (f ? "Für diese Aktie liefert Finnhub keine Kennzahlen." : "Die Kennzahlen kommen mit dem ersten nächtlichen Lauf.") : "Kennzahlen gibt es hier nur für US-Aktien."}</p><p class="small">${links}</p>`;
       return;
@@ -197,186 +261,120 @@
     const abroad = it.cty && it.cty !== "US";
     const T = (k, l) => (window.DTD.term ? window.DTD.term(k, l, x.sym) : l);
     const cap = Number.isFinite(it.mcap) && !abroad && it.mcap < 1e7 ? it.mcap : null;
-    const ins = it.ins, mcap = cap === null ? (Number.isFinite(it.mcap) ? "siehe eToro" : "–") : cap >= 1e6 ? `${fmt(cap / 1e6, 2)} Bio. $` : cap >= 1000 ? `${fmt(cap / 1000, 1)} Mrd. $` : `${fmt(cap, 0)} Mio. $`;
+    const ins = it.ins, mcap = cap === null ? "–" : cap >= 1e6 ? `${fmt(cap / 1e6, 2)} Bio. $` : cap >= 1000 ? `${fmt(cap / 1000, 1)} Mrd. $` : `${fmt(cap, 0)} Mio. $`;
     el.innerHTML = `<div class="stats-grid">
         ${kpi(T("kgv", "KGV"), n(it.pe))}${kpi(T("kuv", "KUV"), n(it.ps))}${kpi(T("kbv", "Kurs/Buchwert"), n(it.pb))}${kpi(T("umsatz", "Umsatzwachstum"), n(it.revG, 1, " %"), it.revG < 0 ? "down" : "up")}
         ${kpi(T("gewinn", "Gewinnwachstum"), n(it.epsG, 1, " %"), it.epsG < 0 ? "down" : "up")}${kpi(T("marge", "Nettomarge"), n(it.netM, 1, " %"))}${kpi(T("ekr", "Eigenkapitalrendite"), n(it.roe, 1, " %"))}${kpi(T("schulden", "Schulden/Eigenkapital"), n(it.de, 2))}
-        ${kpi(T("dividende", "Dividendenrendite"), n(it.div, 2, " %"))}${kpi(T("boersenwert", "Börsenwert"), mcap)}${kpi("Branche", esc(it.ind || "–"))}
+        ${kpi(T("dividende", "Dividendenrendite"), n(it.div, 2, " %"))}${kpi(T("boersenwert", "Börsenwert"), mcap)}${kpi("Branche", esc(it.ind ? indName(it.ind) : "–"))}
         ${kpi(T("insider", "Insider (90 Tage)"), ins ? `${ins.buyers} kaufen · ${ins.sellers} verkaufen` : "–")}
       </div>
       <p class="hint">KGV = Kurs geteilt durch den Gewinn je Aktie der letzten 12 Monate: unter 15 gilt meist als günstig, über 30 als teuer – je nach Branche sehr verschieden. Insider-Käufe am Markt haben mehr Aussagekraft als Verkäufe.${abroad ? ` <b>Sitz außerhalb der USA (${esc(it.cty)}):</b> Die Firma meldet meist nicht nach SEC-Formular 4, die Insider-Zahlen sind nur eingeschränkt vergleichbar; Finnhub rechnet hier teils in der Heimatwährung – Bewertungen mit Vorsicht lesen.` : ""} Stand ${new Date(f.updated).toLocaleDateString("de-DE")}, Quelle Finnhub.</p>
       <p class="small">${links}</p>`;
   }
 
-  const ladderRows = (x, L) => [
+  const ladderRows = (x, p) => [
     { label: "Kurs jetzt", v: x.last, kind: "now" },
-    { label: "Stop-Loss", v: L.stop, kind: "stop" },
-    { label: "Ziel", v: L.target, kind: "target" },
+    p && p.entry > 0 && p.entryType !== "market" ? { label: "Kauf", v: p.entry, kind: "buy" } : null,
+    p && p.stop > 0 ? { label: "Stop-Loss", v: p.stop, kind: "stop" } : null,
+    p && p.target > 0 ? { label: "Ziel", v: p.target, kind: "target" } : null,
     { label: "50-Tage-Schnitt", v: avgOf(x, x.d50), kind: "avg" },
     { label: "200-Tage-Schnitt", v: avgOf(x, x.d200), kind: "avg" },
     { label: "52-Wochen-Hoch", v: x.hi52, kind: "range" },
     { label: "52-Wochen-Tief", v: x.lo52, kind: "range" },
   ];
-  // Unter dem Diagramm: was jede eingeblendete Linie bedeutet, mit dem heutigen Wert aus den eToro-Tageskerzen
-  function chartInfo(x, L) {
+  // Unter „Diagramm einstellen“: was jede eingeblendete Linie bedeutet, mit dem heutigen Wert aus den eToro-Tageskerzen
+  function chartInfo(x) {
     const act = IND.filter(i => chartSet.on.includes(i.k) && i.k !== "lvl");
     const line = i => {
       const v = x && i.val ? i.val(x) : null;
       const now = !Number.isFinite(v) ? "" : i.k === "atr" ? ` <b class="num">${price(v)}</b> <span class="muted">(${fmt(x.atrPct, 2)} % vom Kurs)</span>`
-        : ` <b class="num">${price(v)}</b> <span class="muted">· Kurs</span> ${pctCell((x.last / v - 1) * 100)} <span class="muted">${x.last >= v ? "darüber" : "darunter"}</span>`;
-      return `<li><span class="tchip-dot"></span><b>${i.label}</b>${now} – ${i.why}</li>`;
+        : ` <b class="num">${price(v)}</b>, <span class="muted">Kurs</span> ${pctCell((x.last / v - 1) * 100)} <span class="muted">${x.last >= v ? "darüber" : "darunter"}</span>`;
+      return `<li><span class="tchip-dot"></span><b>${i.label}</b>${now}: ${i.why}</li>`;
     };
-    const lvl = chartSet.on.includes("lvl") && x && L ? levelLadder(ladderRows(x, L), `Marken für den ${L.day ? "Tageshandel" : "Swing-Trade"} – Einstellung unten bei „Kauf &amp; Verkauf“`) : "";
-    return (act.length ? `<ul class="chart-legend">${act.map(line).join("")}</ul>` : `<p class="muted small">Keine Linien eingeblendet – oben antippen, was Sie sehen möchten.</p>`) + lvl
-      + `<p class="hint">Die Linien zeichnet TradingView aus Tageskerzen; die Ø-Linien erkennen Sie oben links in der Legende am Zusatz „MA 20“, „MA 50“ und „MA 200“. Weitere Kennzahlen, Farben und Längen: im Diagramm auf „Indikatoren“ tippen. Ihre Auswahl bleibt in diesem Browser gespeichert.</p>`;
+    const lvl = chartSet.on.includes("lvl") && x ? levelLadder(ladderRows(x, planOf(x)), "Kauf, Stop und Ziel aus dem Plan unten") : "";
+    return (act.length ? `<ul class="chart-legend">${act.map(line).join("")}</ul>` : `<p class="muted small">Keine Linien eingeblendet. Oben antippen, was Sie sehen möchten.</p>`) + lvl
+      + `<p class="hint">Weitere Kennzahlen, Farben und Längen: im Diagramm auf „Indikatoren“ tippen. Ihre Auswahl bleibt in diesem Browser gespeichert.</p>`;
   }
 
-  let lastSize = null;
+  // Zeile zum Aufklappen: Titel, kurze Angabe rechts, Inhalt erst beim Antippen (fold.js)
+  const foldCard = (key, name, title, hint, body) => `<article class="card" data-section="${name}" data-fold="${key}">
+        <div class="card-head"><h2 class="card-title">${title}</h2><span class="muted small" id="${key}H">${hint}</span></div>
+        ${body}
+      </article>`;
+  const hintTo = (key, text) => { const el = $(`${key}H`); if (el) el.textContent = text || ""; };
+  // Analysten in Kurzform: „51 von 62 für Kauf“
+  const recShort = r => { const n = r ? r.sb + r.b + r.h + r.s + r.ss : 0; return n ? `${r.sb + r.b} von ${n} für Kauf` : ""; };
+
   function render(x, q, ext = null) {
     const host = $("stockBody");
     const tv = x ? x.tv : tvGuess(q);
     const T = (k, l) => (window.DTD.term && x ? window.DTD.term(k, l, x.sym) : l);   // Kennzahl antippen → Erklärung
-    const etoroUrl = `https://www.etoro.com/markets/${encodeURIComponent((x ? x.sym : q).toLowerCase())}`;
+    const share = x && x.type === "Aktie", cur = x ? curOf(x.sym) : "";
     const dates = window.DTD.nextMarketDates ? window.DTD.nextMarketDates() : [];
-    const f = x ? factors(x) : [];
-    const score = f.reduce((s, y) => s + y.v, 0);
-    const L = x && Number.isFinite(x.atr) ? levels(x) : null;
-    lastSize = L ? L.size : lastSize;
-    const cur = $("cCur") ? $("cCur").value || "$" : "$";
+    const f = x ? factors(x) : [], score = f.reduce((s, y) => s + y.v, 0);
+    const title = x ? nameOf(x.sym, x.name) : ext ? ext.name : q.toUpperCase();
+    $("aktie").classList.add("has-stock");
     host.innerHTML = `
       <section class="block" data-section="Überblick">
         <div class="stock-head">
           <div>
             <p class="eyebrow">${x ? `${esc(x.type)} · ${esc(x.sym)}` : ext ? `Aktie · ${esc(ext.sym)} · nicht bei eToro` : esc(q.toUpperCase())}</p>
-            <h2 class="stock-name">${x ? esc(x.name) : ext ? esc(ext.name) : esc(q.toUpperCase())}</h2>${x ? origin(x) : ext ? extOrigin(ext) : ""}
-            ${x ? `<p class="stock-price">${price(x.last)} <span class="${x.chg1d < 0 ? "down" : "up"}">${sign(x.chg1d, 2)} %</span></p>
-              <p class="muted small">Schlusskurs ${esc(x.asOf)} laut eToro · Live-Kurs in der Grafik</p>${Math.abs(x.chg1d) >= 3 ? `<p class="why" data-why="${esc(x.sym)}"></p>` : ""}` : ext ? `<p class="muted ext-note">Bei eToro nicht handelbar – darum ohne tägliche Kennzahlen, Note und Kauf-Marken. Kurs und Diagramm kommen live von TradingView. Bei Trade Republic und anderen Brokern finden Sie die Aktie über ihren Namen.</p>`
+            <h2 class="stock-name">${esc(title)}</h2>${x ? origin(x) : ext ? extOrigin(ext) : ""}
+            ${x ? `<p class="stock-price">${price(x.last)}${cur ? `<i>${esc(cur)}</i>` : ""} <span class="${x.chg1d < 0 ? "down" : "up"}">${sign(x.chg1d, 2)} %</span></p>
+              <p class="muted small">Schlusskurs vom ${dLong(x.asOf)}, live im Diagramm</p>${Math.abs(x.chg1d) >= 3 ? `<p class="why" data-why="${esc(x.sym)}"></p>` : ""}` : ext ? `<p class="muted ext-note">Bei eToro nicht handelbar – darum ohne tägliche Kennzahlen, Note und Plan. Kurs und Diagramm kommen live von TradingView. Bei Trade Republic und anderen Brokern finden Sie die Aktie über ihren Namen.</p>`
               : `<p class="muted">Nicht unter den ${data ? data.count : "beliebtesten"} Werten mit täglichen Kennzahlen – unten nur Live-Daten von TradingView.</p>`}
           </div>
-          <div class="btn-row">${x && window.DTD.watch ? window.DTD.watch.star(x.sym, "big") : ""}${x && window.DTD.compare ? window.DTD.compare.button(x.sym) : ""}${x ? `<a class="btn ghost" href="${etoroUrl}" target="_blank" rel="noopener noreferrer">In eToro öffnen ↗</a>` : `<a class="btn ghost" href="https://www.tradingview.com/symbols/${encodeURIComponent(tv.replace(":", "-"))}/" target="_blank" rel="noopener noreferrer">Bei TradingView öffnen ↗</a>`}</div>
+          <div class="btn-row">${x && window.DTD.watch ? window.DTD.watch.button(x.sym) : ""}${x && window.DTD.compare ? window.DTD.compare.button(x.sym) : ""}${x ? "" : `<a class="btn ghost" href="https://www.tradingview.com/symbols/${encodeURIComponent(tv.replace(":", "-"))}/" target="_blank" rel="noopener noreferrer">Bei TradingView öffnen ↗</a>`}</div>
         </div>
-        ${x ? `<div class="stats-grid">
+        ${x ? `<div class="stats-grid sk-perf">
           ${kpi(T("rendite", "1 Monat"), sign(x.ret1m) + " %", x.ret1m < 0 ? "down" : "up")}
           ${kpi(T("rendite", "3 Monate"), sign(x.ret3m) + " %", x.ret3m < 0 ? "down" : "up")}
           ${kpi(T("rendite", "12 Monate"), sign(x.ret12m) + " %", x.ret12m < 0 ? "down" : "up")}
-          ${kpi(T("d200", "Zum 200-Tage-Schnitt"), sign(x.d200) + " %", x.d200 < 0 ? "down" : "up")}
-          ${kpi(T("schwankung", "Schwankung 60 Tage"), fmt(x.vol60, 1) + " %")}
-          ${kpi(T("atr", "Tagesspanne (ATR)"), fmt(x.atrPct, 2) + " %")}
-          ${kpi(T("rueckgang", "Größter Rückgang 1 J."), "−" + fmt(x.mdd, 1) + " %", "down")}
-          ${kpi(T("beta", "Beta"), fmt(x.beta, 2))}
         </div>` : ""}
-        <div class="chart-tools" id="skTools">
-          <div class="seg chart-seg" role="group" aria-label="Diagramm-Art">
-            <button type="button" data-cstyle="1" aria-pressed="${chartSet.style === "1"}">Kerzen</button>
-            <button type="button" data-cstyle="2" aria-pressed="${chartSet.style === "2"}">Linie</button>
-          </div>
-          ${["Linien", "Kennzahlen", "Marken"].map(g => { const its = IND.filter(i => i.group === g && (i.k !== "lvl" || L)); return its.length ? `<div class="tchips" role="group" aria-label="${g}"><span class="tchips-lbl">${g}</span>${its.map(i => `<button type="button" class="tchip" data-ind="${i.k}" aria-pressed="${chartSet.on.includes(i.k)}">${i.label}</button>`).join("")}</div>` : ""; }).join("")}
-        </div>
         <div class="widget big-chart" id="skChart"></div>
-        <div id="skChartInfo" class="chart-info"></div>
+        <details class="scr-more" data-keep="skTools"><summary>Diagramm einstellen</summary><div>
+          <div class="chart-tools" id="skTools">
+            <div class="seg chart-seg" role="group" aria-label="Diagramm-Art">
+              <button type="button" data-cstyle="1" aria-pressed="${chartSet.style === "1"}">Kerzen</button>
+              <button type="button" data-cstyle="2" aria-pressed="${chartSet.style === "2"}">Linie</button>
+            </div>
+            ${["Linien", "Kennzahlen", "Marken"].map(g => { const its = IND.filter(i => i.group === g && (i.k !== "lvl" || x)); return its.length ? `<div class="tchips" role="group" aria-label="${g}"><span class="tchips-lbl">${g}</span>${its.map(i => `<button type="button" class="tchip" data-ind="${i.k}" aria-pressed="${chartSet.on.includes(i.k)}">${i.label}</button>`).join("")}</div>` : ""; }).join("")}
+          </div>
+          <div id="skChartInfo" class="chart-info"></div></div></details>
       </section>
 
       ${x ? `<section class="block" data-section="Note">
         <h2 class="card-title">${window.DTD.term ? window.DTD.term("note", "Gesamtnote", x.sym) : "Gesamtnote"}</h2>
         <div id="skNote"><p class="muted small">Rechne die Note …</p></div>
       </section>
-      ${x && x.type === "Aktie" ? `<section class="block" data-section="Finanzkraft">
-        <h2 class="card-title">Finanzkraft</h2>
-        <div id="skFin"><p class="muted small">Prüfe die Bilanz …</p></div>
-      </section>` : ""}` : ""}
-
-      ${x && x.type === "Aktie" ? `<section class="block" data-section="Kennzahlen">
-        <h2 class="card-title">Kennzahlen und Insider</h2>
-        <div id="skFund"><p class="muted small">Lade Kennzahlen …</p></div>
-      </section>
-      <section class="block" data-section="Quartalszahlen">
-        <h2 class="card-title">${T("zahlen", "Quartalszahlen")}</h2>
-        <div id="skEarn"><p class="muted small">Lade die Quartalszahlen …</p></div>
-      </section>
-      <section class="block" data-section="Konkurrenz">
-        <h2 class="card-title">Konkurrenz-Vergleich</h2>
-        <div id="skPeers"><p class="muted small">Lade die Branche …</p></div>
-      </section>` : ""}
-      ${x ? `<section class="block" data-section="Ähnliche">
-        <h2 class="card-title">Ähnliche Aktien</h2>
-        <div id="skSimilar"><p class="muted small">Suche Aktien mit ähnlichem Profil …</p></div>
+      <section class="block" data-section="Plan">
+        <h2 class="card-title">Kaufen: wann und mit wie viel</h2>
+        <div id="skPlan">${planHtml(x)}</div>
       </section>` : ""}
 
-      <section class="block" data-section="Termine">
-        <h2 class="card-title">Termine</h2>
-        ${x && x.earn ? `<div class="when-card soon"><div class="when-date"><b>${new Date(x.earn.date).toLocaleDateString("de-DE", { day: "2-digit" })}</b><span>${new Date(x.earn.date).toLocaleDateString("de-DE", { month: "short" }).replace(".", "")}</span></div>
-            <div class="when-text"><b>Quartalszahlen</b><p>${new Date(x.earn.date).toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}${x.earn.hour === "bmo" ? " · vor Börsenbeginn" : x.earn.hour === "amc" ? " · nach Börsenschluss" : ""}${Number.isFinite(x.earn.eps) ? ` · erwarteter Gewinn je Aktie ${fmt(x.earn.eps, 2)}` : ""}. Am Tag danach sind Kurssprünge von mehreren ATR möglich – Stops können übersprungen werden.</p></div></div>`
-          : `<p class="muted">${data && /^an/.test(data.finnhub || "") ? "Kein Quartalszahlen-Termin in den nächsten 100 Tagen bekannt." : "Quartalszahlen-Termine brauchen eine zusätzliche Datenquelle (kostenloser Finnhub-Schlüssel, siehe unten). Bis dahin: Termin in eToro unter „Analyse“ bzw. auf der Investor-Relations-Seite des Unternehmens."}</p>`}
-        ${dates.length ? `<div class="timeline" style="margin-top:10px">${dates.slice(0, 3).map(dd => `<div class="when-card"><div class="when-date"><b>${dd.day}</b><span>${dd.mon}</span></div><div class="when-text"><b>${dd.title}</b><p>${dd.text}</p></div></div>`).join("")}</div>` : ""}
-      </section>
-
-      <section class="block" data-section="Experten">
-        <h2 class="card-title">Was Analysten, Anleger und Nachrichten sagen</h2>
-        <div class="grid-2">
-          <div>
-            <h3 style="margin-top:0">Analysten</h3>
-            ${x && x.rec ? recBar(x.rec) : `<p class="muted">${x && x.type === "ETF" ? "Für ETFs gibt es keine Analysten-Empfehlungen." : "Analysten-Übersicht nicht verfügbar (Finnhub-Schlüssel fehlt oder nur US-Aktien)."} Die Einschätzungen der Analysten stehen auch in eToro beim Wert unter „Analyse“.</p>`}
-            <p class="small"><b>Wie viel taugt das?</b> Strategien nach den Empfehlungen brachten vor Kosten über 4 % pro Jahr Mehrrendite, nach Kosten nicht verlässlich mehr als null (${DOI("10.1111/0022-1082.00336", "Barber u. a., JF 2001")}). Analysten von Banken, die selbst an der Firma verdienen, empfehlen zu optimistisch (${DOI("10.1093/rfs/12.4.653", "Michaely &amp; Womack, RFS 1999")}).</p>
-            ${x && Number.isFinite(x.crowd) ? `<h3>eToro-Anleger</h3><p><b>${fmt(x.crowd, 0)} %</b> der eToro-Positionen in diesem Wert sind Käufe.</p>
-              <p class="small muted">Vorsicht: Was viele Kleinanleger gleichzeitig kaufen, lief danach im Schnitt eher schlechter (${DOI("10.1111/jofi.13183", "Barber u. a., JF 2022")}).</p>` : ""}
-          </div>
-          <div><h3 style="margin-top:0">Nachrichten zu ${esc(x ? x.sym : q.toUpperCase())}</h3><div id="skNewsList" class="sk-news-list"></div><div class="widget" id="skNews" style="height:420px"></div></div>
-        </div>
-      </section>
-
-      <section class="block" data-section="Theorie">
-        <h2 class="card-title">Theorie: Was die Forschung für die Zukunft erwarten lässt</h2>
-        ${x ? `<p class="hero-sub" style="margin-top:0">${score >= 2 ? "Die belegten Faktoren sprechen <b>eher für</b> diesen Wert." : score <= -2 ? "Die belegten Faktoren sprechen <b>eher gegen</b> diesen Wert." : "Die belegten Faktoren ergeben <b>ein gemischtes Bild</b>."} Faktoren erklären nur kleine Unterschiede im Durchschnitt vieler Aktien – für einen einzelnen Wert bleibt das Ergebnis weitgehend offen.</p>
+      ${share ? foldCard("skKraft", "Finanzkraft", "Finanzkraft", "", `<div id="skFin"><p class="muted small">Prüfe die Bilanz …</p></div>`)
+        + foldCard("skWerte", "Kennzahlen", "Kennzahlen", "", `<div id="skFund">${skel("Lade Kennzahlen …")}</div>`)
+        + foldCard("skZahlen", "Quartalszahlen", "Quartalszahlen", x.earn && x.earn.date ? `am ${dLong(x.earn.date)}` : "", `<div id="skEarn">${skel("Lade die Quartalszahlen …")}</div>`)
+        + foldCard("skRivalen", "Konkurrenz", "Konkurrenz", "", `<div id="skPeers">${skel("Lade die Branche …")}</div>`) : ""}
+      ${x ? foldCard("skAehnlich", "Ähnliche", share ? "Ähnliche Aktien" : "Ähnliche Fonds", "", `<div id="skSimilar"><p class="muted small">Suche Werte mit ähnlichem Profil …</p></div>`)
+        + foldCard("skRisiko", "Schwankung", "Schwankung", Number.isFinite(x.vol60) ? `${fmt(x.vol60, 0)} % im Jahr` : "", `<div class="pf-nums">
+          ${num(T("d200", "Zum 200-Tage-Schnitt"), pctCell(x.d200))}
+          ${num(T("schwankung", "Schwankung, letzte 60 Tage"), `${fmt(x.vol60, 1)} % im Jahr`)}
+          ${num(T("atr", "Normale Tagesspanne (ATR)"), `${fmt(x.atrPct, 2)} %`)}
+          ${num(T("rueckgang", "Größter Rückgang in 12 Monaten"), pctCell(-x.mdd))}
+          ${num(T("beta", "Beta"), fmt(x.beta, 2))}</div>
+          <p class="hint">Beta 1 heißt: bewegt sich etwa wie der Gesamtmarkt. Darüber stärker, darunter ruhiger.</p>`) : ""}
+      ${share ? foldCard("skExperten", "Experten", "Analysten", recShort(x.rec), `
+          ${x.rec ? recBar(x.rec) : `<p class="muted">Für diese Aktie liegen keine Empfehlungen vor, Finnhub liefert sie vor allem für US-Aktien.</p>`}
+          <p class="small"><b>Wie viel taugt das?</b> Strategien nach den Empfehlungen brachten vor Kosten über 4 % pro Jahr Mehrrendite, nach Kosten nicht verlässlich mehr als null (${DOI("10.1111/0022-1082.00336", "Barber u. a., JF 2001")}). Analysten von Banken, die selbst an der Firma verdienen, empfehlen zu optimistisch (${DOI("10.1093/rfs/12.4.653", "Michaely &amp; Womack, RFS 1999")}).</p>
+          ${Number.isFinite(x.crowd) ? `<p class="small"><b>eToro-Anleger:</b> ${fmt(x.crowd, 0)} % der Positionen in diesem Wert setzen auf steigende Kurse. Vorsicht: Was viele Kleinanleger gleichzeitig kaufen, lief danach im Schnitt eher schlechter (${DOI("10.1111/jofi.13183", "Barber u. a., JF 2022")}).</p>` : ""}`) : ""}
+      ${foldCard("skPresse", "Nachrichten", "Nachrichten", "", `<div id="skNewsList" class="sk-news-list"></div><div class="widget" id="skNews" style="height:420px"></div>`)}
+      ${x ? foldCard("skStudien", "Forschung", "Forschung", f.length ? (score >= 2 ? "eher dafür" : score <= -2 ? "eher dagegen" : "gemischt") : "", `
+          <p class="small">${score >= 2 ? "Die belegten Faktoren sprechen <b>eher für</b> diesen Wert." : score <= -2 ? "Die belegten Faktoren sprechen <b>eher gegen</b> diesen Wert." : "Die belegten Faktoren ergeben <b>ein gemischtes Bild</b>."} Faktoren erklären nur kleine Unterschiede im Durchschnitt vieler Aktien. Für einen einzelnen Wert bleibt das Ergebnis weitgehend offen.</p>
           <div class="factor-list">${f.map(y => `<div class="factor"><div class="factor-head"><b>${y.name}</b><span class="light ${y.v > 0 ? "green" : y.v < 0 ? "red" : "yellow"}">${y.v > 0 ? "dafür" : y.v < 0 ? "dagegen" : "neutral"}</span></div>
-            <div class="factor-val">${y.value}</div><p>${y.text}</p><p class="muted small">${y.src}</p></div>`).join("")}</div>
-          ${window.DTD.market && window.DTD.market.overall ? `<p class="hint">Marktlage heute: <b>${({ green: "Rückenwind", yellow: "gemischt", red: "Gegenwind" })[window.DTD.market.overall.light] || "–"}</b> (siehe <a href="#markt">Markt</a>).</p>` : ""}`
-          : `<p class="muted">Für Werte ohne tägliche Kennzahlen kann die Seite keine Faktor-Bewertung rechnen.</p>`}
-        <div class="widget" id="skProfile" style="height:360px;margin-top:14px"></div>
-      </section>
-
-      <section class="block" data-section="Kauf &amp; Verkauf">
-        <h2 class="card-title">Kauf und Verkauf nach belegten Regeln</h2>
-        ${L ? `
-          <div class="toolbar">
-            <div class="seg" role="group" aria-label="Haltedauer">
-              <button type="button" data-style="day" aria-pressed="${style === "day"}">Tagestrade (max. 1 Tag)</button>
-              <button type="button" data-style="swing" aria-pressed="${style === "swing"}">Swing (Tage bis Wochen)</button>
-            </div>
-            <label class="inline">Risiko pro Trade <input id="skRisk" type="number" min="0.1" max="5" step="0.1" value="${fmt(L.risk, 1).replace(",", ".")}"> %</label>
-          </div>
-          <div class="signal ${L.trendOk ? "ok" : "no"}">
-            <b>${L.trendOk ? "Kauf-Setup erlaubt: Aufwärtstrend" : L.trendDown ? "Kein Kauf-Setup: Abwärtstrend" : "Kein klares Kauf-Setup: Trend uneinheitlich"}</b>
-            <p>${L.trendOk ? "Trendfilter erfüllt – Kurs über dem 200-Tage-Schnitt, Momentum positiv." : "Nach der Studienlage lieber abwarten: Stops helfen nur, wenn Kurse Trends haben; gegen den Trend sinkt die Erfolgschance."} (${DOI("10.1016/j.finmar.2013.07.001", "Kaminski &amp; Lo 2014")})</p>
-          </div>
-          <div class="levels">
-            <div class="level"><span>Kauf (Einstieg)</span><b>${price(L.entry)}</b><small>aktueller Kurs</small></div>
-            <div class="level"><span>Stop-Loss</span><b class="down">${price(L.stop)}</b><small>−${fmt(L.stopPct, 2)} % · ${L.day ? "0,5" : "2"} × ATR</small></div>
-            <div class="level"><span>Ziel (Take-Profit)</span><b class="up">${price(L.target)}</b><small>+${fmt(L.tgtPct, 2)} % · ${L.day ? "1" : "4"} × ATR</small></div>
-            <div class="level"><span>Betrag</span><b>${L.amount ? `${fmt(L.amount, 0)} ${cur}` : "–"}</b><small>${L.amount ? `≈ ${fmt(L.units, L.units < 10 ? 3 : 1)} Stück` : "Kontostand eintragen"}</small></div>
-          </div>
-          ${levelLadder(ladderRows(x, L), "Stop und Ziel neben den Trendlinien")}
-          <div class="stats-grid">
-            ${kpi("Chance aufs Ziel ohne Vorteil", `${fmt(L.pNoEdge * 100, 0)} %`)}
-            ${kpi("Nötige Trefferquote nach Kosten", `${fmt(L.pNeeded * 100, 0)} %`)}
-            ${kpi("Max. Verlust inkl. Kosten", L.amount ? `−${fmt(L.lossMax, 0)} ${cur}` : "–", "down")}
-            ${kpi("Positionsgröße laut Marktlage", `${fmt(L.size * 100, 0)} %`)}
-          </div>
-          <ul class="checklist">
-            <li><b>Stop und Ziel aus der Schwankung:</b> ATR = durchschnittliche Tagesspanne der letzten 14 Tage. ${L.day ? "Für Tagestrades ½ ATR Stop und 1 ATR Ziel – ungefähr eine normale Tagesbewegung." : "Für Swing-Trades 2 ATR Stop, damit normales Rauschen den Trade nicht beendet, und 4 ATR Ziel."} Chance-Risiko-Verhältnis 1 : 2.</li>
-            <li><b>Ehrliche Rechnung:</b> Ohne echten Vorteil erreicht ein Kurs das doppelt so weite Ziel nur in etwa einem Drittel der Fälle vor dem Stop. Nach Kosten müssen ${fmt(L.pNeeded * 100, 0)} % der Trades aufgehen – sonst verliert die Regel auf Dauer.</li>
-            <li><b>Betrag:</b> ${fmt(L.risk, 1)} % des Kontos Risiko ÷ Stop-Abstand, angepasst an die Marktlage (${fmt(L.size * 100, 0)} %, ${DOI("10.1111/jofi.12513", "Moreira &amp; Muir 2017")})${L.capped ? ", begrenzt auf 20 % des Kontos" : ""}. eToro erlaubt Bruchteile von Aktien.</li>
-          </ul>
-          <h3>So tragen Sie es in eToro ein</h3>
-          <ol class="steps">
-            <li>In eToro ${v(esc(x.sym))} suchen und öffnen, auf <b>„Handeln“</b> tippen, <b>„Kaufen“</b> wählen.</li>
-            <li>Feld <b>„Betrag“</b>: ${v(L.amount ? `${fmt(L.amount, 0)} ${cur}` : "Kontostand eintragen")}. Hebel ${v("x1")}.</li>
-            <li><b>„Stop-Loss“</b> → auf Kurs umschalten → ${v(price(L.stop))}.</li>
-            <li><b>„Take-Profit“</b> → auf Kurs umschalten → ${v(price(L.target))}.</li>
-            <li>${L.trendOk ? "Mit <b>„Trade eröffnen“</b> bestätigen." : "Nicht handeln, solange der Trendfilter nicht erfüllt ist – höchstens im Demokonto üben."}${L.day ? " Spätestens 15 Minuten vor Börsenschluss schließen." : " Stop nie nach unten verschieben."}</li>
-          </ol>
-          <p class="muted small">Vor dem Klick: <a href="#psychCheck">Psychologie-Check</a>. Mechanische Regel, keine Anlageberatung.</p>`
-          : `<p class="muted">Für Werte ohne tägliche Kennzahlen rechnet die Seite keine Marken. Im <a href="#setup">Trade-Setup</a> können Sie Kurs und ATR selbst eintragen.</p>`}
-      </section>`;
+            <div class="factor-val">${y.value}</div><p>${y.text}</p><p class="muted small">${y.src}</p></div>`).join("")}</div>`) : ""}
+      ${dates.length ? foldCard("skTermine", "Termine", "Markttermine", `ab ${dates[0].day}. ${dates[0].mon}`, `<div class="timeline">${dates.slice(0, 3).map(dd => `<div class="when-card"><div class="when-date"><b>${dd.day}</b><span>${dd.mon}</span></div><div class="when-text"><b>${dd.title}</b><p>${dd.text}</p></div></div>`).join("")}</div>`) : ""}
+      ${foldCard("skFirma", "Firma", x && !share ? "Über den Fonds" : "Über die Firma", "", `<div class="widget" id="skProfile" style="height:360px"></div>`)}`;
 
     // Live-Diagramm von TradingView (funktioniert für jedes Symbol) mit den gewählten Linien und Kennzahlen
     const drawChart = () => {
@@ -384,15 +382,15 @@
       if (!el) return;
       const phone = window.matchMedia("(max-width: 720px)").matches;
       const panes = ["rsi", "macd", "atr"].filter(k => chartSet.on.includes(k)).length;
-      el.style.height = `${(phone ? 420 : 520) + panes * (phone ? 90 : 110)}px`;
+      el.style.height = `${(phone ? 360 : 500) + panes * (phone ? 90 : 110)}px`;
       const studies = IND.filter(i => i.study && chartSet.on.includes(i.k)).map(i => i.study);
       window.DTD.tvChart("skChart", tv, { style: chartSet.style, studies, hideVolume: !chartSet.on.includes("vol"), compact: phone });
     };
-    const drawInfo = () => { const el = $("skChartInfo"); if (el) el.innerHTML = chartInfo(x, L); };
+    const drawInfo = () => { const el = $("skChartInfo"); if (el) el.innerHTML = chartInfo(x); };
     drawChart();
     drawInfo();
-    if (x && x.type === "Aktie") fillFund(x);
-    if (x && window.DTD.scoreReady) window.DTD.scoreReady().then(() => { const el = $("skNote"); if (el && current && current.query === x.sym) el.innerHTML = window.DTD.scoreCard(x.sym) || `<p class="muted small">Für diesen Wert reichen die Daten nicht für eine Note.</p>`; const pe = $("skPeers"); if (pe && window.DTD.peersHtml && current && current.query === x.sym) pe.innerHTML = window.DTD.peersHtml(x.sym); const si = $("skSimilar"); if (si && window.DTD.similarHtml && current && current.query === x.sym) si.innerHTML = window.DTD.similarHtml(x.sym); const fi = $("skFin"); if (fi && window.DTD.finCard && current && current.query === x.sym) fi.innerHTML = window.DTD.finCard(x.sym); });
+    if (share) fillFund(x);
+    if (x) fillNote(x);
     host.querySelectorAll("[data-cstyle]").forEach(b => b.addEventListener("click", () => {
       chartSet.style = b.dataset.cstyle; saveChart();
       host.querySelectorAll("[data-cstyle]").forEach(o => o.setAttribute("aria-pressed", String(o.dataset.cstyle === chartSet.style)));
@@ -406,14 +404,37 @@
       if (k !== "lvl") drawChart();
       drawInfo();
     }));
-    tvWidget("skNews", "timeline", { ...COMMON, feedMode: "symbol", symbol: tv, displayMode: "regular", width: "100%", height: "100%" });
+    // schwere Fenster erst laden, wenn die Zeile aufgeklappt ist
+    whenNear($("skNews"), () => { if ($("skNews")) tvWidget("skNews", "timeline", { ...COMMON, feedMode: "symbol", symbol: tv, displayMode: "regular", width: "100%", height: "100%" }); });
+    whenNear($("skProfile"), () => { if ($("skProfile")) tvWidget("skProfile", "symbol-profile", { ...COMMON, symbol: tv, width: "100%", height: "100%" }); });
     if (window.DTD.fillNews) window.DTD.fillNews($("skNewsList"), x ? x.sym : q.trim().toUpperCase());
     if (window.DTD.fillWhy) window.DTD.fillWhy(host);
-    tvWidget("skProfile", "symbol-profile", { ...COMMON, symbol: tv, width: "100%", height: "100%" });
-    host.querySelectorAll("[data-style]").forEach(b => b.addEventListener("click", () => { style = b.dataset.style; store.set("dtd-stock-style", style); render(x, q, ext); }));
-    const r = $("skRisk"); if (r) r.addEventListener("change", () => render(x, q, ext));
+    if (x) S0.load("fx").then(drawPlan);          // Wechselkurs für die Beträge in Euro
     window.dispatchEvent(new CustomEvent("dtd:sections", { detail: "aktie" }));
   }
+  const isOpen = x => !!current && current.query === x.sym;
+  // Note, Finanzkraft, Konkurrenz und ähnliche Werte brauchen mehrere Dateien – sie kommen kurz nach dem Kurs
+  function fillNote(x) {
+    if (!window.DTD.scoreReady) return;
+    window.DTD.scoreReady().then(() => {
+      if (!isOpen(x)) return;
+      const put = (id, fn) => { const el = $(id); if (el && fn) el.innerHTML = fn(x.sym); };
+      put("skNote", sym => window.DTD.scoreCard(sym) || `<p class="muted small">Für diesen Wert reichen die Daten nicht für eine Note.</p>`);
+      put("skPeers", window.DTD.peersHtml);
+      put("skSimilar", window.DTD.similarHtml);
+      put("skFin", window.DTD.finCard);
+      const fs = window.DTD.finStrength ? window.DTD.finStrength(x.sym) : null, pr = window.DTD.peersRank ? window.DTD.peersRank(x.sym) : null;
+      hintTo("skKraft", fs ? `${fs.label}, ${fs.p} von ${fs.n}` : "keine Jahreswerte");
+      hintTo("skRivalen", pr ? `Platz ${pr.rank} von ${pr.of}` : "");
+      hintTo("skAehnlich", window.DTD.similar ? window.DTD.similar(x.sym, 3).map(r => nameOf(r.sym, r.y.name)).filter(n => n.length <= 18).slice(0, 1).map(n => `z. B. ${n}`).join("") : "");
+      drawPlan();                                 // Theorie-Rolle (spekulativ) und Depotwert sind jetzt da
+    });
+  }
+  function drawPlan() {
+    const el = $("skPlan"), x = current && data ? find(current.query) : null;
+    if (el && x && isOpen(x)) redraw(el, planHtml(x));
+  }
+  for (const ev of ["dtd:plan", "dtd:portfolio", "dtd:market"]) window.addEventListener(ev, () => { if (!$("aktie").hidden) drawPlan(); });
 
   function show(q, push = true) {
     if (!q || !q.trim()) return;
@@ -447,9 +468,6 @@
     else if (data) { if (current) show(current.query, false); }
     else load();                                                 // erst nach dem Laden zeichnen
   };
-  // Marktlage beeinflusst nur die Positionsgröße: neu zeichnen, wenn sich der Faktor geändert hat (sonst lädt das Diagramm doppelt)
-  const sizeNow = () => { const m = window.DTD.market; return m && m.overall && Number.isFinite(m.overall.sizeFactor) ? m.overall.sizeFactor : 1; };
-  window.addEventListener("dtd:market", () => { if (current && lastSize !== null && !$("aktie").hidden && sizeNow() !== lastSize) show(current.query, false); });
   // Von anderen Bereichen (HotStuff) direkt einen Wert öffnen
   window.DTD.openStock = sym => { store.set("dtd-stock", sym); $("stockInput").value = sym; current = { query: sym }; location.hash = "aktie"; if (data) show(sym); };
   window.DTD.stockData = () => data || window.DTD.shared.get("stocks");

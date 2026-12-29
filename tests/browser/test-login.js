@@ -130,7 +130,7 @@ async function supabase(route) {
   await B.fill('#accPass', 'Geheim-Passwort-123'); await B.press('#accPass', 'Enter');
   await B.waitForTimeout(3000);   // Abgleich, dann lädt die Seite neu
   const gotB = await B.evaluate(() => ({ pf: JSON.parse(localStorage.getItem('dtd-portfolio') || 'null'), j: JSON.parse(localStorage.getItem('daytrade-journal-v1') || 'null'), w: JSON.parse(localStorage.getItem('dtd-watch') || 'null') }));
-  check(gotB.pf && gotB.pf[0].sym === 'NVDA' && gotB.pf[0].note === 'Langfristig halten' && gotB.j && gotB.j[0].note === 'Ausbruch gekauft' && gotB.w.includes('AAPL'), 'zweites Gerät: Portfolio, Journal und Merkliste angekommen');
+  check(gotB.pf && gotB.pf[0].sym === 'NVDA' && gotB.pf[0].note === 'Langfristig halten' && gotB.j && gotB.j[0].note === 'Ausbruch gekauft' && gotB.w.includes('AAPL'), 'zweites Gerät: Portfolio, Journal und Watchlist angekommen');
   check(await B.evaluate(() => !!JSON.parse(localStorage.getItem('dtd-auth') || 'null')) && await acc(B) === 'on', 'zweites Gerät: angemeldet und abgeglichen (Schlüssel bleibt nach dem Neuladen)');
   // Änderung auf B wandert ins Konto, dann zu A
   await B.evaluate(() => { store.set('dtd-watch', ['AAPL', 'MSFT']); });
@@ -171,11 +171,11 @@ async function supabase(route) {
   check(/nur an sein Team/.test(await drawer(Q)) && /Anmelde-Passwort/.test(await drawer(Q)), 'Code nur ans Team: Hinweis, mit dem Anmelde-Passwort anzumelden');
 
   // 4) Besitzer: Bots sichtbar und erreichbar
-  const D = await device();
+  const D = await device({ 'dtd-layout': { bots: true } });   // Bots unter „Seite anpassen“ eingeblendet
   check(await bots(D) === false, 'nicht angemeldet: Bots ausgeblendet');
   await signIn(D, 'herr@example.com');
   await D.waitForTimeout(500);
-  check(await bots(D) === true, 'Besitzer angemeldet: Bots & Copy-Trading sichtbar');
+  check(await bots(D) === true, 'Besitzer angemeldet und eingeblendet: Bots & Copy-Trading sichtbar');
   await D.keyboard.press('Escape');
   await D.evaluate(() => { location.hash = 'bot'; }); await D.waitForTimeout(600);
   check(await D.evaluate(() => location.hash) === '#bot' && !(await D.$eval('#bot', e => e.hidden)), 'Besitzer: Bereich Trend-Bot öffnet');
@@ -203,7 +203,9 @@ async function supabase(route) {
 
   // 7) Ohne Einrichtung wie bisher; geheimer Schlüssel in der Einrichtung schaltet die Anmeldung ab
   const G = await device(null, { url: '', anonKey: '' });
-  check(await acc(G) === 'off' && await bots(G) === true, 'ohne Einrichtung: Bots wie bisher sichtbar, Konto nur zum Teilen');
+  check(await acc(G) === 'off' && await bots(G) === false, 'ohne Einrichtung: Bots von Haus aus ausgeblendet, Konto nur zum Teilen');
+  const G2 = await device({ 'dtd-layout': { bots: true } }, { url: '', anonKey: '' });
+  check(await bots(G2) === true, 'ohne Einrichtung und eingeblendet: Bots sichtbar');
   await openAcc(G);
   check(/noch nicht eingerichtet/.test(await drawer(G)) && /App teilen/.test(await drawer(G)), 'Fenster: App teilen und Hinweis zur Einrichtung');
   await G.click('[data-acc-act="share"]'); await G.waitForTimeout(300);

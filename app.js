@@ -5,15 +5,15 @@
 
 // ---------- Hilfsfunktionen (auch von compare.js, daily.js, overview.js genutzt) ----------
 const $ = id => document.getElementById(id);
-// Farben für Diagramme und Widgets (gleiche Werte wie in style.css; Reihenfarben gegen die schwarze Fläche geprüft)
-// Grün und Rot nur für Gewinn und Verlust; Linien sonst in Weiß und Grau (unterschieden durch Strichart und Beschriftung)
+// Farben für Diagramme und Widgets (gleiche Werte wie in style.css; Reihenfarben gegen beide Flächen und auf Farbfehlsichtigkeit geprüft)
+// Grün und Rot nur für Gewinn und Verlust; Linien sonst in Tintenblau, Gold und Grau (dazu Strichart und Beschriftung)
 // Farbschema (theme.js setzt es vor dem ersten Zeichnen): Diagramme und TradingView-Fenster in passenden Farben
-const LIGHT_THEME = document.documentElement.dataset.theme === "light";
+const LIGHT_THEME = document.documentElement.dataset.theme !== "dark";
 const PAL = LIGHT_THEME
-  ? { up: "#0d7343", down: "#b5262e", surface: "#ffffff", series1: "#4f56e8", series2: "#2b2b36", gray: "#8c8c99", ink: "#121218" }
-  : { up: "#3fd98a", down: "#ff6b72", surface: "#0f0f14", series1: "#8f95ff", series2: "#d4d4de", gray: "#70707f", ink: "#f3f3f6" };
-const TV = LIGHT_THEME ? { theme: "light", bg: "#ffffff", grid: "rgba(0,0,0,0.06)", muted: "#676776", hover: "rgba(0,0,0,0.05)" }
-  : { theme: "dark", bg: "#0f0f14", grid: "rgba(255,255,255,0.06)", muted: "#8d8d96", hover: "rgba(255,255,255,0.08)" };
+  ? { up: "#17734a", down: "#b3263a", surface: "#ffffff", series1: "#2b5c98", series2: "#b0803a", gray: "#87919c", ink: "#17222e" }
+  : { up: "#56c794", down: "#f0808c", surface: "#171f28", series1: "#6f9fd8", series2: "#c9a052", gray: "#7f8b97", ink: "#eef1f4" };
+const TV = LIGHT_THEME ? { theme: "light", bg: "#ffffff", grid: "rgba(23,34,46,0.07)", muted: "#5d6976", hover: "rgba(23,34,46,0.05)" }
+  : { theme: "dark", bg: "#171f28", grid: "rgba(214,224,235,0.08)", muted: "#98a4b0", hover: "rgba(214,224,235,0.08)" };
 // Zahlen deutsch formatiert; je Nachkommastellen ein Formatierer (toLocaleString mit Optionen baut sonst bei jedem Aufruf einen
 // neuen – in großen Tabellen war das der teuerste Teil beim Zeichnen)
 const NUMF = new Map();
@@ -21,17 +21,55 @@ const fmt = (n, d = 2) => {
   if (!Number.isFinite(n)) return "–";
   let f = NUMF.get(d);
   if (!f) { f = new Intl.NumberFormat("de-DE", { minimumFractionDigits: d, maximumFractionDigits: d }); NUMF.set(d, f); }
-  return f.format(n);
+  const t = f.format(n);
+  return t[0] === "-" ? (/[1-9]/.test(t) ? `−${t.slice(1)}` : t.slice(1)) : t;   // echtes Minuszeichen, kein „-0,0“
 };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const kpi = (lbl, val, cls = "") => `<div class="kpi"><div class="lbl">${lbl}</div><div class="val ${cls}">${val}</div></div>`;
 const v = x => `<span class="v">${x}</span>`;
+// Tag der letzten Kursbewegung in Worten: „heute“, „gestern“, der Wochentag (am Wochenende stammt der Kurs vom Freitag) oder das Datum
+const DAY_VIENNA = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Vienna", year: "numeric", month: "2-digit", day: "2-digit" });
+const dayWord = (iso, long = false) => {
+  const d = String(iso || "").slice(0, 10), t = Date.parse(`${d}T12:00:00Z`);
+  if (!Number.isFinite(t)) return "zuletzt";
+  const n = Math.round((Date.parse(`${DAY_VIENNA.format(new Date())}T12:00:00Z`) - t) / 864e5);
+  if (n <= 0) return "heute";
+  if (n === 1) return "gestern";
+  return n < 7 ? new Date(t).toLocaleDateString("de-DE", { weekday: long ? "long" : "short", timeZone: "UTC" }) : new Date(t).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", timeZone: "UTC" });
+};
 const warnBox = list => list.map(w => `<div class="warn">⚠ ${w}</div>`).join("");
 const store = {
   get(k, d = null) { try { const x = localStorage.getItem(k); return x === null ? d : JSON.parse(x); } catch { return d; } },
   set(k, val) { try { localStorage.setItem(k, JSON.stringify(val)); } catch {} },
 };
 window.DTD = window.DTD || {};
+// Neu zeichnen, ohne dass aufgeklappte Zeilen (details mit data-keep) wieder zufallen
+const redraw = (host, html) => {
+  const open = new Set([...host.querySelectorAll("details[open][data-keep]")].map(d => d.dataset.keep));
+  host.innerHTML = html;
+  if (open.size) host.querySelectorAll("details[data-keep]").forEach(d => { if (open.has(d.dataset.keep)) d.open = true; });
+};
+// Zeile zum Aufklappen, überall gleich (Depot, Watchlist, Markt, Ideen): links Name und Lage, rechts Wert, beim Antippen die Details
+const foldRow = ({ key, name, sub = "", tag = "", state = "", mid = "", val = "–", small = "", cls = "", attrs = "", body = "" }) => `<details class="pf-card ${cls}" data-keep="${esc(key)}"${attrs}>
+    <summary class="pf-row"><span class="pf-who"><b>${esc(name)}</b>${tag}${sub ? `<small>${esc(sub)}</small>` : ""}</span><span class="pf-state">${state}</span>${mid ? `<span class="pf-mid">${mid}</span>` : ""}<span class="pf-worth"><b class="num">${val}</b><small class="num">${small}</small></span></summary>
+    <div class="pf-body">${body}</div></details>`;
+// Firmenname ohne Rechtsform und Börsenzusatz: „NVIDIA Corporation“ → „NVIDIA“
+const KNOWN = { "Advanced Micro Devices": "AMD", "Taiwan Semiconductor Manufacturing": "TSMC", "International Business Machines": "IBM", "Deutsche Boerse": "Deutsche Börse", "Hims & Hers Health": "Hims & Hers" };
+const shortName = n => { const t = String(n || "").replace(/\s*\((?:The|ADR|NEW|Class [A-C])\)|\s+-?\s*ADR$|\s+Ser\.?\s?[A-C]$|\s+in München$/gi, "").replace(/,?\s+(?:Inc|Incorporated|Corp|Corporation|PLC|Ltd|Limited|AG|SE|N\.?V|S\.?A|S\.?p\.?A|SpA|AB|ASA|A\/S|Co|Company|Holdings?|Group|KGaA|GmbH|Aktiengesellschaft)\b\.?(?=\s|,|$)/gi, "").replace(/\s+(?:&|and)$/i, "").replace(/[,.\s]+$/, "").trim(); return KNOWN[t] || (t.length >= 2 ? t : String(n || "")); };
+// Prozent mit Vorzeichen und Farbe: was gerundet null ist, bleibt neutral; Zahl und Zeichen bleiben in einer Zeile (.pc)
+const pcHtml = (x, d = 1) => { if (!Number.isFinite(x)) return "–"; const r = Number(x.toFixed(d)); return `<span class="pc${r < 0 ? " down" : r > 0 ? " up" : ""}">${r > 0 ? "+" : ""}${fmt(x, d)} %</span>`; };
+// Branchen von Finnhub auf Deutsch
+const IND_DE = { "Technology": "Software und IT", "Media": "Medien", "Financial Services": "Finanzdienste", "Semiconductors": "Halbleiter", "Biotechnology": "Biotechnologie", "Retail": "Handel", "Pharmaceuticals": "Pharma", "Energy": "Energie", "Health Care": "Gesundheit", "Real Estate": "Immobilien", "Metals & Mining": "Metalle und Bergbau", "Automobiles": "Autobauer", "Aerospace & Defense": "Luftfahrt und Rüstung", "Electrical Equipment": "Elektrotechnik", "Hotels, Restaurants & Leisure": "Hotels und Gastronomie", "Textiles, Apparel & Luxury Goods": "Mode und Luxus", "Food Products": "Lebensmittel", "Banking": "Banken", "Machinery": "Maschinenbau", "Telecommunication": "Telekom", "Life Sciences Tools & Services": "Labortechnik", "Consumer products": "Konsumgüter", "Beverages": "Getränke", "Airlines": "Fluglinien", "Professional Services": "Beratung und Dienste", "Chemicals": "Chemie", "Road & Rail": "Bahn und Straße", "Utilities": "Versorger", "Industrial Conglomerates": "Mischkonzerne", "Insurance": "Versicherungen", "Tobacco": "Tabak", "Communications": "Kommunikation", "Marine": "Schifffahrt", "Auto Components": "Autozulieferer", "Diversified Consumer Services": "Dienste für Verbraucher", "Leisure Products": "Freizeitprodukte", "Logistics & Transportation": "Logistik", "Commercial Services & Supplies": "Firmendienste", "Distributors": "Großhandel" };
+const indName = i => IND_DE[i] || i;
+// Name zu einem Kürzel (ohne Daten: das Kürzel selbst), als Knopf in den Aktien-Check und als kleine Schaltfläche mit Zahl
+const nameOf = (sym, name) => { const S = window.DTD.shared, x = !name && S ? S.item(sym) : null; return shortName(name || (x && x.name) || sym); };
+const whoBtn = (sym, name, cls = "") => { const n = nameOf(sym, name); return `<button type="button" class="who-btn${cls ? ` ${cls}` : ""}" data-open="${esc(sym)}" title="${esc(name || n)}"><b>${esc(n)}</b>${n === sym ? "" : `<small>${esc(sym)}</small>`}</button>`; };
+const nameChip = (sym, name, extra = "", title = "") => `<button type="button" class="chip-btn" data-open="${esc(sym)}" title="${esc(title || `${name || nameOf(sym)} (${sym})`)}"><span class="c-n">${esc(nameOf(sym, name))}</span>${extra ? ` ${extra}` : ""}</button>`;
+// Zahl aus einem Eingabefeld: „1.234,56“, „1234.5“, „0,12“ – ein Punkt vor genau drei Ziffern ist ein Tausenderpunkt (nicht nach „0“)
+// Regler: gefüllter Teil der Leiste (Verlauf im Stylesheet über --f)
+const rangeFill = r => r.style.setProperty("--f", `${((r.value - r.min) / (r.max - r.min) * 100).toFixed(1)}%`);
+document.addEventListener("input", e => { if (e.target.type === "range" && e.target.closest(".rng")) rangeFill(e.target); });
+const parseNum = s => { const t = String(s ?? "").trim().replace(/[\s'’]/g, "").replace("−", "-"), v = parseFloat((/^[-+]?0\./.test(t) ? t : t.replace(/\.(?=\d{3}(\D|$))/g, "")).replace(",", ".")); return Number.isFinite(v) ? v : null; };
 
 // ---------- Sortierbare Tabellen ----------
 // cols: [{ key, label, get: row => wert, num: true|false, title?, sortable? }]
@@ -82,11 +120,14 @@ function toast(title, text, ms = 9000) {
   const b = document.createElement("b");
   b.textContent = title;
   t.append(b, document.createTextNode(text));
-  t.addEventListener("click", () => t.remove());   // Hinweis antippen: sofort weg (verdeckt sonst Felder)
+  const bye = () => { if (!window.DTD.motion || window.DTD.motion.calm()) return t.remove(); t.style.pointerEvents = "none"; t.animate([{ opacity: 1 }, { opacity: 0, transform: "translateY(8px)" }], { duration: 170, fill: "forwards" }).finished.then(() => t.remove(), () => t.remove()); };
+  t.addEventListener("click", bye);   // Hinweis antippen: sofort weg (verdeckt sonst Felder)
   $("toasts").append(t);
-  setTimeout(() => t.remove(), ms);
+  setTimeout(bye, ms);
 }
-// Erster Besuch: noch keine eigenen Daten (Depot, Merkliste, Journal) – dann Willkommen statt Änderungsliste
+// Platzhalter beim Laden: graue Zeilen statt „Lade …“ (für Vorlesen und Suche bleibt der Text stehen)
+const skel = (text, n = 3) => `<div class="skel" role="status"><span class="sr-only">${text}</span>${Array.from({ length: n }, () => "<i></i>").join("")}</div>`;
+// Erster Besuch: noch keine eigenen Daten (Depot, Watchlist, Journal) – dann Willkommen statt Änderungsliste
 window.DTD.isNewUser = () => !["dtd-portfolio", "dtd-watch", "daytrade-journal-v1"].some(k => { const v = store.get(k, null); return Array.isArray(v) ? v.length > 0 : !!(v && typeof v === "object" && Object.keys(v).length); });
 // Als App installieren: Chrome und Android bieten es selbst an (beforeinstallprompt), iPhone über „Teilen → Zum Home-Bildschirm“
 let installEvt = null;
@@ -100,9 +141,9 @@ window.DTD.installApp = () => {
 window.DTD.showGuide = () => openDrawer("Kurze Anleitung", `<ol class="guide">
   <li><b>Start</b> – was heute wichtig ist: Marktlage, Hinweise zu Ihren Aktien, Termine. Oben die Kacheln für den schnellen Einstieg.</li>
   <li><b>Depot</b> – Ihre Aktien mit Gewinn, Risiko und Ausstiegs-Plan. Eintragen von Hand oder als Umsatzliste aus Trade Republic oder Scalable (unter „Sichern und übertragen“).</li>
-  <li><b>Aktie</b> – Namen oder Kürzel eintippen: Note, Trend, Termine, Analysten und Nachrichten. Mit dem Stern kommt sie auf die Merkliste.</li>
+  <li><b>Aktie</b> – Namen oder Kürzel eintippen: Note, Trend, Termine, Analysten und Nachrichten. Mit dem Stern kommt sie auf die Watchlist.</li>
   <li><b>Markt</b> – Ampel für neue Käufe, Heatmap, Nachrichten und Wirtschaftstermine.</li>
-  <li><b>Mehr</b> – Vermögensaufbau, Werkzeuge (Screener, Kalender, Kursalarme), Ideen und Bots.</li>
+  <li><b>Mehr</b> – Vermögensaufbau, Haushaltsbuch, Werkzeuge (Screener, Kalender, Kursalarme) und Ideen.</li>
   <li><b>Mia</b> – das Gesicht unten rechts: Tagesüberblick, Nachrichten und Tipps zu Ihrem Depot, auf Wunsch vorgelesen; aufs Mikrofon tippen und fragen.</li>
   </ol><p class="small muted">Tipps: Die Lupe oben sucht auf jeder Seite. Fachbegriffe mit gepunkteter Linie antippen – dann kommt die Erklärung. Am Handy wechselt Wischen nach links oder rechts den Bereich. Ihre Daten bleiben in diesem Browser.</p>`);
 let drawerReturn = null;
@@ -203,10 +244,10 @@ function tvChart(containerId, symbol, { style = "1", studies = [], hideVolume = 
   if (!host) return;
   const inner = `${containerId}-tv`, token = String(++tvSeq);
   host.innerHTML = `<div id="${inner}" data-tv="${token}" style="height:100%"></div>`;
-  loadTvLib().then(TV => {
+  loadTvLib().then(lib => {
     const el = document.getElementById(inner);
     if (!el || el.dataset.tv !== token) return;   // inzwischen neu gezeichnet: sonst entstünden zwei Diagramme übereinander
-    new TV.widget({
+    new lib.widget({
       container_id: inner, autosize: true, symbol, interval: "D", range: "12M", timezone: "Europe/Vienna", theme: TV.theme, style, locale: "de_DE",
       toolbar_bg: TV.bg, backgroundColor: TV.bg, gridColor: TV.grid, enable_publishing: false, allow_symbol_change: false,
       withdateranges: false, hide_side_toolbar: compact, hide_top_toolbar: false, hide_legend: false, save_image: false, details: false,
@@ -295,7 +336,7 @@ function attachSuggest(input, { source, onPick, emptyTitle = "" }) {
     list = source(text) || [];
     if (!list.length) return close();
     box.innerHTML = (!text && emptyTitle ? `<p class="sugg-title">${esc(emptyTitle)}</p>` : "") + list.map((x, i) => `<div class="sugg-opt" role="option" id="${box.id}-${i}" data-i="${i}" aria-selected="false">
-        <b class="sugg-sym">${esc(x.sym)}</b><span class="sugg-name">${esc(x.name || "")}</span>
+        <b class="sugg-name">${esc(x.name || x.sym)}</b><span class="sugg-sym">${esc(x.sym)}</span>
         <span class="sugg-meta">${x.type ? esc(x.type) : ""}${Number.isFinite(x.last) ? ` · ${price(x.last)}` : ""}${Number.isFinite(x.chg1d) ? ` <span class="${x.chg1d < 0 ? "down" : "up"}">${x.chg1d > 0 ? "+" : ""}${fmt(x.chg1d, 1)} %</span>` : ""}</span></div>`).join("");
     active = -1;
     box.hidden = false;
@@ -336,21 +377,6 @@ window.DTD.matchStocks = matchStocks;
 window.DTD.matchRank = matchRank;
 window.DTD.attachSuggest = attachSuggest;
 
-tvWidget("tickerTape", "ticker-tape", {
-  ...COMMON,
-  symbols: [
-    { proName: "FOREXCOM:SPXUSD", title: "S&P 500" },
-    { proName: "FOREXCOM:NSXUSD", title: "Nasdaq 100" },
-    { proName: "XETR:DAX", title: "DAX" },
-    { proName: "TVC:VIX", title: "VIX" },
-    { proName: "FX:EURUSD", title: "EUR/USD" },
-    { proName: "TVC:GOLD", title: "Gold" },
-    { proName: "BITSTAMP:BTCUSD", title: "Bitcoin" },
-  ],
-  showSymbolLogo: true,
-  displayMode: "adaptive",
-});
-
 const heatSel = $("heatmapSource");
 function loadHeatmap(source) {
   tvWidget("heatmapWidget", "stock-heatmap", {
@@ -377,13 +403,13 @@ symIn.addEventListener("keydown", e => { if (e.key === "Enter") loadSymbol(symIn
 // ---------- Reiter-Navigation ----------
 // Zusammengelegt: News → Markt, Journal (mit Steuer) → Portfolio, Copy-Trading und Trader-Vergleich → „daily“ (Reiter Copy-Trading).
 // Alte Adressen wie #news, #journal, #copy, #compare springen zum Abschnitt im neuen Bereich.
-const VIEWS = ["home", "portfolio", "vermoegen", "aktie", "setup", "markt", "tools", "hot", "swing", "ideen", "theorie", "bot", "daily"];
+const VIEWS = ["home", "portfolio", "vermoegen", "budget", "aktie", "setup", "markt", "tools", "hot", "swing", "ideen", "theorie", "bot", "daily"];
 // Sieben Bereiche: Ähnliches ist zusammengelegt und wird oben im Bereich umgeschaltet (alte Adressen wie #swing gelten weiter)
-const GROUPS = { home: ["home"], portfolio: ["portfolio"], vermoegen: ["vermoegen"], aktie: ["aktie", "setup"], markt: ["markt"], tools: ["tools"], ideas: ["hot", "swing", "ideen", "theorie"], bots: ["bot", "daily"] };
+const GROUPS = { home: ["home"], portfolio: ["portfolio"], vermoegen: ["vermoegen", "budget"], aktie: ["aktie", "setup"], markt: ["markt"], tools: ["tools"], ideas: ["hot", "swing", "ideen", "theorie"], bots: ["bot", "daily"] };
 const GROUP_ORDER = Object.keys(GROUPS);
 const GROUP_OF = Object.fromEntries(Object.entries(GROUPS).flatMap(([g, l]) => l.map(v => [v, g])));
-const GROUP_LABEL = { aktie: "Aktien-Check", ideas: "Ideen", bots: "Bots & Copy-Trading" };
-const SUB_LABEL = { aktie: ["Aktie prüfen", "Prüfen"], setup: ["Trade planen", "Planen"], hot: ["HotStuff", "HotStuff"], swing: ["Swing-Planer", "Swing"], ideen: ["Trade-Ideen", "Muster"], theorie: ["Theorie", "Theorie"], bot: ["Trend-Bot", "Trend-Bot"], daily: ["Copy-Trading & Tagesempfehlung", "Copy-Trading"] };
+const GROUP_LABEL = { vermoegen: "Vermögen", aktie: "Aktien-Check", ideas: "Ideen", bots: "Bots & Copy-Trading" };
+const SUB_LABEL = { vermoegen: ["Vermögen aufbauen", "Vermögen"], budget: ["Haushaltsbuch", "Haushalt"], aktie: ["Aktie prüfen", "Prüfen"], setup: ["Trade planen", "Planen"], hot: ["HotStuff", "HotStuff"], swing: ["Swing-Planer", "Swing"], ideen: ["Trade-Ideen", "Muster"], theorie: ["Theorie", "Theorie"], bot: ["Trend-Bot", "Trend-Bot"], daily: ["Copy-Trading & Tagesempfehlung", "Copy-Trading"] };
 const lastOf = g => { const l = store.get("dtd-group-last", {}) || {}; return GROUPS[g].includes(l[g]) ? l[g] : GROUPS[g][0]; };
 // Umschaltleiste oben in jedem Teil eines zusammengelegten Bereichs
 for (const [g, members] of Object.entries(GROUPS)) {
@@ -409,7 +435,7 @@ document.addEventListener("keydown", e => {
   location.hash = id;
   setTimeout(() => { const f = document.querySelector(`#${id} > .viewswitch [data-view="${id}"]`); if (f) f.focus(); }, 0);
 });
-const TITLES = { home: "Übersicht", portfolio: "Portfolio", vermoegen: "Vermögen", markt: "Markt", aktie: "Aktien-Check", tools: "Werkzeuge", ideen: "Trade-Ideen", hot: "HotStuff", swing: "Swing-Planer", bot: "Trend-Bot", setup: "Trade-Setup", daily: "Copy-Trading", theorie: "Theorie" };
+const TITLES = { home: "Übersicht", portfolio: "Portfolio", vermoegen: "Vermögen", budget: "Haushaltsbuch", markt: "Markt", aktie: "Aktien-Check", tools: "Werkzeuge", ideen: "Trade-Ideen", hot: "HotStuff", swing: "Swing-Planer", bot: "Trend-Bot", setup: "Trade-Setup", daily: "Copy-Trading", theorie: "Theorie" };
 // Erst laden, wenn der Abschnitt in die Nähe kommt (TradingView-Fenster sind schwer)
 function whenNear(el, fn) {
   if (!el || !("IntersectionObserver" in window)) return fn();
@@ -418,9 +444,18 @@ function whenNear(el, fn) {
 }
 const VIEW_INIT = {
   portfolio: () => { window.DTD.startPortfolio(); window.DTD.renderWatch(); },
-  markt: () => { loadHeatmap(heatSel.value); loadHotlist(); window.DTD.loadMarketLive(); whenNear($("news"), () => { loadNews(); loadCalendar(); if (window.DTD.startNews) window.DTD.startNews(); }); },
+  // schwere Fenster erst laden, wenn sie zu sehen sind (zugeklappte Karten also erst beim Aufklappen)
+  markt: () => {
+    whenNear($("marketOverview"), () => window.DTD.loadMarketLive());
+    whenNear($("heatmapWidget"), () => loadHeatmap(heatSel.value));
+    whenNear($("hotlistWidget"), loadHotlist);
+    whenNear($("newsWidget"), loadNews);
+    whenNear($("calendarWidget"), loadCalendar);
+    whenNear($("newsExplained"), () => { if (window.DTD.startNews) window.DTD.startNews(); });
+  },
   aktie: () => window.DTD.startStock(),
   vermoegen: () => window.DTD.startWealth(),
+  budget: () => window.DTD.startBudget(),
   tools: () => window.DTD.startTools(),
   ideen: () => window.DTD.renderIdeas(),
   hot: () => window.DTD.startHot(),
@@ -436,7 +471,17 @@ function showView(id, { scrollTo = null } = {}) {
   // Bots & Copy-Trading: mit eingerichteter Anmeldung nur für den Besitzer (login.js)
   if (GROUP_OF[id] === "bots" && window.DTD.botsAllowed && !window.DTD.botsAllowed()) { id = "home"; if (location.hash !== "#home") history.replaceState(null, "", "#home"); }
   const group = GROUP_OF[id];
+  const was = VIEWS.find(name => !$(name).hidden);
   for (const name of VIEWS) $(name).hidden = name !== id;
+  // sanfter Wechsel: Karten des neuen Bereichs gleiten gestaffelt herein (nur beim Wechsel, nicht beim Neuzeichnen)
+  const el = $(id);
+  if (was !== id && !(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)) {
+    // Richtung wie in der Leiste: weiter rechts kommt von rechts; im selben Bereich bleibt der Umschalter oben ruhig stehen
+    el.style.setProperty("--dx", `${was ? Math.sign(VIEWS.indexOf(id) - VIEWS.indexOf(was)) * 20 : 0}px`);
+    el.classList.toggle("same", !!was && GROUP_OF[was] === group);
+    el.classList.remove("view-enter"); void el.offsetWidth; el.classList.add("view-enter");
+    clearTimeout(showView.t); showView.t = setTimeout(() => el.classList.remove("view-enter", "same"), 800);
+  }
   for (const g of GROUP_ORDER) {
     const tab = $(`tab-${g}`), on = g === group;
     if (!tab) continue;   // „Bots & Copy-Trading“ hat keinen Reiter, sondern den eigenen Knopf oben
@@ -459,7 +504,7 @@ function showView(id, { scrollTo = null } = {}) {
   else window.scrollTo({ top: 0 });
 }
 // Abschnitte, die erst beim ersten Öffnen ihres Bereichs entstehen (Werkzeuge, Portfolio): kurz warten, dann springen
-const LAZY = { vergleich: "tools", screener: "tools", branchen: "tools", lexikon: "tools", kalender: "tools", pfTax: "portfolio", pfBackup: "portfolio", pfMix: "portfolio", pfHist: "portfolio", pfPush: "portfolio", pfRisk: "portfolio", notebilanz: "tools", sparplan: "vermoegen", wProfil: "vermoegen", wPortfolio: "vermoegen", wRebal: "vermoegen", wForschung: "vermoegen", wZinsen: "vermoegen", wSteuer: "vermoegen", hinweise: "home" };
+const LAZY = { alarme: "tools", bdAnalysis: "budget", bdZiele: "budget", bdFix: "budget", bdListe: "budget", bdImport: "budget", vergleich: "tools", screener: "tools", branchen: "tools", lexikon: "tools", kalender: "tools", pfTax: "portfolio", pfBackup: "portfolio", pfMix: "portfolio", pfHist: "portfolio", pfPush: "portfolio", pfRisk: "portfolio", notebilanz: "tools", sparplan: "vermoegen", wProfil: "vermoegen", wPortfolio: "vermoegen", wRebal: "vermoegen", wForschung: "vermoegen", wZinsen: "vermoegen", wSteuer: "vermoegen", hinweise: "home" };
 function waitAndJump(id, tries = 50) {
   if ($(id)) return jumpTo($(id));
   if (tries > 0) setTimeout(() => waitAndJump(id, tries - 1), 100);
@@ -475,7 +520,7 @@ function jumpTo(el) {
   const go = () => {
     if (done) return;
     const t = cur();
-    if (t.tagName === "DETAILS") t.open = true;   // zugeklappter Abschnitt: beim Sprung dorthin aufklappen
+    if (window.DTD.folds) window.DTD.folds.open(t);   // zugeklappte Karte oder <details>: beim Sprung dorthin aufklappen
     t.scrollIntoView({ block: "start" });
   };
   const stop = () => { done = true; if (ro) ro.disconnect(); evs.forEach(t => window.removeEventListener(t, stop, true)); };
@@ -524,7 +569,38 @@ document.querySelector(".tabs").addEventListener("keydown", e => {
 });
 window.addEventListener("hashchange", route);
 
-// ---------- Börsenzeiten mit Countdown (ohne Feiertage) ----------
+// ---------- Börsenzeiten mit Countdown (mit Feiertagen und kurzen Tagen) ----------
+// Feiertage nach Regel, damit die Liste nicht jedes Jahr gepflegt werden muss. Xetra: Neujahr, Karfreitag, Ostermontag, 1. Mai,
+// 24.–26. und 31. Dezember; am letzten Handelstag des Jahres nur bis 14 Uhr. NYSE: die zehn US-Feiertage (am Samstag → Freitag, am
+// Sonntag → Montag; Neujahr am Samstag entfällt); nach Thanksgiving, am 24. Dezember und am 3. Juli nur bis 13 Uhr Ortszeit.
+const ymd = (y, m, d) => new Date(Date.UTC(y, m - 1, d)).toISOString().slice(0, 10);
+const wdOf = iso => new Date(`${iso}T00:00:00Z`).getUTCDay();
+const nthDay = (y, m, wd, n) => { const first = (wd - wdOf(ymd(y, m, 1)) + 7) % 7 + 1; if (n > 0) return ymd(y, m, first + (n - 1) * 7); const len = new Date(Date.UTC(y, m, 0)).getUTCDate(); return ymd(y, m, first + Math.floor((len - first) / 7) * 7); };
+function easter(y) {   // Ostersonntag (gregorianisch, Verfahren nach Meeus/Jones/Butcher)
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, g = Math.floor((8 * b + 13) / 25), h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  return [Math.floor((h + l - 7 * m + 114) / 31), (h + l - 7 * m + 114) % 31 + 1];
+}
+const HOLI = new Map();
+function holidays(name, y) {
+  const key = `${name}${y}`;
+  if (HOLI.has(key)) return HOLI.get(key);
+  const [em, ed] = easter(y), off = new Set(), short = new Map();
+  if (name === "Xetra") {
+    for (const d of [ymd(y, 1, 1), ymd(y, em, ed - 2), ymd(y, em, ed + 1), ymd(y, 5, 1), ymd(y, 12, 24), ymd(y, 12, 25), ymd(y, 12, 26), ymd(y, 12, 31)]) off.add(d);
+    let d = 30;
+    while ([0, 6].includes(wdOf(ymd(y, 12, d)))) d--;
+    short.set(ymd(y, 12, d), [14, 0]);
+  } else {
+    const obs = (m, d) => { const iso = ymd(y, m, d), w = wdOf(iso); return w === 6 ? ymd(y, m, d - 1) : w === 0 ? ymd(y, m, d + 1) : iso; };
+    if (wdOf(ymd(y, 1, 1)) !== 6) off.add(obs(1, 1));
+    for (const d of [nthDay(y, 1, 1, 3), nthDay(y, 2, 1, 3), ymd(y, em, ed - 2), nthDay(y, 5, 1, -1), obs(6, 19), obs(7, 4), nthDay(y, 9, 1, 1), nthDay(y, 11, 4, 4), obs(12, 25)]) off.add(d);
+    const thx = nthDay(y, 11, 4, 4);
+    for (const d of [ymd(y, 11, Number(thx.slice(8)) + 1), ymd(y, 12, 24), ymd(y, 7, 3)]) if (!off.has(d) && ![0, 6].includes(wdOf(d))) short.set(d, [13, 0]);
+  }
+  const out = { off, short };
+  HOLI.set(key, out);
+  return out;
+}
 const MARKETS = [
   { name: "Xetra", tz: "Europe/Berlin", open: [9, 0], close: [17, 30] },
   { name: "NYSE", tz: "America/New_York", open: [9, 30], close: [16, 0] },
@@ -543,10 +619,13 @@ function marketState(mk, now = new Date()) {
   const t = tzParts(mk.tz, now);
   const nowL = Date.UTC(t.y, t.m - 1, t.d, t.H, t.M, t.S);
   const at = (off, [h, mi]) => Date.UTC(t.y, t.m - 1, t.d + off, h, mi);
-  const weekday = off => { const wd = (t.wd + off) % 7; return wd >= 1 && wd <= 5; };
-  if (weekday(0) && nowL >= at(0, mk.open) && nowL < at(0, mk.close)) return { open: true, ms: at(0, mk.close) - nowL };
-  for (let off = 0; off < 8; off++) if (weekday(off) && at(off, mk.open) > nowL) return { open: false, ms: at(off, mk.open) - nowL };
-  return { open: false, ms: NaN };
+  const iso = off => ymd(t.y, t.m, t.d + off), hol = off => holidays(mk.name, Number(iso(off).slice(0, 4)));
+  const trades = off => ![0, 6].includes(wdOf(iso(off))) && !hol(off).off.has(iso(off));
+  const close = off => hol(off).short.get(iso(off)) || mk.close;
+  const free = ![0, 6].includes(wdOf(iso(0))) && !trades(0), short = trades(0) && hol(0).short.has(iso(0));   // Feiertag bzw. kurzer Tag heute
+  if (trades(0) && nowL >= at(0, mk.open) && nowL < at(0, close(0))) return { open: true, ms: at(0, close(0)) - nowL, free, short };
+  for (let off = 0; off < 12; off++) if (trades(off) && at(off, mk.open) > nowL) return { open: false, ms: at(off, mk.open) - nowL, free, short };
+  return { open: false, ms: NaN, free, short };
 }
 function duration(ms) {
   const m = Math.max(0, Math.round(ms / 6e4)), h = Math.floor(m / 60);
@@ -572,7 +651,9 @@ const STYLES = {
   trend:    { stopAtr: 2.0, rr: 3.0 },
 };
 
+const broker = () => (store.get("dtd-broker", "eu") === "etoro" ? "etoro" : "eu");
 function calc() {
+  document.querySelectorAll("[data-broker]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.broker === broker())));
   const account = +$("cAccount").value, riskPct = +$("cRisk").value;
   const entry = +$("cEntry").value, atr = +$("cAtr").value;
   const long = $("cDir").value === "long";
@@ -580,7 +661,7 @@ function calc() {
   const lev = +$("cLev").value;
   const st = STYLES[$("cStyle").value];
   const P = n => fmt(n, Math.abs(entry) < 10 ? 4 : 2);  // Kurs
-  const M = n => `${fmt(n)} ${cur}`;                       // Geldbetrag
+  const M = n => `${fmt(n)}\u00a0${cur}`;                  // Geldbetrag
   const sym = esc(symIn.value.split(":").pop().trim().toUpperCase() || "AAPL");
 
   const sign = long ? 1 : -1;
@@ -591,7 +672,7 @@ function calc() {
 
   if (!(account > 0 && entry > 0 && atr > 0) || stop <= 0) {
     $("calcResult").innerHTML = warnBox(["Bitte Kontostand, Einstiegskurs und ATR eintragen (ATR kleiner als der Kurs)."]);
-    $("etoroSteps").innerHTML = $("etoroFollow").innerHTML = "";
+    $("brokerSteps").innerHTML = $("brokerFollow").innerHTML = "";
     return;
   }
 
@@ -599,7 +680,7 @@ function calc() {
   const maxQty = Math.floor(account * lev / entry);       // mehr erlaubt das Konto mit diesem Hebel nicht
   const capped = qty > maxQty;
   if (capped) qty = maxQty;
-  const amount = qty * entry / lev;                       // eToro-Feld „Betrag“ = eigenes eingesetztes Geld
+  const amount = qty * entry / lev;                       // eigenes eingesetztes Geld
   const maxLoss = qty * stopDist;
   const gain = maxLoss * st.rr;
   const half = Math.floor(qty / 2);
@@ -609,7 +690,7 @@ function calc() {
     kpi("Teilgewinn (1R)", P(tp1), "up") +
     kpi(`Ziel (${String(st.rr).replace(".", ",")}R)`, P(tp2), "up") +
     kpi("Stückzahl", qty.toLocaleString("de-DE")) +
-    kpi("Betrag in eToro", M(amount)) +
+    kpi("Betrag", M(amount)) +
     kpi("Max. Verlust", M(maxLoss), "down") +
     kpi("Möglicher Gewinn", M(gain), "up");
 
@@ -617,11 +698,29 @@ function calc() {
   if (qty === 0) warnings.push(`Bei diesem Kurs reicht das Konto nicht für 1 Stück – kleinere Aktie wählen.`);
   else if (capped) warnings.push(`Mit x${lev} reicht Ihr Konto nur für ${qty} Stück. Dadurch riskieren Sie nur ${M(maxLoss)} (${fmt(maxLoss / account * 100)} %) statt ${fmt(riskPct, 1)} %. Das ist in Ordnung – mehr Hebel ist für Einsteiger nicht empfohlen.`);
   if (riskPct > 2) warnings.push(`Mehr als 2 % Risiko pro Trade ist für Einsteiger sehr aggressiv.`);
-  if (!long) warnings.push(`Short-Trades auf Aktien führt eToro immer als CFD (Differenzkontrakt), auch mit x1.`);
-  if (lev > 1) warnings.push(`Mit Hebel handelt eToro einen CFD. Über Nacht kostet er Gebühren – auch deshalb vor Börsenschluss schließen.`);
+  const eu = broker() === "eu", direct = long && lev === 1;   // bei Trade Republic und Scalable gibt es Aktien nur ohne Hebel und nur auf steigende Kurse
+  if (!long) warnings.push(eu ? `Auf fallende Kurse setzen geht bei Trade Republic und Scalable nur mit Derivaten. Für Einsteiger nicht geeignet.` : `Short-Trades auf Aktien führt eToro immer als CFD (Differenzkontrakt), auch mit x1.`);
+  if (lev > 1) warnings.push(eu ? `Hebel gibt es bei Trade Republic und Scalable nur über Derivate. Für Einsteiger nicht geeignet.` : `Mit Hebel handelt eToro einen CFD. Über Nacht kostet er Gebühren – auch deshalb vor Börsenschluss schließen.`);
   $("calcResult").innerHTML += warnBox(warnings);
 
-  $("etoroSteps").innerHTML = qty === 0 ? "" : [
+  const steps = l => l.map(s => `<li>${s}</li>`).join("");
+  if (eu) {
+    $("brokerSteps").innerHTML = qty === 0 ? "" : !direct ? `<li>Mit echten Aktien geht dieser Trade dort nicht. Wählen Sie oben „Long“ und Hebel x1, oder lassen Sie ihn aus.</li>` : steps([
+      `${v(sym)} suchen und <b>„Kaufen“</b> wählen.`,
+      `Auftragsart <b>„Limit“</b>: Kurs ${v(P(entry))}, Stückzahl ${v(qty)}. Das sind ca. ${M(amount)}.`,
+      `Ist gekauft, gleich eine Verkaufs-Order vom Typ <b>„Stop“</b> anlegen: ${v(P(stop))}, ${v(qty)} Stück. Greift sie, verlieren Sie ca. ${M(maxLoss)}.`,
+      `<b>Kursalarme</b> bei ${v(P(tp1))} (Teilgewinn) und ${v(P(tp2))} (Ziel) setzen.`,
+    ]);
+    $("brokerFollow").innerHTML = qty === 0 || !direct ? "" : steps([
+      half > 0
+        ? `Kurs erreicht ${v(P(tp1))}: ${v(half)} Stück verkaufen. Den alten Stop löschen und für den Rest neu bei ${v(P(entry))} (Einstiegskurs) anlegen.`
+        : `Kurs erreicht ${v(P(tp1))}: den alten Stop löschen und neu bei ${v(P(entry))} (Einstiegskurs) anlegen.`,
+      `Kurs erreicht ${v(P(tp2))}: Stop löschen und den Rest verkaufen.`,
+      `Spätestens um ${v("17:15 Uhr")} (deutsche Aktien) bzw. ${v("21:45 Uhr")} (US-Aktien) alles verkaufen. Von selbst schließt der Broker nichts.`,
+    ]);
+    return;
+  }
+  $("brokerSteps").innerHTML = qty === 0 ? "" : steps([
     `In eToro oben in die Suche ${v(sym)} eingeben, die Aktie öffnen und auf <b>„Trade“</b> (bzw. „Investieren“) tippen.`,
     `Oben <b>${long ? "„Kaufen“" : "„Verkaufen“"}</b> wählen.`,
     `Steht der Kurs gerade bei ${v(P(entry))}: direkt weiter. Sonst auf <b>„Order“</b> umschalten und als Kurs ${v(P(entry))} eintragen – eToro eröffnet den Trade dann erst bei diesem Kurs.`,
@@ -630,17 +729,23 @@ function calc() {
     `<b>„Stop-Loss“</b> antippen, auf Kurs umschalten und ${v(P(stop))} eintragen. eToro zeigt dann ca. −${M(maxLoss)}.`,
     `<b>„Take-Profit“</b> antippen, auf Kurs umschalten und ${v(P(tp2))} eintragen. eToro zeigt dann ca. +${M(gain)}.`,
     `Alles prüfen und auf <b>„Trade eröffnen“</b> (bzw. „Order setzen“) tippen.`,
-  ].map(s => `<li>${s}</li>`).join("");
+  ]);
 
-  $("etoroFollow").innerHTML = qty === 0 ? "" : [
+  $("brokerFollow").innerHTML = qty === 0 ? "" : steps([
     half > 0
       ? `Kurs erreicht ${v(P(tp1))}: unter <b>„Portfolio“</b> die Position antippen → <b>„Schließen“</b> → nur einen Teil schließen: ${v(half)} Einheiten. Danach die Position <b>bearbeiten</b> und den Stop-Loss auf ${v(P(entry))} (Einstiegskurs) setzen.`
       : `Kurs erreicht ${v(P(tp1))}: unter <b>„Portfolio“</b> die Position antippen, <b>bearbeiten</b> und den Stop-Loss auf ${v(P(entry))} (Einstiegskurs) setzen.`,
     `Wird der Stop-Loss erreicht, schließt eToro den Trade automatisch. Nicht sofort neu einsteigen – Tagesregeln beachten.`,
     `Spätestens um ${v("21:45 Uhr")} (US-Aktien) bzw. ${v("17:15 Uhr")} (deutsche Aktien) alles schließen: Position antippen → <b>„Schließen“</b>. eToro schließt zum Tagesende nicht von selbst.`,
-  ].map(s => `<li>${s}</li>`).join("");
+  ]);
 }
 $("calc").addEventListener("input", calc);
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-broker]");
+  if (!b) return;
+  store.set("dtd-broker", b.dataset.broker);
+  calc();
+});
 symIn.addEventListener("input", calc);
 calc();
 
@@ -729,12 +834,13 @@ function limitHtml(s) {
   const cls = s.stop ? "stop" : s.usage >= 0.66 ? "warn-bar" : "";
   const text = s.stop
     ? `<b class="down">Tageslimit erreicht – heute nicht mehr handeln.</b>`
-    : `Noch ${Math.max(0, DAY_LIMIT_LOSSES - s.losses)} Verlusttrade(s)${s.acc ? ` bzw. ${fmt(Math.max(0, DAY_LIMIT_PCT - s.lossPct), 1)} % des Kontos` : ""} bis zum Tageslimit.`;
+    : `Noch ${Math.max(0, DAY_LIMIT_LOSSES - s.losses)} ${DAY_LIMIT_LOSSES - s.losses === 1 ? "Verlusttrade" : "Verlusttrades"}${s.acc ? ` bzw. ${fmt(Math.max(0, DAY_LIMIT_PCT - s.lossPct), 1)} % des Kontos` : ""} bis zum Tageslimit.`;
   return `<div class="meter ${cls}"><span style="width:${pct}%"></span></div><p class="small muted">${text}</p>`;
 }
 
 function renderJ() {
   const s = journalSummary(), cur = jCur();
+  $("portfolio").classList.toggle("no-trades", !journal.length);   // leeres Journal: nur „Trade eintragen“ zeigen
   $("jToday").innerHTML = `
     <article class="card ${s.stop ? "reco no" : ""}">
       <h2 class="card-title">Heute</h2>
@@ -873,6 +979,25 @@ document.addEventListener("DOMContentLoaded", route);
   }).observe(document.body, { childList: true, subtree: true });
   window.addEventListener("resize", later);
   window.addEventListener("dtd:view", later);
+})();
+
+// Reihen zum Wischen (.wrap-seg am Handy): der gewählte Knopf bleibt nach dem Neuzeichnen im Bild
+(() => {
+  let queued = false;
+  const show = () => {
+    queued = false;
+    document.querySelectorAll("#views .wrap-seg:not([data-seen])").forEach(r => {
+      if (!r.clientWidth) return;
+      r.dataset.seen = "1";
+      const on = r.querySelector('[aria-pressed="true"]');
+      if (on && r.scrollWidth > r.clientWidth) r.scrollLeft = Math.max(0, on.offsetLeft - r.offsetLeft - 40);
+    });
+  };
+  const later = () => { if (!queued) { queued = true; requestAnimationFrame(show); } };
+  const views = document.getElementById("views");
+  if (views) new MutationObserver(l => { if (l.some(m => m.addedNodes.length)) later(); }).observe(views, { childList: true, subtree: true });
+  window.addEventListener("dtd:view", later);
+  window.addEventListener("resize", later);
 })();
 
 if ("serviceWorker" in navigator && (location.protocol === "https:" || /[?&]sw=1/.test(location.search))) {

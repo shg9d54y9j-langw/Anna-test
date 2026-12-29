@@ -13,7 +13,7 @@
   ];
   const PRESETS = [[4, "Vorsichtig ", "4 %"], [7, "Welt-Aktien ", "Ø 7 %"], [9, "Optimistisch ", "9 %"]];   // am Handy nur die Zahl
   const fin = Number.isFinite;
-  const num = v => { const x = parseFloat(String(v ?? "").trim().replace(",", ".")); return fin(x) ? x : null; };
+  const num = parseNum;   // app.js
   const eur = v => (fin(v) ? `${v < 0 ? "−" : ""}${fmt(Math.abs(v), 0)} €` : "–");
   const eurS = v => (fin(v) ? `${v < 0 ? "−" : v > 0 ? "+" : "±"}${fmt(Math.abs(v), 0)} €` : "–");
   const tickFmt = v => (v >= 1e6 ? `${fmt(v / 1e6, v % 1e6 ? 1 : 0)} Mio. €` : v >= 1e3 ? `${fmt(v / 1e3, v % 1e3 ? 1 : 0)} Tsd. €` : `${fmt(v, 0)} €`);
@@ -116,8 +116,8 @@
   function card() {
     const val = k => (P[k] === null ? "" : String(P[k]));
     const field = (k, label, step, extra = "") => `<label>${label}<input id="${F.find(f => f[0] === k)[1]}" type="number" inputmode="decimal" step="${step}" min="${F.find(f => f[0] === k)[3]}" max="${F.find(f => f[0] === k)[4]}" value="${val(k)}"${extra}></label>`;
-    return `<article class="card" id="sparplan" data-section="Sparplan">
-      <div class="card-head"><h2 class="card-title">Sparplan-Rechner</h2><span class="muted small">ETF-Sparplan · Steuer Österreich</span></div>
+    return `<article class="card" id="sparplan" data-section="Sparplan" data-fold="sparplan">
+      <div class="card-head"><h2 class="card-title">Sparplan-Rechner</h2><span class="muted small">${fmt(P.rate || 0, 0)} € im Monat</span></div>
       <p class="muted small sp-lead">Was aus einer monatlichen Rate wird – mit Zinseszins, Kosten, 27,5 % KESt und Inflation. Ihre Eingaben bleiben nur in diesem Browser.</p>
       <div class="calc sp-in">
         ${field("start", "Startbetrag (€)", 100)}

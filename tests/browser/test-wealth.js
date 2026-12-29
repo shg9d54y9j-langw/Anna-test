@@ -9,6 +9,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
+const { allOpen, openRows } = require('./helpers');
 const stocks = fs.readFileSync(path.join(__dirname, 'fixtures', 'stocks.json'), 'utf8');
 const W = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'data', 'wealth.json'), 'utf8'));
 const de = (v, d) => v.toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -41,26 +42,30 @@ const fv = (start, rate, years, r) => { const g = Math.pow(1 + r / 100, 1 / 12) 
   const [port, out] = process.argv.slice(2);
   const b = await chromium.launch(), errs = [], fails = [];
   const check = (ok, msg) => { console.log(`${ok ? '✓' : '✗'} ${msg}`); if (!ok) fails.push(msg); };
-  async function open({ width = 1280, macro = true, theme = 'dark' } = {}) {
+  async function open({ width = 1280, macro = true, theme = 'dark', all = true } = {}) {
     const ctx = await b.newContext({ viewport: { width, height: 900 }, colorScheme: theme, timezoneId: 'Europe/Vienna', locale: 'de-AT' });
     const p = await ctx.newPage();
     p.on('pageerror', e => errs.push(e.message));
+    if (all) await allOpen(p);
     await p.route('**/wealth-data/macro.json*', r => (macro ? r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(MACRO) }) : r.fulfill({ status: 404, body: '' })));
     await p.route('**/stock-data/stocks.json*', r => r.fulfill({ status: 200, contentType: 'application/json', body: stocks }));
     await p.route(/tradingview|finnhub\.io|news-data|fund-data|note-|swing\.json|live-data|fx-data/, r => r.abort());
     await p.goto(`http://localhost:${port}/#vermoegen`, { waitUntil: 'load' });
     await p.waitForSelector('#wPortfolioBody .kpi', { timeout: 15000 });
     await p.waitForTimeout(400);
+    if (all) await openRows(p, '#vermoegen');
     return p;
   }
   const txt = (p, sel) => p.$eval(sel, e => e.innerText.replace(/\s+/g, ' ')).catch(() => '');
-  async function profile(p, s) { for (const [k, v] of Object.entries(s)) await p.selectOption(`#w-${k}`, String(v)); await p.waitForTimeout(150); }
+  async function profile(p, s) { await openRows(p, '#wProfil'); for (const [k, v] of Object.entries(s)) await p.selectOption(`#w-${k}`, String(v)); await p.waitForTimeout(150); }
+  // Teile mit 0 % stehen nicht in der Aufteilung
+  const split = a => [a.b ? ['Anleihen', a.b] : null, a.c ? ['Geldmarkt', a.c] : null].filter(Boolean), said = (q, a) => { const l = split(a); return `${q} % Aktien${100 - q ? `, ${100 - q} % sicherer Teil (${l.length === 1 ? l[0][0] : l.map(([n, v]) => `${v} % ${n}`).join(', ')})` : ''}`; };
 
   const p = await open();
   // Navigation: eigener Hauptbereich nach dem Portfolio, Abschnitte in der Leiste
   const nav = await p.evaluate(() => ({ order: [...document.querySelectorAll('.tabs .tab')].map(t => t.dataset.tab).join(), sel: document.querySelector('.tab[aria-selected="true"]').dataset.tab, sub: [...document.querySelectorAll('#vermoegen > .subnav button')].map(x => x.textContent).join('|') }));
   check(nav.order.startsWith('home,portfolio,vermoegen') && nav.sel === 'vermoegen', `Reiter „Vermögen“ nach dem Portfolio, gewählt (${nav.order})`);
-  check(nav.sub === 'Profil|Musterportfolio|Sparplan|Rebalancing|Forschung|Zinsen & Inflation|Steuern', `Abschnitte: ${nav.sub}`);
+  check(nav.sub === 'Profil|Musterportfolio|Ausblick|Sparplan|Rebalancing|Forschung|Zinsen & Inflation|Steuern', `Abschnitte: ${nav.sub}`);
 
   // Profil → Aktienquote
   const cases = [
@@ -77,7 +82,7 @@ const fv = (start, rate, years, r) => { const g = Math.pow(1 + r / 100, 1 / 12) 
     await profile(p, c);
     const want = quota(s), a = alloc(want.q, s.horizon);
     const got = await txt(p, '#wProfilOut');
-    check(got.includes(`${want.q} % Aktien, ${100 - want.q} % sicherer Teil (${a.b} % Anleihen, ${a.c} % Geldmarkt)`) && got.includes(`Begrenzt durch ${want.why}`), `${name}: ${want.q} % Aktien (${a.b} % Anleihen, ${a.c} % Geldmarkt), begrenzt durch ${want.why}`);
+    check(got.includes(said(want.q, a)) && got.includes(`Begrenzt durch ${want.why}`), `${name}: ${want.q} % Aktien (${a.b} % Anleihen, ${a.c} % Geldmarkt), begrenzt durch ${want.why}`);
   }
   await profile(p, { horizon: 'lt3' });
   check(/weniger als drei Jahren brauchen, gehört aufs Tagesgeld/.test(await txt(p, '#wProfilOut')), 'unter 3 Jahren: Hinweis Tagesgeld statt Aktien');
@@ -88,25 +93,26 @@ const fv = (start, rate, years, r) => { const g = Math.pow(1 + r / 100, 1 / 12) 
 
   // Musterportfolio mit EZB-Zinsen
   const q = quota(s).q, a = alloc(q, s.horizon), exp = expect(a, 1.93, 2.35);
+  await openRows(p, '#vermoegen');
   const k = await txt(p, '#wPortfolioBody .stats');
   console.log('  ', k);
-  check(k.includes(`Erwartete Rendite pro Jahr ${pc(exp)}`), `erwartete Rendite ${pc(exp)} (Aktien ${pc(1.93 + MOD.equityPremium)}, Anleihen 2,35 %, Geldmarkt 1,93 %, minus Kosten)`);
-  check(k.includes(`Nach Inflation (langfristig ${pc(MOD.longRun.inflation, 0)}) ${pc(exp - MOD.longRun.inflation)}`), 'nach Inflation (langfristige Annahme, nicht die aktuelle Rate)');
+  check(k.includes(`Erwartet pro Jahr ${pc(exp)}`), `erwartete Rendite ${pc(exp)} (Aktien ${pc(1.93 + MOD.equityPremium)}, Anleihen 2,35 %, Geldmarkt 1,93 %, minus Kosten)`);
+  check(k.includes(`Nach Inflation ${pc(exp - MOD.longRun.inflation)}`), 'nach Inflation (langfristige Annahme, nicht die aktuelle Rate)');
   check(k.includes(`Schwankung pro Jahr ${pc(vol(a), 0)}`) && k.includes(`Absturz wie 2008 −${de(crash(a), 0)} %`), `Schwankung ${pc(vol(a), 0)}, Absturz −${de(crash(a), 0)} %`);
   check(/mit den Zinsen der EZB vom/.test(await txt(p, '#wPortfolioBody')), 'Quelle der Zinsen genannt');
-  const legend = await p.$$eval('#wPortfolioBody .w-alloc-legend li', l => l.map(x => x.innerText.replace(/\s+/g, ' ').trim()));
+  const legend = await p.$$eval('#wPortfolioBody .w-block > summary', l => l.map(x => x.innerText.replace(/\s+/g, ' ').trim()));
   check(legend.join('|') === [a.e ? `${a.e} % Aktien weltweit` : '', a.b ? `${a.b} % Anleihen, auf Euro abgesichert` : '', a.c ? `${a.c} % Geldmarkt / Tagesgeld` : ''].filter(Boolean).join('|'), `Aufteilung beschriftet (${legend.join(', ')})`);
   const isins = await p.$$eval('#wPortfolioBody .w-prod code', l => l.map(x => x.textContent));
   check(isins.length >= 4 && isins.every(i => /^[A-Z]{2}[A-Z0-9]{9}\d$/.test(i)), `Beispiel-ETFs mit ISIN (${isins.join(', ')})`);
 
   // Bandbreite: 20 Jahre, 1.000 € Start, 200 € im Monat (Vorgaben des Sparplan-Rechners)
-  const rows = await p.$$eval('#wFanTable tbody tr', r => r.map(x => [...x.querySelectorAll('td')].map(td => td.innerText.trim())));
+  const rows = await p.$$eval('#wFanTable tbody tr', r => r.map(x => [...x.querySelectorAll('td')].map(td => td.innerText.replace(/\s+/g, ' ').trim())));
   const last = rows[rows.length - 1], num = t => Number(t.replace(/[^\d]/g, ''));
   const det = fv(1000, 200, 20, exp);
   check(rows.length === 4 && last[1] === eur(1000 + 200 * 12 * 20), `Tabelle bis Jahr 20, eingezahlt ${eur(49000)} (${last.join(' | ')})`);
   check(num(last[2]) < num(last[3]) && num(last[3]) < num(last[4]), 'ungünstig < Mitte < günstig');
   check(Math.abs(num(last[3]) / det - 1) < 0.08, `Mitte ${last[3]} nahe der Rechnung mit ${pc(exp)}: ${eur(det)}`);
-  check(/Weniger als eingezahlt in \d+ % der Verläufe/.test(await txt(p, '#wFanTable')), 'Wahrscheinlichkeit für weniger als eingezahlt');
+  check(/Weniger als eingezahlt in \d+ % der Verläufe/.test(await txt(p, '#wFanSum')), 'Wahrscheinlichkeit für weniger als eingezahlt');
   await p.focus('#wFan .hit');
   let tip = await txt(p, '#wFan .viz-tip');
   check(tip.includes('in 20 Jahren') && tip.includes(`Mitte: ${last[3]}`), `Fadenkreuz im letzten Jahr (${tip.slice(0, 90)})`);
@@ -122,7 +128,7 @@ const fv = (start, rate, years, r) => { const g = Math.pow(1 + r / 100, 1 / 12) 
   await profile(p, { horizon: '10to20', loss: 30, reaction: 'hold' });
   await p.fill('[data-w-reb="aktien"]', '26000'); await p.fill('[data-w-reb="anleihen"]', '15000'); await p.fill('[data-w-reb="add"]', '2000'); await p.waitForTimeout(150);
   let rb = await txt(p, '#wRebalOut');
-  const ein = await p.$$eval('#wRebalOut tbody tr', r => r.map(x => x.querySelectorAll('td')[3].innerText.trim()));
+  const ein = await p.$$eval('#wRebalOut tbody tr', r => r.map(x => x.querySelectorAll('td')[3].innerText.replace(/\s+/g, ' ').trim()));
   check(ein.join('|') === '0 €|2.000 €|0 €' && /kein Verkauf nötig/.test(rb), `kleine Abweichung: Einzahlung in Anleihen, kein Verkauf (${ein.join(', ')})`);
   await p.fill('[data-w-reb="aktien"]', '30000'); await p.fill('[data-w-reb="anleihen"]', '10000'); await p.fill('[data-w-reb="add"]', '3000'); await p.waitForTimeout(150);
   rb = await txt(p, '#wRebalOut');
@@ -133,8 +139,8 @@ const fv = (start, rate, years, r) => { const g = Math.pow(1 + r / 100, 1 / 12) 
   const LV = { stark: 'Stark belegt', mittel: 'Mittel belegt', umstritten: 'Umstritten', neu: 'Neu, noch nicht begutachtet', praxis: 'Bewährte Praxis' };
   check(ev.length === W.evidence.length && ev.every((e, i) => e.lv === LV[W.evidence[i].level]), `${ev.length} Befunde mit Evidenzstufe`);
   check(ev.every(e => e.links.length && e.links.every(([h, t, r]) => h.startsWith('https://') && t === '_blank' && /noopener/.test(r))), 'jede Quelle als sicherer Link (https, neues Fenster)');
-  const head = await txt(p, '#wForschung .card-head');
-  check(head.includes(new Date(`${W.reviewed}T12:00:00Z`).toLocaleDateString('de-AT', { day: 'numeric', month: 'long', year: 'numeric' })), `Prüfdatum angezeigt (${head})`);
+  const head = await txt(p, '#wForschung');
+  check(head.includes(new Date(`${W.reviewed}T12:00:00Z`).toLocaleDateString('de-AT', { day: 'numeric', month: 'long', year: 'numeric' })), `Prüfdatum angezeigt (${W.reviewed})`);
 
   // Zinsen und Inflation
   const mt = await p.$$eval('#wZinsen tbody tr', r => r.map(x => x.innerText.replace(/\s+/g, ' ')));
@@ -153,7 +159,7 @@ const fv = (start, rate, years, r) => { const g = Math.pow(1 + r / 100, 1 / 12) 
   // ohne EZB-Daten: langfristige Annahmen
   const n = await open({ macro: false, theme: 'light' });
   const qd = quota({ horizon: '10to20', loss: 30, reaction: 'hold', income: 'mid' }).q, ad = alloc(qd, '10to20');
-  check((await txt(n, '#wPortfolioBody')).includes('mit langfristigen Annahmen') && (await txt(n, '#wPortfolioBody .stats')).includes(`Erwartete Rendite pro Jahr ${pc(expect(ad, MOD.longRun.cash, MOD.longRun.bonds))}`), 'ohne EZB-Daten: langfristige Annahmen, klar gesagt');
+  check((await txt(n, '#wPortfolioBody')).includes('mit langfristigen Annahmen') && (await txt(n, '#wPortfolioBody .stats')).includes(`Erwartet pro Jahr ${pc(expect(ad, MOD.longRun.cash, MOD.longRun.bonds))}`), 'ohne EZB-Daten: langfristige Annahmen, klar gesagt');
   check(/noch nicht da/.test(await txt(n, '#wZinsen')), 'Zinskarte sagt, dass die Daten fehlen');
 
   // Handy

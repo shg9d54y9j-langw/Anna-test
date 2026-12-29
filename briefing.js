@@ -1,7 +1,7 @@
 // ---------- Tagesbriefing: die wichtigsten Punkte des Tages, nach Dringlichkeit ----------
 // Ganz oben auf der Startseite: Stops und Kursalarme zuerst, dann Warnungen zu Depot-Aktien, Quartalszahlen heute und morgen,
-// Zinsentscheid, Marktlage, Chancen auf der Merkliste und die fällige Sicherung. Höchstens fünf Punkte – der Rest steht in den
-// Karten darunter. Alles wird im Browser aus den vorhandenen Daten berechnet; nichts wird hochgeladen.
+// Zinsentscheid, Marktlage, Chancen auf der Watchlist, überschrittene Limits im Haushaltsbuch und die fällige Sicherung. Drei Punkte sind sofort zu sehen, weitere auf
+// Tipp. Daneben Mia mit „Sprechen“ und „Mein Tag“. Alles wird im Browser aus den vorhandenen Daten berechnet; nichts wird hochgeladen.
 (() => {
   const S = window.DTD.shared;
   const fin = Number.isFinite;
@@ -26,30 +26,37 @@
       const x = S.item(h.sym);
       if (!x || !fin(x.last) || !fin(h.stop) || !(h.stop > 0)) continue;
       const dist = (x.last / h.stop - 1) * 100;
-      if (x.last <= h.stop || (fin(x.lo1d) && x.lo1d <= h.stop)) add(0, "down", `${h.sym} hat Ihren Stop ${price(h.stop)} erreicht (zuletzt ${price(x.last)}) – in eToro prüfen, ob verkauft wurde.`, { sym: h.sym });
-      else if (dist <= 3) add(1, "warn", `${h.sym} liegt nur ${fmt(dist, 1)} % über Ihrem Stop ${price(h.stop)}.`, { sym: h.sym });
+      if (x.last <= h.stop || (fin(x.lo1d) && x.lo1d <= h.stop)) add(0, "down", `${nameOf(h.sym)} hat Ihren Stop ${price(h.stop)} erreicht (zuletzt ${price(x.last)}) – beim Broker prüfen, ob verkauft wurde.`, { sym: h.sym });
+      else if (dist <= 3) add(1, "warn", `${nameOf(h.sym)} liegt nur ${fmt(dist, 1)} % über Ihrem Stop ${price(h.stop)}.`, { sym: h.sym });
     }
+    // Eigene Erinnerungen (Mia oder „Erinnere mich …“)
+    for (const r of window.DTD.reminders ? window.DTD.reminders.due() : []) add(1, "info", `${r.t}${r.d < today ? ` (${window.DTD.reminders.when(r)})` : r.h ? `, ${r.h} Uhr` : ""}`, { rem: r.id });
     // Kursalarme
     for (const a of alarms()) {
       const x = S.item(a.sym);
       if (!x || !fin(x.last)) continue;
       const hit = a.dir === "up" ? x.last >= a.price || (fin(x.hi1d) && x.hi1d >= a.price) : x.last <= a.price || (fin(x.lo1d) && x.lo1d <= a.price);
-      if (hit) add(0, a.dir === "up" ? "up" : "down", `Kursalarm ${a.sym} ${a.dir === "up" ? "über" : "unter"} ${price(a.price)} erreicht (zuletzt ${price(x.last)}).`, { sym: a.sym });
+      if (hit) add(0, a.dir === "up" ? "up" : "down", `Kursalarm: ${nameOf(a.sym)} ${a.dir === "up" ? "über" : "unter"} ${price(a.price)} erreicht (zuletzt ${price(x.last)}).`, { sym: a.sym });
     }
     // Quartalszahlen heute und morgen
     for (const sym of [...mine, ...watch]) {
       const x = S.item(sym);
       if (!x || !x.earn || (x.earn.date !== today && x.earn.date !== tomorrow)) continue;
       const when = `${x.earn.date === today ? "heute" : "morgen"}${x.earn.hour === "bmo" ? " vor Börsenbeginn" : x.earn.hour === "amc" ? " nach Börsenschluss" : ""}`;
-      add(mine.has(sym) ? 1 : 2, "info", `${sym} meldet ${when} Quartalszahlen${mine.has(sym) ? " – der Kurs kann stark springen, Stop prüfen" : ""}.`, { sym });
+      add(mine.has(sym) ? 1 : 2, "info", `${nameOf(sym)} meldet ${when} Quartalszahlen${mine.has(sym) ? " – der Kurs kann stark springen, Stop prüfen" : ""}.`, { sym });
     }
-    // Hinweise zu den Aktien: Warnungen im Depot, Chancen auf der Merkliste
+    // Hinweise zu den Aktien: Warnungen im Depot, Chancen auf der Watchlist
     const smart = window.DTD.smartAlerts ? window.DTD.smartAlerts() : [];
     for (const a of smart) {
       if (a.type === "earn") continue;   // steht schon oben
-      if (a.where === "Depot" && (a.level === "high" || a.level === "warn")) add(a.level === "high" ? 1 : 2, a.level === "high" ? "down" : "warn", `${a.sym} ${a.text}`, { sym: a.sym });
-      if (a.where === "Merkliste" && a.level === "good" && (a.type === "swing" || a.type === "note")) add(2, "up", `${a.sym} ${a.text}`, { sym: a.sym });
+      if (a.where === "Depot" && (a.level === "high" || a.level === "warn")) add(a.level === "high" ? 1 : 2, a.level === "high" ? "down" : "warn", window.DTD.smartLine(a), { sym: a.sym });
+      if (a.where === "Watchlist" && a.level === "good" && (a.type === "swing" || a.type === "note")) add(2, "up", window.DTD.smartLine(a), { sym: a.sym });
     }
+    // Gebrochene Trends im Depot: dieselbe Einschätzung wie im Portfolio („Verkauf prüfen“), in einer Zeile
+    const told = new Set(smart.filter(a => a.where === "Depot" && a.level === "high").map(a => a.sym));
+    const sells = (window.DTD.pfSnapshot ? window.DTD.pfSnapshot().rows : []).filter(r => r.x && r.verdict && r.verdict.key === "sell" && !told.has(r.sym));
+    if (sells.length === 1) add(1, "down", `${nameOf(sells[0].sym)}: Trend gebrochen, Kurs unter dem 200-Tage-Schnitt – Verkauf prüfen.`, { sym: sells[0].sym });
+    else if (sells.length) { const n = sells.map(r => nameOf(r.sym)), k = n.length > 3 ? 2 : n.length - 1; add(1, "down", `Verkauf prüfen: ${n.slice(0, k).join(", ")} und ${n.length > 3 ? `${n.length - 2} weitere` : n[k]} – Trend gebrochen (unter dem 200-Tage-Schnitt).`, { href: "#portfolio" }); }
     // Zinsentscheid heute oder morgen
     for (const d of window.DTD.nextMarketDates ? window.DTD.nextMarketDates() : []) {
       const day = viennaDay(d.date);
@@ -62,22 +69,29 @@
       add(o.light === "red" ? 1 : 3, o.light === "red" ? "down" : o.light === "green" ? "up" : "warn",
         `Marktlage: ${LIGHT_TXT[o.light]}${size !== null && size < 100 ? ` – neue Positionen mit ${size} % der üblichen Größe` : o.light === "green" ? " – Trendfolge-Regeln erlauben volle Positionen" : ""}.`, { href: "#markt" });
     }
+    // Haushaltsbuch: selbst gesetztes Limit überschritten
+    const over = window.DTD.budget && Object.keys(window.DTD.budget.limits()).length ? window.DTD.budget.analyze().cats.filter(c => c.limit && c.over) : [];
+    if (over.length) add(2, "warn", `${over.length === 1 ? `${over[0].n}: ${fmt(over[0].sum, 0)}\u00a0€ von ${fmt(over[0].limit, 0)}\u00a0€ – Limit` : `${over.slice(0, 3).map(c => c.n).join(", ")}: Limits`} in diesem Monat überschritten.`, { href: "#budget" });
     // Sicherung
-    if (window.DTD.backupDue && window.DTD.backupDue()) add(3, "info", "Sicherung fällig – Depot, Merkliste und Einstellungen als Datei sichern.", { href: "#pfBackup" });
+    if (window.DTD.backupDue && window.DTD.backupDue()) add(3, "info", `${window.DTD.backupAge() === null ? "Noch keine Sicherung" : `Letzte Sicherung vor ${fmt(window.DTD.backupAge(), 0)} Tagen`} – Ihre Daten liegen nur in diesem Browser. Als Datei sichern.`, { href: "#pfBackup" });
     return out.sort((a, b) => a.rank - b.rank);
   }
   const ICON = { down: ["▼", "down"], warn: ["!", "warn-t"], up: ["▲", "up"], info: ["i", "muted"] };
   function card() {
     if (!S.get("stocks")) return "";
-    const all = items(), top = all.slice(0, 5);
+    const all = items(), top = all.slice(0, 3), more = all.slice(3, 10);
     const urgent = all.filter(i => i.rank <= 1).length;
-    const date = new Date().toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Vienna" });
-    const row = i => `<li class="brief-row${i.rank === 0 ? ` now ${i.tone}` : ""}"><span class="sa-icon ${ICON[i.tone][1]}" aria-hidden="true">${ICON[i.tone][0]}</span><span class="brief-t">${i.sym ? `<button type="button" class="name-link" data-open="${esc(i.sym)}">${esc(i.text)}</button>` : i.href ? `<a href="${i.href}">${esc(i.text)}</a>` : esc(i.text)}</span></li>`;
-    const hs = holdings().length + watched().length;
+    const row = i => `<li class="brief-row${i.rank === 0 ? ` now ${i.tone}` : ""}"><span class="sa-icon ${ICON[i.tone][1]}" aria-hidden="true">${ICON[i.tone][0]}</span><span class="brief-t">${i.sym ? `<button type="button" class="name-link" data-open="${esc(i.sym)}">${esc(i.text)}</button>` : i.href ? `<a href="${i.href}">${esc(i.text)}</a>` : esc(i.text)}</span>${i.rem ? `<button type="button" class="link-btn" data-rem="done:${esc(i.rem)}">Erledigt</button>` : ""}</li>`;
+    const mine = holdings().length + watched().length;
+    const M = window.DTD.mia, name = M ? M.name() : "";   // assistant.js: Figur und Gespräch gehören zum Tagesüberblick
+    const n = all.length, say = urgent ? `${urgent} ${urgent === 1 ? "Punkt" : "Punkte"} heute prüfen` : n ? `Nichts Dringendes, ${n} ${n === 1 ? "Hinweis" : "Hinweise"}` : mine ? "Alles ruhig bei Ihren Aktien" : "Nichts Dringendes";
     return `<article class="card brief" id="briefing" data-section="Heute">
-      <div class="card-head"><h2 class="card-title">Heute wichtig</h2><span class="muted small">${date}</span></div>
-      ${top.length ? `<ol class="brief-list">${top.map(row).join("")}</ol>` : `<p class="small">Heute nichts Dringendes${hs ? " – Ihre Aktien sind ruhig" : ""}.</p>`}
-      <p class="muted small brief-foot">${urgent ? `${urgent} ${urgent === 1 ? "Punkt" : "Punkte"} heute prüfen` : "Kein dringender Punkt"}${all.length > top.length ? ` · ${all.length - top.length} weitere in den Karten darunter` : ""}${!hs ? ' · <a href="#portfolio">Depot eintragen</a>, damit das Briefing Ihre Aktien kennt' : ""}</p>
+      <div class="brief-top">${M ? `<button type="button" class="mia-strip-face" data-mia-open="talk" aria-label="Mit ${esc(name)} sprechen">${M.face()}</button>` : ""}
+        <div><h2 class="card-title">Heute wichtig</h2><p class="muted small brief-sub">${say}</p></div></div>
+      ${top.length ? `<ol class="brief-list">${top.map(row).join("")}</ol>` : ""}
+      ${more.length ? `<details class="more brief-more"><summary>${more.length} ${more.length === 1 ? "weiterer Punkt" : "weitere Punkte"}</summary><ol class="brief-list">${more.map(row).join("")}</ol></details>` : ""}
+      ${!mine ? `<p class="small"><a href="#portfolio">Depot eintragen</a>, dann stehen hier die wichtigsten Punkte zu Ihren Aktien.</p>` : ""}
+      ${M ? `<div class="btn-row"><button type="button" class="btn mia-say" data-mia-open="talk">${M.mic}Mit ${esc(name)} sprechen</button><button type="button" class="btn ghost" data-mia-open="brief">Mein Tag</button></div>` : ""}
     </article>`;
   }
   window.DTD.briefingItems = items;

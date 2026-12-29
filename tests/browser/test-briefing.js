@@ -1,10 +1,11 @@
 // Browser-Test (Playwright) – läuft in der Rechenkontrolle über tests/browser/run.sh
 // Tagesbriefing „Heute wichtig“: ganz oben auf der Startseite, Stop erreicht (auch im Tagestief) und Kursalarm zuerst, dann Stop in der Nähe und
-// Quartalszahlen morgen, höchstens fünf Punkte, antippen öffnet die Aktie; ohne Depot ein kurzer Hinweis. Feste Uhrzeit:
+// Quartalszahlen morgen; drei Punkte sofort sichtbar, der Rest hinter „weitere Punkte“, antippen öffnet die Aktie; ohne Depot ein kurzer Hinweis. Feste Uhrzeit:
 // Montag, 16.11.2026, 08:00 Uhr in Wien (NVDA meldet am Dienstag). node test-briefing.js <port> <ausgabe>
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
+const { openRows } = require('./helpers');
 const stocks = fs.readFileSync(path.join(__dirname, 'fixtures', 'stocks.json'), 'utf8');
 
 (async () => {
@@ -32,19 +33,22 @@ const stocks = fs.readFileSync(path.join(__dirname, 'fixtures', 'stocks.json'), 
   });
   const first = await p.$eval('#ovSmart', e => e.firstElementChild && e.firstElementChild.dataset.home);
   check(first === 'brief', `„Heute wichtig“ ist die erste Karte (${first})`);
+  const seen = await p.$$eval('#briefing .brief-row', l => l.filter(e => !e.closest('details:not([open])')).length), rest = await p.$eval('#briefing .brief-more summary', e => e.textContent).catch(() => '');
+  check(seen === 3 && /^\d+ weitere(r)? Punkte?$/.test(rest), `drei Punkte sofort sichtbar, dahinter „${rest}“`);
+  await openRows(p, '#briefing');
   const rows = await p.$$eval('#briefing .brief-row', l => l.map(r => ({ now: r.classList.contains('now'), t: r.innerText.replace(/\s+/g, ' ').trim() })));
   console.log(rows.map(r => `  ${r.now ? '!' : '·'} ${r.t}`).join('\n'));
-  check(rows.length >= 4 && rows.length <= 5, `höchstens fünf Punkte (${rows.length})`);
-  check(rows[0].now && rows[1].now && rows.slice(0, 2).some(r => /KO hat Ihren Stop 96,00 erreicht/.test(r.t)) && rows.slice(0, 2).some(r => /Kursalarm TSLA über 380,00 erreicht/.test(r.t)), 'Stop erreicht und Kursalarm zuerst, hervorgehoben');
-  check(rows.some(r => /AAPL liegt nur 2,9 % über Ihrem Stop 341,00/.test(r.t)) && !rows.some(r => /AAPL hat Ihren Stop/.test(r.t)), 'Stop in der Nähe (AAPL 2,9 %), aber nicht erreicht');
-  check(rows.some(r => /NVDA meldet morgen nach Börsenschluss Quartalszahlen – der Kurs kann stark springen, Stop prüfen/.test(r.t)), 'Quartalszahlen morgen für eine Depot-Aktie');
-  const foot = await p.$eval('#briefing .brief-foot', e => e.innerText);
-  check(/\d+ Punkte heute prüfen/.test(foot), `Fußzeile: ${foot}`);
+  check(rows.length >= 4 && rows.length <= 10, `höchstens zehn Punkte (${rows.length})`);
+  check(rows[0].now && rows[1].now && rows.slice(0, 2).some(r => /Coca-Cola hat Ihren Stop 96,00 erreicht/.test(r.t)) && rows.slice(0, 2).some(r => /Kursalarm: Tesla[^:]* über 380,00 erreicht/.test(r.t)), 'Stop erreicht und Kursalarm zuerst, hervorgehoben');
+  check(rows.some(r => /Apple liegt nur 2,9 % über Ihrem Stop 341,00/.test(r.t)) && !rows.some(r => /Apple hat Ihren Stop/.test(r.t)), 'Stop in der Nähe (AAPL 2,9 %), aber nicht erreicht');
+  check(rows.some(r => /NVIDIA meldet morgen nach Börsenschluss Quartalszahlen – der Kurs kann stark springen, Stop prüfen/.test(r.t)), 'Quartalszahlen morgen für eine Depot-Aktie');
+  const say = await p.$eval('#briefing .brief-sub', e => e.innerText);
+  check(/\d+ Punkte heute prüfen/.test(say), `Zeile unter der Überschrift: ${say}`);
   try { await (await p.$('#briefing')).screenshot({ path: `${out}/briefing.png` }); } catch { /* Bildschirmfoto nur zur Ansicht */ }
   await p.click('#briefing .brief-row [data-open="KO"]'); await p.waitForTimeout(600);
   check(await p.evaluate(() => location.hash === '#aktie' && document.getElementById('stockInput').value === 'KO'), 'Antippen öffnet die Aktie im Aktien-Check');
 
-  // ohne Depot und Merkliste
+  // ohne Depot und Watchlist
   const q = await page({ 'dtd-wn-seen': 'zzz' });
   const txt = await q.$eval('#briefing', e => e.innerText.replace(/\s+/g, ' '));
   check(/Depot eintragen/.test(txt), `ohne Depot: Hinweis zum Eintragen (${txt.slice(0, 120)})`);

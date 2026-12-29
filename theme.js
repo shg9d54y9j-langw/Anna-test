@@ -1,17 +1,28 @@
-// ---------- Farbschema: hell, dunkel oder wie das Gerät (Standard) ----------
+// ---------- Farbschema: hell (Standard), dunkel oder wie das Gerät ----------
 // Läuft im <head> vor dem ersten Zeichnen, damit nichts aufblitzt. Die Wahl bleibt in diesem Browser (dtd-theme, Teil der
 // Sicherung). Wechsel per Schalter lädt die Seite neu, damit auch Diagramme und TradingView-Fenster die neuen Farben bekommen.
 (() => {
-  const KEY = "dtd-theme", ORDER = ["auto", "light", "dark"];
-  let pref = "auto";
-  try { const v = JSON.parse(localStorage.getItem(KEY) || '"auto"'); if (ORDER.includes(v)) pref = v; } catch { /* ohne Speicher: wie das Gerät */ }
-  const mq = window.matchMedia ? window.matchMedia("(prefers-color-scheme: light)") : null;
-  const effective = () => (pref === "light" || (pref === "auto" && mq && mq.matches) ? "light" : "dark");
+  const KEY = "dtd-theme", ORDER = ["light", "dark", "auto"];
+  // Neues helles Design (Dezember 2026): einmalig auf hell stellen, auch wenn früher „dunkel“ oder „wie das Gerät“ galt – danach
+  // zählt wieder nur die eigene Wahl.
+  const LOOK = "dtd-look", NOW = "papier";
+  let pref = "light";
+  try {
+    if (JSON.parse(localStorage.getItem(LOOK) || "null") === NOW) {
+      const v = JSON.parse(localStorage.getItem(KEY) || '"light"');
+      if (ORDER.includes(v)) pref = v;
+    } else {
+      localStorage.removeItem(KEY);
+      localStorage.setItem(LOOK, JSON.stringify(NOW));
+    }
+  } catch { /* ohne Speicher: hell */ }
+  const mq = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+  const effective = () => (pref === "dark" || (pref === "auto" && mq && mq.matches) ? "dark" : "light");
   function apply() {
     const t = effective();
     document.documentElement.dataset.theme = t;
     const m = document.querySelector('meta[name="theme-color"]');
-    if (m) m.content = t === "light" ? "#f4f4f7" : "#07070a";
+    if (m) m.content = t === "dark" ? "#171f28" : "#ffffff";   // wie die Kopfzeile
   }
   apply();
   // Gerät stellt um (z. B. abends auf dunkel): Farben sofort, Diagramme beim nächsten Zeichnen

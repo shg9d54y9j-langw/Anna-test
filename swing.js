@@ -5,7 +5,7 @@
   const A = (url, text) => `<a href="${url}" target="_blank" rel="noopener noreferrer">${text}</a>`;
   const DOI = (doi, text) => A(`https://doi.org/${doi}`, text);
   const sign = (x, d = 1) => (Number.isFinite(x) ? (x > 0 ? "+" : "") + fmt(x, d) : "–");
-  const pc = (x, d = 1) => (Number.isFinite(x) ? `<span class="${x < 0 ? "down" : "up"}">${sign(x, d)} %</span>` : "–");
+  const pc = pcHtml;
   const price = x => (!Number.isFinite(x) ? "–" : x >= 1000 ? fmt(x, 0) : x >= 1 ? fmt(x, 2) : fmt(x, 4));
   const eur = x => (Number.isFinite(x) ? `${fmt(x, 0)} €` : "–");
   const dDate = iso => (iso ? new Date(`${String(iso).slice(0, 10)}T12:00:00Z`).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" }) : "–");
@@ -73,22 +73,24 @@
     const txt = `Die Daten sprechen dafür: ${parts.join(", ")}. Welche Geschichte dahintersteckt, prüft die wöchentliche Recherche – danach steht hier ein Steckbrief mit Quellen.`;
     return `<p class="small idea-why"><b>Theorie:</b> ${full ? txt : `${parts.slice(0, 3).join(", ")}.`}</p>`;
   }
+  // Kurs in der Währung der Börse und in Euro (plan.js)
+  const cur = sym => (window.DTD.plan ? window.DTD.plan.sign(sym) : ""), two = (sym, v) => (window.DTD.plan ? window.DTD.plan.dual(sym, v) : `<b class="num">${price(v)}</b>`);
   function howTo(s, z) {
-    const half = z ? z.amount / 2 : null;
     const buy = s.state === "buy" && s.earnSoon
       ? `Erst nach den Quartalszahlen am ${dDate(s.earnSoon)} kaufen – an Zahlentagen springt der Kurs oft über den Stop hinweg. Danach gilt der Plan, wenn der Kurs noch in der Kaufzone liegt.`
-      : s.entryType === "market" ? `„Kaufen“, Marktpreis – jetzt etwa <b class="num">${price(s.entry)}</b>.`
-      : s.entryType === "limit" ? `„Order“ statt sofort kaufen, Kurs <b class="num">${price(s.entry)}</b>: eToro kauft, sobald der Kurs dorthin zurückfällt. Fällt er nicht, entgeht Ihnen nur ein überhitzter Kauf.`
-      : `Kursalarm bei <b class="num">${price(s.entry)}</b> setzen – <button type="button" class="btn ghost small-btn" data-alarm="${esc(s.sym)}" data-price="${s.entry}" data-why="${s.why === "high" ? "Ausbruch über das Jahreshoch" : "zurück über den 50-Tage-Schnitt"}">hier in RojkoMoney</button> oder in der eToro-App bzw. bei TradingView. eToro-Orders kaufen nur unter dem aktuellen Kurs – kaufen Sie erst, wenn der Kurs ${s.why === "high" ? "über das Jahreshoch steigt" : "wieder über den 50-Tage-Schnitt steigt"}.`;
+      : s.entryType === "market" ? `Jetzt kaufen, etwa zu ${two(s.sym, s.entry)} – am besten mit einem Limit knapp darüber.`
+      : s.entryType === "limit" ? `Eine Limit-Order bei ${two(s.sym, s.entry)} aufgeben. Gekauft wird, sobald der Kurs dorthin zurückfällt. Fällt er nicht, entgeht Ihnen nur ein überhitzter Kauf.`
+      : `Erst kaufen, wenn der Kurs ${s.why === "high" ? "über das Jahreshoch" : "wieder über den 50-Tage-Schnitt"} steigt: ${two(s.sym, s.entry)}. <button type="button" class="btn ghost small-btn" data-alarm="${esc(s.sym)}" data-price="${s.entry}" data-why="${s.why === "high" ? "Ausbruch über das Jahreshoch" : "zurück über den 50-Tage-Schnitt"}">Kursalarm setzen</button>`;
     return `<div class="howto">
-        <p class="howto-title">So stellen Sie es bei eToro ein</p>
+        <p class="howto-title">So geben Sie es beim Broker ein</p>
         <ol class="steps">
           <li><b>Kauf:</b> ${buy}</li>
-          <li><b>Betrag:</b> ${z ? `<b class="num">${eur(z.amount)}</b>, aufgeteilt in zwei Käufe zu je ${eur(half)}` : "–"} – Hebel x1, also echte Aktien.${z && z.spec ? " Spekulative Firma: halbes Risiko." : ""}${z && z.capped ? " Auf den Höchstanteil je Aktie begrenzt." : ""}</li>
-          <li><b>Stop Loss:</b> <b class="num">${price(s.stop)}</b> (${pc(s.stopPct)}) bei beiden Käufen, mit Häkchen bei „Trailing Stop Loss“: Der Stop wandert mit, wenn der Kurs steigt.${z ? ` Greift er, verlieren Sie etwa ${eur(z.loss)}.` : ""}</li>
-          <li><b>Take Profit:</b> erster Kauf bei <b class="num">${price(s.target)}</b> (${pc(s.targetPct)}), zweiter Kauf ohne Take Profit – er läuft, solange der Trend hält.</li>
-          <li><b>Verkaufen</b> auch ohne Stop, wenn der Kurs unter den 200-Tage-Schnitt fällt (jetzt ${price(s.s200)}); nach 3 Monaten ohne Fortschritt prüfen, ob die Theorie noch stimmt; spätestens nach 12 Monaten neu bewerten.</li>
+          <li><b>Betrag:</b> ${z ? `rund <b class="num">${eur(z.amount)}</b>` : "–"}, ohne Hebel.${z && z.spec ? " Spekulative Firma: halbes Risiko." : ""}${z && z.capped ? " Auf den Höchstanteil je Aktie begrenzt." : ""}</li>
+          <li><b>Stop:</b> gleich danach eine Stop-Order bei ${two(s.sym, s.stop)} (${pc(s.stopPct)}) für alle Stücke. Steigt der Kurs, ziehen Sie sie nach.${z ? ` Greift sie, verlieren Sie etwa ${eur(z.loss)}.` : ""}</li>
+          <li><b>Ziel:</b> bei ${two(s.sym, s.target)} (${pc(s.targetPct)}) die Hälfte verkaufen. Der Rest läuft weiter, solange der Trend hält.</li>
+          <li><b>Verkaufen</b> auch ohne Stop, wenn der Kurs unter den 200-Tage-Schnitt fällt (jetzt ${two(s.sym, s.s200)}); nach 3 Monaten ohne Fortschritt prüfen, ob die Theorie noch stimmt; spätestens nach 12 Monaten neu bewerten.</li>
         </ol>
+        <p class="muted small">Bei Trade Republic und Scalable sind Kauf und Stop zwei Aufträge, fürs Ziel reicht ein Kursalarm. Bei eToro tragen Sie Stop und Ziel gleich beim Kauf ein.</p>
       </div>`;
   }
   function dataLine(s) {
@@ -97,46 +99,54 @@
     if (s.earn) parts.push(`nächste Zahlen ${dDate(s.earn)}`);
     return `<p class="muted small">${parts.join(" · ")}</p>`;
   }
+  // eine Zeile je Aktie: Name, Zustand und Betrag, Einstieg und Stop – Theorie, Marken und eToro-Einstellungen beim Antippen
+  const num = (l, v) => `<div><span>${l}</span> <span class="num">${v}</span></div>`;
   function card(s, info) {
-    const [lab, cls] = label(s), z = size(s);
+    const [lab, cls] = label(s), z = size(s), n = window.DTD.score && window.DTD.score(s.sym);
     const isNew = s.since && data && s.since === data.updated.slice(0, 10) && s.state === "buy";
-    return `<article class="idea swing-card">
-      <div class="idea-head"><button type="button" class="idea-sym" data-open="${esc(s.sym)}">${esc(s.sym)}</button>${(() => { const n = window.DTD.score && window.DTD.score(s.sym); return n && Number.isFinite(n.note) ? `<span class="w-note ${window.DTD.scoreTone(n.note)}" title="Gesamtnote ${n.note} von 100">${n.note}</span>` : ""; })()}<button type="button" class="name-link muted small idea-name" data-open="${esc(s.sym)}">${esc(s.name || "")}</button>${window.DTD.watch ? window.DTD.watch.star(s.sym, "sm") : ""}<span class="light ${cls}">${lab}${isNew ? " · neu" : ""}</span></div>
-      ${themeChips(s, info)}
-      ${thesis(s, false)}
-      <div class="idea-levels"><span>Kauf <b class="num">${price(s.entry)}</b> <span class="muted">${s.entryType === "market" ? "Markt" : s.entryType === "limit" ? "Order" : "Alarm"}</span></span><span>Stop <b class="num">${price(s.stop)}</b> ${pc(s.stopPct)}</span><span>Ziel für die Hälfte <b class="num">${price(s.target)}</b> ${pc(s.targetPct)}</span><span>Betrag <b class="num">${z ? eur(z.amount) : "–"}</b></span></div>
-      <details class="swing-more"><summary>Theorie, Daten und eToro-Einstellungen</summary>
-        ${thesis(s, true)}
-        ${dataLine(s)}
-        ${howTo(s, z)}
-      </details>
-      <details class="swing-more swing-chart" data-tv="${esc(s.tv || s.sym)}"><summary>Diagramm</summary>
-        ${window.DTD.levelLadder ? window.DTD.levelLadder([
-          { label: "Kurs jetzt", v: s.last, kind: "now" },
-          s.entryType !== "market" ? { label: s.entryType === "limit" ? "Kauf-Order" : "Kursalarm", v: s.entry, kind: "buy" } : null,
-          { label: "Stop Loss", v: s.stop, kind: "stop" },
-          { label: "Ziel für die Hälfte", v: s.target, kind: "target" },
-          { label: "50-Tage-Schnitt", v: s.s50, kind: "avg" },
-          { label: "200-Tage-Schnitt", v: s.s200, kind: "avg" },
-          { label: "52-Wochen-Hoch", v: s.hi52, kind: "range" },
-          { label: "52-Wochen-Tief", v: s.lo52, kind: "range" },
-        ], `Kauf, Stop und Ziel neben den Trendlinien · Kurs vom ${dDate(s.asOf)}`) : ""}
-        <div class="big-chart" id="swChart-${esc(s.sym.replace(/[^A-Za-z0-9_-]/g, "_"))}"></div>
-        <p class="small muted">Tageskerzen der letzten 12 Monate, live von TradingView.</p>
-      </details>
-    </article>`;
+    return foldRow({
+      key: `sw-${s.sym}`, name: shortName(s.name || s.sym), sub: s.sym, cls: "idea swing-card", attrs: ` data-sym="${esc(s.sym)}"`, tag: isNew ? `<i class="pf-n">neu</i>` : "",
+      state: `<span class="light ${cls}">${lab}</span>`, mid: z ? `ca. ${eur(z.amount)}` : "", val: `${price(s.entry)}${cur(s.sym)}`, small: `Stop ${pc(s.stopPct, 0)}`,
+      body: `${themeChips(s, info)}
+        ${thesis(s, false)}
+        <div class="pf-nums">${num(s.entryType === "market" ? "Kauf zum Marktpreis" : s.entryType === "limit" ? "Kauf mit Limit" : "Kauf erst ab", two(s.sym, s.entry))}${num("Stop", `${two(s.sym, s.stop)} ${pc(s.stopPct)}`)}${num("Ziel für die Hälfte", `${two(s.sym, s.target)} ${pc(s.targetPct)}`)}${num("Betrag", `<b>${z ? eur(z.amount) : "–"}</b>`)}${n && Number.isFinite(n.note) ? num("Gesamtnote", `<b class="w-note ${window.DTD.scoreTone(n.note)}">${n.note}</b> <span class="muted">von 100</span>`) : ""}</div>
+        <details class="swing-more" data-keep="swm-${esc(s.sym)}"><summary>Theorie, Daten und Schritte beim Broker</summary>
+          ${thesis(s, true)}
+          ${dataLine(s)}
+          ${howTo(s, z)}
+        </details>
+        <details class="swing-more swing-chart" data-tv="${esc(s.tv || s.sym)}"><summary>Diagramm</summary>
+          ${window.DTD.levelLadder ? window.DTD.levelLadder([
+            { label: "Kurs jetzt", v: s.last, kind: "now" },
+            s.entryType !== "market" ? { label: s.entryType === "limit" ? "Kauf-Order" : "Kursalarm", v: s.entry, kind: "buy" } : null,
+            { label: "Stop Loss", v: s.stop, kind: "stop" },
+            { label: "Ziel für die Hälfte", v: s.target, kind: "target" },
+            { label: "50-Tage-Schnitt", v: s.s50, kind: "avg" },
+            { label: "200-Tage-Schnitt", v: s.s200, kind: "avg" },
+            { label: "52-Wochen-Hoch", v: s.hi52, kind: "range" },
+            { label: "52-Wochen-Tief", v: s.lo52, kind: "range" },
+          ], `Kauf, Stop und Ziel neben den Trendlinien · Kurs vom ${dDate(s.asOf)}`) : ""}
+          <div class="big-chart" id="swChart-${esc(s.sym.replace(/[^A-Za-z0-9_-]/g, "_"))}"></div>
+          <p class="small muted">Tageskerzen der letzten 12 Monate, live von TradingView.</p>
+        </details>
+        <div class="btn-row pf-actions"><button type="button" class="btn ghost" data-open="${esc(s.sym)}">Aktien-Check</button>${window.DTD.watch ? window.DTD.watch.button(s.sym) : ""}</div>`,
+    });
   }
-  const section = (name, title, sub, body, count) => `<article class="card" data-section="${name}">
-      <div class="card-head"><h2 class="card-title">${title}</h2>${count === undefined ? "" : `<span class="muted small">${count} Werte</span>`}</div>
-      ${sub ? `<p class="muted small" style="margin:-6px 0 12px">${sub}</p>` : ""}${body}
+  // info: Anzahl der Aktien oder eine kurze Angabe; nur die Kaufzone ist von Anfang an offen
+  const section = (name, title, sub, body, info) => `<article class="card" data-section="${name}" data-fold="sw${name.replace(/[^A-Za-z]/g, "")}"${name === "Kaufzone" ? " data-fold-open" : ""}>
+      <div class="card-head"><h2 class="card-title">${title}</h2>${info === undefined ? "" : `<span class="muted small">${typeof info === "number" ? `${info} ${info === 1 ? "Aktie" : "Aktien"}` : info}</span>`}</div>
+      ${sub ? `<p class="muted small" style="margin:0 0 12px">${sub}</p>` : ""}${body}
     </article>`;
-  const cards = (list, info, empty) => (list.length ? `<div class="ideas">${list.map(s => card(s, info)).join("")}</div>` : `<p class="muted">${empty}</p>`);
+  const cards = (list, info, empty) => (list.length ? `<div class="pf-list">${list.map(s => card(s, info)).join("")}</div>` : `<p class="muted">${empty}</p>`);
 
-  function headCard() {
+  function standLine() {
     const t = new Date(data.dataUpdated || data.updated).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" });
+    return `<p class="stand-line muted small">Kurse vom ${t} Uhr · ${data.setups.length} Firmen geprüft</p>`;
+  }
+  function headCard() {
     const theory = data.setups.filter(s => s.src === "theory"), n = st => theory.filter(s => s.state === st).length;
-    return `<article class="card" data-section="Einstellungen">
-      <div class="card-head"><h2 class="card-title">Kurse vom ${t} Uhr</h2><span class="muted small">${theory.length} Firmen der Theorie-Seite · ${data.setups.length - theory.length} neu entdeckt</span></div>
+    return `<article class="card" data-section="Einstellungen" data-fold="swEinstellungen">
+      <div class="card-head"><h2 class="card-title">Budget und Risiko</h2><span class="muted small">${eur(pref.budget)} · ${fmt(pref.risk, pref.risk % 1 ? 1 : 0)} %</span></div>
       <p class="small">Jede Firma hat eine Theorie (warum sie profitieren sollte) – gekauft wird aber nur, wenn der Kurstrend sie bestätigt. Heute: <b>${n("buy")}</b> in der Kaufzone, <b>${n("wait") + n("alert")}</b> bald kaufbar, <b>${n("watch")}</b> zum Beobachten, <b>${n("avoid")}</b> Finger weg.${n("buy") < 3 ? " Wenige Käufe sind Absicht: Die Regeln kaufen nur im Aufwärtstrend und warten in Korrekturen ab." : ""}</p>
       ${data.preview ? `<p class="hint">Vorschau aus den Kursen vom ${dDate(data.dataUpdated)}. Ab dem nächsten Aktien-Datenlauf rechnet der Planer zweimal pro Börsentag selbst neu, und die Bilanz der Signale beginnt.</p>` : ""}
       <div class="calc" style="margin-top:12px">
@@ -156,11 +166,11 @@
         <div class="trow-state"><span class="light ${cls}">${lab}</span></div>
         <div class="trow-num small"><span class="meter" role="img" aria-label="${t.up} von ${t.n} im Aufwärtstrend"><b style="width:${Math.round(share * 100)}%"></b></span>${t.up} von ${t.n} im Aufwärtstrend</div>
         <div class="trow-num small">3 Monate ${pc(t.med3m, 0)}</div>
-        <div class="trow-top">${t.top.length ? t.top.map(s => `<button type="button" class="chip-btn" data-open="${esc(s)}">${esc(s)}</button>`).join(" ") : `<span class="muted small">nichts kaufbar</span>`}</div>
+        <div class="trow-top">${t.top.length ? t.top.map(s => nameChip(s)).join(" ") : `<span class="muted small">nichts kaufbar</span>`}</div>
       </div>`;
     }).join("");
-    return section("Theorien", "Welche Theorien der Markt gerade bestätigt", "Rückenwind heißt: Mindestens 60 % der Firmen einer Theorie sind im Aufwärtstrend und der Median der letzten 3 Monate ist im Plus. Die Einschätzung der Theorie selbst steht auf der Theorie-Seite – hier zählt, ob der Markt ihr gerade folgt. Rechts die kaufbaren Firmen.",
-      `<div class="trows">${rows}</div>`);
+    return section("Theorien", "Theorien mit Rückenwind", "Welche Theorien der Markt gerade bestätigt. Rückenwind heißt: Mindestens 60 % der Firmen einer Theorie sind im Aufwärtstrend und der Median der letzten 3 Monate ist im Plus. Die Einschätzung der Theorie selbst steht auf der Theorie-Seite – hier zählt, ob der Markt ihr gerade folgt. Rechts die kaufbaren Firmen.",
+      `<div class="trows">${rows}</div>`, `${data.themes.filter(t => t.status === "tail").length} von ${data.themes.length}`);
   }
   function restCard(list, info) {
     const missing = (data.missing || []).map(sym => {
@@ -172,31 +182,31 @@
     const order = s => (s.state === "avoid" ? 2 : s.why ? 0 : 1);
     const blocks = [...groups.entries()].sort((a, b) => order(a[1][0]) - order(b[1][0])).map(([r, xs]) => {
       const [lab, cls] = label(xs[0]);
-      const chips = xs.map(s => `<button type="button" class="chip-btn" data-open="${esc(s.sym)}" title="${esc(s.name || "")} – ${esc((s.themes || []).map(k => themeName(k, info)).join(", "))}">${esc(s.sym)} ${pc(s.ret3m, 0)}</button>`).join(" ");
+      const chips = xs.map(s => nameChip(s.sym, s.name, pc(s.ret3m, 0), `${s.name || s.sym} – ${(s.themes || []).map(k => themeName(k, info)).join(", ")}`)).join(" ");
       return `<div class="rest-group"><p class="small"><span class="light ${cls}">${lab}</span> ${r} <span class="muted">(${xs.length})</span></p><div class="chips">${chips}</div></div>`;
     }).join("");
-    return section("Abwarten", "Beobachten und Finger weg", "Die Theorie mag stimmen, der Kurs bestätigt sie gerade nicht. Am Kürzel die Rendite der letzten 3 Monate. <b>Halten Sie eine davon?</b> Bei „Finger weg“ den Verkauf prüfen – unter dem 200-Tage-Schnitt verkauft auch der Planer.",
+    return section("Abwarten", "Abwarten oder meiden", "Die Theorie mag stimmen, der Kurs bestätigt sie gerade nicht. Die Zahl ist die Rendite der letzten 3 Monate. <b>Halten Sie eine davon?</b> Bei „Finger weg“ den Verkauf prüfen – unter dem 200-Tage-Schnitt verkauft auch der Planer.",
       (blocks || `<p class="muted">Keine.</p>`)
-      + (missing ? `<p class="small" style="margin-top:14px"><b>Ohne Kursdaten von eToro</b> (andere Börse oder noch nicht erfasst):</p><div class="chips">${missing}</div>` : ""), list.length);
+      + (missing ? `<p class="small" style="margin-top:14px"><b>Ohne tägliche Kursdaten</b> (andere Börse oder noch nicht erfasst):</p><div class="chips">${missing}</div>` : ""), list.length);
   }
   function ledgerCard() {
     const L = data.ledger, S = L.stats || {};
     const kpi = (lbl, val) => `<div class="kpi"><div class="lbl">${lbl}</div><div class="val">${val}</div></div>`;
-    const open = L.open.map(t => `<tr><td><button type="button" class="chip-btn" data-open="${esc(t.sym)}">${esc(t.sym)}</button><div class="muted small">seit ${dDate(t.opened)}</div></td><td class="num">${price(t.entry)}</td><td class="num">${price(t.stop)}</td><td class="opt">${t.half ? "✓ verkauft" : "–"}</td><td class="num">${pc(t.ret)}</td></tr>`).join("");
-    const closed = L.closed.slice(0, 12).map(t => `<tr><td><button type="button" class="chip-btn" data-open="${esc(t.sym)}">${esc(t.sym)}</button><div class="muted small">${dDate(t.opened)} – ${dDate(t.closed)}</div></td><td class="num">${pc(t.ret)}</td><td class="wrap small">${esc(t.exitB.why)}</td></tr>`).join("");
-    return section("Bilanz", "Bilanz der Signale", `Jedes Kaufsignal wird verfolgt, als hätte man es genau so bei eToro eingestellt – mit Stop, Trailing-Stop und Teilziel, nach Kosten (${fmt(data.rules.cost, 1)} % je Trade). So sehen Sie ehrlich, ob die Regeln funktionieren. Läuft seit ${dDate(L.startedAt)}.`,
+    const open = L.open.map(t => `<tr><td>${whoBtn(t.sym)}<div class="muted small">seit ${dDate(t.opened)}</div></td><td class="num">${price(t.entry)}</td><td class="num">${price(t.stop)}</td><td class="opt">${t.half ? "✓ verkauft" : "–"}</td><td class="num">${pc(t.ret)}</td></tr>`).join("");
+    const closed = L.closed.slice(0, 12).map(t => `<tr><td>${whoBtn(t.sym)}<div class="muted small">${dDate(t.opened)} – ${dDate(t.closed)}</div></td><td class="num">${pc(t.ret)}</td><td class="wrap small">${esc(t.exitB.why)}</td></tr>`).join("");
+    return section("Bilanz", "Bilanz der Signale", `Jedes Kaufsignal wird verfolgt, als hätte man es genau so umgesetzt – mit Stop, Trailing-Stop und Teilziel, nach Kosten (${fmt(data.rules.cost, 1)} % je Trade). So sehen Sie ehrlich, ob die Regeln funktionieren. Läuft seit ${dDate(L.startedAt)}.`,
       `<div class="stats">${kpi("Abgeschlossen", S.n || 0)}${kpi("Trefferquote", S.n ? `${fmt(S.winRate, 0)} %` : "–")}${kpi("Ø je Trade", S.n ? pc(S.avgRet) : "–")}${kpi("Offen", `${S.open || 0}${Number.isFinite(S.openRet) ? ` · ${pc(S.openRet)}` : ""}`)}</div>
       ${open ? `<h3 class="swing-h3">Offene Signale</h3><div class="table-wrap"><table class="swing-ledger"><thead><tr><th>Aktie</th><th class="num">Kauf</th><th class="num">Stop jetzt</th><th class="opt">Teilziel</th><th class="num">Stand</th></tr></thead><tbody>${open}</tbody></table></div>` : `<p class="muted" style="margin-top:12px">Noch keine offenen Signale – das erste kommt, sobald eine Firma in die Kaufzone läuft.</p>`}
       ${closed ? `<h3 class="swing-h3">Zuletzt abgeschlossen</h3><div class="table-wrap"><table class="swing-ledger"><thead><tr><th>Aktie</th><th class="num">Ergebnis</th><th>Grund</th></tr></thead><tbody>${closed}</tbody></table></div>` : ""}
-      ${S.n >= 5 && S.theory && S.scan && S.theory.n && S.scan.n ? `<p class="hint">Mit Theorie: ${S.theory.n} Trades, Ø ${sign(S.theory.avgRet)} %. Neu entdeckt: ${S.scan.n} Trades, Ø ${sign(S.scan.avgRet)} %.</p>` : ""}`);
+      ${S.n >= 5 && S.theory && S.scan && S.theory.n && S.scan.n ? `<p class="hint">Mit Theorie: ${S.theory.n} Trades, Ø ${sign(S.theory.avgRet)} %. Neu entdeckt: ${S.scan.n} Trades, Ø ${sign(S.scan.avgRet)} %.</p>` : ""}`, S.n ? `${S.n} abgeschlossen` : `${S.open || 0} offen`);
   }
   function methodCard() {
     const R = data.rules;
-    return `<article class="card" data-section="Regeln">
-      <h2 class="card-title">Die Regeln – und warum</h2>
+    return `<article class="card" data-section="Regeln" data-fold="swRegeln">
+      <div class="card-head"><h2 class="card-title">Die Regeln</h2><span class="muted small">und warum</span></div>
       <ul class="checklist">
         <li><b>Theorie plus Trend:</b> Eine gute Geschichte allein reicht nicht. Gekauft wird nur, wenn der Kurs über dem 200-Tage-Schnitt liegt, der 50er darüber und das Momentum (12 bis 1 Monat) positiv ist. Aktien mit starkem Momentum laufen im Schnitt 3–12 Monate weiter (${DOI("10.1111/j.1540-6261.1993.tb04702.x", "Jegadeesh &amp; Titman 1993")}), besonders nahe am 52-Wochen-Hoch (${DOI("10.1111/j.1540-6261.2004.00695.x", "George &amp; Hwang 2004")}).</li>
-        <li><b>Kaufzone statt Hinterherlaufen:</b> zwischen dem 50-Tage-Schnitt und 2 Tagesspannen (ATR) darüber, am Jahreshoch bis 3 ATR. Liegt der Kurs höher, ist er überhitzt – dann eine Order an der Obergrenze der Zone. Käufe über dem aktuellen Kurs (Ausbruch, Rückkehr über den 50er) gehen bei eToro nicht als Order, deshalb Kursalarm.</li>
+        <li><b>Kaufzone statt Hinterherlaufen:</b> zwischen dem 50-Tage-Schnitt und 2 Tagesspannen (ATR) darüber, am Jahreshoch bis 3 ATR. Liegt der Kurs höher, ist er überhitzt – dann eine Order an der Obergrenze der Zone. Für Käufe über dem aktuellen Kurs (Ausbruch, Rückkehr über den 50er) genügt ein Kursalarm.</li>
         <li><b>Stop Loss ${R.stopAtr} ATR unter dem Kauf, mit Trailing Stop Loss:</b> Platz für normale Schwankungen, aber kein großer Verlust. Ein Stop um 10 % hat Momentum-Crashs in der Forschung stark gedämpft (${A("https://doi.org/10.2139/ssrn.2407199", "Han, Zhou &amp; Zhu, Arbeitspapier")}, vor Kosten); Stops helfen vor allem, wenn Kurse Trends haben (${DOI("10.1016/j.finmar.2013.07.001", "Kaminski &amp; Lo 2014")}). Läge der Stop weiter als ${R.maxStopPct} % entfernt, wartet der Planer: In unruhigen Phasen bricht Momentum am ehesten ein (${DOI("10.1016/j.jfineco.2014.11.010", "Barroso &amp; Santa-Clara 2015")}).</li>
         <li><b>Hälfte mit Ziel, Hälfte laufen lassen:</b> Die erste Hälfte nimmt bei ${R.targetR} × Risiko Gewinn mit, die zweite folgt nur dem Trailing-Stop. Anleger verkaufen Gewinner sonst zu früh und halten Verlierer zu lange (${DOI("10.1111/j.1540-6261.1985.tb05002.x", "Shefrin &amp; Statman 1985")}).</li>
         <li><b>Vor Quartalszahlen warten:</b> In den ${R.earnDays} Tagen vor Zahlen keine neuen Käufe – Kurssprünge über den Stop hinweg sind dann häufig.</li>
@@ -210,17 +220,17 @@
   function render() {
     const host = $("swingBody");
     if (!host) return;
-    if (!data) { host.innerHTML = `<article class="card"><p class="muted">${loading ? "Lade den Swing-Plan …" : "Noch kein Swing-Plan vorhanden – er entsteht beim nächsten Aktien-Datenlauf (Mo–Fr gegen 6 und 14:35 Uhr)."}</p></article>`; return; }
+    if (!data) { host.innerHTML = `<article class="card"><div class="muted">${loading ? skel("Lade den Swing-Plan …", 6) : "Noch kein Swing-Plan vorhanden – er entsteht beim nächsten Aktien-Datenlauf (Mo–Fr gegen 6 und 14:35 Uhr)."}</div></article>`; return; }
     const info = themeInfo(), theory = data.setups.filter(s => s.src === "theory");
     const buyNow = theory.filter(s => s.state === "buy" && !s.earnSoon);
     const soon = theory.filter(s => (s.state === "buy" && s.earnSoon) || s.state === "wait" || s.state === "alert");
     const found = data.setups.filter(s => s.src === "scan");
     const rest = theory.filter(s => !ACTIVE.includes(s.state));
-    host.innerHTML = headCard() + themeCard(info)
-      + section("Kaufzone", "Jetzt in der Kaufzone", "Theorie und Trend passen, der Kurs ist nicht überhitzt. Die stärksten zuerst (Momentum, Trend, Analysten, Rückenwind der Theorie).", cards(buyNow, info, "Heute liegt keine Firma der Theorie-Seite in der Kaufzone."), buyNow.length)
-      + section("Bald kaufbar", "Bald kaufbar: Order oder Kursalarm setzen", "Aufwärtstrend, aber der Kurs ist gerade zu hoch, knapp unter dem Jahreshoch, kurz unter den 50-Tage-Schnitt gerutscht – oder es kommen in Kürze Quartalszahlen.", cards(soon, info, "Zurzeit keine."), soon.length)
-      + section("Neu entdeckt", "Neu entdeckt: starke Aktien ohne Steckbrief", `Aus den rund ${fmt(700, 0)} beliebtesten Aktien bei eToro: Momentum unter den besten 10 %, Aufwärtstrend, höchstens 10 % unter dem Jahreshoch, Analysten nicht skeptisch. Die wöchentliche Recherche prüft die Geschichte dahinter.`, cards(found, info, "Heute erfüllt keine Aktie ohne Steckbrief alle Bedingungen."), found.length)
-      + restCard(rest, info) + ledgerCard() + methodCard();
+    redraw(host, standLine()
+      + section("Kaufzone", "Jetzt in der Kaufzone", "Theorie und Trend passen, der Kurs ist nicht überhitzt. Die stärksten zuerst.", cards(buyNow, info, "Heute liegt keine Firma der Theorie-Seite in der Kaufzone."), buyNow.length)
+      + section("Bald kaufbar", "Bald kaufbar", "Im Aufwärtstrend, aber noch nicht jetzt: Order oder Kursalarm setzen.", cards(soon, info, "Zurzeit keine."), soon.length)
+      + section("Neu entdeckt", "Neu entdeckt", `Starke Aktien ohne Steckbrief, aus rund ${fmt(700, 0)} beliebten Aktien: Momentum unter den besten 10 %, Aufwärtstrend, höchstens 10 % unter dem Jahreshoch, Analysten nicht skeptisch. Die wöchentliche Recherche prüft die Geschichte dahinter.`, cards(found, info, "Heute erfüllt keine Aktie ohne Steckbrief alle Bedingungen."), found.length)
+      + restCard(rest, info) + headCard() + themeCard(info) + ledgerCard() + methodCard());
     host.querySelectorAll("[data-alarm]").forEach(b => b.addEventListener("click", () => {
       const ok = window.DTD.addAlarm && window.DTD.addAlarm(b.dataset.alarm, "up", Number(b.dataset.price), `Swing-Planer: ${b.dataset.why}`);
       if (ok) { b.textContent = "Alarm gesetzt ✓"; b.disabled = true; toast("Kursalarm", `${b.dataset.alarm}: Alarm bei ${b.dataset.price} gesetzt – zu sehen unter Werkzeuge.`, 5000); }
@@ -245,6 +255,7 @@
     const [next, f] = await Promise.all([S.load("swing", force), firms ? Promise.resolve(firms) : S.load("firms"),
       window.DTD.scoreReady ? window.DTD.scoreReady() : null]);   // Gesamtnote in den Karten
     if (f && f.firms) firms = f;
+    if (!S.get("fx")) S.load("fx").then(d => { if (d && data) render(); }).catch(() => null);   // Euro-Kurse für die Schritte beim Broker
     loading = false;
     if (data && next && next.updated === data.updated) return;   // nichts Neues
     data = next || data;

@@ -1,12 +1,13 @@
 // Browser-Test (Playwright) – läuft in der Rechenkontrolle über tests/browser/run.sh
 // Einfacher Einstieg: Erster Besuch am Handy zeigt die Willkommenskarte mit vier Schritten statt Änderungsliste und leerer
 // Karten; „Eine Aktie prüfen“ öffnet den Aktien-Check mit dem Cursor im Suchfeld; „Ausblenden“ bleibt gemerkt. Schnellstart-
-// Kacheln (am Computer in einer Reihe), Begrüßung nach Uhrzeit (nachts „Guten Abend“). Leiste unten: vier Bereiche und „Mehr“;
-// das Fenster „Mehr“ führt zu Vermögen, Werkzeugen, Ideen und Bots und hebt „Mehr“ hervor; ein ausgeblendeter Hauptbereich
-// macht seinen Platz frei. Hinweise lassen sich antippen und schließen. node test-start.js <port> <ausgabe>
+// Kacheln (am Computer in einer Reihe), Begrüßung nach Uhrzeit (nachts „Guten Abend“). Leiste unten: Start, Depot, Mia, Markt und
+// „Mehr“; das Fenster „Mehr“ führt mit Kacheln zu Vermögen, Haushalt, Aktien-Check, Werkzeugen und Ideen und hebt „Mehr“ hervor
+// (Bots nur, wenn eingeblendet); ein ausgeblendeter Hauptbereich macht seinen Platz frei. Hinweise lassen sich antippen und schließen. node test-start.js <port> <ausgabe>
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
+const { text } = require('./helpers');
 const stocks = fs.readFileSync(path.join(__dirname, 'fixtures', 'stocks.json'), 'utf8');
 
 (async () => {
@@ -26,7 +27,6 @@ const stocks = fs.readFileSync(path.join(__dirname, 'fixtures', 'stocks.json'), 
     await p.waitForTimeout(1200);
     return p;
   }
-  const text = (p, sel) => p.$eval(sel, e => e.innerText.replace(/\s+/g, ' ')).catch(() => '');
 
   // 1) Erster Besuch am Handy (nachts): Willkommen statt Änderungsliste und leerer Karten
   const m = await page({ width: 390, height: 844 }, null, '2026-11-16T00:30:00Z');
@@ -36,7 +36,7 @@ const stocks = fs.readFileSync(path.join(__dirname, 'fixtures', 'stocks.json'), 
   check(!(await m.$('#ovSmart .whatsnew')) && !(await m.$('[data-home="depot"]')) && !(await m.$('[data-home="alerts"]')), 'erster Besuch: keine Änderungsliste, keine leeren Karten zu Depot und Hinweisen');
   check(await m.evaluate(() => localStorage.getItem('dtd-wn-seen') !== null), 'Änderungsliste gilt beim ersten Besuch als gelesen');
   const tiles = await m.$$eval('.start-tile b', l => l.map(e => e.textContent));
-  check(tiles.join('|') === 'Aktie prüfen|Mein Depot|Marktlage|Ideen', `Schnellstart-Kacheln (${tiles.join(', ')})`);
+  check(tiles.join('|') === 'Aktie prüfen|Ausgabe|Kursalarm|Ideen', `Schnellstart-Kacheln (${tiles.join(', ')})`);
   try { await m.screenshot({ path: `${out}/start-willkommen.png` }); } catch { /* Bildschirmfoto nur zur Ansicht */ }
   await m.click('.welcome-steps [data-start-search]'); await m.waitForTimeout(700);
   check(await m.evaluate(() => location.hash === '#aktie' && document.activeElement && document.activeElement.id === 'stockInput'), '„Eine Aktie prüfen“: Aktien-Check mit Cursor im Suchfeld');
@@ -48,11 +48,11 @@ const stocks = fs.readFileSync(path.join(__dirname, 'fixtures', 'stocks.json'), 
 
   // 2) Leiste unten und „Mehr“
   const bar = await m.$$eval('.bottomnav button', l => l.map(e => e.dataset.go || (e.dataset.more !== undefined ? 'mehr' : '?')).join());
-  check(bar === 'home,portfolio,aktie,markt,mehr', `Leiste unten: vier Bereiche und „Mehr“ (${bar})`);
-  await m.click('.bottomnav [data-more]'); await m.waitForTimeout(300);
-  const sheet = await m.$$eval('.navsheet [data-go]', l => l.map(e => e.dataset.go).join());
+  check(bar === 'home,portfolio,markt,mehr' && !!(await m.$('.bottomnav .nav-mid')), `Leiste unten: drei Bereiche, Platz für Mia in der Mitte und „Mehr“ (${bar})`);
+  await m.click('.bottomnav [data-more]'); await m.waitForTimeout(500);
+  const sheet = await m.$$eval('.navsheet .navtile', l => l.map(e => e.dataset.go || e.dataset.hash).join());
   const utils = await m.$$eval('[data-more-act]', l => l.map(e => e.dataset.moreAct).join());
-  check(sheet === 'vermoegen,tools,ideas,bots' && utils === 'mia,layout,account,theme,help', `„Mehr“: weitere Bereiche mit Erklärung und Einstellungen (${sheet} · ${utils})`);
+  check(sheet === 'vermoegen,budget,aktie,tools,ideas' && utils === 'mia,layout,account,theme,help', `„Mehr“: Kacheln für weitere Bereiche (ohne Bots) und Einstellungen (${sheet} · ${utils})`);
   try { await m.screenshot({ path: `${out}/start-mehr.png` }); } catch { /* Bildschirmfoto nur zur Ansicht */ }
   await m.click('.navsheet [data-go="tools"]'); await m.waitForTimeout(500);
   const inTools = await m.evaluate(() => ({ hash: location.hash, drawer: document.getElementById('drawer').hidden, more: document.querySelector('.bottomnav [data-more]').classList.contains('on'), anyGo: !!document.querySelector('.bottomnav [data-go].on') }));
@@ -63,14 +63,14 @@ const stocks = fs.readFileSync(path.join(__dirname, 'fixtures', 'stocks.json'), 
   await m.keyboard.press('Escape');
   // Hinweis antippen schließt ihn
   await m.evaluate(() => toast('Test', 'Antippen schließt mich', 9000)); await m.waitForTimeout(100);
-  await m.click('#toasts .toast'); await m.waitForTimeout(100);
+  await m.click('#toasts .toast'); await m.waitForTimeout(350);   // blendet kurz aus
   check(!(await m.$('#toasts .toast')), 'Hinweis antippen: sofort geschlossen');
 
   // 3) Ausgeblendeter Hauptbereich (Markt) macht Platz; bestehender Nutzer ohne Willkommen, Depot-Kachel zählt
-  const u = await page({ width: 390, height: 844 }, { 'dtd-portfolio': [{ id: 'a', sym: 'NVDA', buy: 150, qty: 10 }, { id: 'b', sym: 'KO', buy: 60, qty: 2 }], 'dtd-layout': { hide: ['markt'] } }, '2026-11-16T09:00:00Z');
+  const u = await page({ width: 390, height: 844 }, { 'dtd-portfolio': [{ id: 'a', sym: 'NVDA', buy: 150, qty: 10 }, { id: 'b', sym: 'KO', buy: 60, qty: 2 }], 'dtd-layout': { hide: ['markt', 'ideas'] } }, '2026-11-16T09:00:00Z');
   const bar2 = await u.$$eval('.bottomnav button', l => l.map(e => e.dataset.go || 'mehr').join());
-  check(bar2 === 'home,portfolio,aktie,vermoegen,mehr', `Markt ausgeblendet: Vermögen rückt in die Leiste (${bar2})`);
-  check(!(await u.$('.welcome')) && /2 Aktien im Blick/.test(await text(u, '.start-tiles')) && !/Marktlage/.test(await text(u, '.start-tiles')), 'bestehender Nutzer: keine Willkommenskarte, Depot-Kachel zählt, ausgeblendete Marktlage fehlt');
+  check(bar2 === 'home,portfolio,aktie,mehr', `Markt ausgeblendet: Der Aktien-Check rückt in die Leiste (${bar2})`);
+  check(!(await u.$('.welcome')) && /Depotwert in Euro|Ø Ergebnis/.test(await text(u, '#ovSmart [data-home="depot"]')) && !/Ideen/.test(await text(u, '.start-tiles')), 'bestehender Nutzer: keine Willkommenskarte, Depot mit Wert oben, ausgeblendete Ideen fehlen bei den Kacheln');
   check(await text(u, '#ovGreeting') === 'Guten Morgen', 'vormittags „Guten Morgen“');
 
   // 4) Computer: Kacheln in einer Reihe, Leiste unten unsichtbar

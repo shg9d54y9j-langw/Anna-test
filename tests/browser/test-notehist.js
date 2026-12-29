@@ -38,7 +38,7 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
   check(new RegExp(`vor 1 Monat ${notes.NVDA - 27} · vor 1 Woche ${notes.NVDA - 7} · heute ${notes.NVDA} ▲ \\+27`).test(hist), 'NVDA: Verlauf mit +27 zum Vormonat');
   await p.goto(`http://localhost:${port}/#screener`); await p.waitForSelector('#toolsBody [data-preset="risers"]', { timeout: 15000 });
   await p.click('#toolsBody [data-preset="risers"]'); await p.waitForTimeout(400);
-  const syms = await p.$$eval('#toolsBody [data-section="Screener"] tbody tr td:first-child .chip-btn', l => l.map(x => x.textContent));
+  const syms = await p.$$eval('#toolsBody [data-section="Screener"] tbody tr td:first-child [data-open]', l => l.map(x => x.dataset.open));
   check(syms.includes('NVDA') && !syms.includes('KO') && !syms.includes('AMD'), `Vorlage „Aufsteiger“: ${syms.join(',')}`);
   const head = await p.$$eval('#toolsBody [data-section="Screener"] thead th', l => l.map(x => x.textContent.trim()));
   check(head.some(h => /Δ Note/.test(h)), 'Spalte „Δ Note“');

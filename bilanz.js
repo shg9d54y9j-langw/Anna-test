@@ -89,7 +89,7 @@
   }
   function card() {
     if (!data && !loading && !failed) load();
-    return `<article class="card" id="notebilanz" data-section="Note-Bilanz"><div class="card-head"><h2 class="card-title">Note-Bilanz</h2><span class="muted small">Trifft die Gesamtnote die besseren Aktien?</span></div><div id="ntBody">${body()}</div></article>`;
+    return `<article class="card" id="notebilanz" data-section="Note-Bilanz" data-fold="notebilanz"><div class="card-head"><h2 class="card-title">Note-Bilanz</h2><span class="muted small">trifft die Note?</span></div><div id="ntBody">${body()}</div></article>`;
   }
   function fill() {
     const el = document.getElementById("ntBody");

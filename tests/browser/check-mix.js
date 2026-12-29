@@ -1,6 +1,7 @@
 // Browser-Test (Playwright) – läuft in der Rechenkontrolle über tests/browser/run.sh
 const { chromium } = require('playwright'); const fs = require('fs');
 const path = require('path');
+const { allOpen } = require('./helpers');
 // Testdaten: feste Dateien in tests/browser/fixtures, abgeleitete aus make-fixtures.mjs (FIXTURES_TMP)
 const FX = { 'stocks-2053.json': 'stocks.json', 'fund-cty.json': 'fund.json', 'swing-2053.json': 'swing.json', 'fund-earn.json': 'fund-earn.json' };
 const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(process.env.FIXTURES_TMP || '/tmp/rojko-fixtures', n));
@@ -11,6 +12,7 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
   for (const [name, vp] of [['desk', { width: 1280, height: 900 }], ['small', { width: 360, height: 740 }]]) {
     const p = await (await b.newContext({ viewport: vp })).newPage();
     p.on('pageerror', e => errs.push(e.message));
+    await allOpen(p);
     await p.addInitScript(() => { if (localStorage.getItem('seeded')) return; localStorage.setItem('seeded', '1'); localStorage.setItem('dtd-portfolio', JSON.stringify([{ id: 'a', sym: 'NVDA', buy: 150, qty: 30 }, { id: 'b', sym: 'AMD', buy: 120, qty: 5 }, { id: 'c', sym: 'MU', buy: 300, qty: 2 }, { id: 'd', sym: 'KO', buy: 60, qty: 10 }])); });
     await p.route('**/stocks.json*', r => r.fulfill({ status: 200, contentType: 'application/json', body: stocks }));
     await p.route('**/fund-data/fund.json*', r => r.fulfill({ status: 200, contentType: 'application/json', body: fund }));

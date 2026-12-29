@@ -8,7 +8,7 @@
   const MIN_X = 70, RATIO = 1.8, MAX_MS = 700, EDGE = 22;
   const enabled = () => store.get(KEY, "on") !== "off";
   const phone = () => window.matchMedia("(max-width: 760px)").matches;
-  const NO = "input, textarea, select, [contenteditable], .chart-host, .table-wrap, .subnav, .viewswitch, .seg, .ticker, .tradingview-widget-container, iframe, svg, .w-alloc, [data-no-swipe], .bottomnav, .drawer, .navsheet";
+  const NO = "input, textarea, select, [contenteditable], .chart-host, .table-wrap, .subnav, .viewswitch, .seg, .tradingview-widget-container, iframe, svg, .w-alloc, [data-no-swipe], .bottomnav, .drawer, .navsheet";
   const blocked = el => {
     for (; el && el.nodeType === 1 && el.id !== "views"; el = el.parentElement) {
       if (el.matches(NO)) return true;

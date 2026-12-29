@@ -1,17 +1,18 @@
 // Browser-Test (Playwright) – läuft in der Rechenkontrolle über tests/browser/run.sh
-// Mia, die Depot-Assistentin (assistant.js): Knopf und Karte im Portfolio, Begrüßung mit Winken, Tagesüberblick, Tipps, Risiko und
+// Mia, die Depot-Assistentin (assistant.js, Bühne: mia-stage.js): Knopf, Begrüßung mit Winken, Tagesüberblick, Tipps mit Beleg, Risiko und
 // Auskunft zu einer Aktie ohne Schlüssel (dann geht nichts ans Netz); Vorlesen (Sprachausgabe nachgebildet) und Stummschalten;
 // Zuhören (Spracherkennung nachgebildet); eingegebener Text wird nicht zu HTML. Mit Testschlüssel (zur Laufzeit gebaut, kein echter):
 // Anfrage an api.anthropic.com mit den richtigen Kopfzeilen (Version, Browser-Zugriff, Ersatzmodell), Modell, Websuche, Aufwand,
 // ohne Sampling-Parameter und im Standard ohne Stückzahlen und Euro-Beträge; Fortsetzen nach pause_turn mit Container; Verlauf
 // wird nur angehängt (System und frühere Nachrichten bleiben gleich); Antwort der KI maskiert (kein Skript, kein javascript:-Link),
 // Quellen mit rel="noopener"; abgelehnter Schlüssel (401) und Ablehnung (refusal) lassen den Verlauf sauber; andere Freigabe, Anrede
-// und Modell beginnen ein neues Gespräch; der Schlüssel landet weder in der Sicherungsdatei noch im Protokoll. Handy: Knopf über
-// der Leiste, Fenster unten, Eintrag unter „Mehr“; ohne Bewegung bei „Bewegung reduzieren“.
+// und Modell beginnen ein neues Gespräch; der Schlüssel landet weder in der Sicherungsdatei noch im Protokoll. Handy: Knopf in der
+// Mitte der Leiste, Fenster unten, Eintrag unter „Mehr“; ohne Bewegung bei „Bewegung reduzieren“.
 // node test-mia.js <port> <ausgabe>
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
+const { allOpen } = require('./helpers');
 const stocks = fs.readFileSync(path.join(__dirname, 'fixtures', 'stocks.json'), 'utf8');
 const fxBody = fs.readFileSync(path.join(process.env.FIXTURES_TMP || '/tmp/rojko-fixtures', 'fx.json'), 'utf8');
 const KEY = 'sk-ant-' + 'test' + 'x'.repeat(28);   // Testschlüssel, zur Laufzeit gebaut
@@ -42,6 +43,7 @@ const SPEECH = () => {
   const b = await chromium.launch(), errs = [], fails = [], logs = [];
   const check = (ok, msg) => { console.log(`${ok ? '✓' : '✗'} ${msg}`); if (!ok) fails.push(msg); };
   const ctx = await b.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true });
+  ctx.setDefaultTimeout(10000);
   const p = await ctx.newPage();
   p.on('pageerror', e => errs.push(e.message));
   p.on('console', m => logs.push(m.text()));
@@ -59,28 +61,31 @@ const SPEECH = () => {
     await r.fulfill({ status: next.status || 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(next.body) });
   });
   await p.addInitScript(SPEECH);
+  await allOpen(p);
   await p.addInitScript(seed => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('dtd-portfolio', JSON.stringify(seed)); localStorage.setItem('dtd-welcome', '1'); } }, SEED);
   await p.goto(`http://localhost:${port}/#portfolio`, { waitUntil: 'load' });
   await p.waitForTimeout(1500);
   const lastMia = () => p.evaluate(() => { const l = [...document.querySelectorAll('#mia .mia-msg.mia')].pop(); return l ? { text: l.innerText, html: l.innerHTML } : null; });
   const said = () => p.evaluate(() => window.__said.slice());
   const msgCount = () => p.evaluate(() => document.querySelectorAll('#mia .mia-msg').length);
+  // Themen-Knopf in der unteren Reihe antippen (derselbe Knopf kann auch auf der Bühne stehen)
+  const chip = async k => { const l = p.locator(`#mia .mia-chips [data-mia-chip="${k}"]`).first(); await l.evaluate(e => e.scrollIntoView({ inline: 'center', block: 'nearest' })); await l.click(); };
+  const line = () => p.evaluate(() => (document.querySelector('#mia .mia-line') || {}).innerText || '');
   const waitMsgs = async n => { for (let i = 0; i < 60 && (await msgCount()) < n; i++) await p.waitForTimeout(100); };
 
   // 1) Knopf, Karte im Portfolio, Begrüßung
-  const start = await p.evaluate(() => ({ fab: !!document.querySelector('.mia-fab') && !document.querySelector('.mia-fab').hidden, panel: document.getElementById('mia').hidden,
-    strip: !!document.querySelector('#portfolio #miaStrip') && document.getElementById('miaStrip').nextElementSibling === document.getElementById('portfolioBody') }));
-  check(start.fab && start.panel && start.strip, 'Knopf unten rechts, Fenster zu, Karte „Mia“ oben im Portfolio');
+  const start = await p.evaluate(() => ({ fab: !!document.querySelector('.mia-fab') && !document.querySelector('.mia-fab').hidden, panel: document.getElementById('mia').hidden }));
+  check(start.fab && start.panel, 'Knopf unten rechts, Fenster zu');
   await p.click('.mia-fab');
   await waitMsgs(1);
-  const g = await p.evaluate(() => ({ open: !document.getElementById('mia').hidden, wave: document.querySelector('#mia .mia-av').classList.contains('is-wave'), text: document.querySelector('#mia .mia-msg.mia').innerText, role: document.getElementById('mia').getAttribute('role'), fabHidden: getComputedStyle(document.querySelector('.mia-fab')).display === 'none' }));
-  check(g.open && g.wave && /Ich bin Mia/.test(g.text) && g.role === 'dialog' && g.fabHidden, `Fenster offen, Mia winkt und begrüßt („${g.text.slice(0, 50)}…“)`);
+  const g = await p.evaluate(() => ({ open: !document.getElementById('mia').hidden, wave: document.querySelector('#mia .mia-av').classList.contains('is-wave'), text: document.querySelector('#mia .mia-msg.mia').innerText, role: document.getElementById('mia').getAttribute('role'), fabOn: document.querySelector('.mia-fab').classList.contains('open') }));
+  check(g.open && g.wave && /Ich bin Mia/.test(g.text) && g.role === 'dialog' && g.fabOn, `Fenster offen, Mia winkt und begrüßt („${g.text.slice(0, 50)}…“)`);
   await p.waitForTimeout(150);
   check((await said()).some(t => /Mia/.test(t)), 'Begrüßung wird vorgelesen (Sprachausgabe)');
 
   // 2) Tagesüberblick, Tipps, Risiko, Aktie, Hallo – alles im Browser
   let n = await msgCount();
-  await p.click('[data-mia-chip="brief"]');
+  await chip('brief');
   await waitMsgs(n + 2);
   let m = await lastMia();
   check(/Depot ist .*€ wert/.test(m.text) && /seit dem Kauf/.test(m.text) && /data-open="NVDA"/.test(m.html) && /Klumpenrisiko/.test(m.text), `Tagesüberblick: Wert, Ergebnis, anklickbare Aktien, Klumpen (${m.text.split('\n')[0].slice(0, 70)}…)`);
@@ -88,15 +93,15 @@ const SPEECH = () => {
   const s1 = (await said()).join(' ');
   check(!/\*\*|<|>|https?:/.test(s1) && /Depot/.test(s1), 'vorgelesener Text ohne Formatierung, Zeichen von HTML oder Adressen');
   n = await msgCount();
-  await p.click('[data-mia-chip="tips"]');
+  await chip('tips');
   await waitMsgs(n + 2);
   m = await lastMia();
-  check(/<li>/.test(m.html) && /keine Anlageberatung/.test(m.text) && /(Klumpen|Trend gebrochen|Stops)/.test(m.text), 'Tipps nach den Regeln der Seite, mit Hinweis „keine Anlageberatung“');
+  check(/Beleg/.test(m.text) && /class="mia-ev/.test(m.html) && /(Klumpen|Brocken|Trend gebrochen|Stops)/.test(m.text) && /Keine Anlageberatung/.test(await p.$eval('#mia .mia-foot', e => e.innerText)), 'Tipps nach den Regeln der Seite, mit Beleg; „Keine Anlageberatung“ steht immer unten');
   n = await msgCount();
-  await p.click('[data-mia-chip="risk"]');
+  await chip('risk');
   await waitMsgs(n + 2);
   m = await lastMia();
-  check(/Größte Positionen/.test(m.text) && /Risiko-Check/.test(m.text), 'Risiko: größte Positionen und Verweis auf den Risiko-Check');
+  check(/Größte Positionen/.test(m.text) && /Beleg/.test(m.text) && /type="range"/.test(m.html), 'Risiko: größte Positionen mit Beleg und Regler zum Ausprobieren');
   n = await msgCount();
   await p.fill('#miaText', 'Wie läuft Rheinmetall?');
   await p.press('#miaText', 'Enter');
@@ -124,8 +129,8 @@ const SPEECH = () => {
   await p.click('[data-mia="mute"]');
 
   // 4) Zuhören: Spracherkennung liefert „Tagesüberblick“
-  await p.click('[data-mia="mic"]');
-  const lis = await p.evaluate(() => ({ state: document.getElementById('mia').dataset.state, on: document.querySelector('.mia-mic').classList.contains('on'), started: !!(window.__rec && window.__rec.started), listen: document.querySelector('#mia .mia-av').classList.contains('is-listening'), lang: window.__rec && window.__rec.lang }));
+  await p.click('[data-mia="talk"]');
+  const lis = await p.evaluate(() => ({ state: document.getElementById('mia').dataset.state, on: document.querySelector('.mia-talk').classList.contains('on'), started: !!(window.__rec && window.__rec.started), listen: document.querySelector('#mia .mia-av').classList.contains('is-listening'), lang: window.__rec && window.__rec.lang }));
   check(lis.state === 'listening' && lis.on && lis.started && lis.listen && /^de/.test(lis.lang || ''), `Mikrofon: Mia hört zu (Kopf geneigt, Sprache ${lis.lang})`);
   n = await msgCount();
   await p.evaluate(() => { const r = window.__rec; const res = [[{ transcript: 'Tagesüberblick' }]]; res[0].isFinal = true; r.onresult({ results: res }); r.onend(); });
@@ -156,7 +161,7 @@ const SPEECH = () => {
     content: [{ type: 'text', text: '**NVIDIA**: neue Chips vorgestellt (Reuters, 22.12.).\n- Rheinmetall: Auftrag [Quelle](https://example.org/rheinmetall)\n- <script>window.__xss2=1</script> [klick](javascript:alert(1))\n\nAm wichtigsten: *NVIDIA*.' }],
     usage: { input_tokens: 2500, output_tokens: 200, cache_read_input_tokens: 1800 } } });
   n = await msgCount();
-  await p.click('[data-mia-chip="news"]');
+  await chip('news');
   for (let i = 0; i < 80 && calls.length < 2; i++) await p.waitForTimeout(100);
   await waitMsgs(n + 2);
   await p.waitForTimeout(200);
@@ -244,7 +249,7 @@ const SPEECH = () => {
 
   // 10) Sicherungsdatei ohne Schlüssel, Schlüssel nie im Protokoll
   await p.click('[data-mia="close"]');
-  await p.evaluate(() => { document.getElementById('pfBackup').open = true; });
+  await p.waitForTimeout(400);
   const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#pfBackup [data-act="backup"]')]);
   const file = path.join(out, 'mia-backup.json');
   await dl.saveAs(file);
@@ -289,8 +294,8 @@ const SPEECH = () => {
   await q.addInitScript(seed => { localStorage.setItem('dtd-portfolio', JSON.stringify(seed)); localStorage.setItem('dtd-welcome', '1'); }, SEED);
   await q.goto(`http://localhost:${port}/#start`, { waitUntil: 'load' });
   await q.waitForTimeout(1200);
-  const mg = await q.evaluate(() => { const f = document.querySelector('.mia-fab').getBoundingClientRect(), n = document.querySelector('.bottomnav').getBoundingClientRect(); return { fabBottom: f.bottom, navTop: n.top, right: innerWidth - f.right, anim: getComputedStyle(document.querySelector('.mia-fab .mia-body')).animationName }; });
-  check(mg.fabBottom <= mg.navTop && mg.right <= 16, `Handy: Knopf über der Leiste (${Math.round(mg.fabBottom)} ≤ ${Math.round(mg.navTop)})`);
+  const mg = await q.evaluate(() => { const f = document.querySelector('.mia-fab').getBoundingClientRect(), n = document.querySelector('.bottomnav').getBoundingClientRect(), near = [...document.querySelectorAll('.bottomnav button')].some(e => { const r = e.getBoundingClientRect(); return r.left < f.right - 1 && r.right > f.left + 1; }); return { mid: Math.abs((f.left + f.right) / 2 - innerWidth / 2), out: n.top - f.top, bottom: f.bottom, h: innerHeight, near, anim: getComputedStyle(document.querySelector('.mia-fab .mia-body')).animationName }; });
+  check(mg.mid <= 1.5 && mg.out > 4 && mg.bottom <= mg.h && !mg.near, `Handy: Knopf in der Mitte der Leiste, ohne einen anderen Knopf zu verdecken (${JSON.stringify(mg)})`);
   check(mg.anim === 'none', `„Bewegung reduzieren“: Figur steht still (${mg.anim})`);
   await q.click('.bottomnav [data-more]');
   await q.waitForTimeout(400);

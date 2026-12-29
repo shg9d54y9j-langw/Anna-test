@@ -82,12 +82,12 @@ const stocks = fs.readFileSync(path.join(__dirname, 'fixtures', 'stocks.json'), 
   await left(p);
   check(await hash(p) === '#daily', 'nicht aus den Bots hinaus in die Hauptbereiche');
   // in einer Tabelle wischen gehört der Tabelle
-  await goto(p, 'portfolio');
-  const tbl = await p.$('#jTable');
+  await goto(p, 'tools');
+  const tbl = await p.$('#screener .table-wrap');
   await tbl.scrollIntoViewIfNeeded(); await p.waitForTimeout(200);
   const box = await tbl.boundingBox();
   await swipe(p, Math.min(330, box.x + box.width - 20), box.y + 12, 90, box.y + 16);
-  check(await hash(p) === '#portfolio', 'in einer Tabelle: kein Bereichswechsel');
+  check(await hash(p) === '#tools', 'in einer Tabelle: kein Bereichswechsel');
   // offenes Fenster
   await goto(p, 'home');
   await p.click('#home .home-custom [data-layout-open]'); await p.waitForTimeout(300);

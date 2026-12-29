@@ -1,4 +1,4 @@
-// ---------- Gemeinsame Daten für Merkliste, Gesamtnote, Vergleiche, Alarme und Startseite ----------
+// ---------- Gemeinsame Daten für Watchlist, Gesamtnote, Vergleiche, Alarme und Startseite ----------
 // Lädt jede Quelle einmal und gibt sie an alle Bereiche weiter (Aktien-Check, HotStuff, Portfolio, Swing-Planer, Werkzeuge,
 // Theorie, Startseite) – die große Aktien-Datei kommt so nur einmal übers Netz. Erneutes Laden (Live-Prüfung, Ziehen zum
 // Aktualisieren) holt höchstens einmal pro Minute neu; gleichzeitige Anfragen teilen sich einen Abruf.

@@ -5,6 +5,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
+const { allOpen } = require('./helpers');
 const stocks = fs.readFileSync(path.join(__dirname, 'fixtures', 'stocks.json'), 'utf8');
 const T = (ts, sym, dir, i, o, q, note = '') => ({ id: `j${ts}${sym}`, ts, date: '', sym, dir, in: i, out: o, qty: q, note });
 const JOURNAL = [
@@ -28,6 +29,7 @@ const JOURNAL = [
   async function page(journal) {
     const p = await (await b.newContext({ viewport: { width: 1280, height: 900 }, timezoneId: 'Europe/Vienna', locale: 'de-AT' })).newPage();
     p.on('pageerror', e => errs.push(e.message));
+    await allOpen(p);
     await p.addInitScript(j => { if (localStorage.getItem('seeded')) return; localStorage.setItem('seeded', '1'); localStorage.setItem('daytrade-journal-v1', JSON.stringify(j)); }, journal);
     await p.route('**/stock-data/stocks.json*', r => r.fulfill({ status: 200, contentType: 'application/json', body: stocks }));
     await p.route(/tradingview|finnhub\.io|news-data|fund-data|note-|swing\.json|live-data|fx-data/, r => r.abort());

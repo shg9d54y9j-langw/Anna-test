@@ -1,7 +1,7 @@
 // ---------- Klickbare Nachrichten: antippen → was die Meldung bedeutet, wie Kurse meist reagieren, betroffene Aktien ----------
 // Daten: Zweig news-data (scripts/news-data.mjs, an Börsentagen 4×): news.json (Markt, bewegte Aktien) und co/KÜRZEL.json
 // (Firmennachrichten der letzten 7 Tage, nur US-Aktien). Die Einordnung nach Nachrichtentyp kommt aus dem Datenlauf,
-// die Erklärungen und die Forschung dazu stehen hier. Depot und Merkliste bleiben im Browser – geladen werden nur Dateien.
+// die Erklärungen und die Forschung dazu stehen hier. Depot und Watchlist bleiben im Browser – geladen werden nur Dateien.
 (() => {
   const RAW = "https://raw.githubusercontent.com/shg9d54y9j-langw/Anna-test/news-data/";
   const get = url => fetch(url, { cache: "no-store" }).then(r => (r.ok ? r.json() : null)).catch(() => null);
@@ -13,7 +13,7 @@
     earnings_beat: ["Zahlen über den Erwartungen", "Die Firma hat im Quartal mehr verdient oder umgesetzt, als Analysten im Schnitt erwartet hatten.", "Oft steigt der Kurs am Zahlentag – bei großen Überraschungen driftet er noch Wochen nach (Bernard & Thomas 1989), bei großen, viel beachteten Aktien heute schwächer (Martineau 2022). Entscheidend ist oft der Ausblick: Schwacher Ausblick trotz guter Zahlen lässt den Kurs trotzdem fallen.", "Nicht dem ersten Kurssprung hinterherlaufen. Im Swing-Planer prüfen, ob die Aktie in der Kaufzone liegt, und auf den Ausblick achten."],
     earnings_miss: ["Zahlen unter den Erwartungen", "Die Firma hat weniger verdient oder umgesetzt als erwartet.", "Der Kurs fällt meist sofort; negative Überraschungen wirken ebenfalls nach. Mehrere Enttäuschungen hintereinander sind ein Warnsignal.", "Wer die Aktie hält: Stop prüfen. Fällt sie unter den 200-Tage-Schnitt, ist der Trend gebrochen – Verkauf prüfen."],
     earnings: ["Quartalszahlen", "Die Firma legt ihre Zahlen für das Quartal vor oder kündigt sie an.", "Am Zahlentag springt der Kurs oft um ein Vielfaches der normalen Tagesspanne – in beide Richtungen.", "Vor den Zahlen keine neuen Positionen; der Swing-Planer pausiert 10 Tage vorher."],
-    guidance_up: ["Prognose angehoben", "Das Management erwartet für das Jahr mehr Umsatz oder Gewinn als bisher angekündigt.", "Eines der stärksten positiven Signale: Analysten heben danach meist ihre Schätzungen an, und solche Schätzungs-Änderungen ziehen Kurse nach (Chan, Jegadeesh & Lakonishok 1996).", "Gute Kandidaten für die Merkliste – kaufen, wenn der Trend passt und die Aktie nicht überhitzt ist."],
+    guidance_up: ["Prognose angehoben", "Das Management erwartet für das Jahr mehr Umsatz oder Gewinn als bisher angekündigt.", "Eines der stärksten positiven Signale: Analysten heben danach meist ihre Schätzungen an, und solche Schätzungs-Änderungen ziehen Kurse nach (Chan, Jegadeesh & Lakonishok 1996).", "Gute Kandidaten für die Watchlist – kaufen, wenn der Trend passt und die Aktie nicht überhitzt ist."],
     guidance_down: ["Prognose gesenkt", "Das Management erwartet weniger Umsatz oder Gewinn als bisher angekündigt.", "Löst oft heftige Verluste aus; Analysten senken danach ihre Schätzungen, was weiter belasten kann.", "Wer hält: Plan prüfen – gilt der Grund für den Kauf noch? Stop eng nachziehen."],
     upgrade: ["Hochstufung durch Analysten", "Ein Analyst rät jetzt eher zum Kauf als vorher.", "Am Tag der Hochstufung steigen Kurse im Schnitt um 1–3 % und driften leicht nach (Womack 1996); Hochstufungen großer Banken wirken stärker, gegen den Trend hält der Effekt selten.", "Nur zusammen mit dem Trend ernst nehmen – im Aktien-Check Gesamtnote und Trend ansehen."],
     downgrade: ["Herabstufung durch Analysten", "Ein Analyst ist skeptischer geworden und rät eher zum Halten oder Verkaufen.", "Herabstufungen wirken stärker und länger als Hochstufungen (Womack 1996) – Banken stufen ungern ab.", "Wer hält: genau hinsehen, besonders wenn der Kurs auch unter den 50-Tage-Schnitt fällt."],
@@ -73,12 +73,12 @@
   // Betroffene Aktie: Kurs, Tag, Trend, Gesamtnote, Analysten, nächste Zahlen, Swing-Planer
   function stockBox(sym) {
     const x = S.item(sym);
-    if (!x) return `<div class="nw-stock"><button type="button" class="chip-btn" data-open="${esc(sym)}">${esc(sym)}</button> <span class="muted small">nicht in den Aktien-Daten dieser Seite</span></div>`;
+    if (!x) return `<div class="nw-stock">${whoBtn(sym)} <span class="muted small">nicht in den Aktien-Daten dieser Seite</span></div>`;
     const s = window.DTD.score ? window.DTD.score(sym) : null, b = buy(x.rec), bp = buy(x.recPrev), p = S.setup(sym);
     const trend = x.d200 > 0 && x.mom > 0 ? ["Aufwärtstrend", "green"] : x.d200 < 0 ? ["unter dem 200-Tage-Schnitt", "red"] : ["Trend offen", "yellow"];
-    const pc = v => (fin(v) ? `<span class="${v < 0 ? "down" : "up"}">${v > 0 ? "+" : ""}${fmt(v, 1)} %</span>` : "–");
+    const pc = v => pcHtml(v);
     return `<div class="nw-stock">
-      <div class="nw-stock-head"><button type="button" class="chip-btn" data-open="${esc(sym)}">${esc(sym)}</button><b>${esc(x.name)}</b>${window.DTD.watch ? window.DTD.watch.star(sym, "sm") : ""}</div>
+      <div class="nw-stock-head">${whoBtn(sym, x.name)}${window.DTD.watch ? window.DTD.watch.star(sym, "sm") : ""}</div>
       <p class="small">Kurs ${fmt(x.last, x.last >= 1000 ? 0 : 2)} · heute ${pc(x.chg1d)} · 3 Monate ${pc(x.ret3m)} · <span class="light ${trend[1]}">${trend[0]}</span>${s && fin(s.note) ? ` · Gesamtnote <b class="${window.DTD.scoreTone(s.note)}">${s.note}</b>` : ""}</p>
       ${b !== null ? `<p class="small"><b>Analysten:</b> ${fmt(b * 100, 0)} % von ${total(x.rec)} raten zum Kauf${bp !== null ? ` (Vormonat ${fmt(bp * 100, 0)} %${b - bp >= 0.05 ? " – optimistischer geworden" : b - bp <= -0.05 ? " – skeptischer geworden" : ""})` : ""}.</p>` : ""}
       <p class="small muted">${x.earn && x.earn.date ? `Nächste Zahlen ${new Date(`${x.earn.date}T12:00:00Z`).toLocaleDateString("de-DE")} · ` : ""}${p && PLAN[p.state] ? `Swing-Planer: ${PLAN[p.state]}` : "nicht im Swing-Planer"}</p>
@@ -147,7 +147,7 @@
     el.innerHTML = l.length ? `<p class="muted small" style="margin:0 0 8px">Antippen für die Erklärung – was die Meldung bedeutet und wie Kurse meist reagieren.</p>${list(l, sym)}` : `<p class="muted small">Keine eingeordneten Meldungen der letzten 7 Tage – unten die Live-Nachrichten von TradingView.</p>`;
   }
   // ---------- „Warum bewegt sie sich?“: neueste eingeordnete Meldung der letzten 3 Tage neben großen Bewegungen ----------
-  // Platzhalter <span data-why="KÜRZEL"></span> füllen (Aktien-Check, Merkliste, Startseite, Hinweise, HotStuff)
+  // Platzhalter <span data-why="KÜRZEL"></span> füllen (Aktien-Check, Watchlist, Startseite, Hinweise, HotStuff)
   async function fillWhy(root = document) {
     const els = [...root.querySelectorAll("[data-why]:not([data-why-done])")];
     for (const el of els) {

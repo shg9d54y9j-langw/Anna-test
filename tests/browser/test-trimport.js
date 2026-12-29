@@ -82,7 +82,12 @@ const CSV_DE = '﻿' + [
   // 2) Englische Datei über das Portfolio: Vorschau
   await p.evaluate(() => { const d = document.getElementById('pfBackup'); if (d) d.open = true; });
   check(!!(await p.$('#trFile')) && !!(await p.$('[data-act="tr-import"]')), 'Portfolio: Knopf „Transaktionsexport wählen“');
-  await p.setInputFiles('#trFile', { name: 'transaktionen.csv', mimeType: 'text/csv', buffer: Buffer.from(CSV_EN, 'utf8') });
+  // Während der Dateiauswahl kommen neue Daten und die Seite zeichnet sich neu: Die Auswahl darf nicht verloren gehen
+  const chooser = await p.$('#trFile');
+  await p.evaluate(() => { for (const e of ['dtd:portfolio', 'dtd:shared']) window.dispatchEvent(new CustomEvent(e, { detail: 'stocks' })); });
+  await p.waitForTimeout(150);
+  check(await chooser.evaluate(e => e.isConnected && !e.closest('.view')), 'Dateiauswahl übersteht das Neuzeichnen der Seite');
+  await chooser.setInputFiles({ name: 'transaktionen.csv', mimeType: 'text/csv', buffer: Buffer.from(CSV_EN, 'utf8') });
   await p.waitForSelector('.tr-table', { timeout: 8000 }).catch(() => null);
   const prev = await p.$$eval('.tr-table tbody tr', rows => rows.map(r => ({ text: r.innerText.replace(/\s+/g, ' '), on: !!(r.querySelector('[data-tr-on]') || {}).checked, sym: (r.querySelector('[data-tr-sym]') || {}).value || '' })));
   const row = s => prev.find(r => r.text.includes(s)) || {};

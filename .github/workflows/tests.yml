@@ -159,6 +159,9 @@ jobs:
       - name: Zinsen und Inflation (EZB) – CSV, Alter, Pflicht-Reihen, Plausibilität
         run: node tests/wealth-data.mjs
 
+      - name: Rechnungen der Seite – Haushaltsbuch, Einstiegsplan, Erinnerungen, Bank-Datei, Handelstage
+        run: node tests/site-logic.mjs
+
       - name: Kursalarme alle 15 Minuten – Verschlüsselung, Ereignisse, Läufe gegen den Test-Server, nichts Geheimes im Protokoll
         run: node tests/price-alarms.mjs
 

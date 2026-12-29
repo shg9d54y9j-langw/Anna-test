@@ -6,10 +6,10 @@
 (() => {
   const KEY = "dtd-wealth";
   const fin = Number.isFinite;
-  let W = null, M = null, loading = false, started = false;
+  let W = null, M = null, loading = false, started = false, answered = !!store.get(KEY, null);
   const st = Object.assign({ horizon: "10to20", reserve: "yes", income: "mid", reaction: "hold", loss: 30, rebal: {} }, store.get(KEY, {}) || {});
   const save = () => store.set(KEY, st);
-  const eur = v => (fin(v) ? `${v < 0 ? "−" : ""}${fmt(Math.abs(Math.round(v)), 0)} €` : "–");
+  const eur = v => (fin(v) ? `${v < 0 ? "−" : ""}${fmt(Math.abs(Math.round(v)), 0)}\u00a0€` : "–");
   const pc = (v, d = 1) => (fin(v) ? `${v < 0 ? "−" : ""}${fmt(Math.abs(v), d)} %` : "–");
   const short = v => (v >= 1e6 ? `${fmt(v / 1e6, 2)} Mio. €` : v >= 1e5 ? `${fmt(v / 1e3, 0)} Tsd. €` : v >= 1e3 ? `${fmt(v / 1e3, 1)} Tsd. €` : `${fmt(v, 0)} €`);
   const tickFmt = v => (v >= 1e6 ? `${fmt(v / 1e6, v % 1e6 ? 1 : 0)} Mio. €` : v >= 1e3 ? `${fmt(v / 1e3, v % 1e3 ? 1 : 0)} Tsd. €` : `${fmt(v, 0)} €`);
@@ -61,17 +61,30 @@
   // Gerechnet auf Depotebene: Median-Wachstum = erwartete Rendite des Musterportfolios (nach Kosten), Schwankung = Depot-Schwankung
   // aus den Schwankungen der Anlageklassen und ihrer Korrelation – so passen Kennzahl, Bandbreite und Sparplan-Rechner zusammen.
   function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  let Z = null;
+  function normals(paths, months) {   // je Pfad eine feste Reihe: Eine längere Laufzeit verlängert die Verläufe, statt neu zu würfeln
+    if (Z && Z.paths === paths && Z.months >= months) return Z;
+    const n = Math.max(months, 480), z = new Float32Array(paths * n);
+    for (let p = 0; p < paths; p++) {
+      const rnd = mulberry(20261111 + p * 7919);
+      for (let t = 0; t < n; t += 2) {
+        let u = 0; while (u === 0) u = rnd();
+        const v = rnd(), R = Math.sqrt(-2 * Math.log(u));
+        z[p * n + t] = R * Math.cos(2 * Math.PI * v);
+        if (t + 1 < n) z[p * n + t + 1] = R * Math.sin(2 * Math.PI * v);
+      }
+    }
+    return Z = { paths, months: n, z };
+  }
   function fan(a, r, plan, paths = 1000) {
-    const rnd = mulberry(20261111), months = plan.years * 12;
-    let spare = null;
-    const gauss = () => { if (spare !== null) { const s = spare; spare = null; return s; } let u = 0; while (u === 0) u = rnd(); const v = rnd(), R = Math.sqrt(-2 * Math.log(u)); spare = R * Math.sin(2 * Math.PI * v); return R * Math.cos(2 * Math.PI * v); };
+    const months = plan.years * 12, N = normals(paths, months);
     const mu = Math.log(1 + expected(a, r) / 100) / 12, sd = vol(a) / 100 / Math.sqrt(12);
     const at = Array.from({ length: plan.years + 1 }, () => new Float64Array(paths));
     for (let p = 0; p < paths; p++) {
       let v = plan.start;
       at[0][p] = v;
       for (let t = 1; t <= months; t++) {
-        v = (v + plan.rate) * Math.exp(mu + sd * gauss());
+        v = (v + plan.rate) * Math.exp(mu + sd * N.z[p * N.months + t - 1]);
         if (t % 12 === 0) at[t / 12][p] = v;
       }
     }
@@ -86,16 +99,18 @@
   const sel = (name, label, hint = "") => `<label>${label}<select id="w-${name}" data-w="${name}">${OPTS[name].map(([v, t]) => `<option value="${v}"${String(st[name]) === String(v) ? " selected" : ""}>${t}</option>`).join("")}</select>${hint ? `<span class="w-hint">${hint}</span>` : ""}</label>`;
   function profileCard() {
     return `<article class="card" id="wProfil" data-section="Profil">
-      <div class="card-head"><h2 class="card-title">Ihr Anlegerprofil</h2><span class="muted small">bleibt nur in diesem Browser</span></div>
-      <p class="muted small">Fünf Fragen bestimmen, wie viel Aktien zu Ihnen passen. Bewertet werden Fähigkeit (Horizont, Einkommen) und Bereitschaft (Verlust, Reaktion) – das Vorsichtigere zählt.</p>
-      <div class="calc w-form">
-        ${sel("horizon", "Ich brauche das Geld in …")}
-        ${sel("loss", "Größter Verlust, den ich aushalte, ohne zu verkaufen")}
-        ${sel("reaction", "Mein Depot fällt in einem Jahr um 30 %. Ich würde …")}
-        ${sel("income", "Mein Einkommen ist …")}
-        ${sel("reserve", "Notgroschen auf Tagesgeld vorhanden?")}
-      </div>
+      <div class="card-head"><h2 class="card-title">Ihr Anlegerprofil</h2><span class="muted small">${answered ? "Ihre Angaben" : "Beispiel"}</span></div>
       <div id="wProfilOut"></div>
+      <details class="scr-more w-ask" data-keep="wAngaben"${answered ? "" : " open"}><summary>${answered ? "Angaben ändern" : "Fünf Fragen, dann passt es zu Ihnen"}</summary>
+        <div class="calc w-form">
+          ${sel("horizon", "Ich brauche das Geld in …")}
+          ${sel("loss", "Verlust, den ich aushalte, ohne zu verkaufen")}
+          ${sel("reaction", "Mein Depot fällt um 30 %. Ich würde …")}
+          ${sel("income", "Mein Einkommen ist …")}
+          ${sel("reserve", "Notgroschen auf Tagesgeld vorhanden?")}
+        </div>
+        <p class="hint">Bewertet werden Fähigkeit (Horizont, Einkommen) und Bereitschaft (Verlust, Reaktion) – das Vorsichtigere zählt. Alles bleibt nur in diesem Browser.</p>
+      </details>
     </article>`;
   }
   function profileOut() {
@@ -106,58 +121,69 @@
     if (st.horizon === "lt3") notes.push(`<li><span class="sa-icon muted" aria-hidden="true">i</span><span>Geld, das Sie in weniger als drei Jahren brauchen, gehört aufs Tagesgeld oder in den Geldmarkt – Aktien können in dieser Zeit um die Hälfte fallen.</span></li>`);
     return `<div class="w-result">
         <div class="w-q"><span class="w-q-num">${q} %</span><span class="w-q-lbl">Aktien</span></div>
-        <div class="w-q-text"><p><b>${q} % Aktien, ${100 - q} % sicherer Teil</b> (${a.anleihen} % Anleihen, ${a.geldmarkt} % Geldmarkt).</p>
+        <div class="w-q-text"><p><b>${q} % Aktien, ${100 - q} % sicherer Teil</b>${a.anleihen && a.geldmarkt ? ` (${a.anleihen} % Anleihen, ${a.geldmarkt} % Geldmarkt)` : a.anleihen ? " (Anleihen)" : a.geldmarkt ? " (Geldmarkt)" : ""}.</p>
           <p class="muted small">Begrenzt durch ${lim.why}. In einem Absturz wie 2008 fiele ein solches Depot vorübergehend um etwa ${fmt(crash(a), 0)}&nbsp;%.</p></div>
       </div>${notes.length ? `<ul class="sp-goal">${notes.join("")}</ul>` : ""}`;
   }
+  // Balken und darunter je Baustein eine Zeile (zugleich die Legende); antippen zeigt, was drinsteckt und passende ETFs
   function allocBar(a) {
     const parts = W.blocks.map(b => ({ b, v: a[b.id] })).filter(x => x.v > 0);
     return `<div class="w-alloc" role="img" aria-label="Aufteilung: ${esc(parts.map(x => `${x.b.name} ${x.v} %`).join(", "))}">${parts.map(x => `<span style="flex:${x.v};background:${BLOCK_COLOR[x.b.id]()}"></span>`).join("")}</div>
-      <ul class="w-alloc-legend">${parts.map(x => `<li><span class="lkey" style="background:${BLOCK_COLOR[x.b.id]()};height:10px;width:10px;border-radius:2px"></span><b>${x.v} %</b> ${esc(x.b.name)}</li>`).join("")}</ul>`;
+      <div class="w-blocks">${parts.map(({ b, v }) => `<details class="w-block acc" data-keep="wb-${esc(b.id)}"><summary><span class="lkey" style="background:${BLOCK_COLOR[b.id]()}"></span><b class="num">${v} %</b><span class="w-block-n">${esc(b.name)}</span></summary>
+        <p class="small">${esc(b.what)}</p>
+        <ul class="w-prod">${b.products.map(x => `<li><span>${esc(x.name)}${x.note ? ` <span class="muted">– ${esc(x.note)}</span>` : ""}</span><span class="w-prod-meta">${x.isin ? `<code>${esc(x.isin)}</code> · ` : ""}${x.ter ? `Kosten ${fmt(x.ter, 2)} %` : "keine Kosten"}</span></li>`).join("")}</ul>
+      </details>`).join("")}</div>`;
   }
   function portfolioCard() {
-    return `<article class="card" id="wPortfolio" data-section="Musterportfolio"><div id="wPortfolioBody"></div>
-      <div class="legend-row" aria-hidden="true"><span class="legend-item"><span class="lkey" style="background:${PAL.series1}"></span>Mitte</span><span class="legend-item"><span class="lkey" style="background:${PAL.series1};opacity:.35;height:8px"></span>Bandbreite (8 von 10 Verläufen)</span><span class="legend-item"><span class="lkey" style="background:${PAL.gray}"></span>Eingezahlt</span></div>
+    const p = plan(), rng = (k, lbl, min, max, step, v) => `<label>${lbl} <b class="num" data-w-o="${k}"></b><input type="range" data-w-r="${k}" min="${min}" max="${Math.max(max, v)}" step="${step}" value="${v}" aria-label="${lbl}"></label>`;
+    return `<article class="card" id="wPortfolio" data-section="Musterportfolio"><div id="wPortfolioBody"></div></article>
+    <article class="card" id="wAusblick" data-section="Ausblick">
+      <div class="card-head"><h2 class="card-title">Was daraus werden kann</h2><span class="muted small">vor Steuer</span></div>
+      <div id="wFanSum"></div>
+      <div class="legend-row" aria-hidden="true"><span class="legend-item"><span class="lkey" style="background:${PAL.series1}"></span>Mitte</span><span class="legend-item"><span class="lkey" style="background:${PAL.series1};opacity:.35;height:8px"></span>8 von 10 Verläufen</span><span class="legend-item"><span class="lkey" style="background:${PAL.gray}"></span>Eingezahlt</span></div>
       <div class="chart-host" id="wFan"></div>
-      <div id="wFanTable"></div>
-      <p class="hint">Bandbreite: 1.000 Zufallsverläufe mit der erwarteten Rendite und der Schwankung Ihres Musterportfolios (aus den langjährigen Schwankungen: Aktien ${fmt(W.model.equityVol, 0)} %, Anleihen ${fmt(W.model.bondVol, 0)} % pro Jahr), nach Kosten, vor Steuer. Echte Krisen können heftiger sein; die Mitte ist kein Versprechen. ${esc(W.model.note)}</p>
+      <div class="rng w-rng">${rng("rate", "Im Monat", 0, 1500, 25, p.rate)}${rng("years", "Dauer", 1, 40, 1, p.years)}</div>
+      <details class="scr-more" data-keep="wJahre"><summary>Jahr für Jahr</summary><div id="wFanTable"></div></details>
+      <details class="scr-more" data-keep="wModell"><summary>So gerechnet</summary><p class="hint">Bandbreite: 1.000 Zufallsverläufe mit der erwarteten Rendite und der Schwankung Ihres Musterportfolios (aus den langjährigen Schwankungen: Aktien ${fmt(W.model.equityVol, 0)} %, Anleihen ${fmt(W.model.bondVol, 0)} % pro Jahr), nach Kosten, vor Steuer. Echte Krisen können heftiger sein; die Mitte ist kein Versprechen. ${esc(W.model.note)}</p></details>
+      <div class="btn-row"><button type="button" class="btn ghost" data-w-act="toSparplan">Mit Kosten, Steuer und Ziel rechnen</button></div>
     </article>`;
   }
   function portfolioBody() {
-    const { q } = quota(), a = allocation(q), r = rates(), exp = expected(a, r), p = plan();
-    const blocks = W.blocks.filter(b => a[b.id] > 0).map(b => `<div class="w-block">
-        <h3 class="swing-h3"><span class="lkey" style="background:${BLOCK_COLOR[b.id]()};height:10px;width:10px;border-radius:2px"></span> ${a[b.id]} % ${esc(b.name)} <span class="muted small">· ${esc(b.role)}</span></h3>
-        <p class="small">${esc(b.what)}</p>
-        <ul class="w-prod">${b.products.map(x => `<li><span>${esc(x.name)}${x.note ? ` <span class="muted">– ${esc(x.note)}</span>` : ""}</span><span class="w-prod-meta">${x.isin ? `<code>${esc(x.isin)}</code> · ` : ""}${x.ter ? `Kosten ${fmt(x.ter, 2)} %` : "keine Kosten"}</span></li>`).join("")}</ul>
-      </div>`).join("");
-    return `<div class="card-head"><h2 class="card-title">Ihr Musterportfolio</h2><span class="muted small">${q} % Aktien</span></div>
+    const { q } = quota(), a = allocation(q), r = rates(), exp = expected(a, r);
+    return `<div class="card-head"><h2 class="card-title">Ihr Musterportfolio</h2><span class="muted small">Beispiel aus ETFs</span></div>
       ${allocBar(a)}
       <div class="stats">
-        ${kpi("Erwartete Rendite pro Jahr", `<span class="up">${pc(exp)}</span>`)}
-        ${kpi(`Nach Inflation (langfristig ${pc(r.infl, 0)})`, pc(exp - r.infl))}
+        ${kpi("Erwartet pro Jahr", `<span class="up">${pc(exp)}</span>`)}
+        ${kpi("Nach Inflation", pc(exp - r.infl))}
         ${kpi("Schwankung pro Jahr", pc(vol(a), 0))}
         ${kpi("Absturz wie 2008", `<span class="down">−${fmt(crash(a), 0)} %</span>`)}
       </div>
-      <p class="small muted">Erwartung nach Kosten, vor Steuer: Aktien ${pc(r.equity)} (Geldmarkt ${pc(r.cash)} + Aktienprämie ${pc(W.model.equityPremium, 0)}), Anleihen ${pc(r.bonds)}, Geldmarkt ${pc(r.cash)} – ${r.live ? `mit den Zinsen der EZB vom ${dObs(((M.series.estr || M.series.deposit) || {}).d)}` : "mit langfristigen Annahmen (aktuelle EZB-Daten fehlen noch)"}. Steigen oder fallen die Zinsen, passt sich die Erwartung von selbst an.</p>
-      <div class="w-blocks">${blocks}</div>
-      <p class="hint">${esc(W.productNote)}</p>
-      <h3 class="swing-h3">Was daraus werden kann</h3>
-      <p class="small">Mit ${eur(p.start)} Start und ${eur(p.rate)} im Monat über ${p.years} ${p.years === 1 ? "Jahr" : "Jahre"} <a href="#sparplan">(im Sparplan-Rechner ändern)</a>:</p>
-      <div class="btn-row"><button type="button" class="btn ghost" data-w-act="toSparplan">Erwartete Rendite (${pc(exp)}) in den Sparplan-Rechner übernehmen</button></div>`;
+      <details class="scr-more" data-keep="wErwartung"><summary>So gerechnet</summary><p class="small muted">Erwartung nach Kosten, vor Steuer: Aktien ${pc(r.equity)} (Geldmarkt ${pc(r.cash)} + Aktienprämie ${pc(W.model.equityPremium, 0)}), Anleihen ${pc(r.bonds)}, Geldmarkt ${pc(r.cash)} – ${r.live ? `mit den Zinsen der EZB vom ${dObs(((M.series.estr || M.series.deposit) || {}).d)}` : "mit langfristigen Annahmen (aktuelle EZB-Daten fehlen noch)"}. Steigen oder fallen die Zinsen, passt sich die Erwartung von selbst an. Inflation langfristig ${pc(r.infl, 0)}.</p>
+      <p class="hint">${esc(W.productNote)}</p></details>`;
   }
   function fanTable(f) {
     const step = f.length - 1 <= 10 ? 2 : f.length - 1 <= 30 ? 5 : 10, rows = f.filter(x => x.y && (x.y % step === 0 || x.y === f.length - 1));
-    const last = f[f.length - 1];
-    return `<p class="small">Nach ${last.y} Jahren: eingezahlt ${eur(last.paid)} – in der Mitte ${eur(last.p50)}, ungünstig (1 von 10 Verläufen schlechter) ${eur(last.p10)}, günstig ${eur(last.p90)}. Weniger als eingezahlt in ${fmt(last.below * 100, 0)} % der Verläufe.</p>
-      <div class="table-wrap"><table class="scr w-fan-t"><thead><tr><th>Jahr</th><th class="num">Eingezahlt</th><th class="num">Ungünstig</th><th class="num">Mitte</th><th class="num">Günstig</th></tr></thead><tbody>
+    return `<div class="table-wrap"><table class="scr w-fan-t"><thead><tr><th>Jahr</th><th class="num">Eingezahlt</th><th class="num">Ungünstig</th><th class="num">Mitte</th><th class="num">Günstig</th></tr></thead><tbody>
       ${rows.map(x => `<tr><td>${new Date().getFullYear() + x.y} <span class="muted opt">(${x.y} J.)</span></td><td class="num">${eur(x.paid)}</td><td class="num">${eur(x.p10)}</td><td class="num">${eur(x.p50)}</td><td class="num">${eur(x.p90)}</td></tr>`).join("")}
       </tbody></table></div>`;
+  }
+  const inYears = n => (n === 1 ? "In einem Jahr" : `In ${n} Jahren`);
+  function fanSum(f, p) {
+    const x = f[f.length - 1];
+    return `<div class="pf-total"><span>${inYears(x.y)}, mittlerer Verlauf</span><b class="num">${eur(x.p50)}</b>
+      <p>${p.start > 0 ? `Mit ${eur(p.start)} Start: ` : ""}eingezahlt ${eur(x.paid)}, ungünstig ${eur(x.p10)}, günstig ${eur(x.p90)}. Weniger als eingezahlt in ${fmt(x.below * 100, 0)}&nbsp;% der Verläufe.</p></div>`;
   }
   function drawFan() {
     const host = $("wFan");
     if (!host || !host.clientWidth || !W) return;
     const { q } = quota(), a = allocation(q), p = plan(), f = fan(a, rates(), p), N = p.years, y0 = new Date().getFullYear();
     if ($("wFanTable")) $("wFanTable").innerHTML = fanTable(f);
+    if ($("wFanSum")) $("wFanSum").innerHTML = fanSum(f, p);
+    for (const [k, t] of [["rate", eur(p.rate)], ["years", `${p.years} ${p.years === 1 ? "Jahr" : "Jahre"}`]]) {
+      const o = document.querySelector(`#wAusblick [data-w-o="${k}"]`), i = document.querySelector(`#wAusblick [data-w-r="${k}"]`);
+      if (o) o.textContent = t;
+      if (i) { if (p[k] > Number(i.max)) i.max = p[k]; if (document.activeElement !== i) i.value = p[k]; i.setAttribute("aria-valuetext", t); rangeFill(i); }
+    }
     const Wd = Math.max(240, host.clientWidth), wide = Wd >= 560, H = wide ? 260 : 220, m = { l: 66, r: wide ? 140 : 14, t: 12, b: 26 };
     const pw = Wd - m.l - m.r, ph = H - m.t - m.b;
     const max = Math.max(...f.map(x => x.p90), 1), raw = max / 4, mag = Math.pow(10, Math.floor(Math.log10(raw))), step = [1, 2, 2.5, 5, 10].map(s => s * mag).find(s => s >= raw);
@@ -222,9 +248,9 @@
   }
   function rebalCard() {
     const v = k => (fin(st.rebal[k]) ? String(st.rebal[k]) : "");
-    return `<article class="card" id="wRebal" data-section="Rebalancing">
-      <h2 class="card-title">Rebalancing-Helfer: wohin mit der nächsten Einzahlung?</h2>
-      <p class="muted small">Einmal im Jahr die aktuellen Werte eintragen. Der Helfer verteilt neues Geld so, dass Ihre Aufteilung wieder stimmt – ohne Verkauf und damit ohne Steuer.</p>
+    return `<article class="card" id="wRebal" data-section="Rebalancing" data-fold="wRebal">
+      <div class="card-head"><h2 class="card-title">Rebalancing-Helfer</h2><span class="muted small">Aufteilung</span></div>
+      <p class="muted small">Wohin mit der nächsten Einzahlung? Einmal im Jahr die aktuellen Werte eintragen. Der Helfer verteilt neues Geld so, dass Ihre Aufteilung wieder stimmt – ohne Verkauf und damit ohne Steuer.</p>
       <div class="calc w-reb-in">
         ${W.blocks.map(b => `<label>${esc(b.name)} (€)<input type="number" inputmode="decimal" min="0" step="100" data-w-reb="${b.id}" value="${v(b.id)}"></label>`).join("")}
         <label>Neue Einzahlung (€)<input type="number" inputmode="decimal" min="0" step="50" data-w-reb="add" value="${v("add")}"></label>
@@ -251,9 +277,9 @@
         <p class="w-src small">Quellen: ${srcList(e.sources)}</p>
       </details>`; }).join("");
     const ch = (W.changes || []).slice(0, 3).map(c => `<li><b>${dLong(c.date)}:</b> ${esc(c.text)}</li>`).join("");
-    return `<article class="card" id="wForschung" data-section="Forschung">
-      <div class="card-head"><h2 class="card-title">Was die Forschung sagt</h2><span class="muted small">geprüft am ${dLong(W.reviewed)}</span></div>
-      <p class="muted small">Jede Empfehlung oben stützt sich auf diese Befunde. Stufen: stark belegt (viele begutachtete Studien), mittel, umstritten (Studien widersprechen sich), neu (noch nicht begutachtet), bewährte Praxis. Nächste Prüfung: ${dMonth(W.nextReview)}.</p>
+    return `<article class="card" id="wForschung" data-section="Forschung" data-fold="wForschung">
+      <div class="card-head"><h2 class="card-title">Was die Forschung sagt</h2><span class="muted small">${W.evidence.length} Befunde</span></div>
+      <p class="muted small">Geprüft am ${dLong(W.reviewed)}. Jede Empfehlung oben stützt sich auf diese Befunde. Stufen: stark belegt (viele begutachtete Studien), mittel, umstritten (Studien widersprechen sich), neu (noch nicht begutachtet), bewährte Praxis. Nächste Prüfung: ${dMonth(W.nextReview)}.</p>
       <div class="w-evs">${items}</div>
       <details class="info"><summary>Wie der Forschungsstand aktuell bleibt</summary><p class="small">${esc(W.method)}</p>${ch ? `<h3 class="swing-h3">Zuletzt geändert</h3><ul class="small w-changes">${ch}</ul>` : ""}</details>
     </article>`;
@@ -264,8 +290,9 @@
     // Verlauf: ältester gespeicherter Wert (Monatsreihen gut ein Jahr, Tagesreihen gut zwei Wochen, Leitzins die letzten Änderungen)
     const rows = ROWS.filter(([k]) => s[k]).map(([k, t]) => { const h = s[k].hist || [], o = h.length > 1 ? h[0] : null; return `<tr><td>${t}<span class="mob js-meta">Stand ${dObs(s[k].d)}</span></td><td class="num"><b>${pc(s[k].v, 2)}</b></td><td class="opt">${o ? `${s[k].v - o[1] > 0 ? "▲" : s[k].v - o[1] < 0 ? "▼" : "="} von ${pc(o[1], 2)} (${dObs(o[0])})` : "–"}</td><td class="opt">${dObs(s[k].d)}</td></tr>`; }).join("");
     const realCash = s.hicpEA ? r.cash - s.hicpEA.v : null;
-    return `<article class="card" id="wZinsen" data-section="Zinsen &amp; Inflation">
-      <div class="card-head"><h2 class="card-title">Zinsen und Inflation</h2><span class="muted small">${M ? `EZB, Stand ${dLong(M.updated)}` : "noch keine Daten"}</span></div>
+    return `<article class="card" id="wZinsen" data-section="Zinsen &amp; Inflation" data-fold="wZinsen">
+      <div class="card-head"><h2 class="card-title">Zinsen und Inflation</h2><span class="muted small">${s.hicpAT ? `Inflation ${pc(s.hicpAT.v, 1)}` : M ? "EZB-Daten" : "noch keine Daten"}</span></div>
+      ${M ? `<p class="muted small">Europäische Zentralbank, Stand ${dLong(M.updated)}</p>` : ""}
       ${rows ? `<div class="table-wrap"><table class="scr w-macro-t"><thead><tr><th>Reihe</th><th class="num">Aktuell</th><th class="opt">Verlauf</th><th class="opt">Stand</th></tr></thead><tbody>${rows}</tbody></table></div>
         ${fin(realCash) ? `<p class="small">Tagesgeld nach Inflation: <b class="${realCash < 0 ? "down" : "up"}">${pc(realCash, 2)}</b> pro Jahr${realCash < 0 ? " – Bargeld verliert gerade an Kaufkraft." : "."}</p>` : ""}`
         : `<p class="muted small">Die täglichen EZB-Daten sind noch nicht da. Bis dahin rechnet die Seite mit langfristigen Annahmen (Geldmarkt ${pc(W.model.longRun.cash)}, Anleihen ${pc(W.model.longRun.bonds)}).</p>`}
@@ -273,8 +300,9 @@
     </article>`;
   }
   function taxCard() {
-    return `<article class="card" id="wSteuer" data-section="Steuern">
-      <div class="card-head"><h2 class="card-title">Steuern in Österreich</h2><span class="muted small">geprüft am ${dLong(W.reviewed)}</span></div>
+    return `<article class="card" id="wSteuer" data-section="Steuern" data-fold="wSteuer">
+      <div class="card-head"><h2 class="card-title">Steuern in Österreich</h2><span class="muted small">27,5 % KESt</span></div>
+      <p class="muted small">Geprüft am ${dLong(W.reviewed)}</p>
       <ul class="w-tax">${W.tax.map(t => `<li><b>${esc(t.t)}:</b> ${esc(t.text)} <span class="w-src small">${srcList(t.sources)}</span></li>`).join("")}</ul>
       <p class="hint">Allgemeine Information, keine Steuerberatung. Den Steuer-Schätzer für Ihre Trades finden Sie im <a href="#pfTax">Portfolio</a>.</p>
     </article>`;
@@ -284,7 +312,7 @@
   function render() {
     const host = $("wealthBody");
     if (!host) return;
-    if (!W) { host.innerHTML = `<article class="card"><p class="muted">${loading ? "Lade den Forschungsstand …" : "Die Inhalte sind gerade nicht erreichbar – bitte später noch einmal."}</p></article>`; return; }
+    if (!W) { host.innerHTML = `<article class="card"><div class="muted">${loading ? skel("Lade den Forschungsstand …", 5) : "Die Inhalte sind gerade nicht erreichbar – bitte später noch einmal."}</div></article>`; return; }
     host.innerHTML = profileCard() + portfolioCard() + (window.DTD.sparplanCard ? window.DTD.sparplanCard() : "") + rebalCard() + researchCard() + macroCard() + taxCard();
     update();
     if (window.DTD.sparplanDraw) window.DTD.sparplanDraw();
@@ -293,7 +321,7 @@
   function update() {
     if (!W) return;
     if ($("wProfilOut")) $("wProfilOut").innerHTML = profileOut();
-    if ($("wPortfolioBody")) $("wPortfolioBody").innerHTML = portfolioBody();
+    if ($("wPortfolioBody")) redraw($("wPortfolioBody"), portfolioBody());
     if ($("wRebalOut")) $("wRebalOut").innerHTML = rebalOut();
     drawFan();
   }
@@ -312,12 +340,15 @@
     const k = e.target.dataset && e.target.dataset.w;
     if (!k || !W) return;
     st[k] = k === "loss" ? Number(e.target.value) : e.target.value;
+    answered = true;
     save(); update();
   });
   document.addEventListener("input", e => {
+    const s = e.target.dataset && e.target.dataset.wR;   // Regler „Im Monat“ und „Dauer“: gleiche Werte wie im Sparplan-Rechner
+    if (s && window.DTD.sparplanSet) return window.DTD.sparplanSet({ [s]: Number(e.target.value) });
     const k = e.target.dataset && e.target.dataset.wReb;
     if (!k || !W) return;
-    const x = parseFloat(String(e.target.value).replace(",", "."));
+    const x = parseNum(e.target.value);
     st.rebal[k] = fin(x) && x >= 0 ? Math.min(x, 1e9) : null;
     save();
     if ($("wRebalOut")) $("wRebalOut").innerHTML = rebalOut();
@@ -329,11 +360,11 @@
       const exp = expected(allocation(quota().q), rates());
       window.DTD.sparplanSet({ ret: Math.round(exp * 10) / 10 });
       toast("Sparplan-Rechner", `Rendite ${pc(Math.round(exp * 10) / 10)} übernommen.`, 4000);
-      if ($("sparplan")) $("sparplan").scrollIntoView({ behavior: "smooth", block: "start" });
+      if ($("sparplan")) { window.DTD.folds.open($("sparplan")); $("sparplan").scrollIntoView({ behavior: "smooth", block: "start" }); }
     }
   });
-  window.addEventListener("dtd:sparplan", () => { if (W && !$("vermoegen").hidden) { if ($("wPortfolioBody")) $("wPortfolioBody").innerHTML = portfolioBody(); drawFan(); } });
-  let queued = false;
+  let queued = false, fanQ = false;
+  window.addEventListener("dtd:sparplan", () => { if (fanQ || !W || $("vermoegen").hidden) return; fanQ = true; requestAnimationFrame(() => { fanQ = false; drawFan(); }); });
   window.addEventListener("resize", () => { if (queued || !$("wFan")) return; queued = true; requestAnimationFrame(() => { queued = false; if (!$("vermoegen").hidden) drawFan(); }); });
   window.DTD.startWealth = () => { if (!started) { started = true; load(); } else render(); };
   window.DTD.reloadWealth = () => { started = true; return window.DTD.shared.load("macro", true).then(m => { if (m) M = m; if (W) update(); }); };

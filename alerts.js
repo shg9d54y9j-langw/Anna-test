@@ -1,8 +1,8 @@
-// ---------- Smarte Alarme: Hinweise zu Ihren Aktien im Depot und auf der Merkliste ----------
+// ---------- Smarte Alarme: Hinweise zu Ihren Aktien im Depot und auf der Watchlist ----------
 // Geprüft mit jedem Aktien-Datenlauf (2× pro Börsentag) und den nächtlichen Kennzahlen: Kreuzung des 50- und 200-Tage-Schnitts,
 // Quartalszahlen in den nächsten Tagen, Hoch- und Herabstufungen der Analysten, Käufe mehrerer Insider, neue Kaufzone im
 // Swing-Planer, große Tagesbewegung, neues Jahreshoch oder -tief. Neue Hinweise kommen als Browser-Meldung, wenn erlaubt.
-// Alles bleibt in diesem Browser – Depot und Merkliste werden nirgends hochgeladen.
+// Alles bleibt in diesem Browser – Depot und Watchlist werden nirgends hochgeladen.
 (() => {
   const S = window.DTD.shared;
   const fin = v => Number.isFinite(v);
@@ -36,11 +36,11 @@
     const days = x.earn && x.earn.date ? Math.round((Date.parse(`${x.earn.date}T12:00:00Z`) - Date.now()) / 864e5) : null;
     if (days !== null && days >= 0 && days <= 3) add("earn", "info", `meldet ${days === 0 ? "heute" : days === 1 ? "morgen" : `am ${dDate(x.earn.date)}`} Quartalszahlen${x.earn.hour === "bmo" ? " (vor Börsenbeginn)" : x.earn.hour === "amc" ? " (nach Börsenschluss)" : ""} – der Kurs kann stark springen.`);
     const b = buy(x.rec), bp = buy(x.recPrev);
-    if (b !== null && bp !== null && b - bp >= 0.08) add("rating", "good", `Analysten optimistischer: ${sign((b - bp) * 100, 0)} Punkte Kaufempfehlungen zum Vormonat (jetzt ${fmt(b * 100, 0)} %).`);
-    if (b !== null && bp !== null && b - bp <= -0.08) add("rating", "warn", `Analysten skeptischer: ${sign((b - bp) * 100, 0)} Punkte Kaufempfehlungen zum Vormonat (jetzt ${fmt(b * 100, 0)} %).`);
+    if (b !== null && bp !== null && b - bp >= 0.08) add("rating", "good", `Analysten sind optimistischer: jetzt sagen ${fmt(b * 100, 0)} % Kauf, vor einem Monat ${fmt(bp * 100, 0)} %.`);
+    if (b !== null && bp !== null && b - bp <= -0.08) add("rating", "warn", `Analysten sind skeptischer: nur noch ${fmt(b * 100, 0)} % sagen Kauf, vor einem Monat waren es ${fmt(bp * 100, 0)} %.`);
     if (f.ins && f.ins.buyers >= 2 && !(f.cty && f.cty !== "US") && f.ins.lastBuy && (Date.now() - Date.parse(`${f.ins.lastBuy}T12:00:00Z`)) / 864e5 <= 21) add("insider", "good", `${f.ins.buyers} Insider kauften in den letzten 90 Tagen eigene Aktien, zuletzt am ${dDate(f.ins.lastBuy)}.`);
     const st = S.get("swing");
-    if (plan && plan.state === "buy" && st && plan.since && plan.since === String(st.dataUpdated || st.updated || "").slice(0, 10)) add("swing", "good", "ist neu in der Kaufzone des Swing-Planers – Kauf, Stop und Ziel stehen dort.");
+    if (plan && plan.state === "buy" && st && plan.since && plan.since === String(st.dataUpdated || st.updated || "").slice(0, 10)) add("swing", "good", "ist neu in der Kaufzone – Kauf, Stop und Ziel stehen im Swing-Planer.");
     if (fin(x.chg1d) && Math.abs(x.chg1d) >= 5) add("move", x.chg1d < 0 ? "warn" : "info", `bewegte sich am letzten Handelstag um ${sign(x.chg1d)} % – Nachrichten prüfen.`);
     // Notenwechsel zwischen den letzten zwei täglichen Momentaufnahmen des Servers (note-recent.json)
     const nh = window.DTD.noteHistory && window.DTD.noteHistory(sym);
@@ -52,11 +52,13 @@
     else if (fin(x.lo1d) && fin(x.lo52) && x.lo1d <= x.lo52) add("high", "warn", "fiel auf ein neues 52-Wochen-Tief.");
     return out;
   }
+  // als ganzer Satz mit Firmenname: „NVIDIA fällt unter …“, „NVIDIA: Analysten sind skeptischer …“
+  const line = a => `${nameOf(a.sym, a.name)}${/^[A-ZÄÖÜ]/.test(a.text) ? ":" : ""} ${a.text}`;
   const ORDER = { high: 0, warn: 1, good: 2, info: 3 };
   function list() {
     if (!S.get("stocks")) return [];
     const off = new Set(cfg().off), d = depot(), w = watched().filter(s => !d.includes(s));
-    return [...d.flatMap(s => forSym(s, "Depot")), ...w.flatMap(s => forSym(s, "Merkliste"))].filter(a => !off.has(a.type))
+    return [...d.flatMap(s => forSym(s, "Depot")), ...w.flatMap(s => forSym(s, "Watchlist"))].filter(a => !off.has(a.type))
       .sort((a, b) => ORDER[a.level] - ORDER[b.level] || (a.where === b.where ? 0 : a.where === "Depot" ? -1 : 1));
   }
   // Zahl am Reiter „Übersicht“ (am Handy an „Start“) und Browser-Meldungen für neue Hinweise
@@ -70,7 +72,7 @@
     const seen = new Set(store.get("dtd-smart-seen", []));
     const fresh = A.filter(a => a.level !== "info" && !seen.has(a.key));
     if (fresh.length && "Notification" in window && Notification.permission === "granted") {
-      for (const a of fresh.slice(0, 4)) { try { new Notification(`RojkoMoney: ${a.sym}`, { body: `${a.sym} ${a.text}`, icon: "icons/icon-192.png", tag: a.key }); } catch { /* Handy-Browser ohne Meldungen */ } }
+      for (const a of fresh.slice(0, 4)) { try { new Notification(`RojkoMoney: ${a.sym}`, { body: line(a), icon: "icons/icon-192.png", tag: a.key }); } catch { /* Handy-Browser ohne Meldungen */ } }
     }
     store.set("dtd-smart-seen", A.map(a => a.key).slice(0, 300));
   }
@@ -79,13 +81,13 @@
   document.addEventListener("toggle", e => { if (e.target.classList && e.target.classList.contains("sa-set")) setOpen = e.target.open; }, true);
   function card() {
     const A = list(), c = cfg(), has = depot().length + watched().length;
-    const row = a => `<div class="al-row"><button type="button" class="chip-btn" data-open="${esc(a.sym)}">${esc(a.sym)}</button>
-        <div class="al-text"><span class="sa-icon ${ICON[a.level][1]}" aria-hidden="true">${ICON[a.level][0]}</span> ${esc(a.text)}${a.type === "move" ? `<div class="why" data-why="${esc(a.sym)}"></div>` : ""}<div class="muted small">${esc(a.name || "")} · ${a.where}</div></div></div>`;
+    const row = a => `<div class="al-row">${whoBtn(a.sym, a.name)}
+        <div class="al-text"><span class="sa-icon ${ICON[a.level][1]}" aria-hidden="true">${ICON[a.level][0]}</span> ${esc(a.text)}${a.type === "move" ? `<div class="why" data-why="${esc(a.sym)}"></div>` : ""}</div><span class="muted small al-where">${a.where}</span></div>`;
     const settings = `<details class="sa-set"${setOpen ? " open" : ""}><summary>Welche Hinweise? (${Object.keys(TYPES).length - c.off.length} von ${Object.keys(TYPES).length})</summary>
         <div class="tchips">${Object.entries(TYPES).map(([k, l]) => `<button type="button" class="tchip" data-smart="${k}" aria-pressed="${!c.off.includes(k)}">${l}</button>`).join("")}</div>
         <p class="muted small">${"Notification" in window ? (Notification.permission === "granted" ? "Browser-Meldungen sind eingeschaltet – neue Hinweise melden sich, solange die Seite offen ist." : Notification.permission === "denied" ? "Browser-Meldungen sind blockiert – in den Website-Einstellungen erlauben." : `<button type="button" class="btn ghost small-btn" data-smart-notify>Als Browser-Meldung erlauben</button>`) : "Dieser Browser kann keine Meldungen anzeigen."}</p></details>`;
-    return `<article class="card" data-section="Hinweise" id="hinweise">
-      <div class="card-head"><h2 class="card-title">Hinweise zu Ihren Aktien</h2><span class="muted small">${A.length ? `${A.length} aktuell` : ""}</span></div>
+    return `<article class="card" data-section="Hinweise" id="hinweise" data-fold="hinweise">
+      <div class="card-head"><h2 class="card-title">Hinweise zu Ihren Aktien</h2><span class="muted small">${A.length ? `${A.length} aktuell` : has ? "gerade ruhig" : "sobald Sie Aktien merken"}</span></div>
       ${!has ? `<p class="small">Merken Sie Aktien mit dem Stern ☆ oder tragen Sie Ihr Depot im <a href="#portfolio">Portfolio</a> ein – dann erscheinen hier Hinweise: Trendwechsel, Quartalszahlen, Analysten, Insider, Swing-Signale.</p>`
         : A.length ? `<div class="al-list">${A.slice(0, 8).map(row).join("")}</div>${A.length > 8 ? `<details class="sa-more"><summary>${A.length - 8} weitere</summary><div class="al-list">${A.slice(8).map(row).join("")}</div></details>` : ""}`
         : `<p class="muted small">Gerade keine Hinweise – Ihre ${depot().length ? "Depot-Aktien und " : ""}gemerkten Aktien sind ruhig.</p>`}
@@ -105,10 +107,11 @@
     if (e.target.closest("[data-smart-notify]") && "Notification" in window) Notification.requestPermission().then(() => window.dispatchEvent(new CustomEvent("dtd:smart")));
   });
   window.DTD.smartAlerts = list;
+  window.DTD.smartLine = line;
   window.DTD.smartAlertsCard = card;
   window.DTD.smartBadge = badge;
   window.addEventListener("dtd:shared", badge);
   window.addEventListener("dtd:watch", badge);
-  // Mit Depot oder Merkliste gleich beim Öffnen der Seite prüfen (Zahl am Reiter, Meldungen)
+  // Mit Depot oder Watchlist gleich beim Öffnen der Seite prüfen (Zahl am Reiter, Meldungen)
   if (depot().length || watched().length) setTimeout(() => S.all().then(badge), 1800);
 })();

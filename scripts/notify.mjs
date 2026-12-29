@@ -1,13 +1,13 @@
 // Meldungen aufs Handy über ntfy (kostenlose App, ntfy.sh) – nur wenn der Besitzer es eingerichtet hat.
 // Geheim (GitHub-Secrets): NTFY_TOPIC (Kanalname, wirkt wie ein Passwort) und PUSH_WATCH (Push-Liste aus der Seite: Depot,
-// Merkliste, Kursalarme, Stops). Beides steht nie im Repository und nie in den Protokollen – ausgegeben werden nur Anzahlen.
+// Watchlist, Kursalarme, Stops). Beides steht nie im Repository und nie in den Protokollen – ausgegeben werden nur Anzahlen.
 // Arten (NOTIFY_MODE):
 //   events – nach jedem Lauf der Aktien-Daten: Stop oder Kursalarm erreicht (entfällt mit SKIP_PRICE_ALARMS=1, wenn die
 //            Kursalarme alle 15 Minuten laufen – scripts/price-alarms.mjs), 200-Tage-Schnitt gekreuzt, große Tagesbewegung,
 //            Analysten-Umschwung; im ersten Lauf des Tages auch Zahlen am nächsten Börsentag und Gesamtnote unter 40 / über 80
 //            (STOCKS_PREV, STOCKS_NEW, NOTE_RECENT)
 //   news   – nach jedem Nachrichten-Lauf: neue wichtige Meldungen zu Ihren US-Aktien (NEWS_DIR neu, NEWS_PREV_DIR bisher)
-//   weekly – freitags: Wochenbericht zu Depot und Merkliste, Noten und Termine der nächsten Woche (STOCKS_NEW, NOTE_RECENT)
+//   weekly – freitags: Wochenbericht zu Depot und Watchlist, Noten und Termine der nächsten Woche (STOCKS_NEW, NOTE_RECENT)
 //   briefing – an Börsentagen morgens, nur wenn in der Push-Liste eingeschaltet ("b":1): Stops und Kursalarme in der Nähe,
 //            Quartalszahlen heute, Marktlage (STOCKS_NEW, MARKET)
 //   status – nach dem Daten-Status (alle zwei Stunden): neue Ausfälle und behobene (STATUS_JSON) – braucht keine Push-Liste
@@ -31,7 +31,7 @@ const nextWeekday = iso => { let d = addDays(iso, 1); while ([0, 6].includes(new
 const dayLabel = iso => new Date(`${iso}T12:00:00Z`).toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", timeZone: "UTC" });
 const bySym = d => new Map((d && Array.isArray(d.items) ? d.items : []).filter(x => x && typeof x.sym === "string").map(x => [x.sym, x]));
 
-// Push-Liste aus der Seite: {"v":1,"d":[Depot],"w":[Merkliste],"a":[[Kürzel,">"|"<",Preis]],"s":{Kürzel:Stop}}
+// Push-Liste aus der Seite: {"v":1,"d":[Depot],"w":[Watchlist],"a":[[Kürzel,">"|"<",Preis]],"s":{Kürzel:Stop}}
 export function parseWatch(text) {
   let c;
   try { c = JSON.parse(String(text || "")); } catch { return null; }
@@ -62,7 +62,7 @@ export function events(cfg, prev, next, recent, now = new Date()) {
   const P = bySym(prev), N = bySym(next);
   const today = viennaDay(now), nextDay = nextWeekday(today);
   const firstRun = !prev || !prev.updated || viennaDay(new Date(prev.updated)) !== today;   // erster Lauf des Tages (Wiener Zeit)
-  const role = sym => (cfg.d.includes(sym) ? "Depot" : cfg.w.includes(sym) ? "Merkliste" : "Kursalarm");
+  const role = sym => (cfg.d.includes(sym) ? "Depot" : cfg.w.includes(sym) ? "Watchlist" : "Kursalarm");
   const out = [];
   const add = (sym, level, text) => out.push({ sym, level, depot: cfg.d.includes(sym), text: `${MARK[level]} ${sym} (${role(sym)}): ${text}` });
   for (const sym of [...new Set([...cfg.d, ...cfg.w, ...cfg.a.map(q => q.sym)])]) {
@@ -120,13 +120,13 @@ export function newsEvents(cfg, fresh, old, now = new Date()) {
       types.add(n.type); seen.add(n.id);
       const level = n.tone === "neg" ? "down" : n.tone === "pos" ? "up" : "info";
       const head = String(n.t || "").replace(/\s+/g, " ").trim();
-      out.push({ sym, level, depot: cfg.d.includes(sym), text: `${MARK[level]} ${sym} (${cfg.d.includes(sym) ? "Depot" : "Merkliste"}): ${NEWS_LABEL[n.type]} – „${head.length > 110 ? `${head.slice(0, 107)}…` : head}“` });
+      out.push({ sym, level, depot: cfg.d.includes(sym), text: `${MARK[level]} ${sym} (${cfg.d.includes(sym) ? "Depot" : "Watchlist"}): ${NEWS_LABEL[n.type]} – „${head.length > 110 ? `${head.slice(0, 107)}…` : head}“` });
     }
   }
   return out;
 }
 
-// Wochenbericht: letzte 5 Handelstage von Depot und Merkliste, Noten, Termine der nächsten 7 Tage
+// Wochenbericht: letzte 5 Handelstage von Depot und Watchlist, Noten, Termine der nächsten 7 Tage
 export function weekly(cfg, stocks, recent, now = new Date()) {
   const N = bySym(stocks);
   const row = sym => { const x = N.get(sym); return x ? { sym, x, w: fin(x.ret1w) ? x.ret1w : null } : null; };
@@ -142,7 +142,7 @@ export function weekly(cfg, stocks, recent, now = new Date()) {
     lines.push(...sorted(dep).slice(0, 8).map(r => `• ${fmtRow(r)}`));
     if (dep.length > 8) lines.push(`• … und ${dep.length - 8} weitere`);
   }
-  if (wat.length) { lines.push("Merkliste:"); lines.push(...sorted(wat).slice(0, 6).map(r => `• ${fmtRow(r)}`)); }
+  if (wat.length) { lines.push("Watchlist:"); lines.push(...sorted(wat).slice(0, 6).map(r => `• ${fmtRow(r)}`)); }
   const today = viennaDay(now), until = addDays(today, 7);
   const dates = [...dep, ...wat].filter(r => r.x.earn && r.x.earn.date > today && r.x.earn.date <= until).sort((a, b) => (a.x.earn.date < b.x.earn.date ? -1 : 1));
   if (dates.length) lines.push(`Zahlen in den nächsten 7 Tagen: ${dates.map(r => `${r.sym} ${dayLabel(r.x.earn.date)}`).join(", ")}`);
@@ -238,7 +238,7 @@ export async function main() {
     priority = neu.length ? 4 : 2;
     tags = neu.length ? ["warning"] : ["white_check_mark"];
   } else if (mode === "test") {
-    lines = [cfg ? `Die Einrichtung klappt. Beobachtet: ${cfg.d.length} im Depot, ${cfg.w.length} auf der Merkliste, ${cfg.a.length} Kursalarme, ${Object.keys(cfg.s).length} Stops.`
+    lines = [cfg ? `Die Einrichtung klappt. Beobachtet: ${cfg.d.length} im Depot, ${cfg.w.length} auf der Watchlist, ${cfg.a.length} Kursalarme, ${Object.keys(cfg.s).length} Stops.`
       : "Der Kanal klappt – es fehlt noch das Secret PUSH_WATCH mit Ihrer Push-Liste aus der Seite."];
     title = "RojkoMoney: Probe-Meldung";
     tags = ["white_check_mark"];

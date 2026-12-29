@@ -9,9 +9,9 @@
   const get = url => fetch(url, { cache: "no-store" }).then(r => (r.ok ? r.json() : null)).catch(() => null);
   const A = (url, text) => `<a href="${url}" target="_blank" rel="noopener noreferrer">${text}</a>`;
   const sign = (x, d = 1) => (Number.isFinite(x) ? (x > 0 ? "+" : "") + fmt(x, d) : "–");
-  const pc = (x, d = 1) => (Number.isFinite(x) ? `<span class="${x < 0 ? "down" : "up"}">${sign(x, d)} %</span>` : "–");
+  const pc = pcHtml;
   const price = x => (!Number.isFinite(x) ? "–" : x >= 1000 ? fmt(x, 0) : x >= 1 ? fmt(x, 2) : fmt(x, 4));
-  const num = v => { const x = parseFloat(String(v ?? "").trim().replace(",", ".")); return Number.isFinite(x) ? x : null; };
+  const num = parseNum;   // app.js
   const dDate = iso => (iso ? new Date(`${String(iso).slice(0, 10)}T12:00:00Z`).toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit" }) : "–");
   const big = v => (!Number.isFinite(v) ? "–" : v >= 1e9 ? `${fmt(v / 1e9, 1)} Mrd. $` : v >= 1e6 ? `${fmt(v / 1e6, 1)} Mio. $` : v >= 1e3 ? `${fmt(v / 1e3, 0)} Tsd. $` : `${fmt(v, 0)} $`);
   const SYM = /^[A-Z0-9][A-Z0-9.\-_]{0,19}$/;
@@ -106,11 +106,11 @@
     });
   }
   const COLS = [
-    { key: "sym", label: "Aktie", get: x => x.sym, cell: x => `<span class="scr-sym"><button type="button" class="chip-btn" data-open="${esc(x.sym)}">${esc(x.sym)}</button>${window.DTD.watch ? window.DTD.watch.star(x.sym, "sm") : ""}</span><button type="button" class="name-link muted small scr-name" data-open="${esc(x.sym)}">${esc(x.name || "")}</button>` },
+    { key: "sym", label: "Aktie", get: x => x.sym, cell: x => `<span class="scr-who">${window.DTD.watch ? window.DTD.watch.star(x.sym, "sm") : ""}${whoBtn(x.sym, x.name, "scr-name")}</span>` },
     { key: "last", label: "Kurs", num: true, opt: true, get: x => x.last, cell: x => price(x.last) },
     { key: "ret12m", label: "12 Mon.", num: true, get: x => x.ret12m, cell: x => pc(x.ret12m, 0) },
     { key: "note", label: "Note", num: true, get: x => { const s = window.DTD.score && window.DTD.score(x.sym); return s && Number.isFinite(s.note) ? s.note : null; }, cell: x => { const s = window.DTD.score && window.DTD.score(x.sym); return s && Number.isFinite(s.note) ? `<b class="${window.DTD.scoreTone(s.note)}">${s.note}</b>` : `<span class="muted">–</span>`; } },
-    { key: "dnote", label: "Δ Note", num: true, opt: true, get: x => { const h = window.DTD.noteHistory && window.DTD.noteHistory(x.sym); return h && fin(h.delta) ? h.delta : null; }, cell: x => { const h = window.DTD.noteHistory && window.DTD.noteHistory(x.sym); return h && fin(h.delta) ? `<span class="${h.delta > 0 ? "up" : h.delta < 0 ? "down" : ""}" title="zum Stand ${h.base === "m1" ? "vor einem Monat" : "vor einer Woche"}">${h.delta > 0 ? "+" : ""}${h.delta}</span>` : `<span class="muted">–</span>`; } },
+    { key: "dnote", label: "Δ Note", num: true, opt: true, get: x => { const h = window.DTD.noteHistory && window.DTD.noteHistory(x.sym); return h && fin(h.delta) ? h.delta : null; }, cell: x => { const h = window.DTD.noteHistory && window.DTD.noteHistory(x.sym); return h && fin(h.delta) ? `<span class="${h.delta > 0 ? "up" : h.delta < 0 ? "down" : ""}" title="zum Stand ${h.base === "m1" ? "vor einem Monat" : "vor einer Woche"}">${h.delta > 0 ? "+" : ""}${fmt(h.delta, 0)}</span>` : `<span class="muted">–</span>`; } },
     { key: "fs", label: "Finanz", num: true, opt: true, get: x => { const fsd = window.DTD.finStrength && window.DTD.finStrength(x.sym); return fsd ? fsd.p / fsd.n : null; }, cell: x => { const fsd = window.DTD.finStrength && window.DTD.finStrength(x.sym); return fsd ? `<span class="fs-dot ${fsd.light}" title="Finanzkraft ${fsd.label}: ${fsd.p} von ${fsd.n} Punkten" aria-label="Finanzkraft ${fsd.label}, ${fsd.p} von ${fsd.n}"></span>${fsd.p}/${fsd.n}` : `<span class="muted">–</span>`; } },
     { key: "momRank", label: "Mom.", num: true, opt: true, get: x => x.momRank, cell: x => (Number.isFinite(x.momRank) ? x.momRank : "–") },
     { key: "trend", label: "Trend", get: x => ({ up: 2, flat: 1, down: 0, nodata: -1 })[trendOf(x)], cell: x => { const [l, c] = TREND[trendOf(x)]; return `<span class="light ${c}">${l}</span>`; } },
@@ -133,7 +133,7 @@
     const inp = (id, val, ph) => `<input id="${id}" inputmode="decimal" value="${val ?? ""}" placeholder="${ph}">`;
     const noFund = !fund ? "Kennzahlen und Insider-Daten kommen mit dem ersten nächtlichen Lauf." : !fund.available.insider ? "Insider-Daten liefert Finnhub im Gratis-Tarif nicht – dafür OpenInsider (unten)." : "";
     return `<article class="card" data-section="Screener" id="screener">
-      <div class="card-head"><h2 class="card-title">Screener: Aktien nach Regeln finden</h2><span class="muted small">${stocks ? `${rows.length} von ${stocks.items.length} Werten` : "lade …"}</span></div>
+      <div class="card-head"><h2 class="card-title">Screener</h2><span class="muted small">${stocks ? `${rows.length} von ${stocks.items.length} Werten` : "lade …"}</span></div>
       <div class="seg wrap-seg" role="group" aria-label="Vorlagen">${Object.entries(PRESETS).map(([k, p]) => `<button type="button" data-preset="${k}" aria-pressed="${ui.preset === k}">${p.label}</button>`).join("")}</div>
       <p class="muted small" style="margin:8px 0 0">${(PRESETS[ui.preset] || PRESETS.all).note}${noFund ? ` ${noFund}` : ""}</p>
       <details class="scr-more"${ui.custom && Object.keys(ui.custom).length ? " open" : ""}><summary>Eigene Filter</summary>
@@ -154,15 +154,22 @@
         <div class="btn-row" style="margin-top:10px"><button type="button" class="btn ghost" data-act="scApply">Filtern</button><button type="button" class="btn ghost" data-act="scReset">Zurücksetzen</button></div>
       </details>
       <div class="table-wrap" style="margin-top:12px"><table class="scr"><thead><tr>${cols.map(c => `<th class="${cls(c)}"><button type="button" class="th-btn" data-sort="${c.key}">${c.label}${ui.sort === c.key ? (ui.dir < 0 ? " ↓" : " ↑") : ""}</button></th>`).join("")}</tr></thead>
-        <tbody>${rows.slice(0, 120).map(x => `<tr>${cols.map(c => `<td class="${cls(c)}">${c.cell(x)}</td>`).join("")}</tr>`).join("") || `<tr><td colspan="${cols.length}" class="muted">Kein Wert erfüllt alle Bedingungen.</td></tr>`}</tbody></table></div>
-      ${rows.length > 120 ? `<p class="hint">Gezeigt werden die ersten 120 – enger filtern oder anders sortieren.</p>` : ""}
-      <p class="hint">Ein Klick auf das Kürzel öffnet den Aktien-Check mit Diagramm, Kennzahlen und Kauf-Plan. Momentum-Rang: 100 = stärkste Rendite der letzten 12 Monate (ohne den letzten Monat) unter den rund 850 beliebtesten eToro-Werten.</p>
+        <tbody>${rows.slice(0, scrMax()).map(x => `<tr>${cols.map(c => `<td class="${cls(c)}">${c.cell(x)}</td>`).join("")}</tr>`).join("") || `<tr><td colspan="${cols.length}" class="muted">Kein Wert erfüllt alle Bedingungen.</td></tr>`}</tbody></table></div>
+      ${rows.length > SCR_LIMIT && !allOpen() ? `<button type="button" class="btn ghost more-btn" data-act="${scrAll ? "scrLess" : "scrAll"}" aria-expanded="${scrAll}">${scrAll ? "Weniger zeigen" : `Mehr zeigen (${Math.min(rows.length, 120)})`}</button>` : ""}
+      ${rows.length > 120 && scrMax() === 120 ? `<p class="hint">Gezeigt werden die ersten 120 – enger filtern oder anders sortieren.</p>` : ""}
+      <p class="hint">Antippen öffnet den Aktien-Check. Momentum-Rang 100 heißt: stärkste Rendite der letzten 12 Monate, ohne den letzten Monat.</p>
     </article>`;
   }
 
+  // Tabelle zuerst kurz: die 15 besten, der Rest per Knopf („Alles offen“ zeigt gleich bis zu 120)
+  const SCR_LIMIT = 15;
+  let scrAll = false;
+  const allOpen = () => !!(window.DTD.folds && window.DTD.folds.all());
+  const scrMax = () => (scrAll || allOpen() ? 120 : SCR_LIMIT);
+
   // ---------- Quartalszahlen-Kalender ----------
-  // Kalender zuerst kurz: die ersten 30 Termine (je Tag die stärksten zuerst), der Rest per Knopf – sonst 11 Handy-Bildschirme
-  const CAL_LIMIT = 30;
+  // Kalender zuerst kurz: die ersten zwölf Termine (je Tag die stärksten zuerst), der Rest per Knopf – sonst 11 Handy-Bildschirme
+  const CAL_LIMIT = 12;
   let calAll = false;
   function calDays(days, row) {
     let shown = 0;
@@ -185,17 +192,16 @@
     const days = new Map();
     for (const x of up) { if (!days.has(x.earn.date)) days.set(x.earn.date, []); days.get(x.earn.date).push(x); }
     const HOUR = { bmo: "vor Börsenbeginn", amc: "nach Börsenschluss", dmh: "während des Handels" };
-    const row = x => `<div class="cal-row"><button type="button" class="chip-btn" data-open="${esc(x.sym)}">${esc(x.sym)}</button>
-        <span class="cal-name"><button type="button" class="name-link" data-open="${esc(x.sym)}">${esc(x.name || x.sym)}</button>${mine.has(x.sym) ? ` <span class="light green">Ihre Aktie</span>` : ""}${ideas.has(x.sym) ? ` <span class="light yellow">Swing-Idee</span>` : ""}</span>
-        <span class="muted small">${HOUR[x.earn.hour] || ""}${Number.isFinite(x.earn.eps) ? ` · Gewinn je Aktie erwartet ${fmt(x.earn.eps, 2)}` : ""}${x.lastEarn && Number.isFinite(x.lastEarn.surprisePct) ? ` · letztes Mal ${sign(x.lastEarn.surprisePct, 0)} %` : ""}${Number.isFinite(buyPct(x)) ? ` · ${fmt(buyPct(x), 0)} % Kauf` : ""}</span></div>`;
+    const row = x => `<div class="cal-row"><span class="cal-name">${whoBtn(x.sym, x.name)}${mine.has(x.sym) ? ` <span class="light green">Ihre Aktie</span>` : ""}${ideas.has(x.sym) ? ` <span class="light yellow">Swing-Idee</span>` : ""}</span>
+        <span class="muted small">${[HOUR[x.earn.hour], Number.isFinite(x.earn.eps) ? `erwartet ${fmt(x.earn.eps, 2)} je Aktie` : "", x.lastEarn && Number.isFinite(x.lastEarn.surprisePct) ? `letztes Mal ${sign(x.lastEarn.surprisePct, 0)} %` : ""].filter(Boolean).join(" · ") || "Uhrzeit noch offen"}</span></div>`;
     const recent = stocks.items.filter(x => x.lastEarn && Number.isFinite(x.lastEarn.surprisePct) && x.lastEarn.date >= new Date(Date.now() - 14 * 864e5).toISOString().slice(0, 10) && pick(x))
       .sort((a, b) => Math.abs(b.lastEarn.surprisePct) - Math.abs(a.lastEarn.surprisePct)).slice(0, 12);
-    return `<article class="card" data-section="Kalender" id="kalender">
-      <div class="card-head"><h2 class="card-title">Quartalszahlen: die nächsten 4 Wochen</h2><span class="muted small">${up.length} Termine</span></div>
-      <div class="seg" role="group" aria-label="Auswahl">${[["alle", "Alle"], ["meine", `Meine Aktien (${mine.size})`], ["ideen", "Swing-Ideen"], ["theorie", "Theorie-Firmen"]].map(([k, l]) => `<button type="button" data-cal="${k}" aria-pressed="${ui.cal === k}">${l}</button>`).join("")}</div>
+    return `<article class="card" data-section="Kalender" id="kalender" data-fold="kalender">
+      <div class="card-head"><h2 class="card-title">Quartalszahlen</h2><span class="muted small">${up.length} in 4 Wochen</span></div>
+      <div class="seg wrap-seg" role="group" aria-label="Auswahl">${[["alle", "Alle"], ["meine", `Meine Aktien (${mine.size})`], ["ideen", "Swing-Ideen"], ["theorie", "Theorie-Firmen"]].map(([k, l]) => `<button type="button" data-cal="${k}" aria-pressed="${ui.cal === k}">${l}</button>`).join("")}</div>
       ${days.size ? `<div class="cal">${calDays(days, row)}</div>${up.length > CAL_LIMIT ? `<button type="button" class="btn ghost more-btn" data-act="${calAll ? "calLess" : "calAll"}" aria-expanded="${calAll}">${calAll ? "Weniger zeigen" : `Alle ${up.length} Termine zeigen`}</button>` : ""}` : `<p class="muted" style="margin-top:12px">In den nächsten 4 Wochen keine Termine in dieser Auswahl.</p>`}
-      ${recent.length ? `<h3 class="swing-h3">Zuletzt gemeldet (14 Tage): größte Überraschungen</h3><div class="chips">${recent.map(x => `<button type="button" class="chip-btn" data-open="${esc(x.sym)}">${esc(x.sym)} ${pc(x.lastEarn.surprisePct, 0)}</button>`).join(" ")}</div>` : ""}
-      <p class="hint">Gewinn je Aktie über der Erwartung lässt den Kurs oft noch Wochen nachdriften – bei großen Aktien heute aber schwächer. An Zahlentagen springt der Kurs oft über den Stop hinweg; der Swing-Planer kauft deshalb 10 Tage vorher nicht neu. Die Telefonkonferenzen dazu gibt es live und zum Nachlesen in der Quartr-App.</p>
+      ${recent.length ? `<h3 class="swing-h3">Zuletzt gemeldet (14 Tage): größte Überraschungen</h3><div class="chips">${recent.map(x => nameChip(x.sym, x.name, pc(x.lastEarn.surprisePct, 0))).join(" ")}</div>` : ""}
+      <p class="hint">An Zahlentagen springt der Kurs oft über den Stop hinweg; der Swing-Planer kauft deshalb 10 Tage vorher nicht neu.</p>
     </article>`;
   }
 
@@ -205,8 +211,8 @@
   function insiderCard() {
     const has = fund && fund.available && fund.available.insider;
     if (!has) {
-      return `<article class="card" data-section="Insider">
-        <h2 class="card-title">Insider-Käufe</h2>
+      return `<article class="card" data-section="Insider" data-fold="insider">
+        <div class="card-head"><h2 class="card-title">Insider-Käufe</h2></div>
         <p class="small">${!fund ? "Die Insider-Daten kommen mit dem ersten nächtlichen Kennzahlen-Lauf." : "Finnhub liefert im aktuellen Tarif keine Insider-Daten."} Bis dahin: ${A("http://openinsider.com/latest-cluster-buys", "OpenInsider – Käufe mehrerer Insider")} (kostenlos, US-Aktien).</p>
       </article>`;
     }
@@ -216,19 +222,24 @@
     const by = (a, b) => b.ins.buyers - a.ins.buyers || b.ins.buyVal - a.ins.buyVal;
     const list = [...all.filter(r => !r.cty).sort(by).slice(0, 25), ...all.filter(r => r.cty && r.ins.buyers >= 2).sort(by).slice(0, 5)];
     const shownList = insAll ? list : list.slice(0, INS_LIMIT);   // zuerst die zehn stärksten, der Rest per Knopf
-    const rows = shownList.map(r => `<tr><td><button type="button" class="chip-btn" data-open="${esc(r.sym)}">${esc(r.sym)}</button><div class="muted small scr-name"><button type="button" class="name-link" data-open="${esc(r.sym)}">${esc(r.x ? r.x.name : "")}</button>${r.cty ? ` · <span title="Sitz außerhalb der USA – meist keine Meldung nach SEC-Formular 4">Sitz ${esc(r.cty)}</span>` : ""}</div></td>
+    const rows = shownList.map(r => `<tr><td>${whoBtn(r.sym, r.x && r.x.name, "scr-name")}${r.cty ? `<div class="muted small" title="Sitz außerhalb der USA – meist keine Meldung nach SEC-Formular 4">Sitz ${esc(r.cty)}</div>` : ""}</td>
         <td class="num">${r.ins.buyers}</td><td class="num">${big(r.ins.buyVal)}</td><td class="num opt">${dDate(r.ins.lastBuy)}</td><td class="num opt">${r.ins.sellers}</td>
         <td>${r.x ? (() => { const [l, c] = TREND[trendOf(r.x)]; return `<span class="light ${c}">${l}</span>`; })() : "–"}</td>
         <td class="opt">${A(`http://openinsider.com/screener?s=${encodeURIComponent(r.sym)}`, "Details ↗")}</td></tr>`).join("");
-    return `<article class="card" data-section="Insider">
-      <div class="card-head"><h2 class="card-title">Insider-Käufe der letzten 90 Tage</h2><span class="muted small">US-Aktien · Stand ${new Date(fund.updated).toLocaleDateString("de-DE")}</span></div>
-      <p class="muted small" style="margin:-6px 0 12px">Vorstände und Aufsichtsräte, die mit eigenem Geld am Markt kaufen (SEC-Formular 4, Code P). Laut Forschung haben vor allem gezielte Käufe Aussagekraft, Verkäufe kaum – sie haben oft private Gründe (${A("https://doi.org/10.1111/j.1540-6261.2012.01740.x", "Cohen, Malloy &amp; Pomorski 2012")}).</p>
+    return `<article class="card" data-section="Insider" data-fold="insider">
+      <div class="card-head"><h2 class="card-title">Insider-Käufe</h2><span class="muted small">letzte 90 Tage</span></div>
+      <p class="muted small" style="margin:0 0 12px">US-Aktien, Stand ${new Date(fund.updated).toLocaleDateString("de-DE")}. Vorstände und Aufsichtsräte, die mit eigenem Geld am Markt kaufen (SEC-Formular 4, Code P). Laut Forschung haben vor allem gezielte Käufe Aussagekraft, Verkäufe kaum – sie haben oft private Gründe (${A("https://doi.org/10.1111/j.1540-6261.2012.01740.x", "Cohen, Malloy &amp; Pomorski 2012")}).</p>
       ${rows ? `<div class="table-wrap"><table class="scr"><thead><tr><th>Aktie</th><th class="num">Käufer</th><th class="num">gekauft für</th><th class="num opt">letzter Kauf</th><th class="num opt">Verkäufer</th><th>Trend</th><th class="opt">Quelle</th></tr></thead><tbody>${rows}</tbody></table></div>${list.length > INS_LIMIT ? `<button type="button" class="btn ghost more-btn" data-act="${insAll ? "insLess" : "insAll"}" aria-expanded="${insAll}">${insAll ? "Weniger zeigen" : `Alle ${list.length} zeigen`}</button>` : ""}` : `<p class="muted">In den letzten 90 Tagen keine Insider-Käufe in den Aktien dieser Seite.</p>`}
       <p class="hint">Am stärksten gilt ein Kauf mehrerer Insider in einem Aufwärtstrend. Gegen den Trend lieber abwarten. Firmen mit Sitz außerhalb der USA (Kennzeichen „Sitz …“, unten in der Liste) melden meist nicht nach SEC-Formular 4 – ihre Zahlen stammen aus anderen Quellen und sind nur eingeschränkt vergleichbar.</p>
     </article>`;
   }
 
   // ---------- Kursalarme ----------
+  // Preise in der Währung der Börse, dazu in Euro (plan.js); das Feld nimmt beides an (portfolio.js: pfCur)
+  const two = (sym, v) => (window.DTD.plan ? window.DTD.plan.dual(sym, v) : `<b class="num">${price(v)}</b>`);
+  const C = () => window.DTD.pfCur;
+  const wish = sym => { const el = $("alPrice"), c = $("alCur"); if (C() && c && SYM.test(sym)) return C().read(el, sym, c.value, null); const v = num(el.value); return v > 0 ? { p: v, e: null } : null; };
+  const euroRate = sym => { const S = window.DTD.shared; if (S && !S.get("fx") && window.DTD.pfCurrency && !["EUR", ""].includes(window.DTD.pfCurrency(sym))) S.load("fx").then(d => { if (d) (alarms().length ? render : alNow)(); }).catch(() => null); };
   const alarms = () => { const l = store.get("dtd-alarms", []); return Array.isArray(l) ? l.filter(a => a && SYM.test(a.sym) && Number.isFinite(a.price) && (a.dir === "up" || a.dir === "down")) : []; };
   const saveAlarms = l => { store.set("dtd-alarms", l); window.dispatchEvent(new Event("dtd:alarms")); };
   const lastOf = sym => { const x = stocks ? stocks.items.find(y => y.sym === sym) : null; return x ? x : null; };
@@ -246,31 +257,62 @@
     const rows = l.map(a => {
       const x = lastOf(a.sym), h = hit(a);
       const dist = x && Number.isFinite(x.last) ? (a.price / x.last - 1) * 100 : null;
-      return `<div class="al-row" data-id="${esc(a.id)}"><button type="button" class="chip-btn" data-open="${esc(a.sym)}">${esc(a.sym)}</button>
-        <div class="al-text"><b>${a.dir === "up" ? "über" : "unter"} <span class="num">${price(a.price)}</span></b>
-          <div class="muted small">Kurs ${x ? price(x.last) : "–"}${Number.isFinite(dist) ? ` · noch ${pc(dist)}` : ""}${a.note ? ` · ${esc(a.note)}` : ""}</div></div>
+      return `<div class="al-row" data-id="${esc(a.id)}">${whoBtn(a.sym, x && x.name)}
+        <div class="al-text">${a.dir === "up" ? "über" : "unter"} ${two(a.sym, a.price)}
+          <div class="muted small">Kurs ${x ? `${price(x.last)}${window.DTD.plan ? window.DTD.plan.sign(a.sym) : ""}` : "–"}${Number.isFinite(dist) ? ` · noch ${pc(dist)}` : ""}${a.note ? ` · ${esc(a.note)}` : ""}</div></div>
         ${h === null ? `<span class="muted small">keine Daten</span>` : h ? `<span class="light green">erreicht</span>` : `<span class="light">wartet</span>`}
         <button type="button" class="icon-btn al-del" data-act="alDel" aria-label="Alarm für ${esc(a.sym)} entfernen">✕</button></div>`;
     }).join("");
-    return `<article class="card" data-section="Kursalarme">
-      <h2 class="card-title">Kursalarme</h2>
-      <form id="alForm" class="calc" autocomplete="off">
-        <label>Kürzel<input id="alSym" required placeholder="Name oder Kürzel, z. B. Palantir" style="text-transform:uppercase"></label>
-        <label>Wenn der Kurs<select id="alDir"><option value="up">über … steigt</option><option value="down">unter … fällt</option></select></label>
-        <label>Preis<input id="alPrice" inputmode="decimal" required placeholder="in der Kurswährung"></label>
-        <label>Notiz (freiwillig)<input id="alNote" maxlength="120" placeholder="z. B. Ausbruch über das Jahreshoch"></label>
-        <div class="btn-row wide"><button type="submit">Alarm setzen</button></div>
+    return `<article class="card" data-section="Kursalarme" id="alarme" data-fold="alarme">
+      <div class="card-head"><h2 class="card-title">Kursalarme</h2><span class="muted small">${l.length ? `${l.length} aktiv` : "noch keine"}</span></div>
+      <form id="alForm" class="al-form" autocomplete="off">
+        <div class="calc">
+          <label>Aktie<input id="alSym" required placeholder="z. B. Palantir" style="text-transform:uppercase"></label>
+          <label>Wunschkurs<span class="with-cur"><input id="alPrice" inputmode="decimal" required placeholder="z. B. 150">${C() ? C().select('id="alCur"', "", C().last()) : ""}</span></label>
+        </div>
+        <p class="al-now" id="alNow" aria-live="polite"></p>
+        <details class="scr-more" data-keep="alMore"><summary>Richtung und Notiz</summary>
+          <div class="calc" style="margin-top:10px">
+            <label>Melden, wenn der Kurs<select id="alDir"><option value="">automatisch</option><option value="up">darüber steigt</option><option value="down">darunter fällt</option></select></label>
+            <label>Notiz<input id="alNote" maxlength="120" placeholder="freiwillig"></label>
+          </div>
+        </details>
+        <div class="btn-row"><button type="submit">Alarm setzen</button></div>
       </form>
-      ${rows ? `<div class="al-list">${rows}</div>` : `<p class="muted" style="margin-top:12px">Noch keine Alarme. Tipp: Bei Ideen im Swing-Planer mit „Kursalarm“ setzt ein Knopf den Alarm gleich richtig.</p>`}
-      <p class="hint">Auf der Seite geprüft mit den Kursen der Aktien-Daten (zweimal pro Börsentag, mit Tageshoch und -tief). Mit Handy-Meldungen (ntfy, eingerichtet im Portfolio) prüft der Live-Wächter Ihre Alarme an Börsentagen etwa alle 15 Minuten. Ist die Seite offen, meldet sie erreichte Alarme auch als Browser-Meldung; die Zahl steht am Reiter „Werkzeuge“. Für Alarme in Echtzeit: den Kurs bei TradingView öffnen und dort die Glocke wählen. Die Alarme bleiben nur in diesem Browser.</p>
+      ${rows ? `<h3 class="row-h">Aktive Alarme</h3><div class="al-list">${rows}</div>` : ""}
+      <p class="hint">Geprüft zweimal pro Börsentag, mit <a href="#pfPush">Meldungen aufs Handy</a> etwa alle 15 Minuten. Die Alarme bleiben nur in diesem Browser.</p>
     </article>`;
   }
+
+  // Richtung aus dem heutigen Kurs: Wunschkurs darüber → „steigt“, darunter → „fällt“
+  const autoDir = (sym, p) => { const x = lastOf(sym); return x && Number.isFinite(x.last) && p > 0 ? (p >= x.last ? "up" : "down") : ""; };
+  // Unter den Feldern: Kurs jetzt, vier Schnellwerte und was der Alarm meldet
+  function alNow() {
+    const box = $("alNow");
+    if (!box) return;
+    const sym = $("alSym").value.trim().toUpperCase(), x = lastOf(sym);
+    if (!x || !Number.isFinite(x.last)) { box.innerHTML = ""; return; }
+    euroRate(sym);
+    const w = wish(sym), p = w && w.p;
+    const dir = $("alDir").value || (p > 0 ? autoDir(sym, p) : "");
+    box.innerHTML = `<span>${esc(nameOf(sym, x.name))} steht bei ${two(sym, x.last)}.${dir ? ` Meldung, sobald der Kurs ${dir === "up" ? "über" : "unter"} ${two(sym, p)} ${dir === "up" ? "steigt" : "fällt"}.` : ""}</span>`
+      + [-10, -5, 5, 10].map(d => `<button type="button" class="btn ghost small-btn" data-al-pct="${d}">${d > 0 ? "+" : "−"}${Math.abs(d)} %</button>`).join("");
+  }
+  document.addEventListener("input", e => { if (["alSym", "alPrice", "alDir"].includes(e.target.id)) alNow(); });
+  document.addEventListener("change", e => { if (e.target.id === "alCur") alNow(); });
+  document.addEventListener("click", e => {
+    const b = e.target.closest("[data-al-pct]"), x = b && lastOf($("alSym").value.trim().toUpperCase());
+    if (!x) return;
+    const own = x.last * (1 + Number(b.dataset.alPct) / 100), c = $("alCur"), v = (c && c.value === "EUR" && window.DTD.plan && window.DTD.plan.inEur(x.sym, own)) || own;
+    $("alPrice").value = fmt(v, v >= 1000 ? 0 : v >= 1 ? 2 : 4).replace(/\./g, "");
+    alNow();
+  });
 
   // ---------- Was sich nicht nachbauen lässt ----------
   function moreCard() {
     const item = (t, body) => `<li><b>${t}</b> ${body}</li>`;
-    return `<article class="card" data-section="Mehr">
-      <h2 class="card-title">Weitere Werkzeuge – direkt beim Anbieter</h2>
+    return `<article class="card" data-section="Mehr" data-fold="toolsMehr">
+      <div class="card-head"><h2 class="card-title">Weitere Werkzeuge</h2><span class="muted small">beim Anbieter</span></div>
       <ul class="checklist">
         ${item("Telefonkonferenzen zu Quartalszahlen:", `live und als Mitschrift in der kostenlosen ${A("https://quartr.com/app", "Quartr-App")} – Ton und Mitschriften lassen sich nicht frei einbinden.`)}
         ${item("Was große Investoren halten:", `${A("https://dataroma.com/", "Dataroma")} zeigt die Depots bekannter Investoren aus den Pflichtmeldungen (bis zu 45 Tage verzögert). Im Aktien-Check führt ein Link direkt zur jeweiligen Aktie.`)}
@@ -286,17 +328,21 @@
   function render() {
     const host = $("toolsBody");
     if (!host || $("tools").hidden) { badge(); return; }
-    const kept = ["scQ", "alSym", "alPrice", "alNote"].reduce((o, id) => { const el = $(id); if (el && el.value) o[id] = el.value; return o; }, {});
+    const kept = ["scQ", "alSym", "alPrice", "alCur", "alDir", "alNote"].reduce((o, id) => { const el = $(id); if (el && el.value) o[id] = el.value; return o; }, {});
     const act = document.activeElement, focusId = act && act.id && host.contains(act) ? act.id : null;   // Tippen nicht unterbrechen
     const cmpOn = !!(window.DTD.compare && window.DTD.compare.list().length);   // gewählte Aktien oben, sonst die Erklärung weiter unten
-    host.innerHTML = (stocks ? "" : `<article class="card"><p class="muted">${loading ? "Lade die Aktien-Daten …" : "Noch keine Aktien-Daten vorhanden."}</p></article>`)
+    host.innerHTML = (stocks ? "" : `<article class="card"><div class="muted">${loading ? skel("Lade die Aktien-Daten …", 6) : "Noch keine Aktien-Daten vorhanden."}</div></article>`)
       + (cmpOn ? window.DTD.compare.card() : "") + screenerCard() + (window.DTD.noteTrackCard ? window.DTD.noteTrackCard() : "") + (stocks && window.DTD.sectorsCard ? window.DTD.sectorsCard() : "")
       + calendarCard() + insiderCard() + alarmCard() + (window.DTD.compare && !cmpOn ? window.DTD.compare.card() : "") + moreCard() + (window.DTD.lexiconCard ? window.DTD.lexiconCard() : "");
     if (window.DTD.compare) window.DTD.compare.charts();
     if (window.DTD.noteTrackDraw) window.DTD.noteTrackDraw();
-    for (const [id, v] of Object.entries(kept)) if ($(id)) $(id).value = v;
+    for (const [id, v] of Object.entries(kept)) if ($(id)) { $(id).value = v; if (id === "alCur") $(id).dataset.want = v; }
+    if (C()) C().sync("alSym", "alCur");
+    const foreign = alarms().find(a => window.DTD.pfCurrency && !["EUR", ""].includes(window.DTD.pfCurrency(a.sym)));
+    if (foreign) euroRate(foreign.sym);
     if (focusId && $(focusId)) $(focusId).focus({ preventScroll: true });
-    if ($("alSym") && window.DTD.attachSuggest) window.DTD.attachSuggest($("alSym"), { source: text => (stocks && text ? window.DTD.matchStocks(stocks.items, text, 8) : []), onPick: () => { if ($("alPrice")) $("alPrice").focus(); } });
+    if ($("alSym") && window.DTD.attachSuggest) window.DTD.attachSuggest($("alSym"), { source: text => (stocks && text ? window.DTD.matchStocks(stocks.items, text, 8) : []), onPick: () => { if (C()) C().sync("alSym", "alCur"); alNow(); if ($("alPrice")) $("alPrice").focus(); } });
+    alNow();
     badge();
     window.dispatchEvent(new Event("dtd:sections"));
   }
@@ -312,20 +358,28 @@
     if (b.dataset.preset) { const p = PRESETS[b.dataset.preset]; ui.preset = b.dataset.preset; ui.custom = null; if (p && p.sort) { ui.sort = p.sort; ui.dir = -1; } else if (COLS.some(c => c.key === ui.sort && c.only && c.only !== ui.preset)) { ui.sort = "momRank"; ui.dir = -1; } saveUi(); return render(); }
     if (b.dataset.sort) { ui.dir = ui.sort === b.dataset.sort ? -ui.dir : (b.dataset.sort === "sym" ? 1 : -1); ui.sort = b.dataset.sort; saveUi(); return render(); }
     if (b.dataset.cal) { ui.cal = b.dataset.cal; calAll = false; saveUi(); return render(); }
+    if (b.dataset.act === "scrAll" || b.dataset.act === "scrLess") { scrAll = b.dataset.act === "scrAll"; render(); if (!scrAll && $("screener")) $("screener").scrollIntoView({ block: "start" }); return; }
     if (b.dataset.act === "insAll" || b.dataset.act === "insLess") { insAll = b.dataset.act === "insAll"; render(); const sec = document.querySelector('#toolsBody [data-section="Insider"]'); if (!insAll && sec) sec.scrollIntoView({ block: "start" }); return; }
     if (b.dataset.act === "calAll" || b.dataset.act === "calLess") { calAll = b.dataset.act === "calAll"; render(); if (!calAll && $("kalender")) $("kalender").scrollIntoView({ block: "start" }); return; }
     if (b.dataset.act === "scApply") { ui.custom = readFilters(); ui.preset = "all"; return render(); }
     if (b.dataset.act === "scReset") { ui.custom = null; ui.preset = "momentum"; saveUi(); return render(); }
     if (b.dataset.act === "alDel") { const id = b.closest("[data-id]").dataset.id; saveAlarms(alarms().filter(a => a.id !== id)); return render(); }
   });
-  document.addEventListener("submit", e => {
+  document.addEventListener("submit", async e => {
     if (e.target.id !== "alForm") return;
     e.preventDefault();
-    const sym = $("alSym").value.trim().toUpperCase(), p = num($("alPrice").value);
-    if (!SYM.test(sym) || !(p > 0)) return toast("Kursalarm", "Bitte Kürzel und Preis eintragen.", 5000);
-    window.DTD.addAlarm(sym, $("alDir").value, p, $("alNote").value.trim());
+    const sym = $("alSym").value.trim().toUpperCase(), c = $("alCur");
+    if (c && SYM.test(sym) && C().needFx(sym, c.value)) await window.DTD.shared.load("fx").catch(() => null);
+    const w = wish(sym);
+    if (w && w.err) return toast("Kursalarm", w.err, 7000);
+    if (!SYM.test(sym) || !w) return toast("Kursalarm", "Bitte Aktie und Wunschkurs eintragen.", 5000);
+    const p = w.p >= 1 ? Math.round(w.p * 100) / 100 : w.p;
+    if (c && !c.disabled) C().save(c.value);
+    const dir = $("alDir").value || autoDir(sym, p);
+    if (!dir) { const d = $("alDir").closest("details"); if (d) d.open = true; $("alDir").focus(); return toast("Kursalarm", "Zu dieser Aktie gibt es hier keinen Kurs. Bitte wählen, ob der Kurs darüber steigen oder darunter fallen soll.", 7000); }
+    window.DTD.addAlarm(sym, dir, p, $("alNote").value.trim());
     $("alSym").value = ""; $("alPrice").value = ""; $("alNote").value = "";
-    toast("Kursalarm", `${sym}: Alarm gesetzt.`, 4000);
+    toast("Kursalarm gesetzt", `${nameOf(sym)}: Meldung, sobald der Kurs ${dir === "up" ? "über" : "unter"} ${price(p)}${window.DTD.plan ? window.DTD.plan.sign(sym) : ""}${w.e ? ` (${price(w.e)}\u00a0€)` : ""} ${dir === "up" ? "steigt" : "fällt"}.`, 5000);
     render();
   });
   // erreichte Alarme: Zahl am Reiter und (wenn erlaubt) Browser-Meldung, je Alarm nur einmal

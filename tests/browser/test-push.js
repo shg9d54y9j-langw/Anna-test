@@ -38,7 +38,7 @@ const stocks = fs.readFileSync(path.join(__dirname, 'fixtures', 'stocks.json'), 
   const card = await text(p, '#pfPush');
   check(/Aufs Handy mit der App ntfy/.test(card) && /Wochenbericht/.test(card), 'Karte nennt ntfy und Wochenbericht');
   await p.click('#pfPushSetup > summary');
-  check(/So richten Sie es ein/i.test(card) && /2 im Depot, 1 auf der Merkliste, 2 Kursalarme, 1 Stop/.test(await text(p, '#pfPushSetup')), `Anleitung mit Zahlen: ${(await text(p, '#pfPushSetup')).match(/\d im Depot[^.]*Stops?/)}`);
+  check(/So richten Sie es ein/i.test(card) && /2 im Depot, 1 auf der Watchlist, 2 Kursalarme, 1 Stop/.test(await text(p, '#pfPushSetup')), `Anleitung mit Zahlen: ${(await text(p, '#pfPushSetup')).match(/\d im Depot[^.]*Stops?/)}`);
   const links = await p.$$eval('#pfPushSetup a', l => l.map(a => a.href));
   check(links.some(h => h.endsWith('/settings/secrets/actions/new')) && links.some(h => h.endsWith('/actions/workflows/weekly-push.yml')) && links.some(h => /apps\.apple\.com/.test(h)), 'Links zu Secrets, Probe-Ablauf und App');
 
@@ -60,11 +60,11 @@ const stocks = fs.readFileSync(path.join(__dirname, 'fixtures', 'stocks.json'), 
   const clip = await p.evaluate(() => navigator.clipboard.readText());
   const cfg = parseWatch(clip);
   console.log('  Push-Liste:', clip);
-  check(cfg && cfg.d.join() === 'NVDA,AAPL' && cfg.w.join() === 'MSFT' && JSON.stringify(cfg.a) === '[{"sym":"TSLA","dir":"<","p":150},{"sym":"AAPL","dir":">","p":250}]' && JSON.stringify(cfg.s) === '{"NVDA":100}', 'Push-Liste passt zum Meldungs-Skript (Depot, Merkliste ohne Doppelte und fremde Kürzel, Alarme, Stops)');
+  check(cfg && cfg.d.join() === 'NVDA,AAPL' && cfg.w.join() === 'MSFT' && JSON.stringify(cfg.a) === '[{"sym":"TSLA","dir":"<","p":150},{"sym":"AAPL","dir":">","p":250}]' && JSON.stringify(cfg.s) === '{"NVDA":100}', 'Push-Liste passt zum Meldungs-Skript (Depot, Watchlist ohne Doppelte und fremde Kürzel, Alarme, Stops)');
   check(!/Liste geändert/i.test(await text(p, '#pfPush')) && /Einrichtung und Push-Liste/i.test(await text(p, '#pfPushSetup > summary')), 'nach dem Kopieren kein Hinweis');
   await p.evaluate(() => { localStorage.setItem('dtd-watch', JSON.stringify(['MSFT', 'AMD'])); window.dispatchEvent(new Event('dtd:watch')); });
   await p.goto(`http://localhost:${port}/#home`); await p.goto(`http://localhost:${port}/#pfPush`); await p.waitForTimeout(500);
-  check(/Liste geändert – neu kopieren und PUSH_WATCH ersetzen/i.test(await text(p, '#pfPush')), 'geänderte Merkliste: Hinweis zum neuen Kopieren');
+  check(/Liste geändert – neu kopieren und PUSH_WATCH ersetzen/i.test(await text(p, '#pfPush')), 'geänderte Watchlist: Hinweis zum neuen Kopieren');
   const w = await p.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
   check(w[0] <= w[1], `Handy: nichts zu breit (${w})`);
   try { await (await p.$('#pfPush')).screenshot({ path: `${out}/push-card.png` }); } catch { /* Bildschirmfoto nur zur Ansicht */ }

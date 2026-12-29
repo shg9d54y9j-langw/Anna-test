@@ -1,40 +1,43 @@
-// ---------- Persönliche Startseite: Hinweise, Depot, Merkliste, neue Signale und Termine auf einen Blick ----------
-// Darunter wie bisher Marktlage, Börsen, Copy-Trading und Journal (overview.js, cockpit.js).
+// ---------- Persönliche Startseite: Mia mit dem Wichtigsten, Depot und Watchlist, Schnellknöpfe – der Rest als Liste zum Aufklappen ----------
+// Darunter in derselben Liste Marktlage, Börsen, Handelstag und Regeln (overview.js, cockpit.js); Auf- und Zuklappen: fold.js.
 (() => {
   const S = window.DTD.shared;
   const fin = v => Number.isFinite(v);
   const SYM = /^[A-Z0-9][A-Z0-9.\-_:]{0,24}$/;
   const sign = (x, d = 1) => (fin(x) ? (x > 0 ? "+" : "") + fmt(x, d) : "–");
-  const pc = (x, d = 1) => (fin(x) ? `<span class="${x < 0 ? "down" : "up"}">${sign(x, d)} %</span>` : "–");
+  const pc = pcHtml;
   const dDate = iso => new Date(`${String(iso).slice(0, 10)}T12:00:00Z`).toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit" });
-  const chip = (x, extra = "") => `<button type="button" class="chip-btn" data-open="${esc(x.sym)}" title="${esc(x.name || "")}">${esc(x.sym)}${extra}</button>`;
+  const chip = (x, extra = "") => nameChip(x.sym, x.name, extra.trim());
   const depot = () => { const l = store.get("dtd-portfolio", []); return Array.isArray(l) ? l.filter(h => h && typeof h.sym === "string" && SYM.test(h.sym) && fin(h.buy) && h.buy > 0) : []; };
   const total = r => (r ? r.sb + r.b + r.h + r.s + r.ss : 0);
   const buy = r => (total(r) >= 5 ? (r.sb + r.b) / total(r) : null);
 
-  // Erinnerung: Depot und Journal liegen nur in diesem Browser – Sicherung nie oder vor über 30 Tagen gemacht
-  function nudge() {
-    if (!window.DTD.backupDue || !window.DTD.backupDue()) return "";
-    const age = window.DTD.backupAge();
-    return `<p class="small backup-nudge"><b>Ihre Daten liegen nur in diesem Browser</b> – ${age === null ? "noch keine Sicherung gemacht" : `letzte Sicherung vor ${fmt(age, 0)} Tagen`}. <a href="#pfBackup">Jetzt als Datei sichern →</a></p>`;
+  // Verlauf seit dem ersten gemerkten Tag (verlauf.js), gestrichelt zum Vergleich der MSCI World; Antippen öffnet den Depot-Verlauf
+  function spark() {
+    const sr = window.DTD.depotHistorySeries ? window.DTD.depotHistorySeries() : null;
+    if (!sr || sr.dates.length < 5) return "";
+    const N = sr.dates.length - 1, cmp = sr.world.some(fin) ? ["MSCI World", sr.world] : sr.spx.some(fin) ? ["S&P 500", sr.spx] : null;
+    const all = [...sr.dep, ...(cmp ? cmp[1] : [])].filter(fin), lo = Math.min(...all), hi = Math.max(...all), span = hi - lo || 1;
+    const X = i => (i / N) * 300, Y = v => 4 + (hi - v) / span * 52;
+    const path = a => a.map((v, i) => (fin(v) ? `${i && fin(a[i - 1]) ? "L" : "M"}${X(i).toFixed(1)} ${Y(v).toFixed(1)}` : "")).join("");
+    const end = a => a.filter(fin).pop(), since = new Date(`${sr.dates[0]}T12:00:00Z`).toLocaleDateString("de-DE", { day: "numeric", month: "long" });
+    return `<a class="spark" href="#pfHist" aria-label="Depot-Verlauf öffnen"><svg viewBox="0 0 300 60" preserveAspectRatio="none" aria-hidden="true"><path class="area wipe" d="${path(sr.dep)}L300 60L0 60Z"/>${cmp ? `<path class="w wipe" d="${path(cmp[1])}"/>` : ""}<path class="l wipe" d="${path(sr.dep)}"/></svg>
+      <small><span>seit ${since} ${pc(end(sr.dep))}</span>${cmp ? `<span>${esc(cmp[0])} ${pc(end(cmp[1]))}</span>` : ""}</small></a>`;
   }
   function depotCard() {
     const l = depot();
     if (!l.length) return `<article class="card"><h2 class="card-title">Ihr Depot</h2><p class="small">Noch keine Aktien eingetragen. Im <a href="#portfolio">Portfolio</a> mit Kaufpreis eintragen – dann sehen Sie hier Ergebnis, Tagesbewegung und Hinweise.</p></article>`;
-    const rows = l.map(h => ({ h, x: S.item(h.sym) })).filter(r => r.x);
-    const since = rows.map(r => (r.x.last / r.h.buy - 1) * 100), today = rows.map(r => r.x.chg1d).filter(fin);
-    const avg = a => (a.length ? a.reduce((s, v) => s + v, 0) / a.length : null);
-    const byDay = [...rows].filter(r => fin(r.x.chg1d)).sort((a, b) => b.x.chg1d - a.x.chg1d);
-    const sells = rows.filter(r => r.x.d200 < 0).length;
-    return `<article class="card"><div class="card-head"><h2 class="card-title">Ihr Depot</h2><a class="small" href="#portfolio">Öffnen →</a></div>
-      <div class="stats">${kpi("Aktien", l.length)}${kpi("Ø seit Kauf", pc(avg(since)))}${kpi("Ø heute", pc(avg(today)))}${kpi("Unter Ø 200", `<span class="${sells ? "down" : ""}">${sells}</span>`)}</div>
-      ${byDay.length >= 2 ? `<p class="small" style="margin-top:10px">Heute vorne ${chip(byDay[0].x, ` ${pc(byDay[0].x.chg1d)}`)} · hinten ${chip(byDay[byDay.length - 1].x, ` ${pc(byDay[byDay.length - 1].x.chg1d)}`)}</p>` : ""}
-      ${nudge()}
+    const byDay = l.map(h => S.item(h.sym)).filter(x => x && fin(x.chg1d)).sort((a, b) => b.chg1d - a.chg1d);
+    const first = byDay[0], last = byDay[byDay.length - 1], word = first ? dayWord(first.asOf === last.asOf ? first.asOf : "", true) : "";
+    const day = /heute|gestern|zuletzt/.test(word) ? word : `am ${word}`;
+    return `<article class="card" data-section="Ihr Depot"><div class="card-head"><h2 class="card-title">Ihr Depot</h2><a class="small" href="#portfolio">Öffnen →</a></div>
+      ${window.DTD.pfTotal ? window.DTD.pfTotal() : ""}${spark()}
+      ${byDay.length >= 2 ? `<ul class="movers"><li><span class="muted">Stärkste ${day}</span> ${chip(first, ` ${pc(first.chg1d)}`)}</li><li><span class="muted">Schwächste ${day}</span> ${chip(last, ` ${pc(last.chg1d)}`)}</li></ul>` : ""}
     </article>`;
   }
   function watchCard() {
     const w = window.DTD.watch ? window.DTD.watch.list() : [];
-    return `<article class="card"><div class="card-head"><h2 class="card-title">Merkliste</h2>${w.length ? `<a class="small" href="#merkliste">Alle ${w.length} →</a>` : ""}</div>
+    return `<article class="card"><div class="card-head"><h2 class="card-title">Watchlist</h2>${w.length ? `<a class="small" href="#merkliste">Alle ${w.length} →</a>` : ""}</div>
       ${w.length ? `<div class="w-list">${w.slice(0, 5).map(s => window.DTD.watch.row(s, true)).join("")}</div>` : `<p class="small">Noch nichts gemerkt. Tippen Sie bei einer Aktie auf den Stern ☆ – im Aktien-Check, Screener, bei HotStuff oder im Swing-Planer.</p>`}
     </article>`;
   }
@@ -55,11 +58,11 @@
     if (earn.length) lines.push(["Starke Zahlen (7 Tage)", earn.map(x => chip(x, ` <span class="up">${sign(x.lastEarn.surprisePct, 0)} %</span>`)).join(" "), "#screener"]);
     const highs = items.slice(0, 250).filter(x => fin(x.hi1d) && fin(x.hi52) && x.hi1d >= x.hi52).map(x => ({ x, s: window.DTD.score ? window.DTD.score(x.sym) : null })).sort((a, b) => ((b.s && b.s.note) || 0) - ((a.s && a.s.note) || 0)).slice(0, 6);
     if (highs.length) lines.push(["Neues Jahreshoch", highs.map(o => chip(o.x)).join(" "), "#screener"]);
-    return `<article class="card"><h2 class="card-title">Neu heute</h2>
+    return `<article class="card" data-fold="homeNew"><div class="card-head"><h2 class="card-title">Neu heute</h2><span class="muted small">${lines.length ? `${lines[0][0]}${lines.length > 1 ? ` +${lines.length - 1}` : ""}` : "nichts Auffälliges"}</span></div>
       ${lines.length ? `<div class="nh-list">${lines.map(([l, c, href]) => `<div class="nh-row"><a class="nh-l" href="${href}">${l}</a><div class="nh-c">${c}</div></div>`).join("")}</div>` : `<p class="muted small">Heute nichts Auffälliges in den Daten.</p>`}
-      <p class="hint">Aus den Aktien-Daten (2× pro Börsentag), dem Swing-Planer und den nächtlichen Insider-Daten. Kürzel antippen öffnet den Aktien-Check.</p></article>`;
+      <p class="hint">Aus den Aktien-Daten (2× pro Börsentag), dem Swing-Planer und den nächtlichen Insider-Daten. Antippen öffnet den Aktien-Check.</p></article>`;
   }
-  // ---------- Seit Ihrem letzten Besuch: Kurse und Noten von Depot und Merkliste gegenüber dem letzten Besuch ----------
+  // ---------- Seit Ihrem letzten Besuch: Kurse und Noten von Depot und Watchlist gegenüber dem letzten Besuch ----------
   // Momentaufnahme (Kurse, Noten, Datenstand) nur in diesem Browser (dtd-visit). Sie wird beim Verlassen der Seite gespeichert –
   // aber nur, wenn der bisherige Stand mindestens 3 Stunden alt ist; so wandert der Vergleich bei häufigen Besuchen nicht mit.
   const VISIT = "dtd-visit", GAP = 3 * 3600e3;
@@ -97,14 +100,14 @@
     const avgDep = dep.length ? dep.reduce((a, b) => a + b, 0) / dep.length : null;
     const when = new Date(v.at), days = Math.round((Date.now() - when) / 864e5);
     const label = `${days >= 2 ? `vor ${days} Tagen` : when.toDateString() === new Date().toDateString() ? "heute" : "gestern"}, ${when.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })} Uhr`;
-    return `<article class="card" data-section="Seit dem letzten Besuch"><div class="card-head"><h2 class="card-title">Seit Ihrem letzten Besuch</h2><span class="muted small">${label}</span></div>
-      ${fin(avgDep) ? `<p class="small">Ihr Depot im Schnitt <b>${pc(avgDep)}</b> (${dep.length} ${dep.length === 1 ? "Aktie" : "Aktien"}, gleich gewichtet).</p>` : ""}
-      ${show.length ? `<div class="al-list">${show.map(r => `<div class="al-row">${chip(r.x)}<div class="al-text">${fin(r.mv) && Math.abs(r.mv) >= 0.1 ? `Kurs ${pc(r.mv)}` : ""}${fin(r.mv) && Math.abs(r.mv) >= 0.1 && fin(r.dn) && Math.abs(r.dn) >= 5 ? " · " : ""}${fin(r.dn) && Math.abs(r.dn) >= 5 ? `Gesamtnote <b>${r.was} → ${r.note}</b> <span class="${r.dn > 0 ? "up" : "down"}">${r.dn > 0 ? "▲" : "▼"}</span>` : ""}<div class="muted small">${esc(r.x.name || "")}</div></div>${r.mine ? `<span class="light green">Depot</span>` : `<span class="light">Merkliste</span>`}</div>`).join("")}</div>`
+    return `<article class="card" data-section="Seit dem letzten Besuch" data-fold="homeSince"><div class="card-head"><h2 class="card-title">Seit Ihrem letzten Besuch</h2><span class="muted small">${fin(avgDep) ? `Depot ${pc(avgDep)}` : label}</span></div>
+      <p class="small">Letzter Besuch ${label}.${fin(avgDep) ? ` Ihr Depot im Schnitt <b>${pc(avgDep)}</b> (${dep.length} ${dep.length === 1 ? "Aktie" : "Aktien"}, gleich gewichtet).` : ""}</p>
+      ${show.length ? `<div class="al-list">${show.map(r => `<div class="al-row">${whoBtn(r.x.sym, r.x.name)}<div class="al-text">${fin(r.mv) && Math.abs(r.mv) >= 0.1 ? `Kurs ${pc(r.mv)}` : ""}${fin(r.mv) && Math.abs(r.mv) >= 0.1 && fin(r.dn) && Math.abs(r.dn) >= 5 ? " · " : ""}${fin(r.dn) && Math.abs(r.dn) >= 5 ? `Gesamtnote <b>${r.was} → ${r.note}</b> <span class="${r.dn > 0 ? "up" : "down"}">${r.dn > 0 ? "▲" : "▼"}</span>` : ""}</div>${r.mine ? `<span class="light green">Depot</span>` : `<span class="light">Watchlist</span>`}</div>`).join("")}</div>`
         : `<p class="muted small">Keine großen Bewegungen: alle Ihre Aktien unter ±1 % und Noten fast unverändert.</p>`}
     </article>`;
   }
   window.DTD.saveVisit = saveVisit;
-  // Termine der nächsten 7 Tage für Depot, Merkliste und Swing-Ideen
+  // Termine der nächsten 7 Tage für Depot, Watchlist und Swing-Ideen
   function dateCard() {
     const st = S.get("stocks"), sw = S.get("swing");
     if (!st) return "";
@@ -113,25 +116,24 @@
     const now = Date.now();
     const rows = st.items.filter(x => (mine.has(x.sym) || watch.has(x.sym) || ideas.has(x.sym)) && x.earn && x.earn.date)
       .map(x => ({ x, t: Date.parse(`${x.earn.date}T12:00:00Z`) })).filter(r => r.t - now >= -864e5 / 2 && r.t - now <= 7.5 * 864e5).sort((a, b) => a.t - b.t);
-    const tag = x => (mine.has(x.sym) ? `<span class="light green">Depot</span>` : watch.has(x.sym) ? `<span class="light">Merkliste</span>` : `<span class="light yellow">Swing-Idee</span>`);
-    return `<article class="card"><div class="card-head"><h2 class="card-title">Termine der Woche</h2><a class="small" href="#kalender">Kalender →</a></div>
-      ${rows.length ? `<div class="al-list">${rows.slice(0, 8).map(r => `<div class="al-row">${chip(r.x)}<div class="al-text"><b>${dDate(r.x.earn.date)}</b> Quartalszahlen${r.x.earn.hour === "bmo" ? " vor Börsenbeginn" : r.x.earn.hour === "amc" ? " nach Börsenschluss" : ""}<div class="muted small">${esc(r.x.name)}</div></div>${tag(r.x)}</div>`).join("")}</div>`
-        : `<p class="muted small">Keine Quartalszahlen Ihrer Aktien, der Merkliste oder der Swing-Ideen in den nächsten 7 Tagen.</p>`}
+    const tag = x => (mine.has(x.sym) ? `<span class="light green">Depot</span>` : watch.has(x.sym) ? `<span class="light">Watchlist</span>` : `<span class="light yellow">Swing-Idee</span>`);
+    return `<article class="card" data-fold="homeDates"><div class="card-head"><h2 class="card-title">Termine</h2><span class="muted small">${rows.length ? `${esc(nameOf(rows[0].x.sym, rows[0].x.name))} am ${dDate(rows[0].x.earn.date)}${rows.length > 1 ? ` +${rows.length - 1}` : ""}` : "diese Woche keine"}</span></div>
+      ${rows.length ? `<div class="al-list">${rows.slice(0, 8).map(r => `<div class="al-row">${whoBtn(r.x.sym, r.x.name)}<div class="al-text"><b>${dDate(r.x.earn.date)}</b> Quartalszahlen${r.x.earn.hour === "bmo" ? " vor Börsenbeginn" : r.x.earn.hour === "amc" ? " nach Börsenschluss" : ""}</div>${tag(r.x)}</div>`).join("")}</div>`
+        : `<p class="muted small">Keine Quartalszahlen Ihrer Aktien, der Watchlist oder der Swing-Ideen in den nächsten 7 Tagen.</p>`}
+      <p><a class="btn ghost" href="#kalender">Zum Kalender</a></p>
     </article>`;
   }
-  // ---------- Schnellstart: vier große Kacheln für den Einstieg ----------
-  const tabIcon = id => { const t = document.getElementById(`tab-${id}`), svg = t && t.querySelector("svg"); return svg ? svg.outerHTML : ""; };
-  const LIGHT = { green: "Rückenwind", yellow: "gemischt", red: "Gegenwind" };
+  // ---------- Schnellknöpfe: häufige Handgriffe mit einem Tipp (Depot und Markt stehen schon in der Karte darüber und in der Leiste) ----------
+  const I = p => `<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
   function startCard() {
-    const off = new Set(window.DTD.layout ? window.DTD.layout.get().hide : []), n = window.DTD.portfolioCount ? window.DTD.portfolioCount() : 0;
-    const m = window.DTD.market, light = m && m.overall && LIGHT[m.overall.light];
+    const off = new Set(window.DTD.layout ? window.DTD.layout.get().hide : []);
     const tiles = [
-      ["aktie", "#aktie", "Aktie prüfen", "Note, Trend und Nachrichten", true],
-      ["portfolio", "#portfolio", "Mein Depot", n ? `${n} ${n === 1 ? "Aktie" : "Aktien"} im Blick` : "Eintragen oder importieren"],
-      ["markt", "#markt", "Marktlage", light ? `Gerade: ${light}` : "Rückenwind oder Gegenwind?"],
-      ["ideas", "#hot", "Ideen", "Was Experten gerade favorisieren"],
+      ["aktie", "#aktie", "Aktie prüfen", "Note, Trend und Nachrichten", I('<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/>'), true],
+      ["vermoegen", "#budget", "Ausgabe", "Ins Haushaltsbuch eintragen", I('<path d="M4 7.5V18a2 2 0 0 0 2 2h13a1 1 0 0 0 1-1v-3M4 7.5A2.5 2.5 0 0 1 6.5 5H17v3M4 7.5A1.5 1.5 0 0 0 5.5 8H19a1 1 0 0 1 1 1v3"/><path d="M21 12h-5a2 2 0 0 0 0 4h5z"/>')],
+      ["tools", "#alarme", "Kursalarm", "Meldung beim Wunschkurs", I('<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 21h4"/>')],
+      ["ideas", "#hot", "Ideen", "Was Experten gerade favorisieren", I('<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.1V16h5v-.1c0-.8.4-1.6 1.1-2.1A6 6 0 0 0 12 3z"/>')],
     ].filter(([g]) => !off.has(g));
-    return tiles.length ? `<nav class="start-tiles" aria-label="Schnellstart">${tiles.map(([g, href, t, sub, search]) => `<a class="start-tile" href="${href}"${search ? " data-start-search" : ""}>${tabIcon(g)}<span><b>${t}</b><small>${esc(sub)}</small></span></a>`).join("")}</nav>` : "";
+    return tiles.length ? `<nav class="start-tiles" aria-label="Schnellstart">${tiles.map(([, href, t, sub, icon, search]) => `<a class="start-tile" href="${href}"${search ? " data-start-search" : ""}>${icon}<span><b>${t}</b><small>${esc(sub)}</small></span></a>`).join("")}</nav>` : "";
   }
   // ---------- Willkommen: beim ersten Besuch (noch keine eigenen Daten) drei Schritte statt leerer Karten ----------
   const WELCOME = "dtd-welcome-done";
@@ -167,7 +169,7 @@
         busy = true; tried = Date.now();
         S.all().then(() => window.DTD.scoreReady && window.DTD.scoreReady()).catch(() => null).then(() => { busy = false; if (S.get("stocks")) render(); else if ($("ovSmart")) $("ovSmart").innerHTML = `<article class="card"><p class="muted small">Die Aktien-Daten sind gerade nicht erreichbar – ohne Netz oder bei Störungen. Die Seite versucht es beim nächsten Öffnen erneut.</p></article>`; });
       }
-      if (busy) host.innerHTML = `<article class="card"><p class="muted small">Lade Ihre Übersicht …</p></article>`;
+      if (busy) host.innerHTML = `<article class="card">${skel("Lade Ihre Übersicht …", 6)}</article><article class="card">${skel("", 4)}</article>`;
       return;
     }
     // eigene Karten in der Reihenfolge aus „Seite anpassen“ (layout.js); ausgeblendete fehlen
@@ -177,12 +179,12 @@
       since: sinceCard,
       alerts: () => (window.DTD.smartAlertsCard ? window.DTD.smartAlertsCard() : ""),
       depot: () => `<div class="grid-2">${depotCard()}${watchCard()}</div>`,
-      today: () => `<div class="grid-2">${newCard()}${dateCard()}</div>`,
+      today: () => newCard() + dateCard(),
       start: startCard,
     };
     const L = window.DTD.layout ? window.DTD.layout.get() : null;
     const order = L ? L.top : Object.keys(parts), hidden = new Set(L ? L.homeHide : []);
-    // erster Besuch: Willkommen oben; die leeren Karten zu Depot, Merkliste und Hinweisen erklärt sie mit
+    // erster Besuch: Willkommen oben; die leeren Karten zu Depot, Watchlist und Hinweisen erklärt sie mit
     const welcome = welcomeOn();
     if (welcome) ["alerts", "depot", "neu", "since"].forEach(k => hidden.add(k));
     host.innerHTML = (welcome ? `<div data-home="welcome">${welcomeCard()}</div>` : "") + order.filter(k => parts[k] && !hidden.has(k)).map(k => { const h = parts[k](); return h ? `<div data-home="${k}">${h}</div>` : ""; }).join("");
@@ -191,7 +193,7 @@
     window.dispatchEvent(new Event("dtd:sections"));
   }
   window.DTD.renderHome = render;
-  for (const ev of ["dtd:shared", "dtd:watch", "dtd:smart", "dtd:backup", "dtd:layout", "dtd:market", "dtd:alarms"]) window.addEventListener(ev, () => render());
+  for (const ev of ["dtd:shared", "dtd:watch", "dtd:smart", "dtd:backup", "dtd:layout", "dtd:market", "dtd:alarms", "dtd:reminders", "dtd:budget"]) window.addEventListener(ev, () => render());
   window.addEventListener("dtd:view", e => { if (e.detail === "home") render(); });
   document.addEventListener("DOMContentLoaded", render);
   setTimeout(render, 0);

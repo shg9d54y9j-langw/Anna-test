@@ -1,7 +1,7 @@
 // ---------- Konto: Anmeldung nur auf Einladung, Ende-zu-Ende verschlüsselte Synchronisierung, App teilen ----------
 // Dienst: Supabase (EU-Server), eingerichtet in data/login.json (öffentliche Projektadresse und öffentlicher Schlüssel – nie der
 // geheime). Anmeldung mit dem Anmelde-Passwort aus der Einladung oder mit einem Code aus der E-Mail; Fremde können sich nicht
-// registrieren (create_user: false, Registrierung im Projekt aus, die App ruft nie /signup auf). Die eigenen Daten (Portfolio, Journal, Merkliste, Alarme, Vermögen …) werden vor dem Hochladen mit einem
+// registrieren (create_user: false, Registrierung im Projekt aus, die App ruft nie /signup auf). Die eigenen Daten (Portfolio, Journal, Watchlist, Alarme, Vermögen …) werden vor dem Hochladen mit einem
 // Schlüssel aus dem Sync-Passwort verschlüsselt (PBKDF2-SHA-256 → AES-256-GCM, Name des Eintrags als Zusatzdaten): Der Dienst
 // und der Besitzer des Projekts sehen nur Zeichensalat. Der Schlüssel bleibt nicht exportierbar in diesem Browser (IndexedDB).
 // Bots & Copy-Trading: sobald die Anmeldung eingerichtet ist, nur für die Rolle „owner“ (Tabelle profiles) – Ausblenden der
@@ -259,7 +259,7 @@
     toast("Konto", "Neue Daten von einem anderen Gerät sind da – die Seite lädt neu, sobald Sie fertig sind.", 6000);
     document.addEventListener("focusout", () => setTimeout(() => location.reload(), 400), { once: true });
   }
-  const LABEL = { "dtd-portfolio": "Portfolio", "daytrade-journal-v1": "Journal", "dtd-watch": "Merkliste", "dtd-alarms": "Kursalarme", "dtd-wealth": "Vermögensprofil",
+  const LABEL = { "dtd-portfolio": "Portfolio", "daytrade-journal-v1": "Journal", "dtd-watch": "Watchlist", "dtd-alarms": "Kursalarme", "dtd-wealth": "Vermögensprofil",
     "dtd-sparplan": "Sparplan", "dtd-layout": "Seite anpassen", "dtd-risk-budget": "Risiko-Budget", "dtd-account": "Kontogröße", "dtd-cmp": "Vergleich", "dtd-smart": "Hinweise",
     "dtd-swing": "Swing-Planer", "daytrade-traders-v1": "Trader", "dtd-ntfy-topic": "Handy-Kanal", "dtd-push-brief": "Morgen-Meldung" };
 
@@ -316,7 +316,7 @@
       const owner = s.role === "owner";
       top = `<p class="small">Angemeldet als <b>${esc(s.user.email)}</b>${owner ? " · Besitzer" : ""}. Zuletzt abgeglichen: ${busy ? "läuft …" : ago(lastSync || syncState().last)}.</p>
         ${lastError ? `<p class="small down" role="alert">${esc(lastError)}</p>` : ""}
-        <p class="small muted">Portfolio, Journal, Merkliste, Kursalarme, Vermögen, Sparplan und Ihre Seiten-Einstellungen sind auf allen Ihren Geräten gleich – Ende-zu-Ende verschlüsselt.</p>
+        <p class="small muted">Portfolio, Journal, Watchlist, Kursalarme, Vermögen, Sparplan und Ihre Seiten-Einstellungen sind auf allen Ihren Geräten gleich – Ende-zu-Ende verschlüsselt.</p>
         <div class="btn-row"><button class="btn" type="button" data-acc-act="sync">Jetzt abgleichen</button><button class="btn ghost" type="button" data-acc-act="logout">Abmelden</button><button class="btn ghost" type="button" data-acc-act="forget">Passwort auf diesem Gerät vergessen</button></div>
         <details class="more acc-more"${passMsg ? " open" : ""}><summary>Anmelde-Passwort ändern</summary>
           <form class="acc-form" data-acc-form="loginpass"><p class="small muted">Das Passwort aus der Einladung kennt auch der Besitzer – am besten gleich ein eigenes festlegen. Das Sync-Passwort bleibt davon unberührt.</p>

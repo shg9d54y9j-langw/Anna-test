@@ -125,7 +125,7 @@
     if (fin(f.netM) && f.netM < 0) con.push([80, `Macht Verlust (Nettomarge ${fmt(f.netM, 1)} %)`]);
     else if (fin(f.netM) && f.netM >= 20) pro.push([s.pct.netM || 60, `Hohe Gewinnmarge (${fmt(f.netM, 0)} % vom Umsatz)`]);
     if (fin(f.de) && f.de >= 2) con.push([65, `Hoch verschuldet (Schulden das ${fmt(f.de, 1)}-Fache des Eigenkapitals)`]);
-    const peTxt = s.indN ? `in der Branche ${f.ind}` : "aller Aktien hier";
+    const peTxt = s.indN ? `in der Branche ${indName(f.ind)}` : "aller Aktien hier";
     if (fin(f.pe) && f.pe > 0 && fin(s.pct.pe) && s.pct.pe <= 25) pro.push([100 - s.pct.pe, `Günstig bewertet: KGV ${fmt(f.pe, 1)} – niedriger als bei ${fmt(100 - s.pct.pe, 0)} % ${peTxt}`]);
     if (fin(f.pe) && f.pe > 0 && fin(s.pct.pe) && s.pct.pe >= 85) con.push([s.pct.pe, `Teuer: KGV ${fmt(f.pe, 0)} – höher als bei ${fmt(s.pct.pe, 0)} % ${peTxt}`]);
     if (fin(f.revG) && f.revG >= 20) pro.push([s.pct.revG || 70, `Umsatz wächst stark (${p(f.revG, 0)})`]);
@@ -134,8 +134,8 @@
     if (b !== null && b >= 0.7) pro.push([b * 100, `${fmt(b * 100, 0)} % von ${total(x.rec)} Analysten raten zum Kauf`]);
     if (x.rec && total(x.rec) >= 5 && (x.rec.s + x.rec.ss) / total(x.rec) >= 0.2) con.push([70, `${fmt((x.rec.s + x.rec.ss) / total(x.rec) * 100, 0)} % der Analysten raten zum Verkauf`]);
     const prev = buyShare(x.recPrev);
-    if (b !== null && prev !== null && b - prev >= 0.08) pro.push([65, `Analysten zuletzt optimistischer (${p((b - prev) * 100, 0)} Punkte Kauf)`]);
-    if (b !== null && prev !== null && b - prev <= -0.08) con.push([65, `Analysten zuletzt skeptischer (${p((b - prev) * 100, 0)} Punkte Kauf)`]);
+    if (b !== null && prev !== null && b - prev >= 0.08) pro.push([65, `Analysten zuletzt optimistischer (Kaufquote +${fmt((b - prev) * 100, 0)} Punkte)`]);
+    if (b !== null && prev !== null && b - prev <= -0.08) con.push([65, `Analysten zuletzt skeptischer (Kaufquote ${fmt((b - prev) * 100, 0)} Punkte)`]);
     if (f.ins && f.ins.buyers >= 2 && !(f.cty && f.cty !== "US")) pro.push([75, `${f.ins.buyers} Insider kauften in 90 Tagen eigene Aktien`]);
     if (fin(s.pct.vol60) && s.pct.vol60 >= 85) con.push([s.pct.vol60, `Schwankt stark (${fmt(x.vol60, 0)} % pro Jahr)`]);
     else if (fin(s.pct.vol60) && s.pct.vol60 <= 20) pro.push([100 - s.pct.vol60, `Ruhiger als ${fmt(100 - s.pct.vol60, 0)} % der Werte`]);
@@ -229,7 +229,7 @@
     if (!past.length) return `<p class="muted small nt-hist">Notenverlauf: Die Seite merkt sich die Noten seit dem ${r.dates && r.dates.now ? new Date(`${(S.get("recent").dates || {}).now}T12:00:00Z`).toLocaleDateString("de-DE") : "10.11.2026"} – erste Vergleiche nach einer Woche.</p>`;
     const now = fin(live) ? live : h.now;
     const d = fin(now) && h.base ? now - h[h.base] : null;
-    return `<p class="small nt-hist">Notenverlauf: ${past.map(k => `${LAG[k]} <b>${h[k]}</b>`).join(" · ")} · heute <b>${fin(now) ? now : "–"}</b>${fin(d) && d !== 0 ? ` <span class="${d > 0 ? "up" : "down"}">${d > 0 ? "▲ +" : "▼ "}${d}</span>` : ""}</p>`;
+    return `<p class="small nt-hist">Notenverlauf: ${past.map(k => `${LAG[k]} <b>${h[k]}</b>`).join(" · ")} · heute <b>${fin(now) ? now : "–"}</b>${fin(d) && d !== 0 ? ` <span class="${d > 0 ? "up" : "down"}">${d > 0 ? "▲ +" : "▼ "}${fmt(d, 0)}</span>` : ""}</p>`;
   }
   window.DTD.noteHistory = noteHistory;
   window.DTD.finStrength = finStrength;

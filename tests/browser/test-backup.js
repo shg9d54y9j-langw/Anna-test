@@ -3,6 +3,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
+const { openRows, text } = require('./helpers');
 // Testdaten: feste Dateien in tests/browser/fixtures, abgeleitete aus make-fixtures.mjs (FIXTURES_TMP)
 const FX = { 'stocks-2053.json': 'stocks.json', 'fund-cty.json': 'fund.json', 'swing-2053.json': 'swing.json', 'fund-earn.json': 'fund-earn.json' };
 const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(process.env.FIXTURES_TMP || '/tmp/rojko-fixtures', n));
@@ -36,20 +37,21 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
   // 1) Startseite mit Bestand: Erinnerung, Sprung zum Abschnitt, Abschnitt aufgeklappt
   const A = await ctxPage(SEED);
   await A.p.goto(`http://localhost:${port}/#home`, { waitUntil: 'load' });
-  await A.p.waitForSelector('#ovSmart .backup-nudge', { timeout: 15000 }).catch(() => null);
-  const nudge = await A.p.$eval('#ovSmart .backup-nudge', e => e.textContent).catch(() => '');
-  check(/noch keine Sicherung/.test(nudge), `Startseite erinnert: „${nudge.trim().slice(0, 90)}“`);
-  await A.p.click('#ovSmart .backup-nudge a');
+  await A.p.waitForSelector('#briefing .brief-row', { timeout: 15000 }).catch(() => null);
+  await openRows(A.p, '#briefing');
+  const nudge = await text(A.p, '#briefing a[href="#pfBackup"]');
+  check(/^Noch keine Sicherung/.test(nudge), `Startseite erinnert: „${nudge.slice(0, 90)}“`);
+  await A.p.click('#briefing a[href="#pfBackup"]');
   await A.p.waitForTimeout(1200);
-  const st1 = await A.p.evaluate(() => ({ view: [...document.querySelectorAll('.view')].filter(v => !v.hidden).map(v => v.id).join(), open: !!(document.getElementById('pfBackup') || {}).open, txt: (document.getElementById('pfBackup') || {}).innerText || '', top: document.getElementById('pfBackup') ? Math.round(document.getElementById('pfBackup').getBoundingClientRect().top) : null }));
+  const st1 = await A.p.evaluate(() => ({ view: [...document.querySelectorAll('.view')].filter(v => !v.hidden).map(v => v.id).join(), open: !!document.querySelector('#pfBackup:not(.is-folded) .fold-btn[aria-expanded="true"]'), txt: (document.getElementById('pfBackup') || {}).innerText || '', top: document.getElementById('pfBackup') ? Math.round(document.getElementById('pfBackup').getBoundingClientRect().top) : null }));
   check(st1.view === 'portfolio' && st1.open, `Link führt ins Portfolio, Abschnitt offen (Ansicht ${st1.view}, offen ${st1.open}, oben ${st1.top}px)`);
-  check(/Noch keine Sicherung gemacht/.test(st1.txt) && /2 Aktien im Depot/.test(st1.txt) && /3 Aktien auf der Merkliste/.test(st1.txt) && /1 Trade im Journal/.test(st1.txt) && /1 Kursalarm/.test(st1.txt), `Abschnitt zählt den Bestand: ${st1.txt.replace(/\s+/g, ' ').slice(0, 260)}`);
-  check(/Sicherung empfohlen/i.test(await A.p.$eval('#pfBackup summary', e => e.textContent)), 'Hinweis „Sicherung empfohlen“ in der Überschrift');
+  check(/Noch keine Sicherung gemacht/.test(st1.txt) && /2 Aktien im Depot/.test(st1.txt) && /3 Aktien auf der Watchlist/.test(st1.txt) && /1 Trade im Journal/.test(st1.txt) && /1 Kursalarm/.test(st1.txt), `Abschnitt zählt den Bestand: ${st1.txt.replace(/\s+/g, ' ').slice(0, 260)}`);
+  check(/fällig/i.test(await text(A.p, '#pfBackup .card-head .pill-due')), 'Hinweis „fällig“ in der Überschrift');
   try { await A.p.screenshot({ path: `${out}/backup-card.png` }); } catch { /* Bildschirmfoto nur zur Ansicht */ }
   // Aufgeklappt bleibt aufgeklappt, wenn das Portfolio neu gezeichnet wird
   await A.p.evaluate(() => window.DTD.reloadPortfolio());
   await A.p.waitForTimeout(800);
-  check(await A.p.$eval('#pfBackup', e => e.open), 'Abschnitt bleibt beim Neuzeichnen offen');
+  check(await A.p.$eval('#pfBackup', e => !e.classList.contains('is-folded')), 'Abschnitt bleibt beim Neuzeichnen offen');
 
   // 2) Herunterladen
   const [dl] = await Promise.all([A.p.waitForEvent('download'), A.p.click('#pfBackup [data-act="backup"]')]);
@@ -64,21 +66,21 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
   const st2 = await A.p.evaluate(() => ({ txt: document.getElementById('pfBackup').innerText, pill: !!document.querySelector('#pfBackup .pill-due'), at: localStorage.getItem('dtd-backup-at') }));
   check(/Letzte Sicherung: heute/.test(st2.txt) && !st2.pill && st2.at, `Nach dem Sichern: „Letzte Sicherung: heute“, kein Hinweis mehr (${st2.at})`);
   await A.p.goto(`http://localhost:${port}/#home`); await A.p.waitForTimeout(1500);
-  check(!(await A.p.$('#ovSmart .backup-nudge')) && !!(await A.p.$('#ovSmart')), 'Startseite: keine Erinnerung mehr');
+  check(!(await A.p.$('#briefing a[href="#pfBackup"]')) && !!(await A.p.$('#ovSmart')), 'Startseite: keine Erinnerung mehr');
 
   // 3) Frischer Browser (Handy): Sicherung laden
   const B = await ctxPage(null, { width: 390, height: 844 });
   await B.p.goto(`http://localhost:${port}/#pfBackup`, { waitUntil: 'load' });
-  await B.p.waitForSelector('#pfBackup[open]', { timeout: 10000 }).catch(() => null);
+  await B.p.waitForSelector('#pfBackup:not(.is-folded) [data-act="restore"]', { timeout: 10000 }).catch(() => null);
   check(/In diesem Browser ist noch nichts gespeichert/.test(await B.p.$eval('#pfBackup', e => e.innerText).catch(() => '')), 'Leerer Browser: „noch nichts gespeichert“');
   let dialogText = '';
   B.p.on('dialog', d => { dialogText = d.message(); d.accept(); });
   const [fc] = await Promise.all([B.p.waitForEvent('filechooser'), B.p.click('#pfBackup [data-act="restore"]')]);
   await Promise.all([B.p.waitForNavigation({ waitUntil: 'load' }), fc.setFiles(file)]);
-  check(/Sicherung vom \d\d\.\d\d\.\d{4}/.test(dialogText) && /In der Datei: 2 Aktien im Depot, 3 Aktien auf der Merkliste, 1 Trade im Journal, 1 Kursalarm/.test(dialogText) && /Jetzt in diesem Browser: nichts Gespeichertes/.test(dialogText), `Rückfrage: ${dialogText.replace(/\n+/g, ' | ')}`);
+  check(/Sicherung vom \d\d\.\d\d\.\d{4}/.test(dialogText) && /In der Datei: 2 Aktien im Depot, 3 Aktien auf der Watchlist, 1 Trade im Journal, 1 Kursalarm/.test(dialogText) && /Jetzt in diesem Browser: nichts Gespeichertes/.test(dialogText), `Rückfrage: ${dialogText.replace(/\n+/g, ' | ')}`);
   await B.p.waitForTimeout(1200);
   const st3 = await B.p.evaluate(() => ({ pf: JSON.parse(localStorage.getItem('dtd-portfolio') || '[]').map(h => h.sym).join(), watch: JSON.parse(localStorage.getItem('dtd-watch') || '[]').join(), journal: JSON.parse(localStorage.getItem('daytrade-journal-v1') || '[]').length, tools: JSON.parse(localStorage.getItem('dtd-tools') || 'null'), toast: [...document.querySelectorAll('.toast')].map(t => t.innerText).join(' | '), undo: !!localStorage.getItem('dtd-restore-undo') }));
-  check(st3.pf === 'NVDA,SIE.DE' && st3.watch === 'AAPL,MSFT,TSLA' && st3.journal === 1 && st3.tools && st3.tools.preset === 'quality', `Geladen: Depot ${st3.pf}, Merkliste ${st3.watch}, Journal ${st3.journal}, Screener ${st3.tools && st3.tools.preset}`);
+  check(st3.pf === 'NVDA,SIE.DE' && st3.watch === 'AAPL,MSFT,TSLA' && st3.journal === 1 && st3.tools && st3.tools.preset === 'quality', `Geladen: Depot ${st3.pf}, Watchlist ${st3.watch}, Journal ${st3.journal}, Screener ${st3.tools && st3.tools.preset}`);
   check(/Sicherung geladen: 2 Aktien im Depot/.test(st3.toast), `Meldung nach dem Laden: ${st3.toast.replace(/\s+/g, ' ').slice(0, 160)}`);
   await B.p.goto(`http://localhost:${port}/#portfolio`); await B.p.waitForTimeout(1500);
   const cards = await B.p.$$eval('#portfolioBody .pf-list [data-id]', l => l.length).catch(() => 0);
@@ -88,12 +90,12 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
   // 4) Browser mit eigenem Bestand: laden, dann Rückgängig
   const C = await ctxPage({ 'dtd-portfolio': [{ id: 'x1', sym: 'AMZN', buy: 200, qty: 1 }], 'dtd-watch': ['META'] });
   await C.p.goto(`http://localhost:${port}/#pfBackup`, { waitUntil: 'load' });
-  await C.p.waitForSelector('#pfBackup[open]', { timeout: 10000 }).catch(() => null);
+  await C.p.waitForSelector('#pfBackup:not(.is-folded) [data-act="restore"]', { timeout: 10000 }).catch(() => null);
   let ctext = '';
   C.p.on('dialog', d => { ctext = d.message(); d.accept(); });
   const [fc2] = await Promise.all([C.p.waitForEvent('filechooser'), C.p.click('#pfBackup [data-act="restore"]')]);
   await Promise.all([C.p.waitForNavigation({ waitUntil: 'load' }), fc2.setFiles(file)]);
-  check(/Jetzt in diesem Browser: 1 Aktie im Depot, 1 Aktie auf der Merkliste/.test(ctext), `Rückfrage nennt den jetzigen Stand: ${ctext.split('\n').filter(Boolean)[2] || ''}`);
+  check(/Jetzt in diesem Browser: 1 Aktie im Depot, 1 Aktie auf der Watchlist/.test(ctext), `Rückfrage nennt den jetzigen Stand: ${ctext.split('\n').filter(Boolean)[2] || ''}`);
   await C.p.goto(`http://localhost:${port}/#pfBackup`); await C.p.waitForTimeout(1500);
   const undoBtn = await C.p.$('#pfBackup [data-act="undo-restore"]');
   check(!!undoBtn, 'Knopf „Stand vor dem Laden zurückholen“ erscheint');
@@ -101,7 +103,7 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
     await Promise.all([C.p.waitForNavigation({ waitUntil: 'load' }), undoBtn.click()]);
     await C.p.waitForTimeout(1000);
     const st4 = await C.p.evaluate(() => ({ pf: JSON.parse(localStorage.getItem('dtd-portfolio') || '[]').map(h => h.sym).join(), watch: JSON.parse(localStorage.getItem('dtd-watch') || '[]').join(), journal: localStorage.getItem('daytrade-journal-v1'), alarms: localStorage.getItem('dtd-alarms'), undo: localStorage.getItem('dtd-restore-undo'), toast: [...document.querySelectorAll('.toast')].map(t => t.innerText).join(' | ') }));
-    check(st4.pf === 'AMZN' && st4.watch === 'META' && st4.journal === null && st4.alarms === null && st4.undo === null, `Rückgängig: Depot ${st4.pf}, Merkliste ${st4.watch}, Journal ${st4.journal}, Alarme ${st4.alarms}, Rückweg gelöscht ${st4.undo === null}`);
+    check(st4.pf === 'AMZN' && st4.watch === 'META' && st4.journal === null && st4.alarms === null && st4.undo === null, `Rückgängig: Depot ${st4.pf}, Watchlist ${st4.watch}, Journal ${st4.journal}, Alarme ${st4.alarms}, Rückweg gelöscht ${st4.undo === null}`);
     check(/Stand von vor dem Laden ist zurück/.test(st4.toast), `Meldung nach Rückgängig: ${st4.toast.replace(/\s+/g, ' ').slice(0, 100)}`);
   }
 

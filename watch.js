@@ -1,4 +1,4 @@
-// ---------- Merkliste: Stern bei jeder Aktie, Liste im Portfolio und auf der Startseite ----------
+// ---------- Watchlist: Stern bei jeder Aktie, Liste im Portfolio und auf der Startseite ----------
 // Bleibt nur in diesem Browser (localStorage, Schlüssel dtd-watch) – wie das Portfolio nirgends hochgeladen.
 (() => {
   const KEY = "dtd-watch";
@@ -7,17 +7,19 @@
   const list = () => { const l = store.get(KEY, []); return Array.isArray(l) ? l.filter(s => typeof s === "string" && SYM.test(s)).slice(0, 80) : []; };
   const has = sym => list().includes(sym);
   const sign = (x, d = 1) => (Number.isFinite(x) ? (x > 0 ? "+" : "") + fmt(x, d) : "–");
-  const pc = (x, d = 1) => (Number.isFinite(x) ? `<span class="${x < 0 ? "down" : "up"}">${sign(x, d)} %</span>` : "–");
+  const pc = pcHtml;
   const price = x => (!Number.isFinite(x) ? "–" : x >= 1000 ? fmt(x, 0) : x >= 1 ? fmt(x, 2) : fmt(x, 4));
   const dDate = iso => new Date(`${String(iso).slice(0, 10)}T12:00:00Z`).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" });
-  const PLAN = { buy: ["Kaufzone", "green"], wait: ["Order", "yellow"], alert: ["Alarm", "yellow"], watch: ["Beobachten", ""], avoid: ["Finger weg", "red"] };
-  const starTitle = on => (on ? "Von der Merkliste nehmen" : "Auf die Merkliste setzen");
+  const starTitle = on => (on ? "Von der Watchlist nehmen" : "Auf die Watchlist setzen");
   const star = (sym, cls = "") => { const on = has(sym); return `<button type="button" class="star ${cls}" data-watch="${esc(sym)}" aria-pressed="${on}" title="${starTitle(on)}" aria-label="${esc(sym)}: ${starTitle(on)}">${on ? "★" : "☆"}</button>`; };
+  // Knopf mit Text für aufgeklappte Zeilen
+  const btnText = on => (on ? "★ Auf der Watchlist" : "☆ Watchlist");
+  const button = sym => { const on = has(sym); return `<button type="button" class="btn ghost" data-watch="${esc(sym)}" data-watch-text="1" aria-pressed="${on}">${btnText(on)}</button>`; };
   function toggle(sym) {
     const l = list(), on = !l.includes(sym);
     store.set(KEY, on ? [sym, ...l] : l.filter(s => s !== sym));
-    document.querySelectorAll("[data-watch]").forEach(b => { if (b.dataset.watch !== sym) return; b.setAttribute("aria-pressed", String(on)); b.textContent = on ? "★" : "☆"; b.title = starTitle(on); b.setAttribute("aria-label", `${sym}: ${starTitle(on)}`); });
-    toast("Merkliste", on ? `${sym} gemerkt – zu finden im Portfolio und auf der Startseite.` : `${sym} von der Merkliste genommen.`, 3500);
+    document.querySelectorAll("[data-watch]").forEach(b => { if (b.dataset.watch !== sym || b.dataset.watchText === "") return; if (b.dataset.watchText) { b.setAttribute("aria-pressed", String(on)); b.textContent = btnText(on); return; } b.setAttribute("aria-pressed", String(on)); b.textContent = on ? "★" : "☆"; b.title = starTitle(on); b.setAttribute("aria-label", `${sym}: ${starTitle(on)}`); });
+    toast("Watchlist", on ? `${sym} ist jetzt auf Ihrer Watchlist – im Depot und auf der Startseite.` : `${sym} von der Watchlist genommen.`, 3500);
     render();
     window.dispatchEvent(new CustomEvent("dtd:watch", { detail: { sym, on } }));
   }
@@ -29,33 +31,55 @@
     toggle(b.dataset.watch);
   });
 
-  // Eine Zeile je gemerkter Aktie: Kurs, Tag, Note, Trend, Swing-Planer, nächste Zahlen
-  function row(sym, compact = false) {
-    const x = S.item(sym), s = window.DTD.score ? window.DTD.score(sym) : null, plan = S.setup(sym);
-    const p = plan && PLAN[plan.state];
-    // Trend wie im Screener: aufwärts = über dem 200er, 50er über dem 200er, Momentum positiv
-    const s50 = x && Number.isFinite(x.d50) ? x.last / (1 + x.d50 / 100) : null, s200 = x && Number.isFinite(x.d200) ? x.last / (1 + x.d200 / 100) : null;
-    const trend = s50 === null || s200 === null ? null : x.d200 > 0 && s50 > s200 && x.mom > 0 ? ["Aufwärts", "green"] : x.d200 < 0 && (s50 < s200 || x.mom < 0) ? ["Abwärts", "red"] : ["Offen", "yellow"];
+  // Eine Zeile je Aktie: links Name und Plan (wann, wie viel), rechts Kurs und Tag. Im Portfolio klappt sie auf (Satz zum Einstieg,
+  // Stop und Ziel, Note, Knöpfe), auf der Startseite führt sie direkt in den Aktien-Check.
+  const SHORT = { buy: "Kaufzone", wait: "Limit-Kauf", alert: "Alarm setzen", watch: "Beobachten", avoid: "Finger weg", nodata: "Zu wenig Daten" };
+  function head(sym, x, plan) {
+    const P = window.DTD.plan, much = plan && P ? P.amount(plan) : "", amt = much ? ` · ${much}` : "";
+    const cur = x && window.DTD.pfCurrency ? window.DTD.pfCurrency(sym) : "";
     const days = x && x.earn && x.earn.date ? Math.round((Date.parse(`${x.earn.date}T12:00:00Z`) - Date.now()) / 864e5) : null;
-    return `<div class="w-row">
-      <button type="button" class="chip-btn" data-open="${esc(sym)}">${esc(sym)}</button>
-      <div class="w-main"><button type="button" class="name-link w-name" data-open="${esc(sym)}">${esc(x ? x.name : "noch ohne Kennzahlen")}</button>
-        ${x && Math.abs(x.chg1d) >= 4 ? `<div class="why" data-why="${esc(sym)}"></div>` : ""}<div class="muted small">${x ? `${price(x.last)} · heute ${pc(x.chg1d)}${compact ? "" : ` · 12 Mon. ${pc(x.ret12m, 0)}`}` : "erscheint nach dem nächsten Datenlauf, sofern bei eToro"}${days !== null && days >= 0 && days <= 14 ? ` · <b>Zahlen ${days === 0 ? "heute" : `am ${dDate(x.earn.date)}`}</b>` : ""}</div></div>
-      <div class="w-tags">${s && Number.isFinite(s.note) ? `<span class="w-note ${window.DTD.scoreTone(s.note)}" title="Gesamtnote">${s.note}</span>` : ""}${!compact && trend ? `<span class="light ${trend[1]}">${trend[0]}</span>` : ""}${p ? `<span class="light ${p[1]}" title="Swing-Planer">${p[0]}</span>` : ""}</div>
-      ${star(sym)}
-    </div>`;
+    return `<span class="pf-who"><b>${esc(nameOf(sym))}</b>${days !== null && days >= 0 && days <= 14 ? `<i class="pf-n">Zahlen ${days === 0 ? "heute" : dDate(x.earn.date)}</i>` : ""}<small>${esc(sym)}</small></span>
+      <span class="pf-state">${plan && P ? `<span class="light ${P.label(plan)[1]}">${plan.state === "avoid" ? P.label(plan)[0] : SHORT[plan.state] || SHORT.nodata}${amt}</span>` : `<span class="light">Noch keine Daten</span>`}</span>
+      <span class="pf-worth"><b class="num">${x ? `${price(x.last)}${cur ? ` <i>${esc(CUR[cur] || cur)}</i>` : ""}` : "–"}</b><small class="num">${x && fin(x.chg1d) ? pc(x.chg1d) : ""}</small></span>`;
+  }
+  const CUR = { USD: "$", EUR: "€", GBP: "£", GBX: "p", CHF: "CHF" };
+  const fin = Number.isFinite;
+  function row(sym, compact = false) {
+    const x = S.item(sym), P = window.DTD.plan, plan = P && x ? P.get(sym) : null;
+    if (compact) return `<button type="button" class="pf-row w-row w-link" data-open="${esc(sym)}" data-sym="${esc(sym)}">${head(sym, x, plan)}</button>`;
+    const s = window.DTD.score ? window.DTD.score(sym) : null;
+    // Trend wie im Screener: aufwärts = über dem 200er, 50er über dem 200er, Momentum positiv
+    const s50 = x && fin(x.d50) ? x.last / (1 + x.d50 / 100) : null, s200 = x && fin(x.d200) ? x.last / (1 + x.d200 / 100) : null;
+    const trend = s50 === null || s200 === null ? null : x.d200 > 0 && s50 > s200 && x.mom > 0 ? ["Aufwärts", "green"] : x.d200 < 0 && (s50 < s200 || x.mom < 0) ? ["Abwärts", "red"] : ["Offen", "yellow"];
+    const much = plan && P.howMuch ? P.howMuch(plan) : "";
+    return `<details class="pf-card w-row" data-sym="${esc(sym)}" data-keep="w-${esc(sym)}"><summary class="pf-row">${head(sym, x, plan)}</summary>
+      <div class="pf-body">${x ? `
+        ${Math.abs(x.chg1d) >= 4 ? `<div class="why" data-why="${esc(sym)}"></div>` : ""}
+        ${plan ? `<div><p><b>${esc(P.when(plan))}</b></p>${much ? `<p class="small">${esc(much)}</p>` : ""}</div>` : ""}
+        <div class="pf-nums">
+          ${s && fin(s.note) ? `<div><span>Gesamtnote</span> <span><b class="w-note ${window.DTD.scoreTone(s.note)}">${s.note}</b> <span class="muted">von 100</span></span></div>` : ""}
+          ${trend ? `<div><span>Trend</span> <span class="light ${trend[1]}">${trend[0]}</span></div>` : ""}
+          <div><span>12 Monate</span> <span class="num">${pc(x.ret12m, 0)}</span></div>
+        </div>` : `<p class="small">Kennzahlen erscheinen nach dem nächsten Datenlauf, sofern es die Aktie bei eToro gibt.</p>`}
+        <div class="btn-row pf-actions">
+          <button type="button" class="btn ghost" data-open="${esc(sym)}">Aktien-Check</button>
+          ${plan && plan.alarm ? `<button type="button" class="btn ghost" data-plan-alarm="${esc(sym)}">${plan.state === "buy" ? "Stop-Alarm setzen" : "Alarm setzen"}</button>` : ""}
+          <button type="button" class="btn ghost" data-watch="${esc(sym)}" data-watch-text aria-pressed="true">Entfernen</button>
+        </div>
+      </div></details>`;
   }
   function render() {
     const host = $("watchBody");
     if (!host || $("portfolio").hidden) return;
     const l = list();
-    host.innerHTML = l.length
-      ? `<div class="w-list">${l.map(s => row(s)).join("")}</div><p class="hint">Note = Gesamtnote 0–100 (im Aktien-Check erklärt). Tippen Sie auf den Stern, um eine Aktie zu entfernen.</p>`
-      : `<article class="card"><p class="small">Noch nichts gemerkt. Tippen Sie bei einer Aktie auf den Stern ☆ – im Aktien-Check, im Screener, bei HotStuff oder im Swing-Planer. Die Merkliste bleibt nur in diesem Browser.</p></article>`;
+    redraw(host, l.length
+      ? `<article class="card"><div class="pf-list">${l.map(s => row(s)).join("")}</div><p class="hint">Betrag: Greift der Stop, verlieren Sie höchstens ${window.DTD.plan ? fmt(window.DTD.plan.cfg().risk, window.DTD.plan.cfg().risk % 1 ? 1 : 0) : 1} % Ihres Depots. Antippen zeigt Stop, Ziel und Gründe.</p></article>`
+      : `<article class="card"><p class="small">Noch leer. Tippen Sie bei einer Aktie auf den Stern ☆ – im Aktien-Check, im Screener oder bei den Ideen. Oder sagen Sie Mia: „Setz Apple auf die Watchlist.“</p></article>`);
     if (window.DTD.fillWhy) window.DTD.fillWhy(host);
   }
-  window.DTD.watch = { list, has, toggle, star, row };
+  window.DTD.watch = { list, has, toggle, star, button, row };
   window.DTD.renderWatch = () => S.all().then(() => (window.DTD.scoreReady ? window.DTD.scoreReady() : null)).then(render);
   window.addEventListener("dtd:shared", () => render());
+  window.addEventListener("dtd:plan", () => render());
   window.addEventListener("dtd:view", e => { if (e.detail === "portfolio") window.DTD.renderWatch(); });
 })();

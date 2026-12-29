@@ -36,7 +36,7 @@
     analysten: { g: "Experten", t: "Analysten-Konsens", what: "Wie viele Bank-Analysten zu „Starker Kauf“, „Kauf“, „Halten“, „Verkauf“ und „Starker Verkauf“ raten (Finnhub, monatlich).", read: "Ab 70 % Kauf gilt eine Aktie als Favorit. Wichtiger ist die Richtung: Wurden es mehr Kaufempfehlungen als im Vormonat?", tip: "Analysten sind im Schnitt zu optimistisch, Verkaufsempfehlungen selten – wenn sie kommen, haben sie mehr Gewicht." },
     insider: { g: "Experten", t: "Insider-Käufe", what: "Vorstände und Aufsichtsräte, die mit eigenem Geld Aktien ihrer Firma am Markt kaufen (Meldung an die US-Börsenaufsicht, Formular 4).", read: "Kaufen mehrere Insider in kurzer Zeit, hat das laut Forschung Aussagekraft. Verkäufe haben oft private Gründe (Steuern, Haus).", tip: "Firmen mit Sitz außerhalb der USA melden meist nicht nach Formular 4 – ihre Zahlen sind kaum vergleichbar." },
     zahlen: { g: "Experten", t: "Quartalszahlen und Überraschung", what: "Der Gewinn je Aktie, den die Firma meldet, verglichen mit der Erwartung der Analysten.", read: "Liegt der Gewinn deutlich über der Erwartung, driftet der Kurs oft noch Wochen nach (Bernard & Thomas 1989) – bei großen Aktien heute schwächer.", tip: "Am Zahlentag springt der Kurs oft über den Stop hinweg. Der Swing-Planer kauft deshalb 10 Tage vorher nicht neu." },
-    stop: { g: "Handeln", t: "Stop-Loss und Trailing-Stop", what: "Stop-Loss: verkauft automatisch, wenn der Kurs eine Marke unterschreitet. Trailing-Stop: zieht die Marke mit steigendem Kurs nach oben.", read: "Begrenzt den Verlust einer Idee. Bei eToro beim Kauf unter „Stop Loss“ eintragen, „Trailing Stop Loss“ einschalten.", tip: "Zu eng gesetzt, löst ihn normales Rauschen aus – Faustregel 2–3 ATR unter dem Kauf." },
+    stop: { g: "Handeln", t: "Stop-Loss und Trailing-Stop", what: "Stop-Loss: verkauft automatisch, wenn der Kurs eine Marke unterschreitet. Trailing-Stop: zieht die Marke mit steigendem Kurs nach oben.", read: "Begrenzt den Verlust einer Idee. Gleich nach dem Kauf als Verkaufs-Order vom Typ „Stop“ anlegen.", tip: "Zu eng gesetzt, löst ihn normales Rauschen aus – Faustregel 2–3 ATR unter dem Kauf." },
   };
   const S = () => window.DTD.shared;
   // Wert der Aktie zur Kennzahl, mit Einordnung gegen alle Werte
@@ -47,7 +47,7 @@
     if (!x) return "";
     const n = (v, d = 1, suf = "") => (Number.isFinite(v) ? `${fmt(v, d)}${suf}` : null);
     const better = p => (Number.isFinite(p) ? ` – höher als bei ${fmt(p, 0)} % der Werte hier` : "");
-    const cheaper = p => (Number.isFinite(p) ? ` – niedriger als bei ${fmt(100 - p, 0)} % ${s && s.indN ? `der Branche ${esc(s.ind)}` : "der Aktien hier"}` : "");
+    const cheaper = p => (Number.isFinite(p) ? ` – niedriger als bei ${fmt(100 - p, 0)} % ${s && s.indN ? `der Branche ${esc(indName(s.ind))}` : "der Aktien hier"}` : "");
     let line = null;
     if (T.ctx === "note") line = s && Number.isFinite(s.note) ? `Gesamtnote ${s.note} von 100 (${window.DTD.scoreLabel(s.note)})` : null;
     else if (T.ctx.startsWith("part:")) { const v = s && s.parts[T.ctx.slice(5)]; line = Number.isFinite(v) ? `Teilnote ${v} von 100 – besser als ${fmt(v, 0)} % der Werte` : "keine Daten für diese Aktie"; }
@@ -83,9 +83,9 @@
   // Lexikon-Karte für die Werkzeuge: alle Begriffe nach Gruppen
   window.DTD.lexiconCard = () => {
     const groups = [...new Set(Object.values(TERMS).map(t => t.g))];
-    return `<article class="card" data-section="Lexikon" id="lexikon">
-      <h2 class="card-title">Lexikon: Kennzahlen erklärt</h2>
-      <p class="muted small" style="margin:-6px 0 12px">Antippen öffnet die Erklärung. Im Aktien-Check zeigt jede unterstrichene Kennzahl zusätzlich den Wert der Aktie im Vergleich.</p>
+    return `<article class="card" data-section="Lexikon" id="lexikon" data-fold="lexikon">
+      <div class="card-head"><h2 class="card-title">Lexikon</h2><span class="muted small">${Object.keys(TERMS).length} Begriffe erklärt</span></div>
+      <p class="muted small" style="margin:0 0 12px">Antippen öffnet die Erklärung. Im Aktien-Check zeigt jede unterstrichene Kennzahl zusätzlich den Wert der Aktie im Vergleich.</p>
       ${groups.map(g => `<div class="lex-group"><span class="tchips-lbl">${g}</span><div class="chips">${Object.entries(TERMS).filter(([, t]) => t.g === g).map(([k, t]) => `<button type="button" class="chip-btn" data-term="${k}">${t.t.split(" – ")[0].split(" (")[0]}</button>`).join("")}</div></div>`).join("")}
     </article>`;
   };

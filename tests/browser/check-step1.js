@@ -1,8 +1,9 @@
 // Browser-Test (Playwright) – läuft in der Rechenkontrolle über tests/browser/run.sh
-// Schritt 1: Merkliste, Gesamtnote, Erklärung per Antippen – node check-step1.js <port> <ausgabe>
+// Schritt 1: Watchlist, Gesamtnote, Erklärung per Antippen – node check-step1.js <port> <ausgabe>
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
+const { allOpen, openRows } = require('./helpers');
 // Testdaten: feste Dateien in tests/browser/fixtures, abgeleitete aus make-fixtures.mjs (FIXTURES_TMP)
 const FX = { 'stocks-2053.json': 'stocks.json', 'fund-cty.json': 'fund.json', 'swing-2053.json': 'swing.json', 'fund-earn.json': 'fund-earn.json' };
 const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(process.env.FIXTURES_TMP || '/tmp/rojko-fixtures', n));
@@ -18,6 +19,7 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
     const p = await ctx.newPage();
     p.on('pageerror', e => errs.push(`${name}: ${e.message}`));
     p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|net::ERR/.test(m.text())) errs.push(`${name} console: ${m.text()}`); });
+    await allOpen(p);
     await p.route('**/stocks.json*', r => r.fulfill({ status: 200, contentType: 'application/json', body: stocks }));
     await p.route('**/swing.json*', r => r.fulfill({ status: 200, contentType: 'application/json', body: swing }));
     await p.route('**/fund-data/fund.json*', r => r.fulfill({ status: 200, contentType: 'application/json', body: fund }));
@@ -35,6 +37,7 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
     console.log(`${name} NVDA Note ${note.num} (${note.lbl}) · ${note.bars.join(' | ')} · Begriffe ${note.terms}`);
     if (name === 'desk') { console.log('  Dafür:', JSON.stringify(note.pro)); console.log('  Dagegen:', JSON.stringify(note.con)); }
     check(/^\d+$/.test(note.num) && note.bars.length === 6 && note.terms >= 15, `${name}: Note ${JSON.stringify(note).slice(0, 200)}`);
+    await openRows(p, '#stockBody [data-section="Kennzahlen"]');
     await (await p.$('#stockBody [data-section="Kennzahlen"] .term[data-term="kgv"]')).click(); await p.waitForTimeout(300);
     const dr = await p.evaluate(() => ({ open: !document.getElementById('drawer').hidden, title: document.getElementById('drawerTitle').textContent, ctx: (document.querySelector('#drawerBody .term-ctx') || {}).textContent || '' }));
     console.log(`${name} Antippen KGV: „${dr.title}“ · ${dr.ctx}`);
@@ -42,8 +45,8 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
     try { if (name !== 'small') await p.screenshot({ path: `${out}/${name}-term.png` }); } catch { /* Bildschirmfoto nur zur Ansicht */ }
     await p.click('#drawerClose');
     try { if (name !== 'small') { const n = await p.$('#stockBody [data-section="Note"]'); await n.scrollIntoViewIfNeeded(); await n.screenshot({ path: `${out}/${name}-note.png` }); } } catch { /* Bildschirmfoto nur zur Ansicht */ }
-    await p.click('#stockBody .star.big'); await p.waitForTimeout(150);
-    check(await p.$eval('#stockBody .star.big', e => e.getAttribute('aria-pressed')) === 'true', `${name}: Stern im Aktien-Check nicht gesetzt`);
+    await p.click('#stockBody [data-watch]'); await p.waitForTimeout(150);
+    check(await p.$eval('#stockBody [data-watch]', e => e.getAttribute('aria-pressed')) === 'true', `${name}: Stern im Aktien-Check nicht gesetzt`);
     await width('Aktien-Check');
 
     // Screener: Note-Spalte, Vorlage, Stern
@@ -63,22 +66,22 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
     await p.click('#drawerClose');
     try { if (name !== 'small') await (await p.$('#lexikon')).screenshot({ path: `${out}/${name}-lexikon.png` }); } catch { /* Bildschirmfoto nur zur Ansicht */ }
 
-    // Merkliste im Portfolio
+    // Watchlist im Portfolio
     await p.goto(`http://localhost:${port}/#merkliste`, { waitUntil: 'load' });
     await p.waitForSelector('#watchBody .w-row', { timeout: 15000 });
-    const wl = await p.$$eval('#watchBody .w-row', r => r.map(x => x.innerText.replace(/\s+/g, ' ').slice(0, 80)));
-    console.log(`${name} Merkliste: ${JSON.stringify(wl)}`);
-    check(wl.length === 2 && wl.some(t => t.startsWith('NVDA')) && wl.some(t => t.startsWith(starredSym)), `${name}: Merkliste ${JSON.stringify(wl)}`);
+    const wl = await p.$$eval('#watchBody .w-row', r => r.map(x => ({ sym: x.dataset.sym, t: x.innerText.replace(/\s+/g, ' ').slice(0, 80) })));
+    console.log(`${name} Watchlist: ${JSON.stringify(wl)}`);
+    check(wl.length === 2 && wl.some(w => w.sym === 'NVDA' && /^NVIDIA/.test(w.t)) && wl.some(w => w.sym === starredSym), `${name}: Watchlist ${JSON.stringify(wl)}`);
     try { if (name !== 'small') await (await p.$('#watchBody')).screenshot({ path: `${out}/${name}-watch.png` }); } catch { /* Bildschirmfoto nur zur Ansicht */ }
-    await p.click('#watchBody .w-row:first-child .star'); await p.waitForTimeout(200);
-    check((await p.$$('#watchBody .w-row')).length === 1, `${name}: Entfernen aus der Merkliste`);
+    await openRows(p, '#watchBody .w-row:first-of-type'); await p.click('#watchBody .w-row[open] [data-watch]'); await p.waitForTimeout(200);
+    check((await p.$$('#watchBody .w-row')).length === 1, `${name}: Entfernen aus der Watchlist`);
     await width('Portfolio');
 
     // Sterne in HotStuff und Swing-Planer
-    await p.goto(`http://localhost:${port}/#hot`, { waitUntil: 'load' }); await p.waitForSelector('#hotBody .idea .star', { timeout: 15000 }).catch(() => null);
-    const hs = (await p.$$('#hotBody .idea .star')).length;
-    await p.goto(`http://localhost:${port}/#swing`, { waitUntil: 'load' }); await p.waitForSelector('#swingBody .idea .star', { timeout: 15000 }).catch(() => null);
-    const ss = (await p.$$('#swingBody .idea .star')).length;
+    await p.goto(`http://localhost:${port}/#hot`, { waitUntil: 'load' }); await p.waitForSelector('#hotBody .idea [data-watch]', { state: 'attached', timeout: 15000 }).catch(() => null);
+    const hs = (await p.$$('#hotBody .idea [data-watch]')).length;
+    await p.goto(`http://localhost:${port}/#swing`, { waitUntil: 'load' }); await p.waitForSelector('#swingBody .idea [data-watch]', { state: 'attached', timeout: 15000 }).catch(() => null);
+    const ss = (await p.$$('#swingBody .idea [data-watch]')).length;
     check(hs > 0 && ss > 0, `${name}: Sterne HotStuff ${hs}, Swing ${ss}`);
     await ctx.close();
   }

@@ -3,6 +3,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
+const { allOpen } = require('./helpers');
 // Testdaten: feste Dateien in tests/browser/fixtures, abgeleitete aus make-fixtures.mjs (FIXTURES_TMP)
 const FX = { 'stocks-2053.json': 'stocks.json', 'fund-cty.json': 'fund.json', 'swing-2053.json': 'swing.json', 'fund-earn.json': 'fund-earn.json' };
 const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(process.env.FIXTURES_TMP || '/tmp/rojko-fixtures', n));
@@ -15,6 +16,7 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
   for (const [name, vp] of [['desk', { width: 1280, height: 900 }], ['phone', { width: 360, height: 740 }]]) {
     const p = await (await b.newContext({ viewport: vp })).newPage();
     p.on('pageerror', e => errs.push(e.message));
+    await allOpen(p);
     await p.route('**/stock-data/stocks.json*', r => r.fulfill({ status: 200, contentType: 'application/json', body: stocks }));
     await p.route('**/stock-data/swing.json*', r => r.fulfill({ status: 200, contentType: 'application/json', body: swing }));
     await p.route('**/fund-data/fund.json*', r => r.fulfill({ status: 200, contentType: 'application/json', body: fund }));
@@ -32,8 +34,8 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
     }
     // Antippen öffnet die ähnliche Aktie
     await p.waitForTimeout(800);   // sanftes Scrollen nach dem Öffnen abwarten
-    const first = await p.$('#skSimilar .sim-row .chip-btn');
-    const target = first ? await first.textContent() : '';
+    const first = await p.$('#skSimilar .sim-row [data-open]');
+    const target = first ? await first.evaluate(e => e.dataset.open) : '';
     if (first) { await first.evaluate(e => e.scrollIntoView({ block: 'center' })); await first.click(); await p.waitForTimeout(800); }
     check(target && (await p.inputValue('#stockInput')) === target, `${name}: Antippen öffnet ${target}`);
     const ov = await p.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);

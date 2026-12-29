@@ -19,10 +19,10 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
   const out = {};
   for (const k of ['quality', 'growthTrend', 'calm', 'experts', 'best']) { await p.click(`#screener [data-preset="${k}"]`); await p.waitForTimeout(150); out[k] = await p.$eval('#screener .card-head .muted', e => e.textContent) + ' · ' + (await p.$$eval('#screener tbody tr .chip-btn', x => x.slice(0, 5).map(y => y.textContent).join(','))); }
   console.log(JSON.stringify(out, null, 1));
-  await p.goto('http://localhost:8811/#hot', { waitUntil: 'load' }); await p.waitForSelector('#hotBody .idea .w-note', { timeout: 15000 }).catch(() => null);
+  await p.goto('http://localhost:8811/#hot', { waitUntil: 'load' }); await p.waitForSelector('#hotBody .idea .w-note', { state: 'attached', timeout: 15000 }).catch(() => null);
   const hot = await p.$$eval('#hotBody .idea .w-note', x => x.length);
-  await p.goto('http://localhost:8811/#swing', { waitUntil: 'load' }); await p.waitForSelector('#swingBody .idea .w-note', { timeout: 15000 }).catch(() => null);
+  await p.goto('http://localhost:8811/#swing', { waitUntil: 'load' }); await p.waitForSelector('#swingBody .idea .w-note', { state: 'attached', timeout: 15000 }).catch(() => null);
   const sw = await p.$$eval('#swingBody .idea .w-note', x => x.length);
-  console.log('Noten in Karten: HotStuff', hot, 'Swing', sw, 'JS-Fehler', JSON.stringify(errs));
+  console.log('Noten in Karten: HotStuff', hot, 'Swing', sw, 'JS-Fehler:', JSON.stringify(errs), hot > 0 && sw > 0 && !errs.length ? '' : 'FEHLER: Noten fehlen');
   await b.close();
 })();

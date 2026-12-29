@@ -3,6 +3,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
+const { allOpen, openRows } = require('./helpers');
 // Testdaten: feste Dateien in tests/browser/fixtures, abgeleitete aus make-fixtures.mjs (FIXTURES_TMP)
 const FX = { 'stocks-2053.json': 'stocks.json', 'fund-cty.json': 'fund.json', 'swing-2053.json': 'swing.json', 'fund-earn.json': 'fund-earn.json' };
 const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(process.env.FIXTURES_TMP || '/tmp/rojko-fixtures', n));
@@ -28,6 +29,7 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
     const p = await ctx.newPage();
     p.on('pageerror', e => errs.push(`${name}: ${e.message}`));
     p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|net::ERR/.test(m.text())) errs.push(`${name} console: ${m.text()}`); });
+    await allOpen(p);
     await p.addInitScript(() => {
       if (localStorage.getItem('seeded')) return;
       localStorage.setItem('seeded', '1');
@@ -56,7 +58,7 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
     if (name === 'desk') console.log(`  Aktie: ${(dr.stock || '').replace(/\s+/g, ' ').slice(0, 160)}`);
     check(dr.open && dr.heads.includes('Was bedeutet das?') && dr.heads.some(h => /Betroffene/.test(h)) && /Analysten/.test(dr.stock || ''), `${name}: Erklärung ${JSON.stringify(dr).slice(0, 200)}`);
     try { if (name !== 'small') await p.screenshot({ path: `${out}/${name}-news-drawer.png` }); } catch { /* Bildschirmfoto nur zur Ansicht */ }
-    await p.click('#drawerBody .nw-stock .chip-btn'); await p.waitForTimeout(600);
+    await p.click('#drawerBody .nw-stock .who-btn'); await p.waitForTimeout(600);
     check(await p.evaluate(() => document.getElementById('drawer').hidden) && (await view()) === 'aktie', `${name}: Kürzel in der Erklärung öffnet nicht den Aktien-Check`);
     // Markt-Reiter
     await p.goto(`http://localhost:${port}/#news`, { waitUntil: 'load' }); await p.waitForSelector('#newsBody [data-news-tab="market"]', { timeout: 15000 });
@@ -78,7 +80,7 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
     const sk = await p.$$eval('#skNewsList .nw-item', l => l.length);
     check(sk === 3, `${name}: Aktien-Check-Nachrichten ${sk}`);
     // Portfolio: Nachrichten-Knopf
-    await p.goto(`http://localhost:${port}/#portfolio`, { waitUntil: 'load' }); await p.waitForSelector('#portfolioBody [data-act="news"]', { timeout: 15000 });
+    await p.goto(`http://localhost:${port}/#portfolio`, { waitUntil: 'load' }); await p.waitForSelector('#portfolioBody .pf-card', { timeout: 15000 }); await openRows(p, '#portfolioBody .pf-card');
     await p.click('#portfolioBody [data-act="news"]'); await p.waitForSelector('#portfolioBody .pf-news-list .nw-item', { timeout: 15000 });
     const pf = await p.$$eval('#portfolioBody .pf-news-list .nw-item', l => l.length);
     check(pf === 3, `${name}: Portfolio-Nachrichten ${pf}`);

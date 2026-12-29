@@ -42,7 +42,7 @@ export function unseal(box, topic) {
 // Stand je Aktie: { asOf, last, lo1d, hi1d } – wie in stocks.json, damit crossed() aus notify.mjs gilt:
 // neue Tageskerze → ihr Tief bzw. Hoch zählt; dieselbe Kerze → nur ein neues Tief bzw. Hoch (jede Berührung genau einmal)
 export function alarmEvents(cfg, prev, next) {
-  const out = [], role = sym => (cfg.d.includes(sym) ? "Depot" : cfg.w.includes(sym) ? "Merkliste" : "Kursalarm");
+  const out = [], role = sym => (cfg.d.includes(sym) ? "Depot" : cfg.w.includes(sym) ? "Watchlist" : "Kursalarm");
   for (const [sym, stop] of Object.entries(cfg.s)) {
     const x = next[sym];
     if (x && crossed(prev[sym], x, stop, "down")) out.push({ sym, level: "down", stop: true, text: `${MARK.down} ${sym} (${role(sym)}): Ihr Stop ${price(stop)} wurde erreicht – zuletzt ${price(x.last)}, Tagestief ${price(x.lo1d)}. In eToro prüfen, ob die Position geschlossen wurde.` });

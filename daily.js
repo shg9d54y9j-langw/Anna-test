@@ -74,61 +74,52 @@
 
   // ---------- Live-Anzeige ----------
   const liveOf = name => (live ? live.entries.find(e => e.userName === name) : null);
-  function liveBox() {
-    if (!live) return `<p class="hint">Live-Werte erscheinen hier, sobald der Live-Wächter (alle 15 Minuten an Börsentagen) gelaufen ist.</p>`;
+  // Warnungen des Live-Wächters und eine Zeile mit dem heutigen Stand des kopierten Traders
+  const liveAlerts = () => (live ? (live.alerts || []).filter(a => a && typeof a.text === "string") : []);
+  const liveWarn = () => liveAlerts().map(a => `<p class="warn">⚠ ${esc(a.text)} Kopie in eToro prüfen: Portfolio → Trader → Zahnrad → „Kopieren pausieren“.</p>`).join("");
+  function liveLine() {
+    if (!live) return "";
+    const f = okName(live.followed) ? liveOf(live.followed) : null;
+    if (!f) return "";
     const age = (Date.now() - new Date(live.updated)) / 6e4;
     const time = new Date(live.updated).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
-    const f = okName(live.followed) ? liveOf(live.followed) : null;
-    const alerts = (live.alerts || []).filter(a => a && typeof a.text === "string");
-    let html = `<div class="live ${alerts.length ? "alert" : ""}">
-      <div class="live-head"><span class="dot ${age < 40 ? "on" : ""}"></span> Live-Stand ${time} Uhr${age >= 40 ? ` <span class="muted small">(${fmt(age / 60, 1)} Std. alt – außerhalb der Börsenzeit normal)</span>` : ""}</div>`;
-    if (f) {
-      html += `<p class="small">${link(f.userName)}: heute <b class="${f.dailyGain < 0 ? "down" : "up"}">${Number.isFinite(f.dailyGain) ? sign(f.dailyGain) + " %" : "–"}</b>
-        · diese Woche <b class="${f.thisWeekGain < 0 ? "down" : "up"}">${Number.isFinite(f.thisWeekGain) ? sign(f.thisWeekGain) + " %" : "–"}</b>
-        · Risiko-Score <b>${f.risk ?? "–"}</b></p>`;
-    }
-    for (const a of alerts) html += `<p class="warn">⚠ ${esc(a.text)} Kopie in eToro prüfen: Portfolio → Trader → Zahnrad → „Kopieren pausieren“.</p>`;
-    if (!f && !alerts.length) html += `<p class="muted small">Zurzeit wird kein Trader kopiert. Die Tagesergebnisse stehen in der Tabelle unter „Heute (live)“.</p>`;
-    return html + `</div>`;
+    return `<p class="small copy-live"><span class="dot ${age < 40 ? "on" : ""}"></span> ${data.pick && data.pick.userName === f.userName ? "" : `${link(f.userName)}: `}Heute ${pcHtml(f.dailyGain, 2)}, diese Woche ${pcHtml(f.thisWeekGain, 2)} <span class="muted">(${time})</span></p>`;
   }
 
   // ---------- Copy-Bot ----------
+  // Zeile zum Aufklappen (fold.js): Titel links, kurze Angabe rechts
+  const fold = (key, section, title, hint, inner) => `<article class="card" data-fold="${key}" data-section="${section}"><div class="card-head"><h2 class="card-title">${title}</h2><span class="muted small">${hint}</span></div>${inner}</article>`;
+  const num = (l, x) => `<div><span>${l}</span> <span class="num">${x}</span></div>`;
   function botSetup() {
-    return `<details class="info card" ${bot && bot.setup === false ? "open" : ""}>
-      <summary>Copy-Bot einrichten: Tageswahl automatisch im Demokonto kopieren</summary>
+    return `<p>Der Bot kopiert die Tageswahl selbst, nur mit Spielgeld im eToro-Demokonto. Der Schlüssel funktioniert nur dort, und Echtgeld ist im Bot zusätzlich gesperrt.</p>
       <ol class="steps">
         <li>In eToro: <b>Einstellungen</b> → <b>Trading</b> → <b>API-Key-Verwaltung</b> → <b>„Neuen Schlüssel erstellen“</b>. Nur ${v("Trading – Demo → Write")} ankreuzen – nichts bei „Trading – Real“ und nichts unter „Geld“.</li>
         <li>In GitHub: Repository → <b>Settings</b> → <b>Secrets and variables</b> → <b>Actions</b> → <b>„New repository secret“</b>: ${v("ETORO_BOT_API_KEY")} (öffentlicher Schlüssel) und ${v("ETORO_BOT_USER_KEY")} (privater Schlüssel).</li>
         <li>Fertig. Der Bot startet in der nächsten 15-Minuten-Runde an einem Börsentag (etwa 7–23 Uhr).</li>
         <li>Ausschalten jederzeit: dort Reiter <b>„Variables“</b> → <b>„New repository variable“</b> ${v("BOT_MODE")} = ${v("off")}. Wieder einschalten: ${v("demo")}.</li>
-      </ol>
-      <p class="muted small">Der Bot handelt nur mit Spielgeld im eToro-Demokonto: Der Schlüssel funktioniert nur dort, und Echtgeld ist im Bot zusätzlich gesperrt.</p>
-    </details>`;
+      </ol>`;
   }
-  function botBox() {
-    if (!bot || bot.setup === false) return botSetup();
-    const age = (Date.now() - new Date(bot.updated)) / 6e4;
+  function botCard() {
+    if (!bot || bot.setup === false) return fold("copyBot", "Copy-Bot", "Copy-Bot", "noch nicht eingerichtet", botSetup());
     const time = new Date(bot.updated).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" });
-    const mode = !bot.active ? `<span class="chip">aus</span>` : `<span class="chip open">Demo · Spielgeld</span>`;
-    const copies = (bot.copies || []).filter(c => c && okName(c.userName));
-    let html = `<div class="live">
-      <div class="live-head"><span class="dot ${bot.active && age < 40 ? "on" : ""}"></span> Copy-Bot ${mode} <span class="muted small">Stand ${time} Uhr</span></div>`;
+    const copies = (bot.copies || []).filter(c => c && okName(c.userName)), first = copies.find(c => !c.justStarted && Number.isFinite(c.pnlPct));
+    let html = "";
     if (!bot.active) html += bot.mode === "real"
-      ? `<p class="small muted">Echtgeld ist im Bot gesperrt – bitte die Variable BOT_MODE auf demo setzen.</p>`
-      : `<p class="small muted">Ausgeschaltet (Variable BOT_MODE = off). Einschalten: BOT_MODE = demo.</p>`;
+      ? `<p>Echtgeld ist im Bot gesperrt – bitte die Variable BOT_MODE auf demo setzen.</p>`
+      : `<p>Ausgeschaltet. Einschalten: in GitHub die Variable ${v("BOT_MODE")} auf ${v("demo")} stellen.</p>`;
     for (const c of copies) {
-      if (c.justStarted) { html += `<p class="small">Kopie von ${link(c.userName)} gerade gestartet – die Werte erscheinen in der nächsten Runde.</p>`; continue; }
-      const state = c.closing ? " · <b>wird beendet</b>" : c.aligning ? " · wird an das Portfolio des Traders angepasst" : c.paused ? " · pausiert" : "";
-      const budget = Number.isFinite(bot.budgetEur) ? `${fmt(bot.budgetEur, 0)} € Spielgeld` : Number.isFinite(c.sharePct) ? `${fmt(c.sharePct, 0)} % des Kontos` : "";
-      html += `<p class="small">Kopiert ${link(c.userName)} seit ${dateDe(c.since)} · Stand <b class="${c.pnlPct < 0 ? "down" : "up"}">${sign(c.pnlPct)} %</b>
-        ${budget ? `· ${budget}` : ""}${c.insteadOf && okName(c.insteadOf) ? ` · <span class="muted">als Ersatz für ${link(c.insteadOf)}, den eToro nicht zulässt</span>` : ""}${state}</p>
-        <p class="muted small">Copy Stop Loss: Der Bot beendet die Kopie bei −${c.botStopLossPct} % (geprüft alle 15 Minuten an Börsentagen, eToros Schnittstelle kann ihn nicht direkt setzen).${Number.isFinite(c.etoroStopBelowPct) ? ` eToros eigene Grenze greift, wenn der Wert um weitere ${fmt(c.etoroStopBelowPct, 0)} % fällt.` : ""}</p>`;
+      if (c.justStarted) { html += `<p>Kopie von ${link(c.userName)} gerade gestartet. Die Werte erscheinen in der nächsten Runde.</p>`; continue; }
+      const state = c.closing ? "wird beendet" : c.aligning ? "wird an den Trader angepasst" : c.paused ? "pausiert" : "läuft";
+      const budget = Number.isFinite(bot.budgetEur) ? `${fmt(bot.budgetEur, 0)}\u00a0€` : Number.isFinite(c.sharePct) ? `${fmt(c.sharePct, 0)} % des Kontos` : "–";
+      html += `<div class="pf-nums">${num("Kopiert", link(c.userName))}${num("Stand", pcHtml(c.pnlPct, 2))}${num("Seit", dateDe(c.since))}${num("Spielgeld", budget)}${num("Zustand", state)}${num("Copy Stop Loss", `−${c.botStopLossPct} %`)}</div>
+        ${c.insteadOf && okName(c.insteadOf) ? `<p class="small muted">Ersatz für ${link(c.insteadOf)}, den eToro nicht zum Kopieren zulässt.</p>` : ""}
+        <p class="small muted">Den Stop prüft der Bot alle 15 Minuten an Börsentagen selbst, weil eToros Schnittstelle ihn nicht setzen kann.${Number.isFinite(c.etoroStopBelowPct) ? ` eToros eigene Grenze greift, wenn der Wert um weitere ${fmt(c.etoroStopBelowPct, 0)} % fällt.` : ""}</p>`;
     }
-    if (bot.active && !copies.length && !bot.pending) html += `<p class="small muted">Zurzeit keine Bot-Kopie. Der Bot startet die Tageswahl${Number.isFinite(bot.budgetEur) ? ` mit ${fmt(bot.budgetEur, 0)} € Spielgeld` : ""} in der nächsten Runde, wenn nichts dagegen spricht.</p>`;
-    if (bot.pending && okName(bot.pending.userName)) html += `<p class="small">Auftrag für ${link(bot.pending.userName)} gesendet, wartet auf Bestätigung.</p>`;
+    if (bot.active && !copies.length && !bot.pending) html += `<p>Zurzeit keine Kopie. Der Bot startet die Tageswahl${Number.isFinite(bot.budgetEur) ? ` mit ${fmt(bot.budgetEur, 0)}\u00a0€ Spielgeld` : ""} in der nächsten Runde, wenn nichts dagegen spricht.</p>`;
+    if (bot.pending && okName(bot.pending.userName)) html += `<p>Auftrag für ${link(bot.pending.userName)} gesendet, wartet auf Bestätigung.</p>`;
     const events = (bot.events || []).filter(e => e && typeof e.text === "string").slice(-4).reverse();
-    if (events.length) html += `<ul class="bot-log">${events.map(e => `<li><span class="muted">${new Date(e.at).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</span> ${esc(e.text)}</li>`).join("")}</ul>`;
-    return html + `</div>`;
+    if (events.length) html += `<h3>Letzte Meldungen</h3><ul class="bot-log">${events.map(e => `<li><span class="muted">${new Date(e.at).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</span> ${esc(e.text)}</li>`).join("")}</ul>`;
+    return fold("copyBot", "Copy-Bot", "Copy-Bot", !bot.active ? "aus" : first ? `Spielgeld ${pcHtml(first.pnlPct, 2)}` : "Spielgeld", `${html}<p class="muted small">Stand ${time} Uhr</p>`);
   }
 
   function setup() {
@@ -211,9 +202,7 @@
 
   // ---------- Forschung, auf der die Tageswahl beruht ----------
   const SRC = (url, text) => `<a href="${url}" target="_blank" rel="noopener noreferrer">${text}</a>`;
-  const RESEARCH = `
-    <details class="info card">
-      <summary>Forschung: Worauf die Tageswahl beruht (Stand November 2026)</summary>
+  const RESEARCH = `<div class="card-head"><h2 class="card-title">Forschung</h2><span class="muted small">worauf die Wahl beruht</span></div>
       <ul class="checklist">
         <li><b>Copy-Trading verleitet zu zu viel Risiko.</b> ${SRC("https://econpapers.repec.org/RePEc:inm:ormnsc:v:66:y:12:i:2020:p:5608-5622", "Apesteguia, Oechssler &amp; Weidenholzer, Management Science 2020")}. → Strenge Grenzen für Risiko-Score und Drawdown, Copy Stop Loss.</li>
         <li><b>Kopierer wählen nach Beliebtheit, und die sagt kaum etwas über Leistung.</b> Gespiegelte Trades verloren im Schnitt 0,61 %, eigene nur 0,07 % (eToro-Daten). ${SRC("https://www.arxiv.org/pdf/2507.01817", "Studie zu eToro, arXiv 2025")}. → Kopierer-Zahl fließt nicht in die Wahl ein.</li>
@@ -225,7 +214,8 @@
         <li><b>Aufsicht warnt vor den Risiken von Copy-Trading.</b> ${SRC("https://www.iosco.org/library/pubdocs/pdf/IOSCOPD793.pdf", "IOSCO-Abschlussbericht 2025")}.</li>
         <li><b>Kosten:</b> Für kopierte Positionen gelten dieselben Spreads wie für eigene; für CFDs auf Aktien/ETFs nennt eToro 0,15 % beim Öffnen und beim Schließen. ${SRC("https://etoro.com/trading/fees", "eToro-Gebührenseite")}.</li>
       </ul>
-    </details>`;
+      <p class="muted small">Stand November 2026.</p>`;
+  if ($("copyForschung")) $("copyForschung").innerHTML = RESEARCH;
 
   // ---------- Tageswahl ----------
   const HZ = [["m30", "30 Minuten"], ["d1", "1 Tag"], ["w1", "1 Woche"], ["m1", "1 Monat"], ["m3", "3 Monate"]];
@@ -264,28 +254,37 @@
       `Laufen lassen: ${v(minDays ? `mindestens ${minDays} Börsentage` : "mehrere Wochen")} – so lange dauert es im Schnitt, bis die Kosten von ${fmt(cost, 1)} % wieder verdient sind. Nicht täglich wechseln.`,
       `Jeden Morgen hier nachsehen: Steht ein neuer Name da, zuerst die alte Kopie beenden. Sonst nichts tun.`,
     );
-    return `
-      <div class="reco ${green ? "ok" : "no"}">
-        <div class="reco-head"><span class="${green ? "icon-ok" : "icon-no"}">●</span> Tageswahl: ${link(p.userName)}
-          <span class="chip ${green ? "open" : "caution"}">${green ? "gesichert" : "nicht gesichert · halber Betrag"}</span></div>
-        ${status}
-        ${green ? "" : `<p class="small">Kein Trader erreicht heute die geforderte Können-Sicherheit von ${pct(cfg.threshold || 0.9)}. Das ist die beste verfügbare Wahl nach der Rechnung unten – deshalb nur mit halbem Betrag oder zuerst im Demokonto üben.</p>`}
-        <div class="result">
-          ${kpi("Gewinntag-Chance des Traders", pct(p.pDay))}
-          ${kpi("Erwartet pro Monat", `${sign(p.postMean)} %`, p.postMean >= 0 ? "up" : "down")}
-          ${kpi("Können-Sicherheit", pct(p.dsr))}
-          ${kpi("Max. Drawdown", `${n1(p.mdd)} %`, "down")}
-          ${kpi("Betrag", amount !== null ? `${fmt(amount, 0)} $` : `${fmt(p.amountPct * 100, 0)} %`)}
-          ${kpi("Copy Stop Loss", `${p.csl} %`, "down")}
+    const plain = green
+      ? "Hält alle Grenzen ein, und die Leistung ist sehr wahrscheinlich Können."
+      : `Beste Wahl des Tages, aber noch nicht sicher genug (${pct(p.dsr)} statt ${pct(cfg.threshold || 0.9)}). Deshalb nur der halbe Betrag, oder erst im Demokonto üben.`;
+    return `<section class="hero ${green ? "green" : "yellow"}">
+        <div class="hero-top"><span class="light big ${green ? "green" : "yellow"}">${green ? "Gesichert" : "Nicht gesichert"}</span></div>
+        <div class="hero-title" style="margin-top:14px">${esc(p.userName)}</div>
+        <p class="hero-sub">${plain}</p>
+        ${liveWarn()}
+        <div class="hero-grid three">
+          ${kpi("Betrag", amount !== null ? `${fmt(amount, 0)}\u00a0$` : `${fmt(p.amountPct * 100, 0)} %`)}
+          ${kpi("Stop Loss", `${p.csl} %`)}
+          ${kpi("Je Monat", `${sign(p.postMean)} %`, p.postMean >= 0 ? "up" : "down")}
         </div>
-        <h2 class="reco-h">So tragen Sie es in eToro ein</h2>
-        <ol class="steps">${steps.map(x => `<li>${x}</li>`).join("")}</ol>
-        <h2 class="reco-h">Wie lange kopieren? Chancen nach Kosten</h2>
-        ${horizonTable(p, cost)}
-        <p class="muted small">„Gewinntag-Chance des Traders“: wie wahrscheinlich der Trader einen Börsentag im Plus abschließt. „Ihre Chance im Plus“: wie wahrscheinlich Ihre Kopie nach Abzug der Kosten im Plus liegt – bei kurzer Dauer viel kleiner, weil die Kosten sofort anfallen.
-          Gerechnet mit der erwarteten Monatsrendite nach Schrumpfung (${sign(p.postMean)} %), der Schwankung des Traders (${fmt(p.sdMonthly, 2)} % pro Monat) und geschätzten Kosten von ${fmt(cost, 1)} % (Spread beim Öffnen und Schließen laut eToro-Gebührenseite). Näherung – keine Garantie.</p>
-        ${acc ? "" : `<p class="muted small">Kontostand im Trade-Setup eintragen, dann stehen hier Beträge in Dollar.</p>`}
-      </div>`;
+        ${liveLine()}
+        <div class="btn-row" style="margin-top:18px">
+          <a class="btn" href="${profile(p.userName)}" target="_blank" rel="noopener noreferrer">In eToro öffnen</a>
+          <button type="button" class="btn ghost" data-user="${esc(p.userName)}">Alle Werte</button>
+        </div>
+        <details class="scr-more" data-keep="copyWie"><summary>So tragen Sie es in eToro ein</summary>
+          ${status}
+          <ol class="steps">${steps.map(x => `<li>${x}</li>`).join("")}</ol>
+          ${acc ? "" : `<p class="muted small">Kontostand unter „Trader vergleichen“, „Ihre Grenzen“ eintragen, dann stehen hier Beträge in Dollar.</p>`}
+        </details>
+        <details class="scr-more" data-keep="copyDauer"><summary>Wie lange kopieren?</summary>
+          ${horizonTable(p, cost)}
+          <p class="muted small">Wie wahrscheinlich Ihre Kopie nach Kosten im Plus liegt. Kurz lohnt es sich kaum, weil die Kosten von ${fmt(cost, 1)} % (geschätzter Spread beim Öffnen und Schließen) sofort anfallen. Gerechnet mit ${sign(p.postMean)} % erwarteter Rendite und ${fmt(p.sdMonthly, 2)} % Schwankung im Monat. Näherung, keine Garantie.</p>
+        </details>
+        <details class="scr-more" data-keep="copyMehr"><summary>Mehr Zahlen</summary>
+          <div class="pf-nums">${num("Können-Sicherheit", pct(p.dsr))}${num("Größter Rückgang", `${n1(p.mdd)} %`)}${num("Gewinntage des Traders", pct(p.pDay))}${num("Kosten verdient nach", minDays ? `${minDays} Börsentagen` : "–")}${num("Risiko-Score", (liveOf(p.userName) || {}).risk ?? p.risk ?? "–")}</div>
+        </details>
+      </section>`;
   }
 
   // ---------- Gesamtansicht ----------
@@ -296,7 +295,7 @@
     const pick = d.pick && okName(d.pick.userName) ? { ...d.pick } : null;
     if (pick && pick.previous && !okName(pick.previous)) pick.previous = null;
     const ageDays = (Date.now() - new Date(d.updated)) / 864e5;
-    $("dailyUpdated").textContent = `Stand: ${new Date(d.updated).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" })} Uhr · aktualisiert sich automatisch`;
+    $("dailyUpdated").textContent = `Stand ${new Date(d.updated).toLocaleString("de-DE", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })} Uhr`;
     const acc = account();
     const notes = [];
     if (ageDays > 4) notes.push(`Die Daten sind ${fmt(ageDays, 0)} Tage alt – läuft die GitHub-Aktion „Tagesempfehlung“ noch?`);
@@ -307,45 +306,36 @@
 
     const check = d.dataCheck && Number.isFinite(d.dataCheck.medianDeviationPp)
       ? ` Datenkontrolle: Abweichung zu eToros eigenen Angaben im Median ${fmt(d.dataCheck.medianDeviationPp, 2)} Prozentpunkte; jede Zahl wurde unabhängig nachgerechnet.` : "";
-    const stats = `
-      <div class="stats">
-        ${kpi("Geprüfte Trader", d.evaluated)}
-        ${kpi("Innerhalb der Grenzen", (d.all || []).filter(r => r.inLimits).length)}
-        ${kpi("Sicher (ab " + pct(cfg.threshold || 0.9) + ")", d.qualifiedCount)}
-        ${kpi("Glücks-Korrektur für", `${fmt(d.nEff, 0)} Trader`)}
-      </div>`;
-
-    body.innerHTML = `
-      ${head}
-      ${liveBox()}
-      ${botBox()}
-      ${warnBox(notes)}
-      ${stats}
-      <p class="hint">Geprüft werden die ${d.screened} meistkopierten Popular Investors mit Risiko-Score bis ${cfg.maxRisk} und mindestens ${cfg.minMonths} Monaten Historie. Sicher heißt: Können-Sicherheit ab ${pct(cfg.threshold || 0.9)} und Drawdown bis ${cfg.maxDd} %. Die Glücks-Korrektur berücksichtigt, dass sich viele Trader ähnlich bewegen (mittlere Korrelation ${fmt(d.avgCorrelation, 2)}).${check}</p>
-      <article class="card">
-        <h2 class="card-title">Sicherheit und Rendite aller geprüften Trader</h2>
-        <p class="muted small">Jeder Punkt ist ein Trader. Rechts der gestrichelten Linie liegt die Können-Sicherheit bei mindestens ${pct(cfg.threshold || 0.9)}, je höher, desto mehr Rendite pro Jahr. Gesucht wird oben rechts. Auf einen Punkt tippen zeigt die Werte.</p>
-        <div class="legend-row" id="dailyLegend"></div>
-        <div class="chart-host" id="dailyChart"></div>
-      </article>
-      <article class="card">
-        <div class="card-head">
-          <h2 class="card-title">${mode === "top" ? "Top 25" : "Alle geprüften Trader"} <span class="muted small" id="dailyCount"></span></h2>
-          <div class="toolbar" style="margin:0">
-            <div class="seg" role="group" aria-label="Auswahl">
-              <button type="button" data-mode="top" aria-pressed="${mode === "top"}">Top 25</button>
-              <button type="button" data-mode="all" aria-pressed="${mode === "all"}">Alle ${(d.all || []).length}</button>
-            </div>
-            <input type="search" id="dailySearch" placeholder="Trader suchen …" aria-label="Trader suchen" value="${esc(search)}">
+    const inside = (d.all || []).filter(r => r.inLimits).length;
+    const all = fold("copyAlle", "Alle Trader", "Alle Trader", `${d.qualifiedCount} von ${d.evaluated} sicher`, `
+      <p>Jeder Punkt ist ein Trader. Je weiter rechts, desto eher ist die Leistung Können; je höher, desto mehr Rendite. Gesucht wird rechts von der gestrichelten Linie.</p>
+      <div class="legend-row" id="dailyLegend"></div>
+      <div class="chart-host" id="dailyChart"></div>
+      <div class="card-head" style="margin-top:22px">
+        <h3 style="margin:0">${mode === "top" ? "Die besten 25" : "Alle"} <span class="muted small" id="dailyCount"></span></h3>
+        <div class="toolbar" style="margin:0">
+          <div class="seg" role="group" aria-label="Auswahl">
+            <button type="button" data-mode="top" aria-pressed="${mode === "top"}">Top 25</button>
+            <button type="button" data-mode="all" aria-pressed="${mode === "all"}">Alle ${(d.all || []).length}</button>
           </div>
+          <input type="search" id="dailySearch" placeholder="Trader suchen" aria-label="Trader suchen" value="${esc(search)}">
         </div>
-        <p class="muted small">Auf eine Spaltenüberschrift tippen sortiert nach der höchsten Zahl, noch einmal tippen nach der niedrigsten. Auf einen Trader tippen öffnet die Details mit allen Monatsrenditen.</p>
-        <div class="table-wrap"><table id="dailyTable"><thead></thead><tbody></tbody></table></div>
-      </article>
-      ${RESEARCH}
-      <p class="muted small">Vergangene Renditen garantieren nichts. Die Sicherheit gibt an, wie wahrscheinlich die bisherige Leistung Können statt Glück war – nicht, dass sie weitergeht.</p>`;
+      </div>
+      <div class="table-wrap"><table id="dailyTable"><thead></thead><tbody></tbody></table></div>
+      <p class="muted small">Antippen öffnet alle Werte und Monatsrenditen, eine Überschrift sortiert.</p>
+      <details class="scr-more" data-keep="copyPruefung"><summary>So wird geprüft</summary>
+        <div class="pf-nums">${num("Geprüfte Trader", d.evaluated)}${num("Innerhalb der Grenzen", inside)}${num(`Sicher (ab ${pct(cfg.threshold || 0.9)})`, d.qualifiedCount)}${num("Glücks-Korrektur für", `${fmt(d.nEff, 0)} Trader`)}</div>
+        <p class="small">Geprüft werden die ${d.screened} meistkopierten Popular Investors mit Risiko-Score bis ${cfg.maxRisk} und mindestens ${cfg.minMonths} Monaten Historie. Sicher heißt: Können-Sicherheit ab ${pct(cfg.threshold || 0.9)} und Drawdown bis ${cfg.maxDd} %. Die Glücks-Korrektur berücksichtigt, dass sich viele Trader ähnlich bewegen (mittlere Korrelation ${fmt(d.avgCorrelation, 2)}).${check}</p>
+      </details>`);
+
+    redraw(body, `
+      ${head}
+      ${pick ? "" : liveWarn()}
+      ${warnBox(notes)}
+      ${botCard()}
+      ${all}`);
     renderTable();
-    drawScatter();
+    whenNear($("dailyChart"), drawScatter);
     if (searchFocused) { const s = $("dailySearch"); s.focus(); s.setSelectionRange(s.value.length, s.value.length); }
   }
 
@@ -362,6 +352,8 @@
     }
     const seg = e.target.closest(".seg button[data-mode]");
     if (seg) { mode = seg.dataset.mode; render(); return; }
+    const more = e.target.closest(".hero [data-user]");
+    if (more) { openTrader(more.dataset.user); return; }
     const row = e.target.closest("#dailyTable tr[data-user]");
     if (row && !e.target.closest("a")) openTrader(row.dataset.user);
   });
@@ -497,7 +489,7 @@
   }
 
   // ---------- Abbildung: Können-Sicherheit (x) gegen Rendite p.a. (y) ----------
-  const BLUE = PAL.series1, GRAY = "#6d6d76", INK = PAL.ink, SURFACE = PAL.surface;
+  const BLUE = PAL.series1, GRAY = PAL.gray, INK = PAL.ink, SURFACE = PAL.surface;
   const STYLE = {
     rec:    { r: 7,   fill: BLUE,   stroke: INK,     sw: 2,   label: "Tagesempfehlung" },
     safe:   { r: 4.5, fill: BLUE,   stroke: SURFACE, sw: 1.5, label: "Sicher – alle Bedingungen erfüllt" },
@@ -511,7 +503,7 @@
   }
   function scatter(points, cfg, recName) {
     const host = $("dailyChart"), legend = $("dailyLegend");
-    if (!host || host.closest(".view").hidden) return;
+    if (!host || !host.clientWidth) return;   // zugeklappt oder andere Seite
     const thr = cfg.threshold || 0.9;
     const kind = p => (p.userName === recName ? "rec" : p.qualified ? "safe" : p.inLimits === false ? "out" : "unsafe");
     const pts = points.filter(p => p && okName(p.userName) && Number.isFinite(p.dsr) && Number.isFinite(p.cagr)).map(p => ({ ...p, k: kind(p) }));
@@ -620,8 +612,13 @@
   if (settings) settings.addEventListener("input", e => { if (e.target.id === "sAccount" && data) render(); });
   let rt;
   window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(drawScatter, 150); });
-  load();
-  setInterval(() => { if (!document.hidden) load(); }, 60 * 1000);   // jede Minute auf Neues prüfen
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
+  // Nur laden, wenn der Bereich eingeblendet („Seite anpassen“) oder gerade offen ist
+  const wanted = () => !document.hidden && (!$("daily").hidden || (window.DTD.layout && window.DTD.layout.botsShown()));
+  const check = () => { if (wanted()) load(); };
+  check();
+  setInterval(check, 60 * 1000);   // jede Minute auf Neues prüfen
+  document.addEventListener("visibilitychange", check);
+  window.addEventListener("dtd:view", e => { if (e.detail === "daily") check(); });
+  window.addEventListener("dtd:layout", check);
   window.DTD.openTrader = openTrader;
 })();

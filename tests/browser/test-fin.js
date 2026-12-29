@@ -36,14 +36,14 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
   // Screener-Vorlage
   await p.goto(`http://localhost:${port}/#screener`); await p.waitForSelector('#toolsBody [data-preset="finance"]', { timeout: 15000 });
   await p.click('#toolsBody [data-preset="finance"]'); await p.waitForTimeout(400);
-  const syms = await p.$$eval('#toolsBody [data-section="Screener"] tbody tr td:first-child .chip-btn', l => l.map(x => x.textContent));
+  const syms = await p.$$eval('#toolsBody [data-section="Screener"] tbody tr td:first-child [data-open]', l => l.map(x => x.dataset.open));
   check(syms.includes('AAPL') && !syms.includes('NVDA') && !syms.includes('AMD') && !syms.includes('KO'), `Vorlage „Finanzstark“ (grün und Aufwärtstrend; NVDA grün, aber im Abwärtstrend): ${syms.join(',')}`);
   const head = await p.$$eval('#toolsBody [data-section="Screener"] thead th', l => l.map(x => x.textContent.trim()));
   check(head.some(h => /Finanz/.test(h)), 'Spalte „Finanz“ im Screener');
   // Depot-Hinweis
   const q = await page(fund, { width: 390, height: 844 }, [{ id: 'a', sym: 'NVDA', buy: 150, qty: 10 }, { id: 'b', sym: 'AMD', buy: 120, qty: 5 }]);
   await q.goto(`http://localhost:${port}/#pfMix`, { waitUntil: 'load' });
-  await q.waitForSelector('#pfMix .mix-warn, #pfMix .up', { timeout: 15000 }).catch(() => null);
+  await q.waitForSelector('#pfMix .mix-warn, #pfMix .up', { state: 'attached', timeout: 15000 }).catch(() => null);
   // die Ampel braucht die Kennzahlen: warten, bis sie geladen sind und die Analyse neu gezeichnet ist
   await q.waitForFunction(() => window.DTD.shared.get('fund') && /Finanzkraft/.test((document.getElementById('pfMix') || {}).innerText || ''), null, { timeout: 15000 }).catch(() => null);
   const mix = await q.$eval('#pfMix', e => e.innerText.replace(/\s+/g, ' ')).catch(() => '');

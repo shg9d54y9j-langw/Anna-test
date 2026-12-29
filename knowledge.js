@@ -6,6 +6,13 @@
   const DOI = (doi, text) => A(`https://doi.org/${doi}`, text);
   const EV = { 3: "stark belegt", 2: "gemischt belegt", 1: "umstritten" };
   const evidence = e => `<span class="evidence e${e}" title="Beweisstärke"><i></i><i></i><i></i> ${EV[e]}</span>`;
+  // Eine Zeile zum Aufklappen (statt eines Kastens je Thema). key: bleibt beim Neuzeichnen offen
+  const line = (key, title, tag, body) => `<details class="w-ev acc" data-acc="${key}"><summary><span class="w-ev-title">${title}</span>${tag}</summary><div class="acc-body">${body}</div></details>`;
+  function redraw(host, html) {
+    const open = new Set([...host.querySelectorAll("details.acc[open]")].map(d => d.dataset.acc));
+    host.innerHTML = html;
+    host.querySelectorAll("details.acc").forEach(d => { if (open.has(d.dataset.acc)) d.open = true; });
+  }
 
   // ================= Finanztheorie =================
   const THEORY = [
@@ -62,7 +69,7 @@
       cat: "Verhalten", e: 3, title: "Daytrading in Zahlen",
       core: "Taiwan 1992–2006: Weniger als 1 % der Daytrader erzielten verlässlich Gewinne nach Kosten. Brasilien: Von allen, die mindestens 300 Tage Daytrading betrieben, verloren 97 % Geld.",
       means: "Daytrading als Einkommensquelle ist für fast alle unrealistisch. Wenn überhaupt: kleines Budget, strenge Regeln, ehrliche Buchführung.",
-      now: "Deshalb setzt diese Seite auf Tageslimits, Journal und geprüftes Copy-Trading statt auf schnelle Trades.",
+      now: "Deshalb setzt diese Seite auf Tageslimits, Journal und feste Regeln statt auf schnelle Trades.",
       src: [DOI("10.1016/j.finmar.2013.05.006", "Barber, Lee, Liu &amp; Odean, J. Financial Markets 2014"), A("https://papers.ssrn.com/sol3/papers.cfm?abstract_id=3423101", "Chague, De-Losso &amp; Giovannetti, SSRN 2019")],
     },
     {
@@ -124,7 +131,7 @@
     {
       e: 3, title: "Trendfolge auf ganze Märkte", horizon: "Wochen bis Monate",
       core: "Einen Index nur halten, solange er über seinem 200-Tage-Durchschnitt liegt und die 12-Monats-Rendite positiv ist – sonst Kasse. Belegt über mehr als 100 Jahre und Dutzende Märkte.",
-      how: "In eToro: Index-ETF oder Index kaufen, wenn das Cockpit „Aufwärtstrend“ zeigt; bei „Abwärtstrend“ verkaufen. Höchstens einmal pro Woche prüfen.",
+      how: "Index-ETF kaufen, wenn das Cockpit „Aufwärtstrend“ zeigt; bei „Abwärtstrend“ verkaufen. Höchstens einmal pro Woche prüfen.",
       risk: "Fehlsignale in Seitwärtsphasen kosten jedes Mal Spread; hinkt bei schnellen Erholungen hinterher.",
       signal: m => `S&amp;P 500: ${trendWord(trendOf(m, "spx"))} · Nasdaq 100: ${trendWord(trendOf(m, "ndx"))} · DAX: ${trendWord(trendOf(m, "dax"))} · Gold: ${trendWord(trendOf(m, "gold"))}`,
       src: [DOI("10.1016/j.jfineco.2011.11.003", "Moskowitz, Ooi &amp; Pedersen, JFE 2012"), A("https://www.aqr.com/Insights/Research/Journal-Article/A-Century-of-Evidence-on-Trend-Following-Investing", "Hurst, Ooi &amp; Pedersen, JPM 2017")],
@@ -172,7 +179,7 @@
     {
       e: 3, title: "Qualität und niedrige Schwankung", horizon: "Jahre",
       core: "Profitable, stabile, wenig verschuldete Firmen („Qualität“) und wenig schwankende Aktien lieferten pro Risiko mehr Rendite als ihr Gegenteil.",
-      how: "In eToro: breit gestreute Qualitäts- oder Minimum-Volatility-ETFs als ruhiger Kern neben dem Trading-Konto.",
+      how: "Breit gestreute Qualitäts- oder Minimum-Volatility-ETFs als ruhiger Kern neben dem Trading-Konto.",
       risk: "Bleibt in wilden Rallys von „Schrott-Aktien“ deutlich zurück; Faktoren haben lange Durststrecken.",
       signal: () => "",
       src: [DOI("10.1007/s11142-018-9470-2", "Asness, Frazzini &amp; Pedersen, Review of Accounting Studies 2019"), DOI("10.1016/j.jfineco.2013.10.005", "Frazzini &amp; Pedersen, JFE 2014")],
@@ -253,13 +260,14 @@
   const tvUrl = tv => `https://www.tradingview.com/symbols/${encodeURIComponent(tv.replace(":", "-"))}/`;
   const chipFor = sym => {
     const x = stockMap && stockMap.get(sym), f = firms && firms.firms[sym];
-    // nicht in den eToro-Daten: Firmen anderer Börsen verlinken den Kurs bei TradingView, sonst nur anzeigen
+    const name = nameOf(sym, (x && x.name) || (f && f.name));
+    // ohne tägliche Kennzahlen: Firmen anderer Börsen verlinken den Kurs bei TradingView, sonst nur anzeigen
     if (stockMap && stockMap.size && !x) {
-      if (f && f.tv) return `<button type="button" class="chip-btn ext" data-open="${esc(f.tv)}" title="${esc(f.listing || "")} – nicht in den eToro-Daten; Aktienübersicht mit Kurs und Diagramm von TradingView">${esc(sym)}</button>`;
-      return `<button type="button" class="chip-btn off" data-open="${esc(sym)}" title="Noch nicht in den Aktien-Daten – Aktienübersicht mit dem Diagramm von TradingView">${esc(sym)}</button>`;
+      if (f && f.tv) return `<button type="button" class="chip-btn ext" data-open="${esc(f.tv)}" title="${esc(sym)}${f.listing ? ` · ${esc(f.listing)}` : ""} – ohne tägliche Kennzahlen; Aktienübersicht mit Kurs und Diagramm von TradingView">${esc(name)}</button>`;
+      return `<button type="button" class="chip-btn off" data-open="${esc(sym)}" title="${esc(sym)} – noch nicht in den Aktien-Daten; Aktienübersicht mit dem Diagramm von TradingView">${esc(name)}</button>`;
     }
     const r = x && Number.isFinite(x.ret12m) ? ` <span class="${x.ret12m < 0 ? "down" : "up"}">${x.ret12m > 0 ? "+" : ""}${fmt(x.ret12m, 0)} %</span>` : "";
-    return `<button type="button" class="chip-btn" data-open="${esc(sym)}" title="${x ? `${esc(x.name)} – 12-Monats-Rendite, im Aktien-Check öffnen` : "im Aktien-Check öffnen"}">${esc(sym)}${r}</button>`;
+    return `<button type="button" class="chip-btn" data-open="${esc(sym)}" title="${esc(sym)}${x ? " – mit der Rendite der letzten 12 Monate" : ""}, im Aktien-Check öffnen">${esc(name)}${r}</button>`;
   };
 
   // Firmen-Steckbriefe (data/firms.json): je Sparte und je 1000-%-Idee – was die Firma macht, warum gerade sie, worauf achten, mit Quelle
@@ -273,28 +281,25 @@
   }
   const ROLE = { leader: ["Marktführer", "green"], supplier: ["Zulieferer", ""], challenger: ["Herausforderer", "yellow"], spec: ["Spekulativ", "red"] };
   const link = (u, t) => (/^https:\/\//.test(u) ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(t)}</a>` : esc(t));
-  const firstSentence = s => { const m = /^(.+?[.!?])(?:\s|$)/.exec(s || ""); return m ? m[1] : s || ""; };
-  const firmRow = sym => {
+  // eine Zeile je Firma: Name, Rolle und Rendite der letzten 12 Monate – was sie macht, warum sie und worauf achten beim Antippen
+  const firmRow = (sym, list) => {
     const f = firms && firms.firms[sym];
     if (!f) return "";
-    const R = ROLE[f.role] || ROLE.challenger;
-    return `<div class="firm">${chipFor(sym)}<details>
-        <summary><span class="firm-name">${esc(f.name)}</span> <span class="light ${R[1]}">${R[0]}</span><span class="firm-teaser">${esc(firstSentence(f.why))}</span></summary>
-        <div class="firm-body">
-          <p><b>Was sie macht:</b> ${esc(f.what)}</p>
+    const R = ROLE[f.role] || ROLE.challenger, x = stockMap && stockMap.get(sym), out = Boolean(stockMap && stockMap.size && !x), r = x && Number.isFinite(x.ret12m);
+    return foldRow({ key: `firm-${list}-${sym}`, name: nameOf(sym, f.name), cls: "firm", attrs: ` data-sym="${esc(sym)}"`, state: `<span class="light ${R[1]}">${R[0]}</span>`, val: r ? pcHtml(x.ret12m, 0) : "", small: r ? "12 Monate" : "",
+      body: `<p><b>Was sie macht:</b> ${esc(f.what)}</p>
           <p><b>Warum diese Firma:</b> ${esc(f.why)}</p>
           <p class="firm-risk"><b>Worauf achten:</b> ${esc(f.watch)}</p>
           ${where(sym, f)}
-          <p class="small"><button type="button" class="name-link" data-open="${esc(stockMap && stockMap.size && !stockMap.has(sym) && f.tv ? f.tv : sym)}">Aktienübersicht mit Diagramm öffnen →</button></p>
-          <p class="muted small">Quelle: ${(f.src || []).map(([u, t]) => link(u, t)).join(" · ")}</p>
-        </div></details></div>`;
+          <div class="btn-row pf-actions"><button type="button" class="btn ghost${out ? " ext" : ""}" data-open="${esc(out && f.tv ? f.tv : sym)}">${out ? "Kurs und Diagramm" : "Aktien-Check"}</button>${!out && window.DTD.watch ? window.DTD.watch.button(sym) : ""}</div>
+          <p class="muted small">Quelle: ${(f.src || []).map(([u, t]) => link(u, t)).join(" · ")}</p>` });
   };
-  const firmList = syms => `<div class="firm-list">${syms.map(firmRow).join("")}</div>`;
+  const firmList = (syms, id) => `<div class="pf-list firm-list">${syms.map(sym => firmRow(sym, id)).join("")}</div>`;
   // Wo es die Aktie gibt: Börse, und ob sie in den eToro-Daten ist (sonst z. B. über Interactive Brokers oder eine Bank mit Auslandsbörsen)
   function where(sym, f) {
     const onEtoro = stockMap && stockMap.has(sym);
     if (!f.listing) return "";   // US-Werte: bei eToro handelbar (fehlende kommen mit dem nächsten Datenlauf)
-    const etoro = !stockMap || !stockMap.size ? "" : onEtoro ? " · bei eToro handelbar" : " · nicht in den eToro-Daten – nur über einen Broker mit Zugang zu dieser Börse (vorher beim Broker suchen; manche Auslandsaktien gibt es auch an deutschen Börsen)";
+    const etoro = !stockMap || !stockMap.size || onEtoro ? "" : " · ohne tägliche Kennzahlen – vorher beim Broker suchen, manche Auslandsaktien gibt es auch an deutschen Börsen";
     return `<p class="small"><b>Börse:</b> ${esc(f.listing || "USA")}${etoro}${f.tv ? ` · ${link(tvUrl(f.tv), "Kurs bei TradingView")}` : ""}</p>`;
   }
   function futureHtml() {
@@ -302,35 +307,30 @@
     const moonSyms = m => (firms && firms.moon && firms.moon[m.id] ? firms.moon[m.id].firms : m.ex);
     const moonRet = [...new Set(MOON.flatMap(moonSyms))].map(sym => stockMap && stockMap.get(sym)).filter(x => x && Number.isFinite(x.ret12m));
     const worst = moonRet.filter(x => x.ret12m < -20).sort((a, b) => a.ret12m - b.ret12m).slice(0, 4);
-    return `<article class="card" data-section="Trend-Empfehlung">
-        <div class="card-head"><h2 class="card-title">Trend-Empfehlung: Welche Sparten in den nächsten Jahren wachsen</h2><span class="muted small">12-Monats-Renditen live aus den Tagesdaten</span></div>
-        <p class="small">Eingestuft nach zwei Fragen: Ist die Nachfrage durch offizielle Prognosen abgesichert? Und verdienen die Firmen schon Geld damit? Je Sparte stehen interessante Firmen – vom Marktführer bis zum spekulativen Wert, auch von Börsen außerhalb von eToro (Seoul, Tokio, Stockholm, Oslo …) – <b>keine Kaufempfehlung</b>. Ein Klick auf den Namen zeigt, was die Firma macht, warum gerade sie und worauf man achten muss; ein Klick auf das Kürzel öffnet sie im Aktien-Check, Kürzel mit ↗ zeigen den Kurs bei TradingView. <b>Wann sich ein Kauf lohnt</b> – mit Kauf, Stop und Ziel für eToro – zeigt der <a href="#swing">Swing-Planer</a>.${firms ? ` <span class="muted">Steckbriefe: Stand ${esc(new Date(`${firms.asOf}T12:00:00Z`).toLocaleDateString("de-DE", { day: "numeric", month: "long", year: "numeric" }))}, aus Firmenangaben und Presse; die 12-Monats-Rendite am Kürzel ist live.</span>` : ""}</p>
-        <div class="future-grid">${FUTURE.map(f => { const L = LEVEL[f.level], syms = firms && firms.sectors && firms.sectors[f.id]; return `
-          <article class="future">
-            <div class="topic-kicker"><span class="light ${L[1]}">${L[0]}</span><span class="muted small">${L[2]}</span></div>
-            <h3>${f.title}</h3>
-            <p class="core">${f.why}</p>
+    return `<article class="card" data-section="Trend-Empfehlung" data-fold="thTrends" data-fold-open>
+        <div class="card-head"><h2 class="card-title">Zukunftstrends</h2><span class="muted small">${FUTURE.length} Sparten</span></div>
+        <p class="small">Welche Sparten in den nächsten Jahren wachsen – und welche Firmen daran verdienen. Antippen zeigt Begründung, Firmen, Risiko und Quellen. <b>Keine Kaufempfehlung:</b> Wann sich ein Kauf lohnt, zeigt der <a href="#swing">Swing-Planer</a>.</p>
+        <div class="w-evs">${FUTURE.map(f => { const L = LEVEL[f.level], syms = firms && firms.sectors && firms.sectors[f.id]; return line(`f-${f.id}`, f.title, `<span class="light ${L[1]}">${L[0]}</span>`, `
+            <p class="muted small">${L[2]}</p>
+            <p>${f.why}</p>
             <p class="small"><b>Welche Sparten profitieren:</b> ${f.sparten}</p>
-            <details class="more"><summary>${syms ? `${syms.length} Firmen, ` : ""}Risiko und Quellen</summary>
-            ${syms ? `<p class="small firm-intro"><b>Interessante Firmen</b> <span class="muted">– Name antippen für die Begründung</span></p>${firmList(syms)}` : `<div class="chips">${f.ex.map(chipFor).join("")}</div>`}
+            ${syms ? `<p class="small firm-intro"><b>Interessante Firmen</b> <span class="muted">– antippen für die Begründung</span></p>${firmList(syms, f.id)}` : `<div class="chips">${f.ex.map(chipFor).join("")}</div>`}
             <p class="small risk"><b>Risiko:</b> ${f.risk}</p>
-            <ul class="srcs">${f.src.map(x => `<li>${x}</li>`).join("")}</ul></details>
-          </article>`; }).join("")}</div>
-        <p class="hint"><b>Unsere Einschätzung:</b> Am sichersten wachsen die „Schaufel-Verkäufer“ – Netze, Chips, Strom – und Bereiche mit fest beschlossenem Geld wie Verteidigung. Am meisten Fantasie, aber auch am meisten Totalverlust-Risiko steckt in Quanten, kleinen Reaktoren und Raumfahrt. Wichtig: Ein wachsender Markt heißt nicht, dass die Aktie steigt – bekannte Themen sind oft schon im Preis; Themen-ETFs verloren nach Auflage im Schnitt rund 30 % gegenüber dem Markt in fünf Jahren (${A("https://doi.org/10.1093/rfs/hhac048", "Ben-David u. a., RFS 2023")}).</p>
+            <ul class="srcs">${f.src.map(x => `<li>${x}</li>`).join("")}</ul>`); }).join("")}</div>
+        <details class="info"><summary>So wird eingestuft</summary>
+          <p class="small">Zwei Fragen entscheiden: Ist die Nachfrage durch offizielle Prognosen abgesichert? Und verdienen die Firmen schon Geld damit? Je Sparte stehen interessante Firmen vom Marktführer bis zum spekulativen Wert, auch von Börsen wie Seoul, Tokio, Stockholm oder Oslo. Rechts steht die Rendite der letzten 12 Monate, Antippen zeigt Geschäft, Begründung und Risiko.${firms ? ` <span class="muted">Steckbriefe: Stand ${esc(new Date(`${firms.asOf}T12:00:00Z`).toLocaleDateString("de-DE", { day: "numeric", month: "long", year: "numeric" }))}, aus Firmenangaben und Presse.</span>` : ""}</p>
+        <p class="hint"><b>Unsere Einschätzung:</b> Am sichersten wachsen die „Schaufel-Verkäufer“ – Netze, Chips, Strom – und Bereiche mit fest beschlossenem Geld wie Verteidigung. Am meisten Fantasie, aber auch am meisten Totalverlust-Risiko steckt in Quanten, kleinen Reaktoren und Raumfahrt. Wichtig: Ein wachsender Markt heißt nicht, dass die Aktie steigt – bekannte Themen sind oft schon im Preis; Themen-ETFs verloren nach Auflage im Schnitt rund 30 % gegenüber dem Markt in fünf Jahren (${A("https://doi.org/10.1093/rfs/hhac048", "Ben-David u. a., RFS 2023")}).</p></details>
       </article>
-      <article class="card" data-section="1000-%-Ideen">
-        <h2 class="card-title">Ideen mit 1000 %-Potenzial – und was die Forschung dazu sagt</h2>
+      <article class="card" data-section="1000-%-Ideen" data-fold="thMoon">
+        <div class="card-head"><h2 class="card-title">1000-%-Ideen</h2><span class="muted small">selten und riskant</span></div>
         <p><b>Kann eine Aktie 1000 % steigen? Ja – aber es ist selten, und vorher weiß es niemand.</b> Von 64.000 Aktien weltweit (1990–2020) haben nur 2,4 % den gesamten Netto-Vermögenszuwachs geschaffen; mehr als die Hälfte brachte über ihre Laufzeit weniger als US-Geldmarktzinsen (${A("https://rpc.cfainstitute.org/research/financial-analysts-journal/2023/long-term-shareholder-returns-evidence-from-64000-global-stocks", "Bessembinder u. a., Financial Analysts Journal 2023")}; für die USA 1926–2016: 4 %, ${A("https://doi.org/10.1016/j.jfineco.2018.06.004", "Bessembinder, JFE 2018")}). Aktien, die wie Lotterielose wirken, bringen im Schnitt sogar weniger (${A("https://doi.org/10.1016/j.jfineco.2010.08.014", "Bali, Cakici &amp; Whitelaw 2011")}).</p>
         <p class="small" style="margin-top:10px">Je Idee die Firmen, die heute an der Börse am direktesten darauf setzen – fast alle klein, mit wenig oder keinem Umsatz und mit Kursschwankungen von 60–80 % im Jahr. Darunter jeweils der <b>sicherere Weg</b> über große Firmen, die am selben Trend verdienen.</p>
-        <div class="moon-grid">${MOON.map(m => { const M = firms && firms.moon && firms.moon[m.id]; return `
-          <article class="moon-card">
-            <h3>${m.title}</h3>
-            <p class="core">${m.why}</p>
-            ${M ? `<details class="more"><summary>${M.firms.length} Firmen und der sicherere Weg</summary>${firmList(M.firms)}
+        <div class="w-evs">${MOON.map(m => { const M = firms && firms.moon && firms.moon[m.id]; return line(`m-${m.id}`, m.title, `<span class="muted small">${M ? `${M.firms.length} Firmen` : ""}</span>`, `
+            <p>${m.why}</p>
+            ${M ? `${firmList(M.firms, m.id)}
             ${M.note ? `<p class="small moon-note">${esc(M.note[0])} <span class="muted">(${link(M.note[1], M.note[2])})</span></p>` : ""}
-            <p class="small moon-safer">${esc(M.safer)}</p><div class="chips">${(M.saferSyms || []).map(chipFor).join("")}</div></details>` : `<div class="chips">${m.ex.map(chipFor).join("")}</div>`}
-          </article>`; }).join("")}</div>
-        ${worst.length ? `<p class="small" style="margin-top:12px"><b>Die Lehre aus 2025/26:</b> Genau solche Werte waren 2025 die großen Stars – in den letzten 12 Monaten: ${worst.map(x => `${esc(x.sym)} <span class="down">${fmt(x.ret12m, 0)} %</span>`).join(", ")}. Wer 1000 % will, muss −80 % aushalten können.</p>` : ""}
+            <p class="small moon-safer">${esc(M.safer)}</p><div class="chips">${(M.saferSyms || []).map(chipFor).join("")}</div>` : `<div class="chips">${m.ex.map(chipFor).join("")}</div>`}`); }).join("")}</div>
+        ${worst.length ? `<p class="small" style="margin-top:12px"><b>Die Lehre aus 2025/26:</b> Genau solche Werte waren 2025 die großen Stars – in den letzten 12 Monaten: ${worst.map(x => `${esc(nameOf(x.sym, x.name))} <span class="down">${fmt(x.ret12m, 0)} %</span>`).join(", ")}. Wer 1000 % will, muss −80 % aushalten können.</p>` : ""}
         <ul class="checklist">
           <li><b>Nur ein kleiner „Moonshot-Korb“:</b> höchstens 5–10 % Ihres Geldes, verteilt auf 10–20 Werte mit je höchstens 1 %. Ein einziger Treffer mit +1000 % gleicht viele Totalverluste aus – ein Einzelwert nicht.</li>
           <li><b>Langsam kaufen, lange halten:</b> in mehreren Schritten über Monate; solche Werte brauchen Jahre, nicht Wochen.</li>
@@ -398,24 +398,18 @@
     const cats = ["Alle", ...new Set(THEORY.map(t => t.cat))];
     const list = THEORY.filter(t => theoryFilter === "Alle" || t.cat === theoryFilter);
     loadStocks();
-    host.innerHTML = futureHtml() + `
-      <article class="card" data-section="Theorien"><h2 class="card-title">Die wichtigsten Theorien</h2>
+    redraw(host, futureHtml() + `
+      <article class="card" data-section="Theorien" data-fold="thTheorien"><div class="card-head"><h2 class="card-title">Theorien einfach erklärt</h2><span class="muted small">${THEORY.length}</span></div>
       <div class="filter-row">
-        <div class="seg" role="group" aria-label="Themen filtern">${cats.map(c => `<button type="button" data-cat="${c}" aria-pressed="${c === theoryFilter}">${c}</button>`).join("")}</div>
-        <span class="muted small">${list.length} Theorien · Beweisstärke: ${evidence(3)} ${evidence(2)} ${evidence(1)}</span>
+        <div class="seg wrap-seg" role="group" aria-label="Themen filtern">${cats.map(c => `<button type="button" data-cat="${c}" aria-pressed="${c === theoryFilter}">${c}</button>`).join("")}</div>
       </div>
-      <div class="topic-grid">${list.map(t => `
-        <article class="topic">
-          <div class="topic-kicker"><span>${t.cat}</span>${evidence(t.e)}</div>
-          <h3>${t.title}</h3>
-          <p class="core">${t.core}</p>
+      <div class="w-evs">${list.map(t => line(`t-${THEORY.indexOf(t)}`, t.title, evidence(t.e), `
+          <p>${t.core}</p>
           <p class="means"><b>Was es für Sie heißt:</b> ${t.means}</p>
-          <details class="more"><summary>Aktueller Stand und Quellen</summary>
           <p class="now"><b>Aktuell:</b> ${t.now}</p>
-          <ul class="srcs">${t.src.map(s => `<li>${s}</li>`).join("")}</ul></details>
-        </article>`).join("")}
+          <ul class="srcs">${t.src.map(x => `<li>${x}</li>`).join("")}</ul>`)).join("")}
       </div>
-      <p class="muted small">Auswahl nach Bedeutung in Fachzeitschriften und aktueller Forschung (Stand November 2026). Beweisstärke ist eine Einschätzung dieser Seite anhand der Studienlage, keine amtliche Bewertung.</p></article>`;
+      <p class="muted small">Auswahl nach Bedeutung in Fachzeitschriften und aktueller Forschung (Stand November 2026). Beweisstärke ist eine Einschätzung dieser Seite anhand der Studienlage, keine amtliche Bewertung.</p></article>`);
     host.querySelectorAll("[data-cat]").forEach(b => b.addEventListener("click", () => { theoryFilter = b.dataset.cat; renderTheory(); }));
     window.dispatchEvent(new Event("dtd:sections"));
   }
@@ -424,43 +418,33 @@
     const host = $("ideasBody");
     if (!host) return;
     const m = window.DTD.market;
-    host.innerHTML = `
-      <article class="card">
-        <div class="card-head"><h2 class="card-title">Nächste Termine mit belegtem Muster</h2><span class="badge">automatisch berechnet</span></div>
+    redraw(host, `
+      <article class="card" data-section="Termine" data-fold="idTermine" data-fold-open>
+        <div class="card-head"><h2 class="card-title">Termine mit Muster</h2><span class="muted small">automatisch berechnet</span></div>
         ${datesHtml()}
       </article>
-      <div class="card-head" style="margin:6px 0 -4px"><h2 class="card-title" style="font-size:20px">Strategien mit Studienlage</h2><span class="muted small">sortiert nach Beweisstärke</span></div>
-      <div class="topic-grid">${STRATS.slice().sort((a, b) => b.e - a.e).map(s => {
-        const sig = s.signal(m);
-        return `<article class="topic">
-          <div class="topic-kicker"><span>${s.horizon}</span>${evidence(s.e)}</div>
-          <h3>${s.title}</h3>
-          <p class="core">${s.core}</p>
-          ${sig ? `<p class="means"><b>Jetzt:</b> ${sig}</p>` : ""}
-          <p class="now"><b>Umsetzung:</b> ${s.how}</p>
-          <p class="risk"><b>Risiko:</b> ${s.risk}</p>
-          <ul class="srcs">${s.src.map(x => `<li>${x}</li>`).join("")}</ul>
-        </article>`; }).join("")}
-      </div>
-      <div class="card-head" style="margin:6px 0 -4px"><h2 class="card-title" style="font-size:20px">Zukunftsthemen</h2><span class="muted small">belegt sind die Trends – nicht, dass ihre Aktien steigen</span></div>
-      <div class="topic-grid">${THEMES.map(t => `
-        <article class="topic">
-          <div class="topic-kicker"><span>Megatrend</span></div>
-          <h3>${t.title}</h3>
-          <p class="core">${t.core}</p>
-          <p class="means"><b>Wer profitieren könnte:</b> ${t.who}</p>
-          <p class="risk"><b>Risiko:</b> ${t.risk}</p>
-          <ul class="srcs">${t.src.map(x => `<li>${x}</li>`).join("")}</ul>
-        </article>`).join("")}
-        <article class="topic" style="box-shadow:inset 0 3px 0 var(--text)">
-          <div class="topic-kicker"><span>Wichtig</span>${evidence(3)}</div>
-          <h3>Bekannte Trends sind oft schon im Preis</h3>
-          <p class="core">Spezial- und Themen-ETFs verloren in ihren ersten fünf Jahren risikobereinigt rund 30 %. Grund ist nicht die Gebühr, sondern der Zeitpunkt: Sie werden aufgelegt, wenn die Themen-Aktien schon überbewertet sind. Grüne Aktien liefen zuletzt vor allem wegen überraschend gestiegener Klimasorge gut.</p>
-          <p class="means"><b>Was es für Sie heißt:</b> Ein richtiger Megatrend ist noch keine gute Anlage. Klein einsteigen, breit streuen, nicht nachkaufen, nur weil ein Thema in den Nachrichten ist.</p>
-          <ul class="srcs"><li>${DOI("10.1093/rfs/hhac048", "Ben-David, Franzoni, Kim &amp; Moussawi, RFS 2023")}</li><li>${DOI("10.1016/j.jfineco.2022.07.007", "Pástor, Stambaugh &amp; Taylor, JFE 2022")}</li></ul>
-        </article>
-      </div>
-      <p class="muted small">Keine Anlageberatung: Die Ideen beschreiben, was Studien gefunden haben, und wie es sich grundsätzlich umsetzen ließe. Einzelne Wertpapiere werden bewusst nicht empfohlen.</p>`;
+      <article class="card" data-section="Strategien" data-fold="idStrategien" data-fold-open>
+        <div class="card-head"><h2 class="card-title">Strategien</h2><span class="muted small">nach Beweisstärke</span></div>
+        <div class="w-evs">${STRATS.slice().sort((x, y) => y.e - x.e).map(t => {
+          const sig = t.signal(m);
+          return line(`s-${STRATS.indexOf(t)}`, t.title, evidence(t.e), `
+            <p class="muted small">${t.horizon}</p>
+            <p>${t.core}</p>
+            ${sig ? `<p class="means"><b>Jetzt:</b> ${sig}</p>` : ""}
+            <p><b>Umsetzung:</b> ${t.how}</p>
+            <p class="risk"><b>Risiko:</b> ${t.risk}</p>
+            <ul class="srcs">${t.src.map(x => `<li>${x}</li>`).join("")}</ul>`); }).join("")}</div>
+      </article>
+      <article class="card" data-section="Zukunftsthemen" data-fold="idThemen">
+        <div class="card-head"><h2 class="card-title">Zukunftsthemen</h2><span class="muted small">Trends mit Belegen</span></div>
+        <p class="small"><b>Bekannte Trends sind oft schon im Preis.</b> Belegt sind die Trends, nicht, dass ihre Aktien steigen: Spezial- und Themen-ETFs verloren in ihren ersten fünf Jahren risikobereinigt rund 30 %, weil sie aufgelegt werden, wenn die Themen-Aktien schon überbewertet sind (${DOI("10.1093/rfs/hhac048", "Ben-David, Franzoni, Kim &amp; Moussawi, RFS 2023")}; ${DOI("10.1016/j.jfineco.2022.07.007", "Pástor, Stambaugh &amp; Taylor, JFE 2022")}). Also klein einsteigen, breit streuen und nicht nachkaufen, nur weil ein Thema in den Nachrichten ist.</p>
+        <div class="w-evs">${THEMES.map((t, i) => line(`g-${i}`, t.title, "", `
+            <p>${t.core}</p>
+            <p class="means"><b>Wer profitieren könnte:</b> ${t.who}</p>
+            <p class="risk"><b>Risiko:</b> ${t.risk}</p>
+            <ul class="srcs">${t.src.map(x => `<li>${x}</li>`).join("")}</ul>`)).join("")}</div>
+      </article>
+      <p class="muted small">Keine Anlageberatung: Die Ideen beschreiben, was Studien gefunden haben, und wie es sich grundsätzlich umsetzen ließe. Einzelne Wertpapiere werden bewusst nicht empfohlen.</p>`);
   }
 
   // Für den Aktien-Check: die nächsten marktweiten Termine

@@ -1,7 +1,7 @@
 // Browser-Test (Playwright) – läuft in der Rechenkontrolle über tests/browser/run.sh
 // Sicherheit: präparierte Texte – HTML-Tags und Anführungszeichen – in allen Datenquellen (Aktien-Daten, Kennzahlen,
 // Swing-Planer, Theorie-Firmen, Vermögen, Nachrichten, Datenstand, Tagesempfehlung) und im Browser-Speicher (Portfolio,
-// Journal, Kursalarme, Merkliste, Einstellungen) dürfen nirgends als HTML wirken: kein eingeschleustes Element, kein
+// Journal, Kursalarme, Watchlist, Einstellungen) dürfen nirgends als HTML wirken: kein eingeschleustes Element, kein
 // eingeschleustes Attribut, kein javascript:-Link – in allen Bereichen, im Aktien-Check, in den Vorschlägen und im Datenstand.
 // Dazu: Die Schutzregel (Content Security Policy) blockt eingeschleuste Skripte, selbst wenn doch einmal HTML durchrutschte.
 // node test-xss.js <port> <ausgabe>
