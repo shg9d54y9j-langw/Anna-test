@@ -22,7 +22,7 @@ def get(url, headers=None):
         return r.read().decode("utf-8")
 
 
-def stats(closes, per_year):
+def stats(closes, per_year, young):
     # Krypto (Kerzen auch samstags): 1 Monat = 30, 12 Monate = 365 Kerzen, Schwankung mit Wurzel aus 365
     n = len(closes)
     last = closes[-1]
@@ -33,7 +33,8 @@ def stats(closes, per_year):
     rets = [math.log(closes[i] / closes[i - 1]) for i in range(max(1, n - vol_n), n)]
     mr = sum(rets) / len(rets)
     vol = math.sqrt(sum((r - mr) ** 2 for r in rets) / (len(rets) - 1)) * math.sqrt(per_year) * 100
-    return {"last": last, "chg1d": pct(last, at(1)), "ret1m": pct(last, at(month)), "ret12m": pct(last, at(year)),
+    # Kerze von morgen (Krypto nach 22 Uhr UTC): Bewegung gegen den Schluss von vorgestern
+    return {"last": last, "chg1d": pct(last, at(2 if young else 1)), "ret1m": pct(last, at(month)), "ret12m": pct(last, at(year)),
             "distSma200": (last / sma - 1) * 100 if sma else None, "vol20": vol, "perYear": per_year}
 
 
@@ -55,7 +56,10 @@ for a in m["assets"]:
     per_year = 365 if saturdays > 0.05 * len(rows) else 252
     if (a["key"] == "btc") != (per_year == 365):
         errors.append(f"{a['name']}: Wochenend-Handel falsch erkannt")
-    s = stats([c["close"] for c in rows], per_year)
+    young = rows[-1]["fromDate"][:10] > m["updated"][:10]
+    if (a["key"] == "btc") != young:
+        errors.append(f"{a['name']}: Der Test-Server soll nur für Bitcoin schon die Kerze von morgen liefern")
+    s = stats([c["close"] for c in rows], per_year, young)
     for k, v in s.items():
         if not close(v, a.get(k)):
             errors.append(f"{a['name']} {k}: Cockpit {a.get(k)}, Gegenrechnung {v}")

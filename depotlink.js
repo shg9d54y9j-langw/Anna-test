@@ -64,7 +64,7 @@
     const costEur = r.lots.every(l => l.eurIn) ? r.lots.reduce((a, l) => a + l.q * l.eurIn, 0) : null;
     const now = r.target === "EUR" ? 1 : window.DTD.pfRateOn ? window.DTD.pfRateOn(r.target, null) : null;
     const value = x && Number.isFinite(x.last) && now ? q * x.last / now : null;
-    return { html: `<tr><td><b>${esc(x && x.name ? x.name : r.sym)}</b><div class="muted small">${esc(r.sym)}${r.lots.length > 1 ? ` · ${r.lots.length} Käufe` : ""}</div></td>
+    return { html: `<tr><td><b>${esc(nameOf(r.sym, x && x.name))}</b><div class="muted small">${esc(r.sym)}${r.lots.length > 1 ? ` · ${r.lots.length} Käufe` : ""}</div></td>
       <td class="num">${qty(Math.round(q * 1e6) / 1e6)}</td><td class="num">${costEur !== null ? eur(costEur / q) : "–"}</td>
       <td class="num">${value !== null ? `${eur(value)}<div class="small">${costEur ? pct((value / costEur - 1) * 100) : ""}</div>` : '<span class="muted small">Kurs fehlt</span>'}</td></tr>`, costEur, value };
   }

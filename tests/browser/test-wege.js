@@ -161,8 +161,16 @@ const SEED = {
     const look = () => p.evaluate(() => { const w = document.querySelector('#screener .table-wrap'), names = [...document.querySelectorAll('#screener .scr-name')]; return { over: w.scrollWidth - w.clientWidth, min: Math.round(Math.min(...names.map(e => e.getBoundingClientRect().width))), cut: names.filter(e => e.getBoundingClientRect().width < 100).length, cols: [...document.querySelectorAll('#screener thead th')].filter(e => e.offsetParent).length }; });
     const t = await look();
     check(t.over <= 1 && t.min >= 100 && !t.cut, `Screener passt ganz auf den Schirm, Namen sind lesbar (schmalste ${t.min} px, ${t.cols} Spalten)`);
+    const cutOff = q => q.$$eval('#screener .scr-name b', l => l.filter(e => e.scrollHeight > e.clientHeight + 2 || e.scrollWidth > e.clientWidth + 1).map(e => e.textContent));
+    check(!(await cutOff(p)).length, `kein Firmenname abgeschnitten (${(await cutOff(p)).join(', ') || 'keiner'})`);
     await shot(p, 'tablet-screener');
     await p.context().close();
+    // Handy: ganzer Name, der Trend steht darunter statt in einer eigenen Spalte
+    const h = await open('#screener', PHONE);
+    await h.waitForSelector('#screener table.scr .scr-name');
+    const r = await h.evaluate(() => { const w = document.querySelector('#screener .table-wrap'); return { over: w.scrollWidth - w.clientWidth, heads: [...document.querySelectorAll('#screener thead th')].filter(e => e.offsetParent).map(e => e.innerText.replace(/[ ↓↑]+$/, '')).join('|'), under: [...document.querySelectorAll('#screener .scr-name small')].map(e => e.innerText.replace(/\s+/g, ' ')) }; });
+    check(r.over <= 1 && r.heads === 'Aktie|12 Mon.|Note' && r.under.length >= 5 && r.under.every(t => /^[A-Z0-9.-]+ (Aufwärts|Uneinheitlich|Abwärts)$/.test(t)) && !(await cutOff(h)).length, `Handy: ganze Namen, Trend darunter (${r.heads}; ${r.under[0]})`);
+    await h.context().close();
   }
 
   // ---------- Ausfall einer Datenquelle ----------

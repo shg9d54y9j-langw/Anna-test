@@ -45,9 +45,11 @@ export function perYearOf(dates) {
   const sat = dates.filter(t => new Date(t).getUTCDay() === 6).length;
   return dates.length && sat / dates.length > 0.05 ? 365 : 252;
 }
-export function stats(closes, perYear = 252) {
+export function stats(closes, perYear = 252, young = false) {
   // closes: älteste zuerst. Fristen in Handelstagen, bei Krypto in Kalendertage umgerechnet (1 Monat = 30, 12 Monate = 365);
   // die 200-Tage-Linie bleibt bei 200 Kerzen – so zeigt sie auch TradingView.
+  // young: Die neueste Kerze trägt schon das Datum von morgen (Krypto wechselt bei eToro um 22 Uhr UTC den Tag). Dann zählt für die
+  // Tagesbewegung der Tag davor mit, sonst stünden dort nur die ersten Minuten.
   const n = closes.length;
   if (n < 30) return null;
   const k = d => Math.round(d * perYear / 252);
@@ -60,7 +62,7 @@ export function stats(closes, perYear = 252) {
   const vol20 = Math.sqrt(rets.reduce((s, r) => s + (r - mr) ** 2, 0) / (rets.length - 1)) * Math.sqrt(perYear) * 100;
   const pct = (a, b) => (a && b ? (a / b - 1) * 100 : null);
   return {
-    last, chg1d: pct(last, at(1)), ret1m: pct(last, at(k(21))), ret12m: pct(last, at(k(252))),
+    last, chg1d: pct(last, at(young ? 2 : 1)), ret1m: pct(last, at(k(21))), ret12m: pct(last, at(k(252))),
     distSma200: sma200 ? (last / sma200 - 1) * 100 : null, vol20, points: n, perYear,
   };
 }
@@ -117,7 +119,7 @@ async function main() {
         const inst = await resolveInstrument(a.symbols);
         if (!inst) { out.errors.push(`${a.name}: bei eToro nicht gefunden`); out.assets.push({ key: a.key, name: a.name, tv: a.tv, light: "unknown" }); continue; }
         const { closes, asOf, perYear } = await dailyCloses(inst.id);
-        const s = stats(closes, perYear);
+        const s = stats(closes, perYear, String(asOf).slice(0, 10) > out.updated.slice(0, 10));
         out.assets.push({ key: a.key, name: a.name, tv: a.tv, symbol: inst.symbol, asOf, ...(s || {}), light: trendLight(s) });
       } catch (e) {
         out.errors.push(`${a.name}: ${e.message}`);

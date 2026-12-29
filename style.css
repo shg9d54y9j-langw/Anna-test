@@ -1026,6 +1026,7 @@ table.swing-ledger td { vertical-align: top; }
 .scr-grid { margin-top: 8px; }
 table.scr td { vertical-align: top; }
 table.scr .scr-name { max-width: 210px; }
+table.scr .scr-name b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; line-height: 1.3; }   /* lange Namen in zwei Zeilen statt abgeschnitten */
 .scr-wrap { container-type: inline-size; }
 .scr-wrap .scr-name { min-width: 104px; }
 @container (max-width: 960px) { table.scr .wide { display: none; } }   /* Tablet und kleiner Laptop: lieber weniger Spalten als zerdrückte Namen */
@@ -1048,9 +1049,10 @@ table.scr .light { font-size: 12px; }
 .al-del { width: 30px; height: 30px; font-size: 12px; align-self: center; }
 table.scr .mob { display: none; }
 @media (max-width: 760px) {
-  table.scr .opt { display: none; }
-  table.scr .scr-name { max-width: 128px; }
-  table.scr .mob { display: inline; }
+  table.scr .opt, table.scr .desk { display: none; }
+  table.scr .scr-name { max-width: none; }
+  table.scr .mob { display: inline-flex; margin-left: 6px; }
+  table.scr th:first-child, table.scr td:first-child { width: 100%; }
   table.scr th, table.scr td { padding: 8px 6px; }
   table.scr .light { gap: 5px; font-size: 12px; }
   table.scr .light::before { width: 6px; height: 6px; }
