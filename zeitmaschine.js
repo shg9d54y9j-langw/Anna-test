@@ -9,7 +9,7 @@
   const years = n => `${n} ${n === 1 ? "Jahr" : "Jahre"}`, inYears = n => `${n} ${n === 1 ? "Jahr" : "Jahren"}`;
   const plan = () => { const p = window.DTD.sparplanGet ? window.DTD.sparplanGet() : {}, n = (v, d) => (Number.isFinite(v) ? v : d); return { start: n(p.start, 1000), rate: n(p.rate, 200), years: Math.max(1, Math.min(60, n(p.years, 20))) }; };
   // Startmonat als Datum: Monat i nach Beginn der Reihe
-  const when = (i, o = { month: "long", year: "numeric" }) => { const [y, m] = H.start.split("-").map(Number); return new Date(Date.UTC(y, m - 1 + i, 15)).toLocaleDateString("de-DE", { ...o, timeZone: "UTC" }); };
+  const when = (i, o = { month: "long", year: "numeric" }) => { const [y, m] = H.start.split("-").map(Number); return new Date(Date.UTC(y, m - 1 + i, 15)).toLocaleDateString("de-AT", { ...o, timeZone: "UTC" }); };
   const yearAt = i => { const [y, m] = H.start.split("-").map(Number); return new Date(Date.UTC(y, m - 1 + i, 15)).getUTCFullYear(); };
   /** Endwert für jeden möglichen Startmonat. Die Rate kommt am Monatsanfang dazu, real immer gleich viel. */
   function runs(x, p) {

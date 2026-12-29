@@ -81,7 +81,7 @@
     const free = B.analyze().free, early = has("early"), empty = has("empty"), O = job.orders;
     const top = L.length ? `<div class="pf-total"><span>Eingetragen</span><b class="num">${words(L.length, "Zahlung", "Zahlungen")}</b><p>${money}.${free ? ` Noch frei bis Monatsende: ${eur(free.v)}.` : ""}</p></div>`
       : early ? `<div class="pf-total"><span>Das Einlesen klappt</span><b class="num">${words(early, "Zahlung", "Zahlungen")} erkannt</b><p>Eingetragen wird ab ${esc(long(job.from))}. <button type="button" class="link-btn" data-ba="setup">Starttag ändern</button></p></div>`
-        : `<p role="status">${empty ? "Die Datei ist da, aber die Texte fehlen." : job.unsure.length || O.length ? "Keine neue Zahlung zum Eintragen." : "In dieser Datei steht noch keine Zahlung."}</p>`;
+        : `<p role="status">${empty && !job.known ? "Die Datei ist da, aber die Texte fehlen." : job.unsure.length || O.length ? "Keine neue Zahlung zum Eintragen." : job.known ? "Nichts Neues seit dem letzten Einlesen." : "In dieser Datei steht noch keine Zahlung."}</p>`;
     return `${top}
       ${empty ? `<p class="bd-tip"><b>${words(empty, "Mitteilung kam", "Mitteilungen kamen")} ohne Text an.</b> Am iPhone „Einstellungen“, „Mitteilungen“, „Trade Republic“ öffnen und „Vorschauen zeigen“ auf „Immer“ stellen.</p>` : ""}
       ${job.taken.length ? `<p class="bd-tip">${job.taken.map(t => `<b>${esc(t.n)}</b> kostet jetzt ${eur(t.a, 2)} statt ${eur(t.was, 2)}.`).join(" ")} Die Fixkosten sind angepasst.</p>` : ""}

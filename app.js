@@ -139,7 +139,7 @@ function toast(title, text, ms = 9000) {
 // Platzhalter beim Laden: graue Zeilen statt „Lade …“ (für Vorlesen und Suche bleibt der Text stehen)
 const skel = (text, n = 3) => `<div class="skel" role="status"><span class="sr-only">${text}</span>${Array.from({ length: n }, () => "<i></i>").join("")}</div>`;
 // Erster Besuch: noch keine eigenen Daten (Depot, Watchlist, Journal, Haushalt, Vermögen) – dann Willkommen statt Änderungsliste
-window.DTD.isNewUser = () => !((store.get("dtd-budget", null) || {}).items || []).length && !["dtd-portfolio", "dtd-watch", "daytrade-journal-v1", "dtd-net"].some(k => { const v = store.get(k, null); return Array.isArray(v) ? v.length > 0 : !!(v && typeof v === "object" && Object.keys(v).length); });
+window.DTD.isNewUser = () => !((store.get("dtd-budget", null) || {}).items || []).length && !((store.get("dtd-notice", null) || {}).auto || {}).on && !["dtd-portfolio", "dtd-watch", "daytrade-journal-v1", "dtd-net"].some(k => { const v = store.get(k, null); return Array.isArray(v) ? v.length > 0 : !!(v && typeof v === "object" && Object.keys(v).length); });
 // Als App installieren: Chrome und Android bieten es selbst an (beforeinstallprompt), iPhone über „Teilen → Zum Home-Bildschirm“
 let installEvt = null;
 window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvt = e; });

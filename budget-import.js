@@ -113,7 +113,7 @@
   }
   function trRow(r, X) {
     const get = l => l.map(i => (i >= 0 ? r[i] || "" : "")), kind = B.fold(get(X.kind).join(" ")).replace(/_/g, " "), who = get(X.who).find(Boolean) || "";
-    return { who, mcc: X.mcc >= 0 ? r[X.mcc] : "", gift: /\b(saveback|bonus|kickback|gift|reward|referral)\b/.test(kind), plan: /\b(savings? ?plan|sparplan|round ?up|spare ?change)\b/.test(kind), card: /\bcard\b/.test(kind),
+    return { who, mcc: X.mcc >= 0 ? r[X.mcc] : "", gift: /\b(saveback|bonus|kickback|gift|reward|referral)\b/.test(kind), plan: /\b(savings? ?plan|sparplan|round ?up|spare ?change)\b/.test(kind), card: /\bcard\b/.test(kind), yield: /\b(interest|dividend\w*|distribution\w*|coupon)\b/.test(kind), own: /\b(deposit|inpayment|top ?up|einzahlung)\b/.test(kind),
       minus: /\b(card|purchase|outbound|outgoing|withdraw\w*|fee|tax|buy|debit)\b|savings? ?plan|spare ?change|round ?up/.test(kind) && !/refund|revers|inbound|incoming/.test(kind) };
   }
   const hash = s => { let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909); return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36).padStart(8, "0"); };
@@ -156,7 +156,7 @@
       const h = hash(`${base}|${k}`), n = merchant(who, cell(r, "text")) || B.NONAME;
       const plan = !!tr && tr.plan && t === "out", paper = !plan && r.some(c => T.isinOk(c)) && !/dividend|distribution|aussch|zins|interest/i.test(r.join(" "));   // Wertpapierkauf im Auszug eines Brokers: Umbuchung ins Depot
       const code = tr ? mccCat(tr.mcc) : null, rc = t === "in" && !paper ? backCat(n, full, a) || (tr && tr.card ? code : null) : null;
-      const e = { t: rc ? "out" : t, a, d, n, h, own: paper || (!plan && OWN.test(B.fold(full))), c: rc || (paper ? (t === "in" ? "sonst" : "save") : plan ? "save" : B.catOf(n, t, true) || (t === "out" && code) || B.catOf(n, t) || B.catOf(full, t, true)), ...(rc ? { r: 1 } : {}) };
+      const e = { t: rc ? "out" : t, a, d, n, h, own: paper || (!!tr && tr.own && t === "in") || (!plan && OWN.test(B.fold(full))), c: rc || (tr && tr.yield && t === "in" ? "kapital" : null) || (paper ? (t === "in" ? "sonst" : "save") : plan ? "save" : B.catOf(n, t, true) || (t === "out" && code) || B.catOf(n, t) || B.catOf(full, t, true)), ...(rc ? { r: 1 } : {}) };
       if (hashes.has(h) || known(e)) { skip.known++; continue; }   // schon eingelesen, von Hand, als Fixkosten oder aus einer Mitteilung eingetragen
       out.push(hint(e, t));
     }

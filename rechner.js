@@ -216,7 +216,7 @@
         const a = val("kurs", "a", 100), f = val("kurs", "from", "USD"), t = val("kurs", "to", "EUR"), v = convert(a, f, t), one = convert(1, f, t), fx = window.DTD.shared.get("fx");
         if (!fx) return `<p class="muted">Lade die Wechselkurse …</p>`;
         if (v === null) return `<p class="muted">Dafür fehlt gerade ein Kurs.</p>`;
-        const day = fx.last ? new Date(`${fx.last}T12:00:00Z`).toLocaleDateString("de-DE", { day: "numeric", month: "long" }) : "";
+        const day = fx.last ? new Date(`${fx.last}T12:00:00Z`).toLocaleDateString("de-AT", { day: "numeric", month: "long" }) : "";
         return `${total(`${fmt(a, a % 1 ? 2 : 0)} ${esc(f)} sind`, `${fmt(v, 2)}\u00a0${t === "EUR" ? "€" : esc(t)}`, `1 ${esc(f)} = ${fmt(one, one < 0.1 ? 5 : 4)} ${esc(t)}${day ? `, Kurs vom ${day}` : ""}.`)}
           <div class="btn-row"><button type="button" class="btn ghost" data-rc-do="swap">⇄ Umdrehen</button></div>
           <p class="hint">Banken und Broker rechnen mit einem Aufschlag, am Schalter oft mehrere Prozent. Im Ausland mit Karte immer in der Landeswährung zahlen.</p>`;

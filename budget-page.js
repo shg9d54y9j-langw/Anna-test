@@ -53,7 +53,7 @@
   // Startseite: noch frei und dieselbe Zeile zum Eintragen (nur, wer das Haushaltsbuch benutzt)
   const PLUS = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>`;
   function homeCard() {
-    if (!B.list().length && !B.fixed().length) return "";
+    if (!B.list().length && !B.fixed().length && !window.DTD.budgetAuto.due()) return "";
     return `<article class="card" id="homeGeld"><div class="card-head"><h2 class="card-title">Haushalt</h2><a class="small" href="#budget">Öffnen →</a></div>
       <div class="hg">${headline(B.analyze()).html}${window.DTD.budgetAuto.due() ? window.DTD.budgetAuto.line() : ""}
       <form id="hgForm" autocomplete="off"><label class="small muted" for="hgLine">Ausgabe eintragen</label><span class="bd-field"><input id="hgLine" type="text" maxlength="300" enterkeyhint="done" placeholder="45 Billa"><button type="submit" class="mia-send" aria-label="Eintragen">${PLUS}</button></span></form></div></article>`;

@@ -88,7 +88,7 @@
       const x = R().convert(v, from.id, to.id), fx = S.get("fx");
       if (x === null) return reply("Dafür fehlt mir gerade der Wechselkurs. Gleich noch einmal versuchen.", "", { m: "concern" });
       R().prefill("kurs", { a: v, from: from.id, to: to.id });
-      const day = fx && fx.last ? new Date(`${fx.last}T12:00:00Z`).toLocaleDateString("de-DE", { day: "numeric", month: "long" }) : "";
+      const day = fx && fx.last ? new Date(`${fx.last}T12:00:00Z`).toLocaleDateString("de-AT", { day: "numeric", month: "long" }) : "";
       return reply(`${fmt(v, v % 1 ? 2 : 0)} ${from.n} sind rund ${fmt(x, x >= 1000 ? 0 : 2)} ${to.n}.`, "", { more: `Das ist der Kurs der EZB${day ? ` vom ${day}` : ""}. Bank und Broker schlagen etwas auf.`, k: "rechnung", src: "Kurs der EZB", m: "happy", end: [["Währungsrechner", "go:rc-kurs"]] });
     }
     function loanView({ a, z, y, guess }) {

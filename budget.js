@@ -64,8 +64,8 @@
   const e0 = v => `${fmt(v, 0)} €`;
 
   // ---------- Speicher ----------
-  let seq = 0;
-  const newId = p => `${p}${Date.now().toString(36)}${(seq++ % 46656).toString(36).padStart(3, "0")}`;
+  let seq = Math.floor(Math.random() * 46656);   // nicht bei null anfangen: Nach dem Neuladen oder auf einem zweiten Gerät soll keine Kennung doppelt vorkommen
+  const newId = p => `${p}${Date.now().toString(36)}${(seq++ % 46656).toString(36).padStart(3, "0")}${Math.floor(Math.random() * 1296).toString(36).padStart(2, "0")}`;
   const cents = v => Math.round(Number(v) * 100) / 100;
   const okAmount = a => a > 0 && a < 1e7;
   const cat = (t, c) => (t === "in" ? (INC[c] ? c : "sonst") : CATS[c] ? c : "other");

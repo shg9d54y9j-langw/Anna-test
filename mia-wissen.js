@@ -89,7 +89,7 @@
     if (e) { const src = (e.sources || []).filter(x => x && /^https:\/\//.test(x.url)), k = (f && f[3]) || 0; return { id, title: e.title, level: LEVEL[e.level] ? e.level : "mittel", claim: e.claim, sources: src, short: src.length ? shortOf((src[k] || src[0]).t) : "", checked: w.reviewed }; }
     return f ? { id, title: "Beleg", level: f[1], claim: "", sources: [{ t: f[0], url: f[2] }], short: shortOf(f[0]), checked: "" } : null;
   }
-  const dLong = iso => new Date(`${iso}T12:00:00Z`).toLocaleDateString("de-DE", { day: "numeric", month: "long", year: "numeric" });
+  const dLong = iso => new Date(`${iso}T12:00:00Z`).toLocaleDateString("de-AT", { day: "numeric", month: "long", year: "numeric" });
   // Aufklappbarer Beleg: Stärke, Aussage, Quellen mit Link, Prüfdatum
   function chip(id) {
     const e = evidence(id);

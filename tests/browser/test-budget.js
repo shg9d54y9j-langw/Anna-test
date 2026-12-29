@@ -54,9 +54,9 @@ const stocks = fs.readFileSync(path.join(__dirname, 'fixtures', 'stocks.json'), 
   check(!xss.img && !xss.flag, 'Name mit HTML bleibt Text');
   // Löschen und zurückholen
   const before = (await data()).items.length;
-  await p.evaluate(() => { document.querySelector('#bdLast .bd-e').open = true; });
-  await p.click('#bdLast [data-bd-del]'); await p.waitForTimeout(150);
-  const gone = (await data()).items.length; await p.click('[data-bd-undo]'); await p.waitForTimeout(150);
+  await p.click('#bdListe .bd-e > summary'); await p.waitForTimeout(200);
+  await p.click('#bdListe [data-bl^="del:"]'); await p.waitForTimeout(200);
+  const gone = (await data()).items.length; await p.click('#bdListe [data-bl="undo"]'); await p.waitForTimeout(200);
   check(gone === before - 1 && (await data()).items.length === before, 'Eintrag gelöscht und mit „Rückgängig“ wieder da');
 
   // 4) Limit am Regler, Hinweis bei zu viel

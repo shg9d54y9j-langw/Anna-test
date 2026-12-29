@@ -88,7 +88,7 @@
   // ---------- Karte ----------
   const LENS = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>';
   const card = () => `<article class="card" id="bdListe" hidden><div class="card-head"><h2 class="card-title">Einträge</h2><div class="seg" role="group" aria-label="Ansicht"><button type="button" data-bl="list" aria-pressed="true">Liste</button><button type="button" data-bl="cal" aria-pressed="false">Kalender</button></div></div>
-      <div class="bl-find">${LENS}<input type="search" id="blFind" maxlength="80" autocomplete="off" enterkeyhint="search" placeholder="Suchen, z. B. Billa über 50" aria-label="Einträge suchen"></div><div id="blBody"></div></article>`;
+      <div class="bl-find">${LENS}<input type="search" id="blFind" maxlength="80" autocomplete="off" enterkeyhint="search" placeholder="z. B. Billa über 50" aria-label="Einträge suchen"></div><div id="blBody"></div></article>`;
   function paint(month = UI.month, fresh = "") {
     const el = $("bdListe"), host = $("blBody");
     if (!el) return;
@@ -96,13 +96,16 @@
     if (fresh) { UI.fresh = fresh; UI.undo = null; clearTimeout(freshT); freshT = setTimeout(() => { UI.fresh = ""; }, 2400); }
     el.hidden = !B.list().length && !UI.undo;
     // Wer gerade etwas ändert, behält Feld und Tastatur: nur die Zeile darüber wird erneuert, der Rest beim Verlassen
-    const a = document.activeElement, box = a && host.contains(a) && a.matches("input, select") ? a.closest("[data-bl-id]") : null, e = box ? byId(box.dataset.blId) : null;
+    const a = document.activeElement, box = a && host.contains(a) && a.matches("input, select") ? a.closest("[data-bl-id]") : editing && host.contains(editing) ? editing : null, e = box ? byId(box.dataset.blId) : null;
     if (e) { UI.stale = true; const s = box.querySelector("summary"); s.querySelector(".bd-e-n + .num").remove(); s.querySelector(".bd-e-n").outerHTML = tie(who(e)); return; }
     UI.stale = false;
     const R = UI.q.trim() ? B.find(UI.q) : null, open = new Set([...host.querySelectorAll("details[open][data-keep]")].map(d => d.dataset.keep));
     el.querySelectorAll(".seg button").forEach(b => b.setAttribute("aria-pressed", String(!R && (b.dataset.bl === "cal") === UI.cal)));
     redraw(host, R ? search(R, open) : `${asks()}${UI.cal ? calendar(open) : asList(open)}`);
   }
+  // Beim Sprung ins nächste Feld ist während „change“ kurz gar kein Feld aktiv: Der Eintrag gilt trotzdem als in Arbeit
+  let editing = null;
+  const keep = (t, f) => { editing = t.value === "-" ? null : t.closest("[data-bl-id]"); try { return f(); } finally { editing = null; } };
   const fill = el => { const e = el.querySelector(":scope > .bd-edit") ? null : byId(el.dataset.blId); if (e) el.insertAdjacentHTML("beforeend", tie(edit(e))); };   // Felder erst beim Öffnen
   function find(q) { UI.q = q; UI.all = false; UI.undo = null; const i = $("blFind"); if (i && i.value !== q) i.value = q; paint(); }
   // Von anderen Seiten aus: Suche öffnen (Mia: „Einträge ansehen“)
@@ -145,12 +148,12 @@
     if (k === "c") {
       if (!t.value) return;
       if (t.value === "-") { t.blur(); const l = B.list(), i = l.findIndex(x => x.id === old.id); UI.undo = { next: l[i + 1] ? l[i + 1].id : "", text: `${name(old)} zählt nicht mit, auch beim nächsten Mal`, run: () => B.put(was) }; }
-      const was = B.setCat([old.id], t.value);
+      const was = keep(t, () => B.setCat([old.id], t.value));
       return;
     }
     const v = k === "a" ? amountOf(t.value) : t.value;
     if (k === "a" && !v) { toast("Betrag fehlt", "Bitte einen Betrag eintragen, z. B. 45,90.", 3000); return; }
-    const neu = B.update(old.id, { [k]: v });
+    const neu = keep(t, () => B.update(old.id, { [k]: v }));
     if (!neu) { toast("Nicht gespeichert", "Diese Angabe passt nicht.", 3000); return; }
     if (k === "d" && neu.d.slice(0, 7) !== old.d.slice(0, 7)) toast("Verschoben", `${name(neu)} steht jetzt im ${B.monthName(neu.d.slice(0, 7))}.`, 3500);
   });

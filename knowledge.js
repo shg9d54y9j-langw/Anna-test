@@ -286,7 +286,7 @@
             <p class="small risk"><b>Risiko:</b> ${f.risk}</p>
             <ul class="srcs">${f.src.map(x => `<li>${x}</li>`).join("")}</ul>`); }).join("")}</div>
         <details class="info"><summary>So wird eingestuft</summary>
-          <p class="small">Zwei Fragen entscheiden: Ist die Nachfrage durch offizielle Prognosen abgesichert? Und verdienen die Firmen schon Geld damit? Je Sparte stehen interessante Firmen vom Marktführer bis zum spekulativen Wert, auch von Börsen wie Seoul, Tokio, Stockholm oder Oslo. Rechts steht die Rendite der letzten 12 Monate, Antippen zeigt Geschäft, Begründung und Risiko.${firms ? ` <span class="muted">Steckbriefe: Stand ${esc(new Date(`${firms.asOf}T12:00:00Z`).toLocaleDateString("de-DE", { day: "numeric", month: "long", year: "numeric" }))}, aus Firmenangaben und Presse.</span>` : ""}</p>
+          <p class="small">Zwei Fragen entscheiden: Ist die Nachfrage durch offizielle Prognosen abgesichert? Und verdienen die Firmen schon Geld damit? Je Sparte stehen interessante Firmen vom Marktführer bis zum spekulativen Wert, auch von Börsen wie Seoul, Tokio, Stockholm oder Oslo. Rechts steht die Rendite der letzten 12 Monate, Antippen zeigt Geschäft, Begründung und Risiko.${firms ? ` <span class="muted">Steckbriefe: Stand ${esc(new Date(`${firms.asOf}T12:00:00Z`).toLocaleDateString("de-AT", { day: "numeric", month: "long", year: "numeric" }))}, aus Firmenangaben und Presse.</span>` : ""}</p>
         <p class="hint"><b>Unsere Einschätzung:</b> Am sichersten wachsen die „Schaufel-Verkäufer“ – Netze, Chips, Strom – und Bereiche mit fest beschlossenem Geld wie Verteidigung. Am meisten Fantasie, aber auch am meisten Totalverlust-Risiko steckt in Quanten, kleinen Reaktoren und Raumfahrt. Wichtig: Ein wachsender Markt heißt nicht, dass die Aktie steigt – bekannte Themen sind oft schon im Preis; Themen-ETFs verloren nach Auflage im Schnitt rund 30 % gegenüber dem Markt in fünf Jahren (${A("https://doi.org/10.1093/rfs/hhac048", "Ben-David u. a., RFS 2023")}).</p></details>
       </article>
       <article class="card" id="moon" data-section="1000-%-Ideen" data-fold="thMoon">
@@ -336,9 +336,9 @@
     }
     return res[0];
   }
-  const F_D = new Intl.DateTimeFormat("de-DE", { day: "2-digit" }), F_M = new Intl.DateTimeFormat("de-DE", { month: "short" });   // einmal anlegen
+  const F_D = new Intl.DateTimeFormat("de-DE", { day: "2-digit" }), F_M = new Intl.DateTimeFormat("de-AT", { month: "short" });   // einmal anlegen
   const dLabel = d => ({ day: F_D.format(d), mon: F_M.format(d).replace(".", "") });
-  const longDate = d => d.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  const longDate = d => d.toLocaleDateString("de-AT", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
   function datesHtml() {
     const now = new Date();

@@ -723,7 +723,7 @@
     const u = importUndo();
     return `<article class="card" id="pfImport" data-section="Übernehmen" data-fold="pfImport">
       <div class="card-head"><h2 class="card-title">Vom Broker übernehmen</h2><span class="muted small">CSV, Link</span></div>
-      ${u ? `<p class="bd-undo">Zuletzt übernommen: ${esc(String(u.from || "Import").replace(/^dem (Import aus )?/, ""))}, ${new Date(u.t).toLocaleDateString("de-DE", { day: "numeric", month: "long" })} <button type="button" class="link-btn" data-act="undo-restore">Rückgängig</button></p>` : ""}
+      ${u ? `<p class="bd-undo">Zuletzt übernommen: ${esc(String(u.from || "Import").replace(/^dem (Import aus )?/, ""))}, ${new Date(u.t).toLocaleDateString("de-AT", { day: "numeric", month: "long" })} <button type="button" class="link-btn" data-act="undo-restore">Rückgängig</button></p>` : ""}
       <h3 class="swing-h3">Trade Republic und Scalable</h3>
       <p class="small"><b>Trade Republic:</b> in der App unter Profil → Kontoauszüge → Transaktionsexport die CSV-Datei sichern. <b>Scalable Capital:</b> im Web-Broker am Computer unter Transaktionen als CSV exportieren (laut Scalable für PRIME und PRIME+). Dann hier wählen – je Depot eine Datei; Werte in beiden Depots werden zusammengeführt.</p>
       <p class="small muted">Die Seite liest die Datei nur in diesem Browser, zeigt Stück und Ø Kaufkurs je Wert und übernimmt erst nach Ihrer Bestätigung.</p>
