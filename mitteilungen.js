@@ -116,7 +116,8 @@
   const PAID = any("bezahlt|gezahlt|ausgegeben|spent|paid|kartenzahlung|abgebucht|belastet"), BACK = any("gutgeschrieben|erstattet|zuruckerstattet|zuruckgebucht|zuruckerhalten|refunded|credited");
   // Ein Betrag, aber keine Zahlung: Kartenlimit, Konditionen, Einladung (nur geprüft, wenn ohne Nachfrage eingetragen wird)
   const NOTPAY = any("\\w*limit\\w*|\\w*rahmen|geandert|aktiviert|gesperrt|unterwegs|willkommen|verdiene|erhalte|sichere|einlad\\w*|empfehl\\w*|konditionen|mindestens|kostet|pro monat|pro jahr|p\\.? ?a");
-  const WHY = { none: "kein Betrag", balance: "Kontostand", fail: "nicht ausgeführt", ask: "Code oder Anfrage", later: "noch nicht gebucht", quote: "Kurs, keine Zahlung", ad: "Werbung", order: "Order ohne Stückzahl oder Kurs", cur: "Währung ohne Kurs", dup: "doppelt gemeldet", future: "Datum in der Zukunft", empty: "kam ohne Text an", bonus: "Bonus, kein eigenes Geld", own: "eigene Umbuchung", early: "vor dem Start", mine: "zählt nicht mit", vague: "nicht sicher eine Zahlung" };
+  const LIMIT = /\b(?:karten|tages|wochen|monats|zahlungs|uberweisungs|ausgaben|kredit)?-?limits?\b|\b(?:kredit|verfugungs)rahmen\b/;   // „Dein Kartenlimit liegt jetzt bei 2.000 €“
+  const WHY = { none: "kein Betrag", info: "Hinweis, keine Zahlung", balance: "Kontostand", fail: "nicht ausgeführt", ask: "Code oder Anfrage", later: "noch nicht gebucht", quote: "Kurs, keine Zahlung", ad: "Werbung", order: "Order ohne Stückzahl oder Kurs", cur: "Währung ohne Kurs", dup: "doppelt gemeldet", future: "Datum in der Zukunft", empty: "kam ohne Text an", bonus: "Bonus, kein eigenes Geld", own: "eigene Umbuchung", early: "vor dem Start", mine: "zählt nicht mit", vague: "nicht sicher eine Zahlung" };
 
   // ---------- Richtung ----------
   const IN = any("erhalten|empfangen|zuruckerhalten|zuruckgebucht|eingegangen|eingang|geldeingang|zahlungseingang|gehaltseingang|gutgeschrieben|gutschrift|bekommen|received|incoming|credited|ruckerstattung|erstattung|erstattet|zuruckerstattet|zuruckgezahlt|refund(?:ed)?|ruckzahlung|\\w+erstattung|verdient|gehalt|lohn|pension|zinsen|dividende|ausschuttung|cashback");
@@ -139,7 +140,7 @@
   const APP = new RegExp(`^(?:trade republic|scalable(?: capital)?|paypal|klarna|revolut|n26|wise|george|erste(?: bank)?|sparkasse|raiffeisen(?:bank)?|(?:mein )?elba|bawag(?: psk)?|easybank|bank austria|unicredit|mobile ?banking|volksbank|oberbank|bank99|dkb|ing|commerzbank|deutsche bank|comdirect|c24|vivid|bunq|american express|amex|curve|santander|denizbank|dadat|flatex|card complete|paylife|hello bank|wallet|${CARD})(?:\\s+${CARD})*$`), PLAIN = new RegExp(`^${CARD}(?:\\s+${CARD})*$`);
   const COMMON = /^(?:(?:neue[rs]?|ihre?|deine?|eine?|new|your|mit|with)\s+)*(?:karten?-?(?:zahlung|umsatz|transaktion)|zahlung(?:seingang|sausgang)?|transaktion|umsatz|umsatze|abbuchung|(?:sepa-?\s?)?(?:lastschrift|uberweisung|gutschrift)|echtzeituberweisung|dauerauftrag|geld(?:eingang|ausgang)?|gehaltseingang|eingang|ausgang|belastung|vorgemerkt|payment|card payment|purchase|transaction|transfer|kontobewegung|buchung|info|mitteilung|nachricht|erfolgreich|einkauf|kauf|rechnung|kontaktlos|online|bestatigt|ausgefuhrt|erhalten|gesendet|heute|gestern|jetzt|datum|uhrzeit|betrag|summe|handler|empfanger)(?:\s+(?:erfolgreich|bestatigt|erhalten|empfangen|gesendet|ausgefuhrt|mit karte|karte|received|sent|successful|confirmed))*$/;
   const SELF = any("sie|du|ihr(?:e[mnrs]?)?|dein(?:e[mnrs]?)?|you|your|wir|uns|konto|karte|betrag|wurden?|wird|werden");
-  const STOP = "(?=\\s+(?:bezahlt|gezahlt|ausgegeben|eingekauft|gekauft|belastet|abgebucht|eingezogen|gesendet|überwiesen|geschickt|erhalten|empfangen|getätigt|gebucht|bekommen|autorisiert|gutgeschrieben|am|um|für|über|in|mit|per|via|wurden?|worden|war|ist|sind|hat|haben|was|has|for|on|using|with|auf|from|von|zu)(?![a-zäöüß])|\\s*[·!()§]|[,.:](?=\\s|$)|\\s[-–]\\s|$)";
+  const STOP = "(?=\\s+(?:bezahlt|gezahlt|ausgegeben|eingekauft|gekauft|belastet|abgebucht|eingezogen|gesendet|überwiesen|geschickt|erhalten|empfangen|zurück\\S*|erstattet|eingegangen|getätigt|gebucht|bekommen|autorisiert|gutgeschrieben|am|um|für|über|in|mit|per|via|wurden?|worden|war|ist|sind|hat|haben|was|has|for|on|using|with|auf|from|von|zu)(?![a-zäöüß])|\\s*[·!()§]|[,.:](?=\\s|$)|\\s[-–]\\s|$)";
   const at = w => new RegExp(`(?:^|[\\s·(])(?:${w})\\s+(.{2,60}?)${STOP}`, "i");
   const P_AT = at("bei|beim|at|@"), P_NAME = at("(?:händler|merchant|zahlungsempfänger|empfänger|auftraggeber|absender)\\s*:?"), P_TO = at("an:?|to:?"), P_FROM = at("von:?|from:?|durch"), P_SUBJ = /(?:^|[·.!(]\s*)([^·.!()§]{2,50}?)\s+(?:hat|haben|sent|paid)\s/i, P_DAT = /(?:[Dd]u hast|[Ss]ie haben|[Ss]ent)\s+([A-ZÄÖÜ][^·§]{1,40}?)\s+§/;
   const trimName = s => s.replace(/^["'„“”»«\s]+|["'„“”»«\s,.:;–-]+$/g, "").replace(/\s+(?:und|and)$/i, "").replace(/^(?:der|die|das|dem|den|einem|einer)\s+/, "").trim();
@@ -197,6 +198,7 @@
     txt += raw.slice(pos);
     const a = pay.find(x => x.cur === "EUR") || pay[0], all = fold(txt), near = fold(clause(txt, pay.indexOf(a))), done = DONE.test(near);
     if (LATER.test(near) || (LATER.test(all) && !done)) return { ...base, skip: "later" };
+    if (LIMIT.test(all) && !DONE.test(all) && !IN.test(all) && !OUT.test(all)) return { ...base, skip: "info" };
     if (!DONE.test(all) && QUOTE.test(all)) return { ...base, skip: "quote" };
     if (!DONE.test(all) && AD.test(all)) return { ...base, skip: "ad" };
     const t = a.sign ? (a.sign > 0 ? "in" : "out") : words(near) || words(all) || (OUT.test(near) ? "out" : IN.test(near) ? "in" : "out"), BP = txt.split(/\s*·\s*/).map(x => x.trim()).filter(Boolean);
@@ -258,8 +260,8 @@
 
   // ---------- Anleitung ----------
   // app und file: Trade Republic hat eine eigene Datei, alle anderen Banken teilen sich eine
-  const guide = (app = "Ihre Bank oder PayPal", file = "RojkoMoney.txt", go = "Danach hier ab und zu auf „Datei wählen“ tippen.") => `<ol class="steps">
-        <li>iPhone: „Einstellungen“, „Mitteilungen“, die App öffnen und <b>Vorschauen zeigen</b> auf „Immer“ stellen. Sonst kommt der Text leer an.</li>
+  const guide = (app = "Ihre Bank oder PayPal", file = "RojkoMoney.txt", go = "Danach hier ab und zu auf „Datei wählen“ tippen.", name = "die App der Bank") => `<ol class="steps">
+        <li>iPhone: „Einstellungen“, „Mitteilungen“, ${name} öffnen und <b>Vorschauen zeigen</b> auf „Immer“ stellen. Sonst kommt der Text leer an.</li>
         <li>In Apples App <b>Kurzbefehle</b> auf „+“, dann auf „Bearbeiten“ und „Automation“ tippen. Als Auslöser <b>Mitteilung</b> wählen, als App <b>${app}</b>.</li>
         <li>Die Aktion <b>An Textdatei anhängen</b> hinzufügen (nach „anhängen“ suchen). Als Dateiname <b>${file}</b> eintragen. <button type="button" class="link-btn" data-bn-copy="${file}">Kopieren</button></li>
         <li>Als Text vier Felder einsetzen, dazwischen je ein Strichpunkt: <b>Datum; Titel; Untertitel; Nachricht</b>. „Datum“ ist das aktuelle Datum mit Uhrzeit, die anderen drei gehören zur Mitteilung.</li>

@@ -42,6 +42,7 @@
   };
   const OUT_VERB = /\b(ausgegeben|bezahlt|gezahlt|gekauft|gekostet|kostet|kostete|getankt|eingekauft|abgebucht|ausgabe|rechnung|verbraucht|verprasst|raus)\b/;
   const IN_VERB = /\b(bekommen|verdient|eingenommen|erhalten|gutgeschrieben|einnahme|einnahmen|reinbekommen|ausbezahlt|zuruckbekommen|zuruckgezahlt|uberwiesen bekommen)\b/;
+  const BACK = /\b(zuruck(?!gelegt| gelegt)[a-z]*|(?:ruck)?erstatt[a-z]*|ruckzahlung|storniert|stornierung|storno|retour[a-z]*|refund)\b/;   // Geld zurück: mindert die Kategorie
   const SAVE_VERB = /\b(gespart|zuruckgelegt|zuruck gelegt|weggelegt|beiseite gelegt|zur seite gelegt|auf die seite gelegt|auf die seite|eingezahlt|angespart|investiert|angelegt)\b/;
   const EVERY = { 1: "jeden Monat", 3: "alle 3 Monate", 6: "alle 6 Monate", 12: "jedes Jahr" };
   const MON_N = "(?:janner|januar|feber|februar|marz|april|mai|juni|juli|august|september|oktober|november|dezember)";
@@ -161,11 +162,12 @@
   function setCat(ids, v) {
     const db = read(), S = new Set(ids), hit = db.items.filter(e => S.has(e.id)), back = /^r:/.test(v), c = String(v).replace(/^r:/, "");
     if (!hit.length || !hit.every(e => c === "-" || (plus(e) && !back ? INC[c] : CATS[c]))) return [];
-    write({ ...db, rules: hit.reduce((r, e) => learned(r, { n: e.n, t: plus(e) ? "in" : "out", c, r: back }), db.rules), items: c === "-" ? db.items.filter(e => !S.has(e.id)) : db.items.map(e => (S.has(e.id) ? clean(withCat(e, v)) : e)) });
-    return hit;
+    write({ ...db, rules: hit.reduce((r, e) => learned(r, { n: e.n, t: plus(e) ? "in" : "out", c, r: back }), db.rules), items: c === "-" ? db.items.filter(e => !S.has(e.id)) : db.items.map(e => (S.has(e.id) ? clean(withCat(e, v)) : e)),
+      fix: c === "-" || back ? db.fix : db.fix.map(f => (hit.some(e => e.f === f.id && e.c === f.c) ? { ...f, c } : f)) });   // Fixkosten: gilt auch für die nächsten Male
+    return Object.assign(hit, { was: { rules: db.rules, fix: db.fix } });
   }
   // Frühere Fassung zurückholen (Rückgängig); drop = inzwischen neu entstandene Einträge
-  function put(olds, drop = []) { const db = read(), D = new Set([...drop, ...olds.map(e => e.id)]); write({ ...db, items: [...olds, ...db.items.filter(e => !D.has(e.id))] }); }
+  function put(olds, drop = []) { const db = read(), D = new Set([...drop, ...olds.map(e => e.id)]); write({ ...db, ...(olds.was || {}), items: [...olds, ...db.items.filter(e => !D.has(e.id))] }); }
   // Einen Teil abspalten: „davon 20 € für Shopping“ oder „zahlt jemand anders“ (c = „-“)
   function split(id, a, c) {
     const db = read(), e = db.items.find(x => x.id === id), part = cents(a);
@@ -379,13 +381,13 @@
     }
     return best || (strict ? null : soft);
   }
-  const FILLER = /\b(ich|jetzt|eben|gerade|schon|auch|habe|hab|hat|heute|gestern|vorgestern|letzten|vergangenen|euro|eur|ausgegeben|bezahlt|gezahlt|gekauft|bekommen|verdient|eingenommen|erhalten|eingekauft|gegessen|getrunken|gespart|zurückgelegt|zurueckgelegt|zurückgezahlt|zurückbekommen|eingezahlt|kostet|kosten|für|fur|fuer|bei|beim|im|am|um|uhr|und|noch|mal|so|etwa|rund|ca|immer|monatlich|jährlich|vierteljährlich|halbjährlich|jeden|jedes|monat|jahr|pro|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag)\b/gi;
+  const FILLER = /\b(ich|jetzt|eben|gerade|schon|auch|habe|hab|hat|heute|gestern|vorgestern|letzten|vergangenen|euro|eur|ausgegeben|bezahlt|gezahlt|gekauft|bekommen|verdient|eingenommen|erhalten|eingekauft|gegessen|getrunken|gespart|zurückgelegt|zurueckgelegt|eingezahlt|kostet|kosten|für|fur|fuer|bei|beim|im|am|um|uhr|und|noch|mal|so|etwa|rund|ca|immer|monatlich|jährlich|vierteljährlich|halbjährlich|jeden|jedes|monat|jahr|pro|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag)\b/gi;
   const ARTICLE = /^(der|die|das|den|dem|des|ein|eine|einen|einem|mein|meine|meinen|meinem)\s+/i;
   function noteOf(text, amt) {
     const rest = (text.slice(0, amt.i) + " " + text.slice(amt.i + amt.len)).replace(/\b\d{1,2}\.\s?\d{1,2}\.(\d{2,4})?/g, " ").replace(/\b(am|jeden|zum)\s+\d{1,2}\.(?!\d)/gi, " ").replace(/\b\d{1,2}(:\d{2})?\s*uhr\b/gi, " ")
       .replace(/\b(jeden|jedes|pro|im|alle)\s+(?:\d+\s+|drei\s+|sechs\s+)?(monate?|jahr|quartal)\b/gi, " ").replace(/\s+/g, " ").trim();
     const m = /\b(?:bei|beim|im|in der|in|fur|fuer|für|fürs|furs|von|vom|an)\s+([A-Za-zÄÖÜäöüß0-9&' .-]{2,40}?)(?=[,.;!?]|\s+(?:ausgegeben|bezahlt|gezahlt|gekauft|eingekauft|bekommen|verdient|eingenommen|erhalten|gegessen|gespart|zurückgelegt|eingezahlt|heute|gestern|vorgestern|monatlich|jährlich|am)\b|$)/i.exec(rest);
-    const n = (m ? m[1] : rest.replace(FILLER, " ").replace(/(^|\s)(für|jährlich|vierteljährlich|halbjährlich|zurückgelegt)(?=\s|$)/gi, " ")).replace(/[€,;]/g, " ").replace(/\s+/g, " ").trim().replace(ARTICLE, "").replace(/^[-–.\s]+|[-–.\s]+$/g, "");
+    const n = (m ? m[1].replace(/\s(zurück[a-zäöü]*|(?:rück)?erstattet|storniert)$/i, "") : rest.replace(FILLER, " ").replace(/(^|\s)(für|jährlich|vierteljährlich|halbjährlich|zurück[a-zäöü]*|(?:rück)?erstatt[a-zäöü]*|rückzahlung|storniert|storno|geld(?=\s+zurück))(?=\s|$)/gi, " ")).replace(/[€,;]/g, " ").replace(/\s+/g, " ").trim().replace(ARTICLE, "").replace(/^[-–.\s]+|[-–.\s]+$/g, "");
     const verb = { getankt: "Tanken", eingekauft: "Einkauf", gegessen: "Essen" }[n.toLowerCase()];
     return (verb || n.charAt(0).toUpperCase() + n.slice(1)).slice(0, 40);
   }
@@ -416,10 +418,12 @@
       // ohne Hinweis auf Geld (kein €, kein Verb, keine Kategorie) ist es wohl kein Eintrag
       const every = everyOf(pl) || (parts.length > 1 && /\b(alles|jeweils|beides)\b/.test(low) ? sharedEvery : 0);
       if (!t && !am.cur && !every) continue;
+      const back = !saved && !everyOf(pl) && BACK.test(pl) && !/steuer|finanzamt|veranlagung/.test(pl) && outCat && outCat !== "save";
+      if (back) t = "out";
       const tt = t || "out", goal = tt === "out" && (saved || outCat === "save") ? findGoal(pl) : null;
       const c = saved ? "save" : (tt === "in" ? inCat : outCat) || (tt === "in" ? "sonst" : "other");
       const dated = /\b(gestern|vorgestern|am \d|\d{1,2}\.\d{1,2}\.|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag)\b/.test(pl) || new RegExp(`\\d{1,2}\\. ?${MON_N}`).test(pl);
-      const e = { t: tt, a: am.v, c, d: dated ? dateOf(pl, base) : sharedDate, n: goal ? goal.n : noteOf(p, am), sure: !!(t && (saved || (tt === "in" ? inCat : outCat))), dirKnown: !!t };
+      const e = { t: tt, a: am.v, c, d: dated ? dateOf(pl, base) : sharedDate, n: goal ? goal.n : noteOf(p, am), sure: !!(t && (saved || (tt === "in" ? inCat : outCat))), dirKnown: !!t, ...(back ? { r: 1 } : {}) };
       if (goal) e.g = goal.id;
       if (every) {
         const m = /\b(?:am|jeden|zum) (\d{1,2})\.(?!\d)/.exec(pl);
@@ -581,8 +585,8 @@
     for (const e of read().items) if (e.t === "out" && !e.r && !e.s && e.c !== "save" && ruleKey(e.n).length > 1) { const k = ruleKey(e.n); if (!G.has(k)) G.set(k, []); G.get(k).push(e); }
     for (const l of G.values()) l.forEach((e, i) => {
       if (monthOf(e.d) !== month || e.y) return;
-      const x = l[i + 1], z = l[i + 2], full = v => v.o || v.a;
-      if (x && !e.f && full(e) >= 10 && full(e) === full(x) && gapDays(e.d, x.d) <= 1 && l.filter(v => full(v) === full(e) && gapDays(v.d, e.d) < 60).length === 2) out.push({ kind: "double", id: e.id, n: e.n, a: full(e), d: x.d, d2: e.d });
+      const x = l[i + 1], z = l[i + 2], full = v => v.o || v.a, twin = l.slice(i + 1).find(v => full(v) === full(e));
+      if (twin && !e.f && full(e) >= 10 && gapDays(e.d, twin.d) <= 1 && l.filter(v => full(v) === full(e) && gapDays(v.d, e.d) < 60).length === 2) out.push({ kind: "double", id: e.id, n: e.n, a: full(e), d: twin.d, d2: e.d });
       const g = x ? gapDays(e.d, x.d) : 0, times = Math.round(365 / g);
       if (x && g >= 25 && g < 400 && e.a >= x.a * 1.02 && e.a - x.a >= .3 && near(e.a, x.a) && ((e.f && e.f === x.f) || (z && Math.abs(z.a - x.a) < .01 && Math.abs(gapDays(x.d, z.d) - g) <= 6))) out.push({ kind: "price", id: e.id, n: e.n, a: e.a, was: x.a, more: (e.a - x.a) * times });
     });
