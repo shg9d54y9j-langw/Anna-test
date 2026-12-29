@@ -45,7 +45,7 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
     await p.click('#drawerClose');
     try { if (name !== 'small') await (await p.$('#stockBody .stock-head')).screenshot({ path: `${out}/${name}-why.png` }); } catch { /* Bildschirmfoto nur zur Ansicht */ }
     // Watchlist: MU mit eingeordneter Meldung (nicht „general“), NVDA ohne (zu alt / kleine Bewegung)
-    await p.goto(`http://localhost:${port}/#merkliste`, { waitUntil: 'load' });
+    await p.goto(`http://localhost:${port}/#watchlist`, { waitUntil: 'load' });
     await p.waitForSelector('#watchBody .w-row', { timeout: 15000 }); await p.waitForTimeout(800);
     await openRows(p, '#watchBody .w-row');
     const wl = await p.$$eval('#watchBody .w-row', r => r.map(x => ({ sym: x.dataset.sym, why: (x.querySelector('.why-btn') || {}).innerText || '' })));
@@ -60,9 +60,9 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
     const sug = await p.$$eval('#qsInput-vorschlaege .sugg-sym', o => o.map(x => x.textContent));
     try { if (name !== 'small') await p.screenshot({ path: `${out}/${name}-quicksearch.png` }); } catch { /* Bildschirmfoto nur zur Ansicht */ }
     await p.keyboard.press('ArrowDown'); await p.keyboard.press('Enter'); await p.waitForTimeout(700);
-    const res = { v: await view(), inp: await p.inputValue('#stockInput').catch(() => ''), qs: await p.inputValue('#qsInput'), open: await p.evaluate(() => document.querySelector('.qs').classList.contains('open')), header: await p.evaluate(() => document.querySelector('.appbar').offsetHeight) };
+    const res = { v: await view(), to: await p.evaluate(() => decodeURIComponent(location.hash)), qs: await p.inputValue('#qsInput'), open: await p.evaluate(() => document.querySelector('.qs').classList.contains('open')), header: await p.evaluate(() => document.querySelector('.appbar').offsetHeight) };
     console.log(`${name} Schnellsuche: Fokus ${focused} · Vorschläge ${sug.join(',')} → ${JSON.stringify(res)}`);
-    check(focused === 'qsInput' && sug.length && res.v === 'aktie' && res.inp === sug[0] && res.qs === '' && !res.open, `${name}: Schnellsuche ${JSON.stringify(res)} ${sug}`);
+    check(focused === 'qsInput' && sug.length && res.v === 'aktie' && res.to === `#aktie/${sug[0]}` && res.qs === '' && !res.open, `${name}: Schnellsuche ${JSON.stringify(res)} ${sug}`);
     if (name !== 'desk') check(res.header <= 110, `${name}: Kopfzeile ${res.header}px`);
     const w = await p.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
     check(w[0] <= w[1], `${name}: zu breit ${w}`);

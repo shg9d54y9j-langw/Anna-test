@@ -18,7 +18,7 @@
   // Punkte mit Rang: 0 = sofort handeln, 1 = heute prüfen, 2 = gut zu wissen, 3 = Erinnerung
   function items() {
     const out = [], seen = new Set();
-    const add = (rank, tone, text, extra = {}) => { const k = `${extra.sym || ""}|${text}`; if (!seen.has(k)) { seen.add(k); out.push({ rank, tone, text, ...extra }); } };
+    const add = (rank, tone, line, extra = {}) => { const text = line.replace(/(\d) (?=[%€$])/g, "$1\u00a0"), k = `${extra.sym || ""}|${text}`; if (!seen.has(k)) { seen.add(k); out.push({ rank, tone, text, ...extra }); } };
     const today = viennaDay(), tomorrow = addDays(today, 1);
     const hs = holdings(), mine = new Set(hs.map(h => h.sym)), watch = new Set(watched().filter(s => !mine.has(s)));
     // Stops

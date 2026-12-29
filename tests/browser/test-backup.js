@@ -44,7 +44,7 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
   await A.p.click('#briefing a[href="#pfBackup"]');
   await A.p.waitForTimeout(1200);
   const st1 = await A.p.evaluate(() => ({ view: [...document.querySelectorAll('.view')].filter(v => !v.hidden).map(v => v.id).join(), open: !!document.querySelector('#pfBackup:not(.is-folded) .fold-btn[aria-expanded="true"]'), txt: (document.getElementById('pfBackup') || {}).innerText || '', top: document.getElementById('pfBackup') ? Math.round(document.getElementById('pfBackup').getBoundingClientRect().top) : null }));
-  check(st1.view === 'portfolio' && st1.open, `Link führt ins Portfolio, Abschnitt offen (Ansicht ${st1.view}, offen ${st1.open}, oben ${st1.top}px)`);
+  check(st1.view === 'einstellungen' && st1.open, `Link führt in die Einstellungen, Abschnitt offen (Ansicht ${st1.view}, offen ${st1.open}, oben ${st1.top}px)`);
   check(/Noch keine Sicherung gemacht/.test(st1.txt) && /2 Aktien im Depot/.test(st1.txt) && /3 Aktien auf der Watchlist/.test(st1.txt) && /1 Trade im Journal/.test(st1.txt) && /1 Kursalarm/.test(st1.txt), `Abschnitt zählt den Bestand: ${st1.txt.replace(/\s+/g, ' ').slice(0, 260)}`);
   check(/fällig/i.test(await text(A.p, '#pfBackup .card-head .pill-due')), 'Hinweis „fällig“ in der Überschrift');
   try { await A.p.screenshot({ path: `${out}/backup-card.png` }); } catch { /* Bildschirmfoto nur zur Ansicht */ }

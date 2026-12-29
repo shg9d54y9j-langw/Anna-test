@@ -1,5 +1,5 @@
 // Browser-Test (Playwright) – läuft in der Rechenkontrolle über tests/browser/run.sh
-// Schritt 3: Smarte Alarme und persönliche Startseite – node check-step3.js <port> <ausgabe>
+// Schritt 3: Hinweise zu den eigenen Aktien (Seite „Watchlist“, Zahl am Menü nur für Neues) und persönliche Startseite – node check-step3.js <port> <ausgabe>
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
@@ -37,40 +37,47 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
     await p.route('**/swing.json*', r => r.fulfill({ status: 200, contentType: 'application/json', body: swing }));
     await p.route('**/fund-data/fund.json*', r => r.fulfill({ status: 200, contentType: 'application/json', body: fund }));
     await p.route(/tradingview|finnhub\.io/, r => r.abort());
+    const badge = () => p.evaluate(() => { const b = document.querySelector('#tab-watchlist .new'); return b && !b.hidden ? +b.textContent : 0; });
     await p.goto(`http://localhost:${port}/#home`, { waitUntil: 'load' });
-    await p.waitForSelector('#hinweise .al-row', { timeout: 15000 });
-    await p.waitForTimeout(800);
+    await p.waitForSelector('#ovSmart .w-list .w-row', { timeout: 15000 });
+    await p.waitForFunction(() => { const b = document.querySelector('#tab-watchlist .new'); return b && !b.hidden; }, null, { timeout: 8000 }).catch(() => {});
     const home = await p.evaluate(() => ({
-      alerts: [...document.querySelectorAll('#hinweise > .al-list .al-row')].map(r => r.innerText.replace(/\s+/g, ' ').slice(0, 90)),
-      badge: document.getElementById('homeBadge').hidden ? 'aus' : document.getElementById('homeBadge').textContent,
       depot: (document.querySelector('#ovSmart .pf-total') || {}).innerText,
       watch: [...document.querySelectorAll('#ovSmart .w-list .w-row')].map(r => r.dataset.sym),
-      neu: [...document.querySelectorAll('#ovSmart .nh-row')].map(r => r.innerText.replace(/\s+/g, ' ').slice(0, 70)),
       dates: [...document.querySelectorAll('#ovSmart [data-fold="homeDates"] .al-row')].map(r => r.innerText.replace(/\s+/g, ' ').slice(0, 70)),
       header: document.querySelector('.appbar').offsetHeight,
       contentTop: Math.round(document.getElementById('ovSmart').getBoundingClientRect().top),
     }));
-    console.log(`${name} Hinweise (${home.badge}): ${JSON.stringify(home.alerts)}`);
-    if (name === 'desk') { console.log(`  Depot: ${home.depot && home.depot.replace(/\s+/g, ' ')}`); console.log(`  Watchlist: ${home.watch}`); console.log(`  Neu heute: ${JSON.stringify(home.neu)}`); console.log(`  Termine: ${JSON.stringify(home.dates)}`); }
+    const before = await badge();
+    if (name === 'desk') { console.log(`  Depot: ${home.depot && home.depot.replace(/\s+/g, ' ')}`); console.log(`  Watchlist: ${home.watch}`); console.log(`  Termine: ${JSON.stringify(home.dates)}`); }
     console.log(`${name} Kopfzeile ${home.header}px · Inhalt beginnt bei ${home.contentTop}px`);
-    const has = re => home.alerts.some(a => re.test(a));
-    check(has(/^NVIDIA NVDA.*fällt unter den 200/) && has(/^Tesla.*steigt über den 200/) && has(/^AMD.*morgen Quartalszahlen/) && has(/^Micron.*−6,2 %/), `${name}: Hinweise ${JSON.stringify(home.alerts)}`);
-    check(/^NVIDIA/.test(home.alerts[0]), `${name}: wichtigster Hinweis zuerst? ${home.alerts[0]}`);
-    check(home.badge !== 'aus' && +home.badge >= 3, `${name}: Zahl am Reiter ${home.badge}`);
-    check(home.watch.join() === 'TSLA,MU' && home.neu.length >= 1 && home.dates.some(d => /AMD/.test(d)), `${name}: Startseite ${JSON.stringify({ w: home.watch, n: home.neu.length, d: home.dates })}`);
+    check(home.watch.join() === 'TSLA,MU' && home.dates.some(d => /AMD/.test(d)), `${name}: Startseite ${JSON.stringify({ w: home.watch, d: home.dates })}`);
     if (name !== 'desk') check(home.header <= 110, `${name}: Kopfzeile ${home.header}px`);
+    const w = await p.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
+    check(w[0] <= w[1], `${name}: Startseite zu breit ${w}`);
+    try { if (name !== 'small') { await p.screenshot({ path: `${out}/${name}-home.png` }); await p.screenshot({ path: `${out}/${name}-home-full.png`, fullPage: true }); } } catch { /* Bildschirmfoto nur zur Ansicht */ }
+    // Hinweise: eigene Seite, die Zahl am Menü zählt nur Ungelesenes und verschwindet nach dem Lesen
+    await p.evaluate(() => { location.hash = 'hinweise'; });
+    await p.waitForSelector('#hinweise .al-row', { timeout: 15000 });
+    const look = () => p.evaluate(() => [...document.querySelectorAll('#hinweise > .al-list .al-row')].map(r => r.innerText.replace(/\s+/g, ' ').slice(0, 90)));
+    const alerts = await look();
+    console.log(`${name} Hinweise (${before} neu): ${JSON.stringify(alerts)}`);
+    const has = re => alerts.some(a => re.test(a));
+    check(has(/^NVIDIA NVDA.*fällt unter den 200/) && has(/^Tesla.*steigt über den 200/) && has(/^AMD.*morgen Quartalszahlen/) && has(/^Micron.*−6,2 %/), `${name}: Hinweise ${JSON.stringify(alerts)}`);
+    check(/^NVIDIA/.test(alerts[0]), `${name}: wichtigster Hinweis zuerst? ${alerts[0]}`);
+    check(before >= 3, `${name}: Zahl am Menü ${before}`);
+    await p.waitForTimeout(2600);
+    check(await badge() === 0, `${name}: nach dem Lesen steht noch ${await badge()} am Menü`);
     // Hinweis-Typ abschalten
     await p.click('#hinweise .sa-set summary'); await p.click('#hinweise [data-smart="ma200"]'); await p.waitForTimeout(300);
     const after = await p.$$eval('#hinweise > .al-list .al-row', r => r.map(x => x.innerText.replace(/\s+/g, ' ').slice(0, 40)));
     check(!after.some(a => /200-Tage/.test(a)), `${name}: abgeschalteter Typ noch sichtbar ${JSON.stringify(after)}`);
     await p.click('#hinweise [data-smart="ma200"]'); await p.waitForTimeout(200);
-    try { if (name !== 'small') { await p.screenshot({ path: `${out}/${name}-home.png` }); await p.screenshot({ path: `${out}/${name}-home-full.png`, fullPage: true }); } } catch { /* Bildschirmfoto nur zur Ansicht */ }
-    const w = await p.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
-    check(w[0] <= w[1], `${name}: Startseite zu breit ${w}`);
     // Termine-Link zum Kalender
+    await p.evaluate(() => { location.hash = 'home'; }); await p.waitForTimeout(500);
     await p.click('#ovSmart a[href="#kalender"]'); await p.waitForTimeout(1500);
     const kal = await p.evaluate(() => ({ v: [...document.querySelectorAll('.view')].filter(v => !v.hidden).map(v => v.id).join(), top: document.getElementById('kalender') ? Math.round(document.getElementById('kalender').getBoundingClientRect().top) : null }));
-    check(kal.v === 'tools' && kal.top !== null && kal.top < 250, `${name}: Kalender-Link ${JSON.stringify(kal)}`);
+    check(kal.v === 'markt' && kal.top !== null && kal.top < 250, `${name}: Kalender-Link ${JSON.stringify(kal)}`);
     await ctx.close();
   }
   console.log('JS-Fehler:', JSON.stringify(errs));

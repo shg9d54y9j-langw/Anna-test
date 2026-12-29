@@ -110,14 +110,14 @@
     { key: "last", label: "Kurs", num: true, opt: true, get: x => x.last, cell: x => price(x.last) },
     { key: "ret12m", label: "12 Mon.", num: true, get: x => x.ret12m, cell: x => pc(x.ret12m, 0) },
     { key: "note", label: "Note", num: true, get: x => { const s = window.DTD.score && window.DTD.score(x.sym); return s && Number.isFinite(s.note) ? s.note : null; }, cell: x => { const s = window.DTD.score && window.DTD.score(x.sym); return s && Number.isFinite(s.note) ? `<b class="${window.DTD.scoreTone(s.note)}">${s.note}</b>` : `<span class="muted">–</span>`; } },
-    { key: "dnote", label: "Δ Note", num: true, opt: true, get: x => { const h = window.DTD.noteHistory && window.DTD.noteHistory(x.sym); return h && fin(h.delta) ? h.delta : null; }, cell: x => { const h = window.DTD.noteHistory && window.DTD.noteHistory(x.sym); return h && fin(h.delta) ? `<span class="${h.delta > 0 ? "up" : h.delta < 0 ? "down" : ""}" title="zum Stand ${h.base === "m1" ? "vor einem Monat" : "vor einer Woche"}">${h.delta > 0 ? "+" : ""}${fmt(h.delta, 0)}</span>` : `<span class="muted">–</span>`; } },
-    { key: "fs", label: "Finanz", num: true, opt: true, get: x => { const fsd = window.DTD.finStrength && window.DTD.finStrength(x.sym); return fsd ? fsd.p / fsd.n : null; }, cell: x => { const fsd = window.DTD.finStrength && window.DTD.finStrength(x.sym); return fsd ? `<span class="fs-dot ${fsd.light}" title="Finanzkraft ${fsd.label}: ${fsd.p} von ${fsd.n} Punkten" aria-label="Finanzkraft ${fsd.label}, ${fsd.p} von ${fsd.n}"></span>${fsd.p}/${fsd.n}` : `<span class="muted">–</span>`; } },
+    { key: "dnote", label: "Δ Note", num: true, opt: true, wide: true, get: x => { const h = window.DTD.noteHistory && window.DTD.noteHistory(x.sym); return h && fin(h.delta) ? h.delta : null; }, cell: x => { const h = window.DTD.noteHistory && window.DTD.noteHistory(x.sym); return h && fin(h.delta) ? `<span class="${h.delta > 0 ? "up" : h.delta < 0 ? "down" : ""}" title="zum Stand ${h.base === "m1" ? "vor einem Monat" : "vor einer Woche"}">${h.delta > 0 ? "+" : ""}${fmt(h.delta, 0)}</span>` : `<span class="muted">–</span>`; } },
+    { key: "fs", label: "Finanz", num: true, opt: true, wide: true, get: x => { const fsd = window.DTD.finStrength && window.DTD.finStrength(x.sym); return fsd ? fsd.p / fsd.n : null; }, cell: x => { const fsd = window.DTD.finStrength && window.DTD.finStrength(x.sym); return fsd ? `<span class="fs-dot ${fsd.light}" title="Finanzkraft ${fsd.label}: ${fsd.p} von ${fsd.n} Punkten" aria-label="Finanzkraft ${fsd.label}, ${fsd.p} von ${fsd.n}"></span>${fsd.p}/${fsd.n}` : `<span class="muted">–</span>`; } },
     { key: "momRank", label: "Mom.", num: true, opt: true, get: x => x.momRank, cell: x => (Number.isFinite(x.momRank) ? x.momRank : "–") },
     { key: "trend", label: "Trend", get: x => ({ up: 2, flat: 1, down: 0, nodata: -1 })[trendOf(x)], cell: x => { const [l, c] = TREND[trendOf(x)]; return `<span class="light ${c}">${l}</span>`; } },
-    { key: "dHi52", label: "zum Hoch", num: true, opt: true, get: x => x.dHi52, cell: x => pc(x.dHi52, 0) },
+    { key: "dHi52", label: "zum Hoch", num: true, opt: true, wide: true, get: x => x.dHi52, cell: x => pc(x.dHi52, 0) },
     { key: "pe", label: "KGV", num: true, opt: true, get: x => F(x.sym).pe, cell: x => (Number.isFinite(F(x.sym).pe) ? fmt(F(x.sym).pe, 1) : "–") },
-    { key: "revG", label: "Umsatz +", num: true, opt: true, get: x => F(x.sym).revG, cell: x => pc(F(x.sym).revG, 0) },
-    { key: "buy", label: "Analysten", num: true, opt: true, get: x => buyPct(x), cell: x => (Number.isFinite(buyPct(x)) ? `${fmt(buyPct(x), 0)} %` : "–") },
+    { key: "revG", label: "Umsatz +", num: true, opt: true, wide: true, get: x => F(x.sym).revG, cell: x => pc(F(x.sym).revG, 0) },
+    { key: "buy", label: "Analysten", num: true, opt: true, wide: true, get: x => buyPct(x), cell: x => (Number.isFinite(buyPct(x)) ? `${fmt(buyPct(x), 0)} %` : "–") },
     { key: "surprise", label: "Zahlen", num: true, only: "earnings", get: x => surprise(x), cell: x => `${pc(surprise(x), 0)}<div class="muted small">${x.lastEarn ? new Date(`${x.lastEarn.date}T12:00:00Z`).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" }) : ""}</div>` },
     { key: "plan", label: "Plan", opt: true, get: x => planState(x.sym) || "", cell: x => { const p = PLAN[planState(x.sym)]; return p ? `<span class="light ${p[1]}">${p[0]}</span>` : `<span class="muted">–</span>`; } },
   ];
@@ -125,13 +125,13 @@
     const f = filter(), rows = screen(f);
     const cols = COLS.filter(c => !c.only || c.only === ui.preset);
     const hide = new Set((PRESETS[ui.preset] || {}).phoneHide || []);
-    const cls = c => `${c.num ? "num " : ""}${c.opt || hide.has(c.key) ? "opt" : ""}`;
+    const cls = c => `${c.num ? "num " : ""}${c.opt || hide.has(c.key) ? "opt" : ""}${c.wide && c.key !== ui.sort ? " wide" : ""}`;
     const col = cols.find(c => c.key === ui.sort) || cols.find(c => c.key === "momRank");
     rows.sort((a, b) => { const va = col.get(a), vb = col.get(b); if (va === vb) return 0; if (va === null || va === undefined || va === "") return 1; if (vb === null || vb === undefined || vb === "") return -1; return (va < vb ? -1 : 1) * ui.dir; });
     const inds = fund ? [...new Set(Object.values(fund.items).map(x => x.ind).filter(Boolean))].sort() : [];
     const sel = (id, opts, val) => `<select id="${id}">${opts.map(([v, l]) => `<option value="${esc(v)}"${String(v) === String(val ?? "") ? " selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
     const inp = (id, val, ph) => `<input id="${id}" inputmode="decimal" value="${val ?? ""}" placeholder="${ph}">`;
-    const noFund = !fund ? "Kennzahlen und Insider-Daten kommen mit dem ersten nächtlichen Lauf." : !fund.available.insider ? "Insider-Daten liefert Finnhub im Gratis-Tarif nicht – dafür OpenInsider (unten)." : "";
+    const noFund = !fund ? "Die Bilanzdaten sind gerade nicht erreichbar, daher fehlen viele Noten. „Momentum-Führer“ und „Neue Jahreshochs“ gehen trotzdem." : !fund.available.insider ? "Insider-Daten liefert Finnhub im Gratis-Tarif nicht – dafür OpenInsider (unten)." : "";
     return `<article class="card" data-section="Screener" id="screener">
       <div class="card-head"><h2 class="card-title">Screener</h2><span class="muted small">${stocks ? `${rows.length} von ${stocks.items.length} Werten` : "lade …"}</span></div>
       <div class="seg wrap-seg" role="group" aria-label="Vorlagen">${Object.entries(PRESETS).map(([k, p]) => `<button type="button" data-preset="${k}" aria-pressed="${ui.preset === k}">${p.label}</button>`).join("")}</div>
@@ -153,7 +153,7 @@
         </div>
         <div class="btn-row" style="margin-top:10px"><button type="button" class="btn ghost" data-act="scApply">Filtern</button><button type="button" class="btn ghost" data-act="scReset">Zurücksetzen</button></div>
       </details>
-      <div class="table-wrap" style="margin-top:12px"><table class="scr"><thead><tr>${cols.map(c => `<th class="${cls(c)}"><button type="button" class="th-btn" data-sort="${c.key}">${c.label}${ui.sort === c.key ? (ui.dir < 0 ? " ↓" : " ↑") : ""}</button></th>`).join("")}</tr></thead>
+      <div class="table-wrap scr-wrap" style="margin-top:12px"><table class="scr"><thead><tr>${cols.map(c => `<th class="${cls(c)}"><button type="button" class="th-btn" data-sort="${c.key}">${c.label}${ui.sort === c.key ? (ui.dir < 0 ? " ↓" : " ↑") : ""}</button></th>`).join("")}</tr></thead>
         <tbody>${rows.slice(0, scrMax()).map(x => `<tr>${cols.map(c => `<td class="${cls(c)}">${c.cell(x)}</td>`).join("")}</tr>`).join("") || `<tr><td colspan="${cols.length}" class="muted">Kein Wert erfüllt alle Bedingungen.</td></tr>`}</tbody></table></div>
       ${rows.length > SCR_LIMIT && !allOpen() ? `<button type="button" class="btn ghost more-btn" data-act="${scrAll ? "scrLess" : "scrAll"}" aria-expanded="${scrAll}">${scrAll ? "Weniger zeigen" : `Mehr zeigen (${Math.min(rows.length, 120)})`}</button>` : ""}
       ${rows.length > 120 && scrMax() === 120 ? `<p class="hint">Gezeigt werden die ersten 120 – enger filtern oder anders sortieren.</p>` : ""}

@@ -45,7 +45,7 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
 
   // 1) Besuch vor 20 Stunden, neue Daten seitdem
   const A = await page(visit);
-  const card = await A.p.$('#ovSmart [data-section="Seit dem letzten Besuch"]');
+  const card = await A.p.$('#ovSmart [data-home="since"] .card');
   const txt = card ? (await card.innerText()).replace(/\s+/g, ' ') : '';
   console.log('  ', txt.slice(0, 300));
   check(!!card && /gestern|heute/.test(txt), 'Karte erscheint mit Zeitpunkt des letzten Besuchs');
@@ -55,7 +55,7 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
   check(rows.some(r => /^Apple AAPL/.test(r) && /Kurs −3,0 %/.test(r) && /WATCHLIST/i.test(r)), 'AAPL −3 % (Watchlist)');
   check(rows.some(r => /^Tesla.* TSLA/.test(r) && !/Kurs/.test(r) && new RegExp(`Gesamtnote ${notes.TSLA + 6} → ${notes.TSLA} ▼`).test(r)), 'TSLA: nur die Note fiel um 6 Punkte (ohne Kurszeile)');
   check(!rows.some(r => /^Coca/.test(r)), 'KO (−0,2 %, Note gleich) nicht aufgeführt');
-  check(await A.p.$eval('#ovSmart', e => { const c = e.querySelector('[data-section="Seit dem letzten Besuch"]'); return c && [...e.children].map(k => k.dataset.home).join().startsWith('brief,depot,start,since'); }), 'steht auf der Startseite gleich nach „Heute wichtig“, Depot und Schnellknöpfen');
+  check(await A.p.$eval('#ovSmart', e => { const c = e.querySelector('[data-home="since"]'); return !!c && [...e.children].map(k => k.dataset.home).join().startsWith('brief,depot,start,since'); }), 'steht auf der Startseite gleich nach „Heute wichtig“, Depot und Schnellknöpfen');
   try { await card.screenshot({ path: `${out}/since-phone.png` }); } catch { /* Bildschirmfoto nur zur Ansicht */ }
   // Verlassen → neuer Vergleichsstand
   await A.p.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')); });
@@ -63,22 +63,22 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
   check(saved && Date.now() - Date.parse(saved.at) < 60e3 && saved.data && Math.abs(saved.px.NVDA - (saved.px.NVDA)) === 0 && Object.keys(saved.px).sort().join() === 'AAPL,KO,NVDA,TSLA', `beim Verlassen gespeichert (${saved && Object.keys(saved.px).join(',')})`);
   await A.p.evaluate(() => { delete document.hidden; });
   await A.p.reload(); await A.p.waitForSelector('#ovSmart [data-home="depot"] .pf-total', { timeout: 15000 }); await A.p.waitForTimeout(500);
-  check(!(await A.p.$('#ovSmart [data-section="Seit dem letzten Besuch"]')), 'gleich danach wieder geöffnet: keine Karte');
+  check(!(await A.p.$('#ovSmart [data-home="since"] .card')), 'gleich danach wieder geöffnet: keine Karte');
 
   // 2) Besuch vor 1 Stunde: keine Karte, Vergleichsstand bleibt
   const B = await page({ ...visit, at: ago(1) });
-  check(!(await B.p.$('#ovSmart [data-section="Seit dem letzten Besuch"]')), 'Besuch vor 1 Stunde: keine Karte');
+  check(!(await B.p.$('#ovSmart [data-home="since"] .card')), 'Besuch vor 1 Stunde: keine Karte');
   await B.p.evaluate(() => window.DTD.saveVisit());
   const kept = await B.p.evaluate(() => JSON.parse(localStorage.getItem('dtd-visit')).at);
   check(Math.abs(Date.parse(kept) - (Date.now() - 3600e3)) < 120e3, 'Vergleichsstand bleibt bei kurzem Abstand erhalten');
 
   // 3) Keine neuen Daten seit damals: keine Karte
   const C = await page({ ...visit, data: stocks.updated });
-  check(!(await C.p.$('#ovSmart [data-section="Seit dem letzten Besuch"]')), 'keine neuen Daten seit dem Besuch: keine Karte');
+  check(!(await C.p.$('#ovSmart [data-home="since"] .card')), 'keine neuen Daten seit dem Besuch: keine Karte');
 
   // 4) Erster Besuch: keine Karte, aber danach gespeichert
   const D = await page(null);
-  check(!(await D.p.$('#ovSmart [data-section="Seit dem letzten Besuch"]')), 'erster Besuch: keine Karte');
+  check(!(await D.p.$('#ovSmart [data-home="since"] .card')), 'erster Besuch: keine Karte');
   await D.p.evaluate(() => window.DTD.saveVisit());
   check(!!(await D.p.evaluate(() => localStorage.getItem('dtd-visit'))), 'erster Besuch: Stand gespeichert');
 

@@ -32,7 +32,7 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
   }
   const text = (p, sel) => p.$eval(sel, e => e.innerText.replace(/\s+/g, ' ')).catch(() => '');
 
-  // 1) Volle Bilanz im Bereich Werkzeuge
+  // 1) Volle Bilanz auf der Seite „Suchen“
   const p = await page(full);
   await p.goto(`http://localhost:${port}/#notebilanz`, { waitUntil: 'load' });
   await p.waitForSelector('#ntBody .nt-table', { timeout: 15000 }).catch(() => null);
@@ -90,7 +90,7 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
   if (link) {
     await link.click(); await p.waitForTimeout(1200);
     const st = await p.evaluate(() => ({ view: [...document.querySelectorAll('.view')].filter(v => !v.hidden).map(v => v.id).join(), top: document.getElementById('notebilanz') ? Math.round(document.getElementById('notebilanz').getBoundingClientRect().top) : null }));
-    check(st.view === 'tools' && st.top !== null && st.top < 260, `Sprung in die Werkzeuge zur Bilanz (Ansicht ${st.view}, oben ${st.top}px)`);
+    check(st.view === 'suchen' && st.top !== null && st.top < 260, `Sprung zur Bilanz auf der Seite „Suchen“ (Ansicht ${st.view}, oben ${st.top}px)`);
   }
 
   // 4) Früher Stand: noch keine Bilanz, Termine

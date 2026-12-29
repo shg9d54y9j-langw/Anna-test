@@ -27,7 +27,7 @@
     if (!x) return [];
     const f = S.fund(sym) || {}, plan = S.setup(sym), out = [];
     // Schlüssel für „schon gelesen“: gilt je Handelstag; was länger ansteht (Analysten, Insider, Quartalszahlen), meldet sich nur einmal
-    const add = (type, level, text, id) => out.push({ sym, name: x.name, type, level, text, where, key: `${sym}:${type}:${id || `${x.asOf}:${text.slice(0, 24)}`}` });
+    const add = (type, level, text, id) => out.push({ sym, name: x.name, type, level, text: text.replace(/(\d) (?=[%€$])/g, "$1\u00a0"), where, key: `${sym}:${type}:${id || `${x.asOf}:${text.slice(0, 24)}`}` });
     const prev = fin(x.chg1d) ? x.last / (1 + x.chg1d / 100) : null;
     for (const [type, d, label] of [["ma200", x.d200, "200"], ["ma50", x.d50, "50"]]) {
       const avg = avgOf(x, d);
@@ -94,7 +94,7 @@
         <div class="tchips">${Object.entries(TYPES).map(([k, l]) => `<button type="button" class="tchip" data-smart="${k}" aria-pressed="${!c.off.includes(k)}">${l}</button>`).join("")}</div>
         <p class="muted small">${"Notification" in window ? (Notification.permission === "granted" ? "Browser-Meldungen sind eingeschaltet – neue Hinweise melden sich, solange die Seite offen ist." : Notification.permission === "denied" ? "Browser-Meldungen sind blockiert – in den Website-Einstellungen erlauben." : `<button type="button" class="btn ghost small-btn" data-smart-notify>Als Browser-Meldung erlauben</button>`) : "Dieser Browser kann keine Meldungen anzeigen."}</p></details>`;
     return `<article class="card" data-section="Hinweise" id="hinweise" data-fold="hinweise">
-      <div class="card-head"><h2 class="card-title">Hinweise zu Ihren Aktien</h2><span class="muted small">${fresh.size ? `${fresh.size} neu` : A.length ? `${A.length} aktuell` : has ? "gerade ruhig" : "sobald Sie Aktien merken"}</span></div>
+      <div class="card-head"><h2 class="card-title">Hinweise zu Ihren Aktien</h2><span class="muted small">${fresh.size ? `${fresh.size} neu` : A.length ? `${A.length} aktuell` : has ? "gerade ruhig" : "noch keine"}</span></div>
       ${!has ? `<p class="small">Merken Sie Aktien mit dem Stern ☆ oder tragen Sie Ihre Aktien im <a href="#portfolio">Depot</a> ein – dann erscheinen hier Hinweise: Trendwechsel, Quartalszahlen, Analysten, Insider, Kaufzone.</p>`
         : A.length ? `<div class="al-list">${A.slice(0, 8).map(row).join("")}</div>${A.length > 8 ? `<details class="sa-more"><summary>${A.length - 8} weitere</summary><div class="al-list">${A.slice(8).map(row).join("")}</div></details>` : ""}`
         : `<p class="muted small">Gerade keine Hinweise – Ihre ${depot().length ? "Depot-Aktien und " : ""}gemerkten Aktien sind ruhig.</p>`}
@@ -116,9 +116,9 @@
   // Seite „Watchlist“ geöffnet: nach zwei Sekunden gelten die Hinweise als gelesen (die Markierung bleibt bis zum nächsten Zeichnen)
   let seenT = 0;
   function markRead() {
-    clearTimeout(seenT);
-    if ($("watchlist").hidden) return;
-    seenT = setTimeout(() => { if ($("watchlist").hidden || document.hidden || !S.get("stocks")) return; store.set(READ, list().map(a => a.key).slice(0, 300)); badge(); }, 2000);
+    if ($("watchlist").hidden) { clearTimeout(seenT); seenT = 0; return; }
+    if (seenT) return;   // nachladende Daten starten die zwei Sekunden nicht von vorn
+    seenT = setTimeout(() => { seenT = 0; if ($("watchlist").hidden || document.hidden || !S.get("stocks")) return; store.set(READ, list().map(a => a.key).slice(0, 300)); badge(); }, 2000);
   }
   window.addEventListener("dtd:view", markRead);
   window.DTD.smartAlerts = list;

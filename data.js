@@ -25,14 +25,14 @@
   function load(name, force = false) {
     if (!SRC[name]) return Promise.resolve(null);
     if (pending[name]) return pending[name];
-    // schon da – und beim erneuten Laden gerade erst geholt: nicht noch einmal übers Netz
-    if (name in cache && (!force || (cache[name] && Date.now() - (fetched[name] || 0) < 60 * 1000))) return Promise.resolve(cache[name]);
+    // schon da – und beim erneuten Laden gerade erst geholt: nicht noch einmal übers Netz (nach einem Fehlschlag frühestens nach 5 Sekunden)
+    if (name in cache && (!force || Date.now() - (fetched[name] || 0) < (cache[name] ? 60 : 5) * 1000)) return Promise.resolve(cache[name]);
     pending[name] = SRC[name](Date.now()).then(d => {
-      const old = cache[name];
-      if (d || !(name in cache)) cache[name] = d || null;
+      const old = cache[name], first = !(name in cache);
+      if (d || first) cache[name] = d || null;
       fetched[name] = Date.now();
       delete pending[name];
-      if (!old || !d || old.updated !== d.updated) window.dispatchEvent(new CustomEvent("dtd:shared", { detail: name }));
+      if (first || (d && (!old || old.updated !== d.updated))) window.dispatchEvent(new CustomEvent("dtd:shared", { detail: name }));
       return cache[name];
     });
     return pending[name];

@@ -277,7 +277,7 @@
     hintTo("skFirma", it && it.ind ? indName(it.ind) : "");
     if (!(x.earn && x.earn.date) && it && Array.isArray(it.earn) && it.earn.length) hintTo("skZahlen", `${it.earn.filter(q => q.a > q.e).length} von ${it.earn.length} über Erwartung`);
     if (!it) {
-      el.innerHTML = `<p class="muted small">${us ? (f ? "Für diese Aktie liefert Finnhub keine Kennzahlen." : "Die Kennzahlen kommen mit dem ersten nächtlichen Lauf.") : "Kennzahlen gibt es hier nur für US-Aktien."}</p><p class="small">${links}</p>`;
+      el.innerHTML = `<p class="muted small">${us ? (f ? "Für diese Aktie liefert Finnhub keine Kennzahlen." : "Die Kennzahlen sind gerade nicht erreichbar.") : "Kennzahlen gibt es hier nur für US-Aktien."}</p><p class="small">${links}</p>`;
       return;
     }
     // Finnhub gibt den Börsenwert in Millionen an – bei Firmen mit Sitz im Ausland teils in der Heimatwährung (TSMC in

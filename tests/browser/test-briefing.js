@@ -46,7 +46,7 @@ const stocks = fs.readFileSync(path.join(__dirname, 'fixtures', 'stocks.json'), 
   check(/\d+ Punkte heute prüfen/.test(say), `Zeile unter der Überschrift: ${say}`);
   try { await (await p.$('#briefing')).screenshot({ path: `${out}/briefing.png` }); } catch { /* Bildschirmfoto nur zur Ansicht */ }
   await p.click('#briefing .brief-row [data-open="KO"]'); await p.waitForTimeout(600);
-  check(await p.evaluate(() => location.hash === '#aktie' && document.getElementById('stockInput').value === 'KO'), 'Antippen öffnet die Aktie im Aktien-Check');
+  check(await p.evaluate(() => location.hash === '#aktie/KO' && !document.getElementById('aktie').hidden), 'Antippen öffnet die Seite der Aktie');
 
   // ohne Depot und Watchlist
   const q = await page({ 'dtd-wn-seen': 'zzz' });

@@ -175,7 +175,7 @@
       return `<div class="trow">
         <div class="trow-name"><b>${esc(themeName(t.key, info))}</b>${t.kind === "moon" ? ` <span class="muted small">1000-%-Idee</span>` : ""}</div>
         <div class="trow-state"><span class="light ${cls}">${lab}</span></div>
-        <div class="trow-num small"><span class="meter" role="img" aria-label="${t.up} von ${t.n} im Aufwärtstrend"><b style="width:${Math.round(share * 100)}%"></b></span>${t.up} von ${t.n} im Aufwärtstrend</div>
+        <div class="trow-num small"><span class="mini-bar" role="img" aria-label="${t.up} von ${t.n} im Aufwärtstrend"><b style="width:${Math.round(share * 100)}%"></b></span>${t.up} von ${t.n} im Aufwärtstrend</div>
         <div class="trow-num small">3 Monate ${pc(t.med3m, 0)}</div>
         <div class="trow-top">${t.top.length ? t.top.map(s => nameChip(s)).join(" ") : ""}</div>
       </div>`;

@@ -50,7 +50,7 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
     await width('Aktien-Check');
 
     // Screener: Note-Spalte, Vorlage, Stern
-    await p.goto(`http://localhost:${port}/#tools`, { waitUntil: 'load' });
+    await p.goto(`http://localhost:${port}/#suchen`, { waitUntil: 'load' });
     await p.waitForSelector('#toolsBody table.scr tbody tr', { timeout: 15000 });
     await p.click('#toolsBody [data-preset="best"]'); await p.waitForTimeout(300);
     const scr = await p.evaluate(() => ({ count: document.querySelector('#toolsBody [data-section="Screener"] .card-head .muted').textContent, head: [...document.querySelectorAll('#toolsBody [data-section="Screener"] thead th')].filter(t => getComputedStyle(t).display !== 'none').map(t => t.innerText.trim()).join('|'), top: [...document.querySelectorAll('#toolsBody [data-section="Screener"] tbody tr')].slice(0, 4).map(r => r.innerText.replace(/\s+/g, ' ').slice(0, 50)) }));
@@ -58,16 +58,18 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
     check(/note/i.test(scr.head) && !/^0 /.test(scr.count), `${name}: Screener ${JSON.stringify(scr)}`);
     await p.click('#toolsBody [data-section="Screener"] tbody tr:nth-child(1) .star'); await p.waitForTimeout(150);
     const starredSym = await p.$eval('#toolsBody [data-section="Screener"] tbody tr:nth-child(1) .star', e => e.dataset.watch);
-    await width('Werkzeuge');
-    // Lexikon
+    await width('Suchen');
+    // Lexikon (Seite „Wissen“)
+    await p.goto(`http://localhost:${port}/#lexikon`, { waitUntil: 'load' });
+    await p.waitForSelector('#lexikon [data-term="beta"]', { timeout: 15000 });
     const lex = await p.$$eval('#lexikon [data-term]', b => b.length);
     await (await p.$('#lexikon [data-term="beta"]')).click(); await p.waitForTimeout(200);
     check(lex >= 25 && /Beta/.test(await p.$eval('#drawerTitle', e => e.textContent)), `${name}: Lexikon ${lex}`);
     await p.click('#drawerClose');
     try { if (name !== 'small') await (await p.$('#lexikon')).screenshot({ path: `${out}/${name}-lexikon.png` }); } catch { /* Bildschirmfoto nur zur Ansicht */ }
 
-    // Watchlist im Portfolio
-    await p.goto(`http://localhost:${port}/#merkliste`, { waitUntil: 'load' });
+    // Watchlist
+    await p.goto(`http://localhost:${port}/#watchlist`, { waitUntil: 'load' });
     await p.waitForSelector('#watchBody .w-row', { timeout: 15000 });
     const wl = await p.$$eval('#watchBody .w-row', r => r.map(x => ({ sym: x.dataset.sym, t: x.innerText.replace(/\s+/g, ' ').slice(0, 80) })));
     console.log(`${name} Watchlist: ${JSON.stringify(wl)}`);
@@ -75,14 +77,13 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
     try { if (name !== 'small') await (await p.$('#watchBody')).screenshot({ path: `${out}/${name}-watch.png` }); } catch { /* Bildschirmfoto nur zur Ansicht */ }
     await openRows(p, '#watchBody .w-row:first-of-type'); await p.click('#watchBody .w-row[open] [data-watch]'); await p.waitForTimeout(200);
     check((await p.$$('#watchBody .w-row')).length === 1, `${name}: Entfernen aus der Watchlist`);
-    await width('Portfolio');
+    await width('Watchlist');
 
-    // Sterne in HotStuff und Swing-Planer
-    await p.goto(`http://localhost:${port}/#hot`, { waitUntil: 'load' }); await p.waitForSelector('#hotBody .idea [data-watch]', { state: 'attached', timeout: 15000 }).catch(() => null);
-    const hs = (await p.$$('#hotBody .idea [data-watch]')).length;
-    await p.goto(`http://localhost:${port}/#swing`, { waitUntil: 'load' }); await p.waitForSelector('#swingBody .idea [data-watch]', { state: 'attached', timeout: 15000 }).catch(() => null);
-    const ss = (await p.$$('#swingBody .idea [data-watch]')).length;
-    check(hs > 0 && ss > 0, `${name}: Sterne HotStuff ${hs}, Swing ${ss}`);
+    // Jede Kaufidee lässt sich auf die Watchlist setzen
+    await p.goto(`http://localhost:${port}/#ideen`, { waitUntil: 'load' }); await p.waitForSelector('#ideenListe .idea [data-watch]', { state: 'attached', timeout: 15000 }).catch(() => null);
+    const stars = await p.evaluate(() => ['#ideenListe', '#bald'].map(s => { const r = [...document.querySelectorAll(`${s} .idea`)]; return r.length > 0 && r.every(e => e.querySelector('[data-watch]')); }));
+    check(stars.every(Boolean), `${name}: Stern bei jeder Kaufidee ${JSON.stringify(stars)}`);
+    await width('Kaufideen');
     await ctx.close();
   }
   console.log('JS-Fehler:', JSON.stringify(errs));

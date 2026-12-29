@@ -1358,7 +1358,7 @@ ${context()}`;
     stopSpeaking();
     renderSettings();
     setView("settings");
-    const f = sec ? $(sec) : null;
+    const f = sec ? setEl.querySelector(`label[for="${sec}"]`) || $(sec) : null;   // samt Beschriftung
     setEl.scrollTop = f ? f.offsetTop - setEl.offsetTop - 44 : 0;
     if (sec === "miaKI" && finePointer()) $("miaKey").focus();
   }

@@ -887,8 +887,8 @@ html { overscroll-behavior-y: contain; }   /* eigene Geste statt der des Browser
 .swing-more > summary { font-size: 13px; }
 .pf-body .swing-more p { margin: 10px 0 0; line-height: 1.55; }
 .steps + p { margin-top: 12px; }
-.meter { display: inline-block; width: 46px; height: 8px; border-radius: 4px; background: var(--surface-3); vertical-align: middle; margin-right: 6px; position: relative; overflow: hidden; }
-.meter > b { position: absolute; inset: 0 auto 0 0; background: var(--accent); border-radius: 4px; }
+.mini-bar { display: inline-block; width: 46px; height: 8px; border-radius: 4px; background: var(--surface-3); vertical-align: middle; margin-right: 6px; position: relative; overflow: hidden; }
+.mini-bar > b { position: absolute; inset: 0 auto 0 0; background: var(--accent); border-radius: 4px; }
 .swing-h3 { margin: 18px 0 8px; font-size: 14px; font-weight: 600; }
 td.wrap { white-space: normal; min-width: 150px; }
 .trow { display: grid; grid-template-columns: minmax(180px, 2.2fr) 130px minmax(170px, 1.3fr) 120px minmax(120px, 1.4fr); gap: 6px 14px; align-items: center; padding: 12px 0; }
@@ -909,7 +909,7 @@ table.swing-ledger td { vertical-align: top; }
   table.swing-ledger .opt { display: none; }
   table.swing-ledger th, table.swing-ledger td { padding: 9px 7px; }
   td.wrap { min-width: 110px; }
-  .meter { width: 30px; }
+  .mini-bar { width: 30px; }
 }
 
 /* ---------- Portfolio ---------- */
@@ -1031,6 +1031,9 @@ table.swing-ledger td { vertical-align: top; }
 .scr-grid { margin-top: 8px; }
 table.scr td { vertical-align: top; }
 table.scr .scr-name { max-width: 210px; }
+.scr-wrap { container-type: inline-size; }
+.scr-wrap .scr-name { min-width: 104px; }
+@container (max-width: 960px) { table.scr .wide { display: none; } }   /* Tablet und kleiner Laptop: lieber weniger Spalten als zerdrückte Namen */
 .scr-who { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 6px; margin-left: -6px; }
 table.scr .light { font-size: 12px; }
 .th-btn { background: none; border: none; color: inherit; font: inherit; cursor: pointer; padding: 0; }
@@ -1125,6 +1128,7 @@ table .who-btn b { max-width: 100%; }
 .w-list { display: grid; }
 /* Watchlist: gleiche Zeilen wie die Positionen, ohne Tages-Spalte; auf der Startseite als Knopf in den Aktien-Check */
 .w-row.pf-row, .w-row > .pf-row { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.2fr) minmax(96px, auto); }
+.w-link.pf-row { grid-template-columns: minmax(0, 1fr) auto auto; }
 .w-row .pf-worth i { color: var(--muted); font-style: normal; font-weight: 500; }
 .w-row .pf-n, .idea .pf-n { padding: 0 7px; font-style: normal; white-space: nowrap; }
 .w-link { width: calc(100% + 2 * var(--card-x)); border: 0; background: transparent; color: inherit; font: inherit; text-align: left; }
@@ -1687,6 +1691,7 @@ details.card[open] > summary { margin-bottom: 0; }
 details.card[open] > summary::after { transform: translateY(3px) rotate(-135deg); }
 details.card:not([open]) { box-shadow: none; }
 details.card:not([open]):hover { background: var(--surface-2); }
+#jStats { grid-template-columns: repeat(auto-fit, minmax(max(132px, 30%), 1fr)); }
 .no-trades :is(#jToday, #jStats, #jInsights, #psychJournal, .j-more), #journal:not(.no-trades) .j-empty { display: none; }
 .join-prev { margin-top: calc(-1px - var(--gap)); border-top-left-radius: 0; border-top-right-radius: 0; }
 .join-next { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }

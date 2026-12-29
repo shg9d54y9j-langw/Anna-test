@@ -76,7 +76,7 @@
     if (!host || $("watchlist").hidden) return;
     const l = sorted();
     redraw(host, l.length
-      ? `<article class="card"><div class="pf-list">${l.map(s => row(s)).join("")}</div><p class="hint">Betrag: Greift der Stop, verlieren Sie höchstens ${window.DTD.plan ? fmt(window.DTD.plan.cfg().risk, window.DTD.plan.cfg().risk % 1 ? 1 : 0) : 1} % Ihres Depots. Antippen zeigt Stop, Verkaufslinie und Gründe.</p></article>`
+      ? `<article class="card"><div class="card-head"><h2 class="card-title">Ihre Watchlist</h2><span class="muted small">${l.length} ${l.length === 1 ? "Aktie" : "Aktien"}</span></div><div class="pf-list">${l.map(s => row(s)).join("")}</div><p class="hint">Betrag: Greift der Stop, verlieren Sie höchstens ${window.DTD.plan ? fmt(window.DTD.plan.cfg().risk, window.DTD.plan.cfg().risk % 1 ? 1 : 0) : 1} % Ihres Depots. Antippen zeigt Stop, Verkaufslinie und Gründe.</p></article>`
       : `<article class="card"><p class="small">Noch leer. Tippen Sie bei einer Aktie auf den Stern ☆, dann steht hier, wann und mit wie viel Sie einsteigen. Oder sagen Sie Mia: „Setz Apple auf die Watchlist.“</p><div class="btn-row"><a class="btn" href="#suchen">Aktie suchen</a><a class="btn ghost" href="#ideen">Kaufideen ansehen</a></div></article>`);
     if (window.DTD.fillWhy) window.DTD.fillWhy(host);
   }

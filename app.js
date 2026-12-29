@@ -926,6 +926,7 @@ function limitHtml(s) {
 function renderJ() {
   const s = journalSummary(), cur = jCur();
   $("journal").classList.toggle("no-trades", !journal.length);   // leeres Journal: nur „Trade eintragen“ zeigen
+  $("jToday").hidden = !s.trades;   // Tageslimit nur an Tagen mit einem Trade, sonst steht es unter „Day-Trade planen“
   $("jToday").innerHTML = `
     <article class="card ${s.stop ? "reco no" : ""}">
       <h2 class="card-title">Heute</h2>

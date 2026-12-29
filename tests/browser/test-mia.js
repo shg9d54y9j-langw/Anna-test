@@ -249,7 +249,8 @@ const SPEECH = () => {
 
   // 10) Sicherungsdatei ohne Schlüssel, Schlüssel nie im Protokoll
   await p.click('[data-mia="close"]');
-  await p.waitForTimeout(400);
+  await p.evaluate(() => { location.hash = 'pfBackup'; });
+  await p.waitForSelector('#pfBackup [data-act="backup"]'); await p.waitForTimeout(600);
   const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#pfBackup [data-act="backup"]')]);
   const file = path.join(out, 'mia-backup.json');
   await dl.saveAs(file);

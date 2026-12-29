@@ -93,16 +93,30 @@
 
     <section id="journal" class="view" aria-label="Journal" hidden>
       <div class="view-head">
-        <h1>Ihre abgeschlossenen Trades</h1>
+        <h1>Abgeschlossene Trades</h1>
         <p class="lead">Für die Steuer und um aus Gewinnen und Fehlern zu lernen. Bleibt nur in diesem Browser.</p>
-        <div class="btn-row j-more"><button type="button" class="btn ghost" id="jExport">Als CSV exportieren</button></div>
       </div>
       <article class="card j-empty"><h2 class="card-title">Noch kein Verkauf</h2>
         <p>Verkaufen Sie eine Aktie, tragen Sie es im <a href="#portfolio">Depot</a> bei der Aktie unter „Mehr …“ ein. Gewinn oder Verlust stehen dann auch hier, in Euro und mit der geschätzten Steuer.</p>
         <p class="muted small">Meldungen von Trade Republic und Kontoauszüge liest die App im <a href="#bdImport">Haushalt unter „Einlesen“</a>.</p></article>
       <div id="jToday"></div>
+      <div class="stats" id="jStats"></div>
+      <p class="hint" id="jFx" hidden>Die Wechselkurse sind gerade nicht da. Dollar- und Euro-Trades stehen deshalb noch ungerechnet nebeneinander.</p>
+      <article class="card" id="jInsights" data-section="Auswertung" data-fold="jInsights"></article>
+      <article class="card" id="psychJournal" data-fold="psychJournal"></article>
+      <article class="card j-more" data-fold="jChart">
+        <div class="card-head"><h2 class="card-title">Gewinn und Verlust</h2><span class="muted small">Verlauf</span></div>
+        <div class="chart-host" id="jChart"></div>
+      </article>
+      <article class="card j-more" data-fold="jTable">
+        <div class="card-head"><h2 class="card-title">Alle Trades</h2><span class="muted small">Liste, CSV</span></div>
+        <div class="table-wrap">
+          <table id="jTable"><thead></thead><tbody></tbody></table>
+        </div>
+        <div class="btn-row"><button type="button" class="btn ghost" id="jExport">Als CSV exportieren</button></div>
+      </article>
       <article class="card" data-section="Trade eintragen" data-fold="jForm">
-        <div class="card-head"><h2 class="card-title">Trade eintragen</h2><span class="muted small">für die Steuer</span></div>
+        <div class="card-head"><h2 class="card-title">Trade eintragen</h2><span class="muted small">von Hand</span></div>
         <form id="jForm" class="calc">
           <label>Symbol<input id="jSym" required placeholder="AAPL" maxlength="20"></label>
           <label>Richtung<select id="jDir"><option>Long</option><option>Short</option></select></label>
@@ -113,20 +127,6 @@
           <label>Notiz<input id="jNote" placeholder="Setup, Fehler, Lernpunkt" maxlength="200"></label>
           <div class="btn-row"><button type="submit" class="btn">Eintragen</button></div>
         </form>
-      </article>
-      <div class="stats" id="jStats"></div>
-      <p class="hint" id="jFx" hidden>Die Wechselkurse sind gerade nicht da. Dollar- und Euro-Trades stehen deshalb noch ungerechnet nebeneinander.</p>
-      <article class="card" id="jInsights" data-section="Auswertung" data-fold="jInsights"></article>
-      <article class="card" id="psychJournal" data-fold="psychJournal"></article>
-      <article class="card j-more" data-fold="jChart">
-        <div class="card-head"><h2 class="card-title">Gewinn und Verlust</h2><span class="muted small">Verlauf über alle Trades</span></div>
-        <div class="chart-host" id="jChart"></div>
-      </article>
-      <article class="card j-more" data-fold="jTable">
-        <div class="card-head"><h2 class="card-title">Alle Trades</h2><span class="muted small">Liste zum Sortieren und Löschen</span></div>
-        <div class="table-wrap">
-          <table id="jTable"><thead></thead><tbody></tbody></table>
-        </div>
       </article>
       <div id="journalExtra" class="stack"></div>
     </section>

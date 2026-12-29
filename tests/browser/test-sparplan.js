@@ -40,9 +40,9 @@ const MONTHS = ['Jänner', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', '
   }
 
   const p = await open();
-  check(await p.$eval('#vermoegen', e => !e.hidden), 'Sprung #sparplan öffnet den Bereich Vermögen');
+  check(await p.$eval('#rechner', e => !e.hidden), 'Sprung #sparplan öffnet die Seite „Rechner“');
   await p.waitForTimeout(300);
-  check((await p.$$eval('#vermoegen > .subnav button', bs => bs.map(x => x.textContent))).includes('Sparplan'), 'Knopf „Sparplan“ in der Leiste „Springen zu“');
+  check((await p.$$eval('#rechner > .subnav button', bs => bs.map(x => x.textContent))).includes('Sparplan'), 'Knopf „Sparplan“ in der Leiste „Springen zu“');
 
   // 1) Rentenformel: 100 € am Monatsanfang, 6 % im Jahr, 10 Jahre, ohne Kosten und Dividenden
   await set(p, { start: 0, rate: 100, years: 10, ret: 6, goal: '', ter: 0, fee: 0, dyn: 0, infl: 2, div: 0 });

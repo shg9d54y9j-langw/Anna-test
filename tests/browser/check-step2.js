@@ -56,7 +56,7 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
     await p.click('.cmp-pill'); await p.waitForSelector('#vergleich table.cmp', { timeout: 15000 }); await p.waitForTimeout(400);
     const cmp = await p.evaluate(() => ({ cols: [...document.querySelectorAll('#vergleich thead .cmp-col [data-open]')].map(b => b.textContent.trim()), rows: document.querySelectorAll('#vergleich tbody tr').length, best: document.querySelectorAll('#vergleich td.best').length, charts: document.querySelectorAll('#vergleich [data-tv]').length, top: Math.round(document.getElementById('vergleich').getBoundingClientRect().top), pillHidden: document.querySelector('.cmp-pill').hidden }));
     console.log(`${name} Vergleichstabelle: ${cmp.cols.join(' vs ')} · ${cmp.rows} Zeilen · ${cmp.best} beste Werte · ${cmp.charts} Diagramme · oben ${cmp.top}px`);
-    check(cmp.cols.length === 2 && cmp.rows >= 25 && cmp.best >= 10 && cmp.charts === 2 && cmp.pillHidden && (await view()) === 'tools', `${name}: Vergleich ${JSON.stringify(cmp)}`);
+    check(cmp.cols.length === 2 && cmp.rows >= 25 && cmp.best >= 10 && cmp.charts === 2 && cmp.pillHidden && (await view()) === 'suchen', `${name}: Vergleich ${JSON.stringify(cmp)}`);
     try { if (name !== 'small') await (await p.$('#vergleich')).screenshot({ path: `${out}/${name}-compare.png` }); } catch { /* Bildschirmfoto nur zur Ansicht */ }
     await width('Vergleich');
     await p.click('#vergleich .cmp-x'); await p.waitForTimeout(250);
@@ -65,7 +65,8 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
     await p.click('#vergleich [data-cmp-clear]'); await p.waitForTimeout(250);
     check(!(await p.$('#vergleich table')) && /Aktien vergleichen/i.test(await p.$eval('#vergleich', e => e.textContent).catch(() => '')) && await p.evaluate(() => { const v = document.getElementById('vergleich'), s = document.getElementById('screener'); return !!(v && s && (s.compareDocumentPosition(v) & Node.DOCUMENT_POSITION_FOLLOWING)); }), `${name}: nach „Alle entfernen“ keine Tabelle mehr, Erklärung unter dem Screener`);
 
-    // Branchen-Rotation
+    // Branchen-Rotation (Seite „Markt“)
+    await p.evaluate(() => { location.hash = 'branchen'; });
     await p.waitForSelector('#branchen .sec-row', { timeout: 15000 });
     const sec = await p.evaluate(() => [...document.querySelectorAll('#branchen .sec-row summary')].slice(0, 5).map(s => s.innerText.replace(/\s+/g, ' ')));
     console.log(`${name} Branchen (3 M): ${JSON.stringify(sec.slice(0, 3))}`);
@@ -87,7 +88,7 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
     await p.click('#skPeers [data-industry]'); await p.waitForTimeout(1200);
     const scr = await p.evaluate(() => ({ v: [...document.querySelectorAll('.view')].filter(v => !v.hidden).map(v => v.id).join(), ind: (document.getElementById('scInd') || {}).value, count: (document.querySelector('#screener .card-head .muted') || {}).textContent }));
     console.log(`${name} Branche im Screener: ${JSON.stringify(scr)}`);
-    check(scr.v === 'tools' && scr.ind === 'Semiconductors', `${name}: Branche im Screener ${JSON.stringify(scr)}`);
+    check(scr.v === 'suchen' && scr.ind === 'Semiconductors', `${name}: Branche im Screener ${JSON.stringify(scr)}`);
     await ctx.close();
   }));
   console.log('JS-Fehler:', JSON.stringify(errs));

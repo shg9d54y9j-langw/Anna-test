@@ -92,7 +92,7 @@
     const st = S.get("stocks"), sw = S.get("swing");
     if (!st) return "";
     const mine = new Set(depot().map(h => h.sym)), watch = new Set(window.DTD.watch ? window.DTD.watch.list() : []);
-    const ideas = new Set(sw ? sw.setups.filter(s => s.state === "buy").map(s => s.sym) : []);
+    const ideas = new Set(sw ? sw.setups.filter(s => s.state === "buy" && !pennyStock(s)).map(s => s.sym) : []);
     const rank = x => (mine.has(x.sym) ? 0 : watch.has(x.sym) ? 1 : 2), now = Date.now();
     const rows = st.items.filter(x => (mine.has(x.sym) || watch.has(x.sym) || ideas.has(x.sym)) && x.earn && x.earn.date)
       .map(x => ({ x, t: Date.parse(`${x.earn.date}T12:00:00Z`) })).filter(r => r.t - now >= -864e5 / 2 && r.t - now <= 7.5 * 864e5).sort((a, b) => a.t - b.t || rank(a.x) - rank(b.x));

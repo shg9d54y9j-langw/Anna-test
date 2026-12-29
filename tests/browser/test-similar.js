@@ -37,7 +37,7 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
     const first = await p.$('#skSimilar .sim-row [data-open]');
     const target = first ? await first.evaluate(e => e.dataset.open) : '';
     if (first) { await first.evaluate(e => e.scrollIntoView({ block: 'center' })); await first.click(); await p.waitForTimeout(800); }
-    check(target && (await p.inputValue('#stockInput')) === target, `${name}: Antippen öffnet ${target}`);
+    check(target && (await p.evaluate(() => decodeURIComponent(location.hash))) === `#aktie/${target}`, `${name}: Antippen öffnet ${target}`);
     const ov = await p.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
     check(ov[0] <= ov[1], `${name}: kein seitliches Scrollen (${ov[0]} ≤ ${ov[1]})`);
     try { if (name === 'phone') await (await p.$('#skSimilar')).screenshot({ path: `${out}/similar-phone.png` }); } catch { /* Bildschirmfoto nur zur Ansicht */ }

@@ -36,7 +36,7 @@
     window.dispatchEvent(new Event("dtd:sections"));
   }
   const ACT = {
-    mia: () => D.openMia("set:miaAnrede"), plan: () => D.openMia("set:miaPlan"), layout: () => D.layout.open(), account: () => D.openAccount(),
+    mia: () => D.openMia("set:miaName"), plan: () => D.openMia("set:miaPlan"), layout: () => D.layout.open(), account: () => D.openAccount(),
     status: () => D.openDataStatus(), guide: () => D.showGuide(), install: () => D.installApp(),
   };
   document.addEventListener("click", e => {
