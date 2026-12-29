@@ -1,6 +1,6 @@
 // ---------- Screener, Vergleich und Insider-Käufe (Seite „Suchen“), Quartalszahlen und Branchen (Seite „Markt“) ----------
 // Die Funktionen bekannter Börsen-Werkzeuge, gebaut aus den Daten dieser Seite: stocks.json (eToro-Kurse, Analysten und
-// Quartalszahlen von Finnhub, 2× pro Börsentag), fund.json (Kennzahlen, Branche, Insider-Geschäfte – nachts von Finnhub),
+// Quartalszahlen von Finnhub, an Börsentagen meist zweimal), fund.json (Kennzahlen, Branche, Insider-Geschäfte – nachts von Finnhub),
 // swing.json (Kaufregeln). Welche Aktien Ihnen gehören, bleibt nur in diesem Browser.
 (() => {
   const fin = Number.isFinite;
@@ -243,7 +243,7 @@
       <ul class="checklist">
         ${item("Telefonkonferenzen zu Quartalszahlen:", `live und als Mitschrift in der kostenlosen ${A("https://quartr.com/app", "Quartr-App")} – Ton und Mitschriften lassen sich nicht frei einbinden.`)}
         ${item("Was große Investoren halten:", `${A("https://dataroma.com/", "Dataroma")} zeigt die Depots bekannter Investoren aus den Pflichtmeldungen (bis zu 45 Tage verzögert). Auf der Seite jeder Aktie führt ein Link direkt dorthin.`)}
-        ${item("Kursalarme in Echtzeit:", `${A("https://www.tradingview.com/", "TradingView")} (kostenloses Konto). Ihre <a href="#alarme">Kursalarme</a> hier werden zweimal pro Börsentag geprüft, mit Handy-Meldungen etwa alle 15 Minuten.`)}
+        ${item("Kursalarme in Echtzeit:", `in der App Ihres Brokers oder bei ${A("https://www.tradingview.com/", "TradingView")} (kostenloses Konto). Ihre <a href="#alarme">Kursalarme</a> hier werden nur mit jedem neuen Kursstand geprüft, an Börsentagen meist zweimal.`)}
         ${item("Depot über mehrere Broker:", `${A("https://www.portfolio-performance.info/", "Portfolio Performance")} (kostenlos, am Computer) – sobald echtes Geld bei mehreren Anbietern liegt.`)}
         ${item("ETF-Mischungen zurückrechnen:", `${A("https://curvo.eu/backtest/", "Curvo Backtest")} (kostenlos, europäische ETFs).`)}
       </ul>

@@ -826,14 +826,12 @@ details.info .calc { margin-top: 12px; }
 .ideas, .broker-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 10px 32px; }
 .broker { display: grid; gap: 9px; align-content: start; padding: 18px 0 14px; min-width: 0; border-top: 1px solid var(--line-2); }
 
-/* ---------- Live-Anzeige ---------- */
-.livechip { display: inline-flex; align-items: center; gap: 8px; padding: 6px 0; border: none; background: transparent; font-size: 13px; white-space: nowrap; margin-left: 10px; color: var(--text-2); }
+/* ---------- Kopfzeile: Punkt und Uhrzeit der Kurse, öffnet den Datenstand ---------- */
+.livechip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 0; border: none; background: transparent; font-size: 13px; white-space: nowrap; margin-left: 10px; color: var(--text-2); }
 .livechip b { font: 600 12.5px var(--font); color: var(--text); }
-.livechip .dot { width: 7px; height: 7px; border: none; border-radius: 50%; background: var(--up); display: inline-block; box-shadow: 0 0 0 3px var(--up-bg); animation: lcblink 2s ease-in-out infinite; }
-.livechip .lc-clock { font-size: 13px; color: var(--text); }
-@keyframes lcblink { 50% { opacity: .35; } }
-@media (prefers-reduced-motion: reduce) { .livechip .dot { animation: none; } }
-@media (max-width: 760px) { .livechip .lc-age { display: none; } .livechip { margin-left: auto; } }
+.livechip .dot { width: 7px; height: 7px; border: none; border-radius: 50%; background: var(--up); display: inline-block; box-shadow: 0 0 0 3px var(--up-bg); margin-right: 3px; }
+@media (max-width: 760px) { .livechip { margin-left: auto; } .livechip .lc-v { display: none; } }
+@media (max-width: 384px) { .livechip .lc-w { display: none; } }
 /* Signal-Tabelle des Trend-Bots: auf dem Handy ohne Nebenspalten, Name und gekauftes ETF unter dem Signal */
 @media (max-width: 760px) {
   table.sig th, table.sig td { padding: 10px 5px; }
@@ -1254,7 +1252,6 @@ table.cmp tr.cmp-sub th[scope="row"] { color: var(--muted); padding-left: 16px; 
   .appbar { position: sticky; top: 0; z-index: 25; gap: 6px 4px; padding-bottom: 8px; min-height: 54px; transition: transform .34s var(--ease), box-shadow .3s; }
   .appbar.away { transform: translateY(-101%); }
   .appbar:not(:has(#botsBtn:not([hidden]))) .sessions { display: none; }
-  .appbar .livechip .lc-clock { display: none; }
   .appbar .brand { order: 0; }
   .appbar .livechip { order: 2; margin-left: auto; }
   .appbar .set-btn { order: 3; margin-left: 0; }
@@ -1270,6 +1267,12 @@ table.cmp tr.cmp-sub th[scope="row"] { color: var(--muted); padding-left: 16px; 
   .appbar .wordmark { font-size: 19px; }
   .appbar .logo { width: 30px; height: 30px; }
   .appbar .brand { gap: 9px; }
+}
+@media (max-width: 340px) {
+  .appbar { column-gap: 2px; padding-left: 12px; padding-right: 8px; }
+  .appbar .wordmark { font-size: 17px; }
+  .appbar .brand { gap: 7px; }
+  .appbar .livechip { margin-left: 2px; gap: 4px; }
 }
 /* ---------- Klickbare Nachrichten ---------- */
 .nw-list { display: grid; }
@@ -1310,6 +1313,8 @@ table.cmp tr.cmp-sub th[scope="row"] { color: var(--muted); padding-left: 16px; 
 .appbar .sessions { margin-left: 12px; }
 @media (min-width: 1100px) { .appbar .qs { margin-left: 0; margin-right: auto; } .qs .suggest { left: 0; right: auto; } }
 @media (max-width: 1240px) { .qs-form .suggest-wrap { width: 210px; } .qs-kbd { display: none; } .qs-form input { padding-right: 12px; } }
+/* Tablet hochkant: alles in einer Zeile, sonst rutscht das Zahnrad in eine zweite */
+@media (min-width: 761px) and (max-width: 860px) { .appbar { column-gap: 10px; } .qs-form .suggest-wrap { width: 168px; } .appbar .livechip .lc-v { display: none; } .appbar .sessions { gap: 12px; margin-left: 6px; } }
 @media (max-width: 760px) {
   .appbar .qs { order: 1; margin-left: auto; }
   .appbar .livechip { margin-left: 8px; }
@@ -1341,7 +1346,7 @@ table.cmp tr.cmp-sub th[scope="row"] { color: var(--muted); padding-left: 16px; 
 .acc-more .acc-form { margin-top: 6px; }
 
 /* Kopfzeile am Computer einzeilig halten: Countdown steht auch in der Karte „Börsen“ */
-@media (max-width: 1500px) { .appbar .pill-x, .appbar .livechip .lc-age { display: none; } }
+@media (max-width: 1500px) { .appbar .pill-x { display: none; } }
 
 /* Quartalszahlen-Historie */
 table.earn-t td { vertical-align: middle; }
@@ -1601,12 +1606,12 @@ p.sp-goal { display: block; }
 .w-macro-t td:last-child { white-space: nowrap; color: var(--muted); }
 #wPortfolio .btn-row { margin: 8px 0 14px; }
 
-/* ---------- Datenstand (Knopf an der Live-Uhr) ---------- */
+/* ---------- Datenstand (Knopf mit der Kurszeit) ---------- */
 button.livechip { font: inherit; font-size: 13px; cursor: pointer; }
-button.livechip:hover .lc-clock { text-decoration: underline; text-decoration-color: var(--gold); text-underline-offset: 4px; }
+button.livechip:hover b { text-decoration: underline; text-decoration-color: var(--gold); text-underline-offset: 4px; }
 button.livechip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .livechip[data-health="warn"] .dot { background: var(--warn); box-shadow: 0 0 0 3px var(--warn-bg); }
-.livechip[data-health="bad"] .dot { background: var(--down); box-shadow: 0 0 0 3px var(--down-bg); animation: none; }
+.livechip[data-health="bad"] .dot { background: var(--down); box-shadow: 0 0 0 3px var(--down-bg); }
 .ds-list { list-style: none; margin: 10px 0 14px; padding: 0; display: grid; }
 .ds-row { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; padding: 11px 0; }
 .ds-row + .ds-row { border-top: 1px solid var(--line); }

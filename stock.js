@@ -1,7 +1,7 @@
 // ---------- Seite einer Aktie (#aktie/AAPL) und Suchfeld der Seite „Suchen“ ----------
 // Kurs mit Diagramm, Gesamtnote und Plan (wann und mit wie viel, dieselbe Rechnung wie Watchlist und Mia).
 // Alles Weitere sind Zeilen mit kurzer Angabe, die beim Antippen aufgehen: Finanzkraft, Kennzahlen, Quartalszahlen, Konkurrenz …
-// Kennzahlen aus stocks.json (2× pro Börsentag aus eToro-Tageskerzen, über den gemeinsamen Lader data.js), Live-Grafiken von
+// Kennzahlen aus stocks.json (an Börsentagen meist zweimal aus eToro-Tageskerzen, über den gemeinsamen Lader data.js), Live-Grafiken von
 // TradingView für jedes Symbol.
 // Suche mit Vorschlägen (Name oder Kürzel), Diagramm mit ein- und ausblendbaren Linien und Kennzahlen.
 (() => {
@@ -378,7 +378,7 @@
             <p class="eyebrow">${x ? `${esc(x.type)} · ${esc(x.sym)}` : over ? `${esc(ext.type || "Aktie")} · ${esc(ext.sym)} · nicht mehr gehandelt` : ext ? `Aktie · ${esc(ext.sym)} · nicht bei eToro` : esc(q.toUpperCase())}</p>
             <h1 class="stock-name">${esc(title)}</h1>${x ? origin(x) : ext && !over ? extOrigin(ext) : ""}
             ${x ? `<p class="stock-price">${price(x.last)}${cur ? `<i>${esc(cur)}</i>` : ""} <span class="${x.chg1d < 0 ? "down" : "up"}">${sign(x.chg1d, 2)} %</span></p>
-              <p class="muted small">Schlusskurs vom ${dLong(x.asOf)}, live im Diagramm</p>${Math.abs(x.chg1d) >= 3 ? `<p class="why" data-why="${esc(x.sym)}"></p>` : ""}` : over ? `<p class="ext-note">Wird nicht mehr gehandelt. Letzter Kurs vom ${dLong(ext.asOf)}: <b class="num">${price(ext.last)}${curOf(ext.sym) ? `\u00a0${esc(curOf(ext.sym))}` : ""}</b>. Meist steckt eine Übernahme oder Pleite dahinter. Kennzahlen, Note und Plan gibt es deshalb nicht mehr.${ownOf(ext) ? ` Die Aktie steht noch in Ihrem <a href="#portfolio">Depot</a>.` : ""}</p>` : ext ? `<p class="muted ext-note">Bei eToro nicht handelbar – darum ohne tägliche Kennzahlen, Note und Plan. Kurs und Diagramm kommen live von TradingView. Bei Trade Republic und anderen Brokern finden Sie die Aktie über ihren Namen.</p>`
+              <p class="muted small">${S0.priceText(x)}. Laufend im Diagramm.</p>${Math.abs(x.chg1d) >= 3 ? `<p class="why" data-why="${esc(x.sym)}"></p>` : ""}` : over ? `<p class="ext-note">Wird nicht mehr gehandelt. Letzter Kurs vom ${dLong(ext.asOf)}: <b class="num">${price(ext.last)}${curOf(ext.sym) ? `\u00a0${esc(curOf(ext.sym))}` : ""}</b>. Meist steckt eine Übernahme oder Pleite dahinter. Kennzahlen, Note und Plan gibt es deshalb nicht mehr.${ownOf(ext) ? ` Die Aktie steht noch in Ihrem <a href="#portfolio">Depot</a>.` : ""}</p>` : ext ? `<p class="muted ext-note">Bei eToro nicht handelbar – darum ohne tägliche Kennzahlen, Note und Plan. Kurs und Diagramm kommen live von TradingView. Bei Trade Republic und anderen Brokern finden Sie die Aktie über ihren Namen.</p>`
               : `<p class="muted">Nicht unter den ${data ? data.count : "beliebtesten"} Werten mit täglichen Kennzahlen – unten nur Live-Daten von TradingView.</p>`}
           </div>
           <div class="btn-row">${x && window.DTD.watch ? window.DTD.watch.button(x.sym) : ""}${x && window.DTD.compare ? window.DTD.compare.button(x.sym) : ""}${x ? "" : `<a class="btn ghost" href="https://www.tradingview.com/symbols/${encodeURIComponent(tv.replace(":", "-"))}/" target="_blank" rel="noopener noreferrer">Bei TradingView öffnen ↗</a>`}</div>

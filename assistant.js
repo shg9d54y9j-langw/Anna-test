@@ -619,7 +619,7 @@
     quiet(() => { ok = !!(window.DTD.addAlarm && window.DTD.addAlarm(s.sym, dir, target, "per Mia")); });
     if (!ok) return reply("Den Alarm konnte ich nicht anlegen. Bitte auf der Seite „Watchlist“ bei den Kursalarmen eintragen.", "", { go: [["Kursalarme", "alarme"]] });
     const dist = x && fin(x.last) ? (target / x.last - 1) * 100 : null, verb = dir === "up" ? "steigt" : "fällt";
-    return reply(`Erledigt: Ich melde mich, wenn ${name} ${dir === "up" ? "über" : "unter"} ${wishE ? `${price(wishE)}\u00a0€ ${verb} – das sind heute ${at(s.sym, target)}` : `${at(s.sym, target)} ${verb}`}.`, `<p class="small muted">${dist !== null ? `Kurs jetzt ${at(s.sym, x.last)}, bis zum Alarm ${pc(dist)}. ` : ""}Erreichte Alarme zeigt die App beim Öffnen; mit eingerichtetem Handy-Push kommt die Meldung auch so.</p>`,
+    return reply(`Erledigt: Ich melde mich, wenn ${name} ${dir === "up" ? "über" : "unter"} ${wishE ? `${price(wishE)}\u00a0€ ${verb} – das sind heute ${at(s.sym, target)}` : `${at(s.sym, target)} ${verb}`}.`, `<p class="small muted">${dist !== null ? `Kurs jetzt ${at(s.sym, x.last)}, bis zum Alarm ${pc(dist)}. ` : ""}Geprüft wird mit jedem neuen Kursstand, an Börsentagen meist zweimal. Muss es auf die Minute sein, ${T("setzen Sie den Alarm auch in Ihrer", "setz den Alarm auch in deiner")} Broker-App.</p>`,
       { p: alarmGauge({ sym: s.sym, x, dir, price: target }), k: "data", m: "happy", ask: [["Alle Alarme", "alarms"], ["Einstiegsplan", `say:Wann soll ich ${name} kaufen?`]] });
   }
 
@@ -1210,6 +1210,8 @@ ${context()}`;
       || /\b(wenn|falls|sobald)\b.{1,50}\b(unter|uber|steigt|fallt|sinkt|knackt|erreicht)\b/.test(low);
     if (alarmish && !/(losch|entfern)/.test(low) && (num || pct || /\b(setz|stell|mach|leg|erstell|neu|einricht)/.test(low))) return () => alarmIntent(t, low);
     if (/\b(kurs)?alarme?\b/.test(low)) return () => alarmsView();
+    // „Von wann sind die Kurse?“
+    if (/\b(kurse?|preise?|daten)\b/.test(low) && /\b(von wann|wie (aktuell|alt|neu|frisch)|live|echtzeit|verzogert\w*|wann (kommen|kommt|gibt es|aktualisier\w*)|stand der)\b/.test(low)) return () => freshView();
     // Erinnerungen
     if (Rm && /\berinner(e|n|st)?\b|\berinnerung(en)?\b|\b(vergiss|merk dir)\b/.test(low)) return () => remindIntent(t);
     // Watchlist
@@ -1257,6 +1259,12 @@ ${context()}`;
     if (key) return { key };
     const k = /^(wie|was|welche|hat|zahlt)\b/.test(low) ? G.find(low, "value") : "", s = k ? findStock(G.strip(low, k).replace(/\b(wie|hoch|gross|stark|gut|gute[rsn]?|teuer|niedrig\w*|welche\w*|haben|hat|zahlt|sind|ist|von|beim?|derzeit|gerade|aktuell|pro jahr|im jahr|depot|portfolio)\b/g, " ")) : null;
     return s ? { key: k, sym: s.sym, name: s.name } : null;
+  }
+  async function freshView() {
+    await ready();
+    const s = S.stand();
+    return scene([{ s: s ? `Ich rechne mit Kursen ${s.von}.` : "Die Kurse sind gerade nicht geladen.", k: "stand", src: "letzter Datenstand" },
+      { s: `Neue kommen an Börsentagen meist zweimal, ohne feste Uhrzeit. Kommt es auf die Minute an, ${T("schauen Sie", "schau")} in die App ${T("Ihres", "deines")} Brokers.` }], { ask: [["Datenstand", "go:datenstand"], ["Kursalarme", "alarms"]] });
   }
   async function termView({ key, sym, name }) {
     const G = window.DTD.terms, w = G.info(key);

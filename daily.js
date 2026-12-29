@@ -113,7 +113,7 @@
       const budget = Number.isFinite(bot.budgetEur) ? `${fmt(bot.budgetEur, 0)}\u00a0€` : Number.isFinite(c.sharePct) ? `${fmt(c.sharePct, 0)} % des Kontos` : "–";
       html += `<div class="pf-nums">${num("Kopiert", link(c.userName))}${num("Stand", pcHtml(c.pnlPct, 2))}${num("Seit", dateDe(c.since))}${num("Spielgeld", budget)}${num("Zustand", state)}${num("Copy Stop Loss", `−${c.botStopLossPct} %`)}</div>
         ${c.insteadOf && okName(c.insteadOf) ? `<p class="small muted">Ersatz für ${link(c.insteadOf)}, den eToro nicht zum Kopieren zulässt.</p>` : ""}
-        <p class="small muted">Den Stop prüft der Bot alle 15 Minuten an Börsentagen selbst, weil eToros Schnittstelle ihn nicht setzen kann.${Number.isFinite(c.etoroStopBelowPct) ? ` eToros eigene Grenze greift, wenn der Wert um weitere ${fmt(c.etoroStopBelowPct, 0)} % fällt.` : ""}</p>`;
+        <p class="small muted">Den Stop prüft der Bot bei jedem Lauf selbst, an Börsentagen mehrmals und ohne feste Uhrzeit, weil eToros Schnittstelle ihn nicht setzen kann.${Number.isFinite(c.etoroStopBelowPct) ? ` eToros eigene Grenze greift, wenn der Wert um weitere ${fmt(c.etoroStopBelowPct, 0)} % fällt.` : ""}</p>`;
     }
     if (bot.active && !copies.length && !bot.pending) html += `<p>Zurzeit keine Kopie. Der Bot startet die Tageswahl${Number.isFinite(bot.budgetEur) ? ` mit ${fmt(bot.budgetEur, 0)}\u00a0€ Spielgeld` : ""} in der nächsten Runde, wenn nichts dagegen spricht.</p>`;
     if (bot.pending && okName(bot.pending.userName)) html += `<p>Auftrag für ${link(bot.pending.userName)} gesendet, wartet auf Bestätigung.</p>`;

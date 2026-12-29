@@ -1,7 +1,7 @@
 // ---------- Depot: eigene Aktien mit Kaufpreis – Gewinn/Verlust, Risiko, halten oder raus, Ausstiegs-Plan, Nachrichten ----------
 // Hier entstehen auch der Steuer-Schätzer (Seite „Journal“) sowie Sicherung und Handy-Meldungen (Seite „Einstellungen“).
 // Der Bestand bleibt nur in diesem Browser (localStorage, Schlüssel dtd-portfolio) – er wird nirgends hochgeladen, auch nicht ins
-// öffentliche Repository. Kennzahlen: stocks.json (eToro-Kurse, Trend, Schwankung, Analysten, Quartalszahlen; 2× pro Börsentag),
+// öffentliche Repository. Kennzahlen: stocks.json (eToro-Kurse, Trend, Schwankung, Analysten, Quartalszahlen; an Börsentagen meist zweimal),
 // swing.json (Plan der Kaufideen), data/firms.json (Steckbriefe der Zukunftsfirmen). Nachrichten: TradingView je Kürzel.
 // Regeln wie bei den Kaufideen: Aufwärtstrend = über dem 200-Tage-Schnitt, 50er darüber, Momentum positiv; Stop 3 Tagesspannen (ATR)
 // unter dem Kauf, verkauft wird unter der Verkaufslinie (200-Tage-Schnitt).
@@ -249,7 +249,7 @@
       v && v.via ? { label: "Verkaufslinie (Ø 200)", v: t.s200, kind: "stop" } : { label: "200-Tage-Schnitt", v: t.s200, kind: "avg" },
       { label: "52-Wochen-Hoch", v: x.hi52, kind: "range" },
       { label: "52-Wochen-Tief", v: x.lo52, kind: "range" },
-    ], `Wo der Kurs steht · Schlusskurs vom ${dDate(x.asOf)}`) : "";
+    ], `Wo der Kurs steht · ${window.DTD.shared.priceText(x)}`) : "";
     return `<div class="pf-chart">${ladder}<div class="big-chart" id="pfChart-${esc(h.id)}" data-tv="${esc(tv)}"></div>
       <p class="small muted">Tageskerzen der letzten 12 Monate, live von TradingView. Die 50- und 200-Tage-Linie und Ihre Marken stehen in der Leiste darüber.</p></div>`;
   }
@@ -599,7 +599,7 @@
       <ul class="checklist">
         <li><b>Hier auf der Seite:</b> Jede Aktie zeigt Hinweise – Kurssturz, Trendbruch, Ihr Stop, Quartalszahlen, Abstufungen. Die Zahl der wichtigen Hinweise steht im Menü an „Depot“.</li>
         <li><b>Im Browser:</b> ${perm === "granted" ? "eingeschaltet – neue Hinweise kommen als Meldung, solange die Seite offen ist." : perm === "denied" ? "im Browser blockiert – in den Website-Einstellungen erlauben." : can ? `<button type="button" class="btn ghost" data-act="notify">Hinweise als Meldung erlauben</button> – kommt, solange die Seite offen ist.` : "von diesem Browser nicht unterstützt (auf dem iPhone nur, wenn die Seite zum Home-Bildschirm hinzugefügt ist)."}</li>
-        <li><b>Aufs Handy mit der App ntfy – auch wenn die Seite zu ist:</b> Stop oder Kursalarm erreicht (an Börsentagen etwa alle 15 Minuten geprüft, auch ein kurzes Unterschreiten zählt), Trendbruch am 200-Tage-Schnitt, Kurssprung ab 5 %, Analysten-Umschwung, Zahlen am nächsten Börsentag, Gesamtnote unter 40 oder über 80, wichtige Nachrichten zu Ihren US-Aktien – und freitags ein Wochenbericht.${changed ? ` <span class="pill-due">Liste geändert – neu kopieren und PUSH_WATCH ersetzen</span>` : ""}</li>
+        <li><b>Aufs Handy mit der App ntfy – auch wenn die Seite zu ist:</b> Stop oder Kursalarm erreicht (an Börsentagen mehrmals geprüft, ohne feste Uhrzeit; auch ein kurzes Unterschreiten zählt), Trendbruch am 200-Tage-Schnitt, Kurssprung ab 5 %, Analysten-Umschwung, Zahlen am nächsten Börsentag, Gesamtnote unter 40 oder über 80, wichtige Nachrichten zu Ihren US-Aktien – und freitags ein Wochenbericht.${changed ? ` <span class="pill-due">Liste geändert – neu kopieren und PUSH_WATCH ersetzen</span>` : ""}</li>
       </ul>
       <details class="more push-setup" id="pfPushSetup"${pushOpen || changed ? " open" : ""}>
         <summary>${copied ? "Einrichtung und Push-Liste" : "So richten Sie es ein – einmalig, etwa 5 Minuten"}</summary>
@@ -608,13 +608,13 @@
           <li><button type="button" class="btn ghost" data-act="ntfy-topic">${topic ? "Neuen Kanalnamen erzeugen" : "Kanalnamen erzeugen"}</button>
             ${topic ? `<span class="push-row"><input id="pfTopic" class="push-val" readonly value="${esc(topic)}" aria-label="Ihr Kanalname"><button type="button" class="btn ghost" data-act="ntfy-copy">Kopieren</button></span>` : ""}
             In der App auf „+“ tippen, den Namen eintragen (Server ntfy.sh) und abonnieren. Der Name wirkt wie ein Passwort – nicht weitergeben.</li>
-          <li><label class="push-brief"><input type="checkbox" data-push-brief${store.get("dtd-push-brief", false) === true ? " checked" : ""}> Morgens das Tagesbriefing schicken (Mo–Fr gegen 7:40 Uhr)</label>
+          <li><label class="push-brief"><input type="checkbox" data-push-brief${store.get("dtd-push-brief", false) === true ? " checked" : ""}> Das Tagesbriefing schicken (Mo–Fr; für den Morgen geplant, kommt zurzeit oft erst am Nachmittag)</label>
             <button type="button" class="btn ghost" data-act="ntfy-list">Push-Liste kopieren</button> <span class="muted small">${counts}</span>
             <textarea id="pfPushText" class="push-val" rows="3" readonly${pushText ? "" : " hidden"} aria-label="Ihre Push-Liste">${esc(pushText)}</textarea></li>
           <li>Auf GitHub zwei Secrets anlegen (im Browser, angemeldet): ${ext(`${REPO_URL}/settings/secrets/actions/new`, "Neues Secret")} → Name <code>NTFY_TOPIC</code>, Wert: der Kanalname. Noch einmal → Name <code>PUSH_WATCH</code>, Wert: die Push-Liste.</li>
           <li>Probe: ${ext(`${REPO_URL}/actions/workflows/weekly-push.yml`, "Ablauf „Wochenbericht aufs Handy“")} → „Run workflow“ (Probe-Meldung). Nach etwa einer Minute meldet sich das Handy.</li>
         </ol>
-        <p class="hint">Wann: an Börsentagen nach den Aktien-Daten (gegen 10 und 15 Uhr), nach den Nachrichten (viermal am Tag) und freitags gegen 18 Uhr – nur wenn es etwas zu melden gibt. Ändern Sie Depot, Watchlist, Stops oder Kursalarme, kopieren Sie die Push-Liste neu und ersetzen Sie das Secret <code>PUSH_WATCH</code> („Update secret“). Die Meldungen nennen Kürzel und Kurse, nie Beträge oder Stückzahlen; die Liste liegt nur als geheimes Secret auf GitHub, nicht im öffentlichen Repository. Der kostenlose Dienst ntfy.sh leitet die Meldungen weiter.</p>
+        <p class="hint">Wann: nach jedem neuen Kursstand, nach den Nachrichten und freitags mit dem Wochenbericht, nur wenn es etwas zu melden gibt. Eine feste Uhrzeit gibt es nicht, denn GitHub startet die Läufe oft Stunden später als geplant. Ein Stop gehört deshalb immer zum Broker. Ändern Sie Depot, Watchlist, Stops oder Kursalarme, kopieren Sie die Push-Liste neu und ersetzen Sie das Secret <code>PUSH_WATCH</code> („Update secret“). Die Meldungen nennen Kürzel und Kurse, nie Beträge oder Stückzahlen; die Liste liegt nur als geheimes Secret auf GitHub, nicht im öffentlichen Repository. Der kostenlose Dienst ntfy.sh leitet die Meldungen weiter.</p>
       </details>
       <p class="small" style="margin-top:10px">Lieber mit Einschätzung durch Claude? <button type="button" class="btn ghost" data-act="claude">Liste für Claude kopieren</button> und im Claude-Chat senden.</p>
     </article>`;
@@ -826,7 +826,7 @@
         <li><b>Fonds</b>: Breite ETFs, Anleihen, Geldmarkt und Gold sind zum Halten da, der Trend ist dort kein Verkaufsgrund. Themen-Fonds (eine Branche, ein Land, eine Strategie) folgen denselben Regeln wie eine Aktie. Gehebelte Fonds und Terminkontrakte sind nichts zum Halten.</li>
         <li><b>Warum kein enger Stop, der mitwandert?</b> Er warf im Test an über 1.000 Aktien die großen Gewinner zu früh hinaus. Wie es bei Ihrer Aktie war, steht auf ihrer Seite unter „Hat die Regel bisher funktioniert?“.</li>
         <li><b>Riskant oder solide</b> aus drei Messungen: wie stark die Aktie im Jahr schwankt, wie tief sie in 12 Monaten gefallen ist und wie stark sie mit dem Gesamtmarkt mitgeht (Beta); spekulative Zukunftsfirmen zählen riskanter.</li>
-        <li><b>Hinweise</b> entstehen zweimal pro Börsentag mit den Aktien-Daten (eToro, Finnhub für Analysten und Quartalszahlen). Die Nachrichten je Aktie kommen live von TradingView – dafür lädt die Seite TradingView mit dem jeweiligen Kürzel.</li>
+        <li><b>Hinweise</b> entstehen mit jedem neuen Kursstand, an Börsentagen meist zweimal (eToro, Finnhub für Analysten und Quartalszahlen). Die Nachrichten je Aktie kommen live von TradingView – dafür lädt die Seite TradingView mit dem jeweiligen Kürzel.</li>
       </ul>
       <p class="hint">Keine Anlageberatung – mechanische Regeln, die auch danebenliegen. Die Entscheidung bleibt bei Ihnen.</p>
     </article>`;

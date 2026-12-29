@@ -1,5 +1,5 @@
 // ---------- Smarte Alarme: Hinweise zu Ihren Aktien im Depot und auf der Watchlist ----------
-// Geprüft mit jedem Aktien-Datenlauf (2× pro Börsentag) und den nächtlichen Kennzahlen: Kreuzung des 50- und 200-Tage-Schnitts,
+// Geprüft mit jedem neuen Kursstand (an Börsentagen meist zweimal) und den nächtlichen Kennzahlen: Kreuzung des 50- und 200-Tage-Schnitts,
 // Quartalszahlen in den nächsten Tagen, Hoch- und Herabstufungen der Analysten, Käufe mehrerer Insider, neu in der Kaufzone,
 // große Tagesbewegung, neues Jahreshoch oder -tief. Neue Hinweise kommen als Browser-Meldung, wenn erlaubt; die Zahl am Menü
 // zählt nur ungelesene – wer die Seite „Watchlist“ öffnet, hat sie gelesen.

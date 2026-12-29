@@ -49,6 +49,10 @@ const de = (v, d = 0) => v.toLocaleString('de-DE', { minimumFractionDigits: d, m
     const a9 = await tellMia(p, 'Was bleibt nach Steuer, wenn ich Coca-Cola verkaufe?');
     check(new RegExp(`${du ? 'Verkaufst du' : 'Verkaufen Sie'} Coca-Cola ganz, bleiben rund \\d+ €`).test(a9) && !/27,5 Prozent an das/.test(a9), `${name}: Verkauf einer Aktie wird gerechnet → ${a9.slice(0, 80)}`);
 
+    // ---------- Wie alt sind die Kurse? ----------
+    const a10 = await tellMia(p, 'Von wann sind die Kurse?');
+    check(/^Ich rechne mit Kursen vom 9\. November\./.test(a10) && /ohne feste Uhrzeit/.test(a10) && a10.includes(du ? 'schau in die App deines Brokers' : 'schauen Sie in die App Ihres Brokers'), `${name}: Alter der Kurse → ${a10.slice(0, 80)}`);
+
     // ---------- Knopf „Lexikon“ führt zur Karte, Antippen erklärt ----------
     await tellMia(p, 'Was bedeutet Beta?');
     for (let i = 0; i < 5 && !(await p.isVisible('#mia [data-mia-go="lexikon"]')); i++) { await p.click('#mia .mia-nav .next', { timeout: 1500 }).catch(() => null); await p.waitForTimeout(200); }

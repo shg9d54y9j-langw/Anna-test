@@ -1,7 +1,7 @@
-// ---------- Datenstand: wann kam welche Auswertung zuletzt? (Knopf an der Live-Uhr, Adresse #datenstand) ----------
-// Liest status.json vom Zweig status (alle zwei Stunden vom Workflow „Daten-Status“) und rechnet das Alter jeder Quelle beim
+// ---------- Datenstand: wann kam welche Auswertung zuletzt? (Knopf mit der Kurszeit, Adresse #datenstand) ----------
+// Liest status.json vom Zweig status (mehrmals am Tag vom Workflow „Daten-Status“) und rechnet das Alter jeder Quelle beim
 // Anzeigen neu – mit denselben Regeln wie scripts/data-status.mjs: Stunden an Werktagen (UTC), Live-Fenster Mo–Fr 06–23 UTC,
-// Prüftermin beim Forschungsstand. Ein farbiger Punkt an der Live-Uhr zeigt Verspätungen und Ausfälle.
+// Prüftermin beim Forschungsstand. Der farbige Punkt vor der Kurszeit zeigt Verspätungen und Ausfälle.
 (() => {
   let S = null;
   // gleiche Rechnung wie in scripts/data-status.mjs (dort getestet)
@@ -47,21 +47,22 @@
     const h = health();
     chip.dataset.health = h.level;
     const what = h.level === "bad" ? `${h.bad} ${h.bad === 1 ? "Problem" : "Probleme"}` : h.level === "warn" ? `${h.warn} verspätet` : h.level === "ok" ? "alles aktuell" : "wird geladen";
-    chip.setAttribute("aria-label", `Datenstand anzeigen – ${what}`);
+    const s = window.DTD.shared.stand();
+    chip.setAttribute("aria-label", `${s ? `Kurse ${s.pre} ${s.short}. ` : ""}Datenstand anzeigen – ${what}`);
   }
   function body() {
-    if (!S || !Array.isArray(S.sources)) return `<p class="muted">Der Datenstand ist noch nicht verfügbar – der Workflow „Daten-Status“ legt ihn alle zwei Stunden an.</p>`;
+    if (!S || !Array.isArray(S.sources)) return `<p class="muted">Der Datenstand ist noch nicht verfügbar – der Workflow „Daten-Status“ legt ihn mehrmals am Tag an.</p>`;
     const rows = sources().map(s => {
       const st = stateOf(s), [lbl, cls] = STATE[st];
       const when = s.mode === "due" ? `geprüft am ${new Date(`${s.updated}T12:00:00Z`).toLocaleDateString("de-AT")}${s.due ? `, nächste Prüfung ${new Date(`${s.due}T12:00:00Z`).toLocaleDateString("de-AT")}` : ""}` : s.updated ? `zuletzt ${ago(s.updated)}` : "noch keine Daten";
       return `<li class="ds-row"><span class="ds-dot ${cls}" aria-hidden="true"></span><span class="ds-main"><b>${esc(s.label)}</b><span class="muted small">${when} · ${esc(s.cadence || "")}</span></span><span class="ds-state ${cls}">${lbl}</span></li>`;
     }).join("");
     const f = failed();
-    const h = health();
-    return `<p class="small">${h.level === "ok" ? "Alle Auswertungen sind aktuell." : h.level === "warn" ? "Einzelne Auswertungen kommen verspätet – meist holt der nächste Lauf das nach." : "Mindestens eine Auswertung ist ausgefallen oder ein Lauf ist fehlgeschlagen."} Kurse und Grafiken (TradingView) laufen unabhängig davon in Echtzeit.</p>
+    const h = health(), k = window.DTD.shared.stand();
+    return `${k ? `<p>Die App rechnet mit Kursen <b>${k.von}</b>. Neue kommen an Börsentagen meist zweimal, ohne feste Uhrzeit.</p>` : ""}<p class="small">${h.level === "ok" ? "Alle Auswertungen sind aktuell." : h.level === "warn" ? "Einzelne Auswertungen kommen verspätet – meist holt der nächste Lauf das nach." : "Mindestens eine Auswertung ist ausgefallen oder ein Lauf ist fehlgeschlagen."} Die Diagramme von TradingView laufen davon unabhängig weiter.</p>
       <ul class="ds-list">${rows}</ul>
       ${f.length ? `<h3 class="swing-h3">Fehlgeschlagene Läufe</h3><ul class="ds-list">${f.map(w => `<li class="ds-row"><span class="ds-dot ds-bad" aria-hidden="true"></span><span class="ds-main"><b>${esc(w.name)}</b><span class="muted small">${w.at ? new Date(w.at).toLocaleString("de-AT", { dateStyle: "short", timeStyle: "short" }) : ""}</span></span>${/^https:\/\/github\.com\//.test(w.url || "") ? `<a class="ds-state" href="${esc(w.url)}" target="_blank" rel="noopener noreferrer">Protokoll</a>` : ""}</li>`).join("")}</ul>` : ""}
-      <p class="hint">Geprüft vom Workflow „Daten-Status“ alle zwei Stunden (zuletzt ${ago(S.updated)}); das Alter oben rechnet die Seite laufend neu. Ausfälle und ihre Behebung kommen aufs Handy, wenn Meldungen mit ntfy eingerichtet sind (Einstellungen → Benachrichtigungen). Am Wochenende ruhen die meisten Läufe – das zählt nicht als Verspätung.</p>`;
+      <p class="hint">Geprüft vom Workflow „Daten-Status“ mehrmals am Tag (zuletzt ${ago(S.updated)}); das Alter oben rechnet die Seite laufend neu. Ausfälle und ihre Behebung kommen aufs Handy, wenn Meldungen mit ntfy eingerichtet sind (Einstellungen → Benachrichtigungen). Am Wochenende ruhen die meisten Läufe – das zählt nicht als Verspätung.</p>`;
   }
   async function load(force) {
     const d = await window.DTD.shared.load("status", force);
@@ -75,6 +76,7 @@
   window.addEventListener("hashchange", fromHash);
   document.addEventListener("DOMContentLoaded", () => setTimeout(fromHash, 50));
   window.addEventListener("dtd:layout", paint);
+  window.addEventListener("dtd:shared", e => { if (e.detail === "stocks") paint(); });
   setTimeout(() => load(false), 3000);
   setInterval(() => { if (!document.hidden) load(true); }, 10 * 60 * 1000);
   setInterval(paint, 60 * 1000);

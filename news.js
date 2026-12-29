@@ -118,7 +118,7 @@
     const host = $("newsBody");
     if (!host) return;
     const m = await loadMain();
-    if (!m) { host.innerHTML = `<p class="muted small">Die eingeordneten Nachrichten kommen mit dem ersten Nachrichten-Lauf (an Börsentagen 4×). Darunter die Live-Nachrichten von TradingView.</p>`; return; }
+    if (!m) { host.innerHTML = `<p class="muted small">Die eingeordneten Nachrichten kommen mit dem ersten Nachrichten-Lauf (an Börsentagen mehrmals). Darunter die Live-Nachrichten von TradingView.</p>`; return; }
     const my = mine();
     if (!tab) tab = my.length ? "mine" : "market";
     let body = "";

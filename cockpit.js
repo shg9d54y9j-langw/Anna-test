@@ -77,7 +77,7 @@
     const host = $("cockpit");
     if (host) {
       if (!market) {
-        host.innerHTML = `<section class="hero"><div class="hero-title">Marktlage wird geladen …</div><p class="hero-sub">Die Werte berechnet der Live-Wächter an Börsentagen etwa alle 15 Minuten.</p></section>`;
+        host.innerHTML = `<section class="hero"><div class="hero-title">Marktlage wird geladen …</div><p class="hero-sub">Die Werte kommen an Börsentagen mehrmals, ohne feste Uhrzeit.</p></section>`;
       } else {
         const d = market;
         redraw(host, `${heroHtml(d, false)}

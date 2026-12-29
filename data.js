@@ -2,7 +2,7 @@
 // Lädt jede Quelle einmal und gibt sie an alle Bereiche weiter (Aktie, Kaufideen, Depot, Suchen, Markt, Wissen,
 // Startseite) – die große Aktien-Datei kommt so nur einmal übers Netz. Erneutes Laden (Live-Prüfung, Ziehen zum
 // Aktualisieren) holt höchstens einmal pro Minute neu; gleichzeitige Anfragen teilen sich einen Abruf.
-// stocks.json: Kennzahlen aus eToro-Tageskerzen, Analysten und Quartalszahlen (2× pro Börsentag)
+// stocks.json: Kennzahlen aus eToro-Tageskerzen, Analysten und Quartalszahlen (an Börsentagen meist zweimal, ohne feste Uhrzeit)
 // fund.json: Kennzahlen, Branche, Sitzland und Insider (nachts) · swing.json: Kaufideen · firms.json: Zukunftsfirmen
 (() => {
   const RAW = "https://raw.githubusercontent.com/shg9d54y9j-langw/Anna-test/";
@@ -90,10 +90,32 @@
     if (!idx[name] || idx[name].d !== d) idx[name] = { d, m: new Map(d && Array.isArray(d[key]) ? d[key].map(x => [x.sym, x]) : []) };
     return idx[name].m;
   }
-  // höchstens alle 5 Minuten neu nachsehen (für Live-Aktualisierung)
+  // Von wann sind die Kurse? kurz für die Kopfzeile, in Worten für Alarme, Einstellungen und Mia
+  function stand(now = new Date()) {
+    const d = new Date((cache.stocks && cache.stocks.updated) || NaN);
+    if (!Number.isFinite(d.getTime())) return null;
+    const mid = x => Date.UTC(x.getFullYear(), x.getMonth(), x.getDate()), days = Math.round((mid(now) - mid(d)) / 864e5);
+    const say = o => d.toLocaleDateString("de-AT", o), t = d.toLocaleTimeString("de-AT", { hour: "2-digit", minute: "2-digit" });
+    if (days <= 0) return { pre: "von", short: t, von: `von heute um ${t} Uhr` };
+    if (days === 1) return { pre: "von", short: "gestern", von: `von gestern um ${t} Uhr` };
+    if (days < 7) return { pre: "von", short: say({ weekday: "long" }), von: `von ${say({ weekday: "long" })} um ${t} Uhr` };
+    return { pre: "vom", short: say({ day: "numeric", month: "numeric" }), von: `vom ${say({ day: "numeric", month: "long" })}` };
+  }
+  // „Schlusskurs vom 29. Dezember“ – oder ein Kurs mitten im Handel: Es zählt, ob die Börse offen war, als die Kurse geholt wurden
+  // (ein Lauf dauert gut 20 Minuten, deshalb auch die halbe Stunde davor)
+  function priceText(x) {
+    const day = new Date(`${String(x.asOf).slice(0, 10)}T12:00:00Z`).toLocaleDateString("de-AT", { day: "numeric", month: "long" });
+    const u = Date.parse((cache.stocks && cache.stocks.updated) || ""), us = !String(x.sym).includes(".") || /\.US$/.test(x.sym);
+    if (u > 0 && typeof marketState === "function") {
+      const mk = MARKETS.find(m => m.name === (us ? "NYSE" : "Xetra")), that = new Date(u).toLocaleDateString("sv-SE", { timeZone: mk.tz });
+      if (that === String(x.asOf).slice(0, 10) && [0, 30].some(m => marketState(mk, new Date(u - m * 6e4)).open)) return `Kurs vom ${day}, kurz vor ${new Date(u).toLocaleTimeString("de-AT", { hour: "2-digit", minute: "2-digit" })} Uhr`;
+    }
+    return `Schlusskurs vom ${day}`;
+  }
+  // höchstens alle 5 Minuten neu nachsehen
   const refresh = () => Promise.all(Object.keys(SRC).filter(n => n in cache && Date.now() - (fetched[n] || 0) > 5 * 60 * 1000).map(n => load(n, true)));
   window.DTD.shared = {
-    load, refresh,
+    load, refresh, current, stand, priceText,
     get: name => (name in cache ? cache[name] : null),
     all: () => Promise.all(Object.keys(SRC).filter(n => !ON_DEMAND.has(n)).map(n => load(n))),
     item: sym => index("stocks", "items").get(sym) || null,

@@ -6,6 +6,8 @@
   const NEW_USER = !store.get(SEEN, "") && window.DTD.isNewUser && window.DTD.isNewUser();   // erster Besuch: Liste gilt als gelesen
   // neueste zuerst; href = Sprungziel (Bereich oder Abschnitt), act = besondere Aktion
   const NEW = [
+    { id: "2026-12-30-kurszeit", t: "Oben steht, von wann die Kurse sind", d: "Statt „Live“ steht dort jetzt die Uhrzeit. Neue Kurse kommen an Börsentagen meist zweimal. Für Alarme auf die Minute nehmen Sie die App Ihres Brokers.", act: "status" },
+    { id: "2026-12-30-fonds", t: "Fonds richtig einordnen", d: "Ein Welt-ETF ist langfristig jederzeit kaufbar, ein gehebelter Fonds ist nichts zum Halten. Das steht jetzt bei jedem Fonds, im Depot und bei Mia. Aktien, die nicht mehr gehandelt werden, sind aus Suche und Rangliste verschwunden.", href: "#aktie/SXR8.DE" },
     { id: "2026-12-30-traderepublic", t: "Trade Republic trägt sich selbst ein", d: "Ab 1. Jänner: Das iPhone sammelt die Mitteilungen, ein Tipp auf „Einlesen“ bucht alle Zahlungen nach Kategorien. Keine Anmeldung, kein Zugriff auf Ihr Konto.", act: "traderepublic" },
     { id: "2026-12-30-eintraege", t: "Einträge suchen, aufteilen, im Kalender sehen", d: "Suche über alle Monate mit Summe, Tage mit und ohne Ausgaben, Erstattungen, geteilte Rechnungen, Hinweise auf doppelte Abbuchungen und teurere Abos, dazu eine Excel-Datei.", href: "#bdListe" },
     { id: "2026-12-30-gruende", t: "Journal: Warum verkauft, und war es richtig?", d: "Trades stehen nach Monaten mit Firma, Haltedauer und Ergebnis. Grund antippen, Notiz schreiben, Zahlen berichtigen. Dazu sehen Sie, was der Kurs seit dem Verkauf gemacht hat.", href: "#journal" },
@@ -32,7 +34,7 @@
     { id: "2026-11-11-ohne-etoro", t: "Österreichische und europäische Aktien", d: "OMV, Post, Porr, Erste, Münchener Rück und viele mehr – mit deutschen Namen und Wiener Kürzeln zu finden.", href: "#suchen" },
     { id: "2026-11-11-konto", t: "Konto und App teilen", d: "App per Link teilen und mit Einladung anmelden; Ihre Daten sind dann auf allen Geräten gleich, Ende-zu-Ende verschlüsselt.", act: "account" },
     { id: "2026-11-11-datenstand", t: "Datenstand", d: "Der Punkt oben zeigt, ob alle Auswertungen aktuell sind. Antippen zeigt, wann jede zuletzt kam.", act: "status" },
-    { id: "2026-11-11-alarme15", t: "Kursalarme und Stops alle 15 Minuten", d: "Mit Handy-Meldungen (ntfy) an Börsentagen; Ihre Kürzel bleiben dabei verschlüsselt.", href: "#pfPush" },
+    { id: "2026-11-11-alarme15", t: "Kursalarme und Stops aufs Handy", d: "Mit Handy-Meldungen (ntfy) an Börsentagen, ohne feste Uhrzeit; Ihre Kürzel bleiben dabei verschlüsselt.", href: "#pfPush" },
     { id: "2026-11-11-vermoegen", t: "Vermögen: langfristig anlegen", d: "Anlegerprofil, Musterportfolio aus breit gestreuten ETFs, Steuern in Österreich und die Forschung dazu – jeden Monat geprüft.", href: "#wProfil" },
     { id: "2026-11-11-sparplan", t: "Sparplan-Rechner", d: "Was aus einer monatlichen ETF-Rate wird – mit Kosten, 27,5 % KESt und Inflation.", href: "#sparplan" },
     { id: "2026-11-10-risk", t: "Verlust bis zum Ausstieg", d: "Wie viel Sie verlieren, wenn alle Stops und Verkaufslinien greifen, und welche Position zu groß ist.", href: "#pfRisk" },

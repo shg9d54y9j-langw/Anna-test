@@ -41,9 +41,10 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
     await list();
     await tap(p, `#neues a[href="${href}"]`);
     await p.waitForTimeout(1300);
-    const id = href.slice(1);
+    const [id, sym] = href.slice(1).split('/');   // „#aktie/SXR8.DE“: die Seite dieses Werts
     const st = await p.evaluate(id => { const el = document.getElementById(id); const v = [...document.querySelectorAll('.view')].find(x => !x.hidden); return { ok: !!el && !!v && (el === v || v.contains(el)), view: v && v.id, top: el ? Math.round(el.getBoundingClientRect().top) : null }; }, id);
-    check(st.ok && (st.top === null || st.top < 400), `${href} → Seite ${st.view}, Ziel oben bei ${st.top}px`);
+    const right = !sym || (await p.$eval('.stock-head', e => e.innerText).catch(() => '')).includes(sym);
+    check(st.ok && right && (st.top === null || st.top < 400), `${href} → Seite ${st.view}, Ziel oben bei ${st.top}px`);
   }
   // Einträge mit eigener Aktion: öffnen Fenster, Mia oder die Schnellsuche
   const ACTS = { import: /Einlesen/, guide: /Kurze Anleitung/, layout: /Startseite und Bereiche/, account: /Konto|teilen/i, status: /Datenstand/ };

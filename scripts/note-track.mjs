@@ -39,10 +39,9 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 // Gesamtnote je Aktie mit score.js der Website (in einer abgeschotteten Umgebung ohne Netz und Dateien)
 // weights: gelernte Gewichte aus dem letzten Lauf (wie sie die Seite über note-recent.json nutzt) – sonst der Standard
 export function computeScores(stocks, fund, src, weights = null) {
-  const recentData = weights ? { w: weights } : null;
-  const shared = { get: k => (k === "stocks" ? stocks : k === "fund" ? fund : k === "recent" ? recentData : null), item: () => null, fund: () => null, load: () => Promise.resolve(null) };
-  const ctx = vm.createContext({ window: { DTD: {} } });
-  Object.assign(siteShared(ctx), shared);   // data.js: welche Fonds eine Note bekommen
+  const recentData = weights ? { w: weights } : null, ctx = vm.createContext({ window: { DTD: {} } }), site = siteShared(ctx);   // data.js: welche Fonds eine Note bekommen
+  if (Array.isArray(stocks.items) && stocks.items.length) stocks = site.current(stocks);   // ohne eingestellte Werte, wie auf der Seite
+  Object.assign(site, { get: k => (k === "stocks" ? stocks : k === "fund" ? fund : k === "recent" ? recentData : null), item: () => null, fund: () => null, load: () => Promise.resolve(null) });
   vm.runInContext(src, ctx, { filename: "score.js", timeout: 20000 });
   const table = ctx.window.DTD.scoreAll();
   const defaults = JSON.parse(JSON.stringify(ctx.window.DTD.scoreParts || []));
