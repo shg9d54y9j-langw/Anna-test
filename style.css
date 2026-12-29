@@ -476,7 +476,7 @@ label.inline input { width: 84px; padding: 7px 9px; font-variant-numeric: tabula
 .view > .table-wrap { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 4px 14px; }
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
 th, td { text-align: left; padding: 11px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
-td { font-variant-numeric: tabular-nums; }
+td:not(:first-child) { font-variant-numeric: tabular-nums; }   /* erste Spalte sind Namen: Tabellenziffern machten den Bindestrich breit */
 td.num { font-size: 13.5px; }
 .table-wrap :is(th, td):first-child { padding-left: 2px; }
 .table-wrap :is(th, td):last-child { padding-right: 2px; }
@@ -596,6 +596,19 @@ details.info .calc { margin-top: 12px; }
 .stock-name { font-size: clamp(27px, 1.8vw + 16px, 40px); line-height: 1.12; }
 .stock-price { font-size: 28px; font-weight: 580; margin: 10px 0 4px; }
 .stock-price span { font-size: 16px; margin-left: 10px; font-weight: 600; }
+.stock-price i { font: 500 16px var(--font); color: var(--muted); margin-left: 5px; }
+#aktie.has-stock > #stockQuick, #aktie.has-stock > .view-head :is(.lead, .eyebrow) { display: none; }   /* Wert gewählt: Platz für die Antwort */
+@media (max-width: 720px) { #aktie.has-stock > .view-head { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+.sk-perf { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.sk-plan { display: grid; gap: 14px; }
+.sk-plan > p { margin: 0; }
+.sk-plan .pf-nums { grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+.sk-state { display: flex; align-items: center; justify-content: space-between; gap: 6px 14px; flex-wrap: wrap; }
+.sk-state .light { font-size: 16px; }
+.block > .scr-more { margin-top: 0; }
+.scr-more h3 { font-size: 15px; margin: 16px 0 8px; }
+.scr-more h3:first-child { margin-top: 0; }
+.scr-more :is(.steps, .checklist, .pf-nums) + :is(p, .mia-ev) { margin-top: 12px; }
 .recbar { display: flex; height: 26px; border-radius: var(--r-xs); overflow: hidden; margin-top: 4px; gap: 2px; }
 .rb { display: flex; align-items: center; justify-content: center; font: 600 11.5px var(--font); font-variant-numeric: tabular-nums; min-width: 22px; }
 .rb.r1 { background: var(--up); color: var(--on-up); }
@@ -869,7 +882,7 @@ table.swing-ledger td { vertical-align: top; }
 .pf-body { display: grid; gap: 14px; padding: 2px 0 24px; }
 .pf-nums { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 0 34px; font-size: 14px; font-variant-numeric: tabular-nums; }
 .pf-nums > div { display: flex; justify-content: space-between; align-items: baseline; gap: 4px 14px; padding: 9px 0; border-bottom: 1px solid var(--line); }
-.pf-nums > div > span:first-child { color: var(--muted); font-size: 13.5px; white-space: nowrap; }
+.pf-nums > div > span:first-child { color: var(--muted); font-size: 13.5px; white-space: nowrap; font-variant-numeric: normal; }
 .pf-nums > div > span:last-child { text-align: right; }
 .pf-nums > .pf-eur { grid-column: 1 / -1; }
 .pf-nums .light { font-size: 13px; }
@@ -1641,12 +1654,6 @@ details.card:not([open]):hover { background: var(--surface-2); }
 .pf-more-btn[aria-expanded="true"] { background: var(--surface-2); }
 
 /* ---------- Einstiegsplan (plan.js) in der Watchlist ---------- */
-.plan-line { display: flex; align-items: baseline; flex-wrap: wrap; gap: 3px 8px; margin-top: 7px; font-size: 13.5px; line-height: 1.5; color: var(--text-2); }
-.plan-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--faint); flex: none; align-self: center; }
-.plan-line.green { color: var(--text); }
-.plan-line.green .plan-dot { background: var(--up); }
-.plan-line.yellow .plan-dot { background: var(--gold); }
-.plan-line.red .plan-dot { background: var(--down); }
 
 /* ---------- Haushaltsbuch (budget.js) ---------- */
 .bd-month { display: flex; align-items: center; justify-content: space-between; margin: -6px -8px 12px; }

@@ -58,6 +58,11 @@
       <div class="btn-row" style="margin-top:10px"><button type="button" class="btn ghost" data-industry="${esc(g.ind)}">Alle ${g.size} der Branche im Screener →</button>${cmp ? cmp.button(sym) : ""}</div>`;
   }
   window.DTD.peersHtml = html;
+  // Platz nach der Gesamtnote unter den Vergleichsfirmen (kurze Angabe in der Zeile „Konkurrenz“)
+  window.DTD.peersRank = sym => {
+    const g = group(sym), me = g && g.rows[0].note, L = g ? g.rows.map(r => r.note).filter(fin) : [];
+    return fin(me) && L.length >= 3 ? { rank: L.filter(n => n > me).length + 1, of: L.length } : null;
+  };
   window.DTD.peerGroup = group;
 
   // ---------- Ähnliche Aktien: dasselbe Profil der sechs Teilnoten – auch aus anderen Branchen ----------

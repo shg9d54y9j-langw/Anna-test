@@ -389,6 +389,7 @@
       p: PR.gauge({ last: r.x.last, cur: cs(r), marks: [{ v: r.verdict.stop, l: "Stop", k: "stop" }, { v: r.buy, l: "Kauf", k: "buy" }] }) });
     if (P) for (const sym of watchList()) {
       const p = P.get(sym);
+      if (p.size && p.size.full) continue;   // davon liegt schon genug im Depot
       if (p.state === "buy" && !p.earnSoon) add(2, nmOf(sym, p.name), "Einstieg möglich", "green", { sym, html: `<b>Einstieg möglich:</b> ${linkSym(sym, p.name)} – ${esc(first(P.howMuch(p)))}.`, speech: `${nmOf(sym, p.name)} von der Watchlist ist in der Kaufzone.`, btn: `<button type="button" class="mia-act" data-mia-act="plan" data-sym="${esc(sym)}">Plan ansehen</button>`,
         s: `${nmOf(sym, p.name)} von ${T("Ihrer", "deiner")} Watchlist ist in der Kaufzone.${p.size && !p.size.need ? ` ${first(P.howMuch(p))}.` : ""}`, ev: ["momentum"], k: "regel", m: "happy" });
       else if ((p.state === "wait" || p.state === "alert") && p.alarm && !hasAlarm(sym, p.alarm)) add(4, nmOf(sym, p.name), "Alarm vorschlagen", "", { sym, html: `<b>Alarm vorschlagen:</b> ${linkSym(sym, p.name)} – ${esc(P.when(p))}`, btn: `<button type="button" class="mia-act" data-plan-alarm="${esc(sym)}">Alarm setzen</button>`,
@@ -496,15 +497,16 @@
   // Wann und mit wie viel – in Mias Worten (die Regeln stehen in plan.js)
   function whenSay(p, it = false) {
     const n = it ? "Die Aktie" : nmOf(p.sym, p.name), cur = window.DTD.pfCurrency ? window.DTD.pfCurrency(p.sym) : "", at = v => `${price(v)} ${CUR_SIGN[cur] || cur}`.trim();
-    if (p.state === "buy") return p.earnSoon ? `${n} ist in der Kaufzone, aber ${whenTxt(daysTo(p.earnSoon), p.earnSoon)} kommen Quartalszahlen. ${T("Warten Sie", "Wart")} die lieber ab.` : `${n} ist jetzt in der Kaufzone, der Kurs steht bei ${at(p.x.last)}. Von mir aus kann es losgehen.`;
+    if (p.state === "buy") return p.earnSoon ? `${n} ist in der Kaufzone, aber ${whenTxt(daysTo(p.earnSoon), p.earnSoon)} kommen Quartalszahlen. ${T("Warten Sie", "Wart")} die lieber ab.` : p.edge ? `${n} ist in der Kaufzone, aber nur hauchdünn über dem 200-Tage-Schnitt. Das kann morgen schon kippen. ${T("Warten Sie", "Wart")} ein paar Tage oder ${T("fangen Sie", "fang")} klein an.` : `${n} ist jetzt in der Kaufzone, der Kurs steht bei ${at(p.x.last)}. Von mir aus kann es losgehen.`;
     if (p.state === "wait") return `${n} ist mir gerade zu weit gelaufen. Ein Limit bei ${at(p.entry)} wäre vernünftig, heute steht der Kurs bei ${price(p.x.last)}.`;
     if (p.state === "alert") return p.why === "high" ? `${n} steht kurz vor dem Jahreshoch. Der Einstieg kommt, wenn der Kurs über ${at(p.entry)} steigt – vorher nicht.` : `${n} ist unter den 50-Tage-Schnitt gerutscht. Erst wenn der Kurs wieder über ${at(p.entry)} steigt, wird es interessant.`;
     if (p.state === "watch") return p.why === "correction" ? `${n} korrigiert gerade kräftig, der große Trend zeigt noch nach oben. Abwarten, nicht hineingreifen.` : p.why === "volatile" ? `${n} schwankt mir zu stark: Ein vernünftiger Stop läge über 20 % entfernt. Lieber beobachten.` : `${it ? "Hier" : `Bei ${n}`} ist der Trend noch nicht bestätigt. Beobachten, nicht kaufen.`;
-    if (p.state === "avoid") return `${n} steckt im Abwärtstrend. Finger weg, bis sich das dreht.`;
+    if (p.state === "avoid") return p.edge ? `${n} liegt genau an der Grenze zwischen Auf- und Abwärtstrend. Warten wir ab, in welche Richtung es kippt.` : p.x && p.x.type === "ETF" ? `${n} zeigt gerade nach unten. Zum schnellen Kaufen und Verkaufen nichts, für einen langen Sparplan spielt das kaum eine Rolle.` : `${n} steckt im Abwärtstrend. Finger weg, bis sich das dreht.`;
     return `${it ? "Für einen Plan" : `Zu ${n}`} fehlen mir Kursdaten.`;
   }
   function amountSay(p) {
     const z = p.size, q = fin(z.qty) ? `, also etwa ${fmt(z.qty, z.qty >= 10 ? 0 : z.qty >= 1 ? 1 : 2)} Stück` : "", whole = z.src === "manual" ? "Kapitals" : "Depots";
+    if (z.full) return `Und mit wie viel? Mit nichts. ${T("Sie haben", "Du hast")} davon schon ${fmt(z.part, 0)} % ${T("Ihres", "deines")} ${whole}, mehr als ${fmt(z.spec ? z.max / 2 : z.max, z.spec && z.max % 2 ? 1 : 0)} % kommen mir nicht in eine einzige${z.spec ? " spekulative" : ""} Aktie.`;
     if (z.capped) return `Mit wie viel? Rund ${eur(z.eur, false, 0)}${q}. Mehr als ${fmt(z.spec ? z.max / 2 : z.max, z.spec && z.max % 2 ? 1 : 0)} % ${T("Ihres", "deines")} ${whole} kommen mir nicht in eine einzige${z.spec ? " spekulative" : ""} Aktie.`;
     return `Mit wie viel? Rund ${eur(z.eur, false, 0)}${q}. Greift der Stop bei ${price(p.stop)}, sind ${eur(z.loss, false, 0)} weg – genau ${fmt(z.spec ? z.risk / 2 : z.risk, z.spec || z.risk % 1 ? 1 : 0)} % ${T("Ihres", "deines")} ${whole}${z.spec ? ", die halbe Dosis, weil die Aktie spekulativ ist" : ""}.`;
   }
@@ -515,6 +517,7 @@
       btn: planBtns(p), ev: PLAN_WHY[p.state], k: "regel", m: p.state === "buy" && !p.earnSoon ? "happy" : p.state === "avoid" ? "strict" : "neutral" }];
     if (!full || !act || !p.size) return out;
     if (p.size.need) out.push({ s: `Mit wie viel? Dafür muss ich wissen, wie groß ${T("Ihr", "dein")} Depot ist. ${T("Tragen Sie", "Trag")} es ein oder ${T("nennen Sie", "nenn")} mir in den Einstellungen ${T("Ihr", "dein")} Kapital.`, k: "regel", btn: ['<button type="button" class="mia-act" data-mia="settings" data-sec="miaPlan">Kapital eintragen</button>'], go: [["Depot eintragen", "portfolio"]] });
+    else if (p.size.full) out.push({ s: amountSay(p), p: PR.drop({ name: nmOf(p.sym, p.name), w: p.size.part, value: P.base().value, start: 30 }), ev: ["streuen"], k: "regel", m: "strict" });
     else out.push({ s: amountSay(p), p: PR.risk({ value: P.base().value, stop: Math.abs(p.stopPct || 15) }), ev: ["stop"], k: "regel" });
     return out;
   }
@@ -830,6 +833,14 @@
     if (el && window.DTD.fillWhy) window.DTD.fillWhy(el);
     return el;
   }
+  // „Mia fragen“ im Aktien-Check: gehaltene Aktie → Stand und Signal, sonst der Einstiegsplan
+  async function aboutStock(sym) {
+    if (busy) return;
+    stopSpeaking();
+    me(`Was sagst du zu ${nmOf(sym)}?`);
+    const r = (await ready()).rows.find(y => y.sym === sym);
+    return r ? stock(r) : planView(sym);
+  }
   function findHolding(text, rows) {
     const toks = fold(text).split(/[^a-z0-9.]+/).filter(t => t.length >= 3);
     for (const r of rows) {
@@ -934,7 +945,7 @@
     const out = [], P = window.DTD.plan, W = watchList();
     if (P && W.length) out.push(`Watchlist mit Einstiegsplan der App:\n${W.slice(0, 15).map(sym => {
       const p = P.get(sym), [lbl] = P.label(p);
-      return `- ${nmOf(sym, p.name)} (Kürzel ${sym}): ${lbl}${fin(p.entry) ? `, Einstieg um ${price(p.entry)}` : ""}${fin(p.stop) ? `, Stop ${price(p.stop)}` : ""}${amounts && p.size && !p.size.need && fin(p.size.eur) ? `, Betrag nach Risikoregel ca. ${fmt(p.size.eur, 0)} €` : ""}`;
+      return `- ${nmOf(sym, p.name)} (Kürzel ${sym}): ${lbl}${fin(p.entry) ? `, Einstieg um ${price(p.entry)}` : ""}${fin(p.stop) ? `, Stop ${price(p.stop)}` : ""}${p.size && p.size.full ? ", liegt schon reichlich im Depot, nicht nachkaufen" : ""}${amounts && p.size && !p.size.need && fin(p.size.eur) ? `, Betrag nach Risikoregel ca. ${fmt(p.size.eur, 0)} €` : ""}`;
     }).join("\n")}`);
     const al = alarmsNow();
     if (al.length) out.push(`Kursalarme: ${al.slice(0, 15).map(a => `${nmOf(a.sym)} ${a.dir === "up" ? "über" : "unter"} ${price(a.price)}${a.hit ? " (erreicht)" : ""}`).join("; ")}`);
@@ -1385,6 +1396,13 @@ ${context()}`;
     }
     if (action) setView("stage");
     const first = !greeted;
+    // Aus dem Aktien-Check („Mia fragen“) oder direkt in einen Teil der Einstellungen
+    const sym = /^stock:([A-Z0-9][A-Z0-9.\-_:]{0,24})$/.exec(action), sec = /^set:(mia[A-Z]\w+)$/.exec(action);
+    if (sym || sec) {
+      if (first) { greeted = true; wave(); store.set(INTRO, true); }
+      store.set(SEEN, today());
+      return sec ? openSettings(sec[1]) : aboutStock(sym[1]);
+    }
     if (first) greet(action);
     store.set(SEEN, today());
     if (action === "brief" && !first) { me("Tagesüberblick"); daily(); }

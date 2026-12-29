@@ -35,11 +35,11 @@
   // Stop und Ziel, Note, Knöpfe), auf der Startseite führt sie direkt in den Aktien-Check.
   const SHORT = { buy: "Kaufzone", wait: "Limit-Kauf", alert: "Alarm setzen", watch: "Beobachten", avoid: "Finger weg", nodata: "Zu wenig Daten" };
   function head(sym, x, plan) {
-    const P = window.DTD.plan, z = plan && plan.size, amt = z && !z.need && /^(buy|wait|alert)$/.test(plan.state) ? ` · ca. ${fmt(z.eur, 0)} €` : "";
+    const P = window.DTD.plan, much = plan && P ? P.amount(plan) : "", amt = much ? ` · ${much}` : "";
     const cur = x && window.DTD.pfCurrency ? window.DTD.pfCurrency(sym) : "";
     const days = x && x.earn && x.earn.date ? Math.round((Date.parse(`${x.earn.date}T12:00:00Z`) - Date.now()) / 864e5) : null;
     return `<span class="pf-who"><b>${esc(nameOf(sym))}</b>${days !== null && days >= 0 && days <= 14 ? `<i class="pf-n">Zahlen ${days === 0 ? "heute" : dDate(x.earn.date)}</i>` : ""}<small>${esc(sym)}</small></span>
-      <span class="pf-state">${plan && P ? `<span class="light ${P.label(plan)[1]}">${SHORT[plan.state] || SHORT.nodata}${amt}</span>` : `<span class="light">Noch keine Daten</span>`}</span>
+      <span class="pf-state">${plan && P ? `<span class="light ${P.label(plan)[1]}">${plan.state === "avoid" ? P.label(plan)[0] : SHORT[plan.state] || SHORT.nodata}${amt}</span>` : `<span class="light">Noch keine Daten</span>`}</span>
       <span class="pf-worth"><b class="num">${x ? `${price(x.last)}${cur ? ` <i>${esc(CUR[cur] || cur)}</i>` : ""}` : "–"}</b><small class="num">${x && fin(x.chg1d) ? pc(x.chg1d) : ""}</small></span>`;
   }
   const CUR = { USD: "$", EUR: "€", GBP: "£", GBX: "p", CHF: "CHF" };

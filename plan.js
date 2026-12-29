@@ -65,6 +65,8 @@
     }
     const d = x.earn && x.earn.date ? days(today, x.earn.date) : null;
     out.earnSoon = d !== null && d >= 0 && d <= R.earnDays ? x.earn.date : null;
+    // Hauchdünn am 200-Tage-Schnitt kippt das Signal von Tag zu Tag (SPY „Finger weg“, VOO „Kaufzone“) – das sagen wir dazu
+    out.edge = Number.isFinite(x.d200) && Math.abs(x.d200) < 1 && (out.state === "buy" || out.state === "avoid");
     return out;
   }
 
@@ -72,9 +74,17 @@
   function base() {
     const c = cfg();
     if (c.capital) return { value: c.capital, src: "manual" };
-    const snap = window.DTD.pfSnapshot ? window.DTD.pfSnapshot() : null;
+    const snap = depot();
     return snap && snap.value > 0 ? { value: snap.value, src: "depot" } : { value: null, src: "none" };
   }
+  // Depot-Stand kurz merken: Listen fragen ihn für jede Aktie ab
+  let seen = null;
+  function depot() {
+    if (!seen || Date.now() - seen.t > 300) seen = { t: Date.now(), v: window.DTD.pfSnapshot ? window.DTD.pfSnapshot() : null };
+    return seen.v;
+  }
+  // Was von dieser Aktie schon im Depot liegt (in Euro) – die Obergrenze gilt für alles zusammen
+  const held = sym => { const s = depot(), r = s && s.rows ? s.rows.find(y => y.sym === sym) : null; return r && r.eur && r.eur.value > 0 ? r.eur.value : 0; };
   const role = sym => { const s = S.setup(sym); if (s && s.role) return s.role; const f = S.get("firms"); return f && f.firms && f.firms[sym] ? f.firms[sym].role || null : null; };
   const currency = sym => (window.DTD.pfCurrency ? window.DTD.pfCurrency(sym) : /\./.test(sym) ? "" : "USD");
   function size(p, sym) {
@@ -83,10 +93,12 @@
     if (!b.value) return { need: true };
     const c = cfg(), spec = role(sym) === "spec";
     const want = b.value * c.risk / 100 * (spec ? 0.5 : 1), cap = b.value * c.max / 100 * (spec ? 0.5 : 1);
-    const eur = Math.min(want / (-p.stopPct / 100), cap);
+    const have = held(sym), room = Math.max(0, cap - have);
+    if (have > 0 && room < cap / 10) return { full: true, held: have, part: have / b.value * 100, spec, risk: c.risk, max: c.max, src: b.src };
+    const eur = Math.min(want / (-p.stopPct / 100), room);
     const cur = currency(sym), rate = cur === "EUR" ? 1 : cur && window.DTD.pfRateOn ? window.DTD.pfRateOn(cur, null) : null;
     const priceEur = rate > 0 ? p.entry / rate : null;
-    return { eur: Math.round(eur), loss: Math.round(eur * -p.stopPct / 100), capped: eur >= cap - 0.5, spec, qty: priceEur ? eur / priceEur : null, priceEur, cur, risk: c.risk, max: c.max, src: b.src };
+    return { eur: Math.round(eur), loss: Math.round(eur * -p.stopPct / 100), capped: eur >= room - 0.5, held: have, spec, qty: priceEur ? eur / priceEur : null, priceEur, cur, risk: c.risk, max: c.max, src: b.src };
   }
 
   // Plan für eine Aktie: Zustand, Marken, Betrag, Text und vorgeschlagener Kursalarm
@@ -109,19 +121,23 @@
   }
 
   const price = x => (!Number.isFinite(x) ? "–" : x >= 1000 ? fmt(x, 0) : x >= 1 ? fmt(x, 2) : fmt(x, 4));
-  const eur = v => `${fmt(v, 0)} €`;
+  const eur = v => `${fmt(v, 0)}\u00a0€`;
   const dDate = iso => new Date(`${String(iso).slice(0, 10)}T12:00:00Z`).toLocaleDateString("de-DE", { day: "numeric", month: "long" });
+  const SIGN = { USD: "$", EUR: "€", GBP: "£", GBX: "Pence" };
+  // Kurze Angabe für Listen: „ca. 968 €“ oder „genug davon“
+  const amount = p => { const z = p && p.size; return !z || z.need || !/^(buy|wait|alert)$/.test(p.state) ? "" : z.full ? "genug davon" : `ca.\u00a0${eur(z.eur)}`; };
   const LABEL = { buy: ["Jetzt in der Kaufzone", "green"], wait: ["Limit-Order", "yellow"], alert: ["Alarm setzen", "yellow"], watch: ["Beobachten", ""], avoid: ["Finger weg", "red"], nodata: ["Zu wenig Daten", ""] };
-  const label = p => LABEL[p.state] || LABEL.nodata;
+  const etf = p => !!p.x && p.x.type === "ETF";
+  const label = p => (p.state === "avoid" && p.edge ? ["Abwarten", "yellow"] : p.state === "avoid" && etf(p) ? ["Abwärtstrend", "red"] : LABEL[p.state] || LABEL.nodata);
   // Kurzer Satz: wann einsteigen
   function when(p) {
-    const cur = p.x ? ` ${currency(p.sym) || ""}`.trimEnd() : "";
+    const code = currency(p.sym) || "", cur = p.x && code ? `\u00a0${SIGN[code] || code}` : "";
     switch (p.state) {
-      case "buy": return p.earnSoon ? `In der Kaufzone – aber am ${dDate(p.earnSoon)} kommen Zahlen. Besser danach einsteigen.` : `Jetzt einsteigen möglich: Kurs ${price(p.x.last)}${cur} liegt in der Kaufzone.`;
+      case "buy": return p.earnSoon ? `In der Kaufzone – aber am ${dDate(p.earnSoon)} kommen Zahlen. Besser danach einsteigen.` : p.edge ? `In der Kaufzone, aber nur hauchdünn über dem 200-Tage-Schnitt. Ein paar Tage abwarten oder klein anfangen.` : `Jetzt einsteigen möglich: Kurs ${price(p.x.last)}${cur} liegt in der Kaufzone.`;
       case "wait": return `Schon weit gelaufen – Limit-Kauf bei ${price(p.entry)}${cur} (heute ${price(p.x.last)}).`;
       case "alert": return p.why === "high" ? `Kurz vor dem Jahreshoch – Einstieg, wenn der Kurs über ${price(p.entry)}${cur} steigt.` : `Unter den 50-Tage-Schnitt gerutscht – Einstieg, wenn der Kurs wieder über ${price(p.entry)}${cur} steigt.`;
       case "watch": return p.why === "correction" ? "Starke Korrektur im Aufwärtstrend – noch nicht kaufen, abwarten." : p.why === "volatile" ? "Schwankt gerade zu stark (der Stop läge über 20 % entfernt) – lieber abwarten." : "Trend noch nicht bestätigt – beobachten.";
-      case "avoid": return "Abwärtstrend – Finger weg, bis sich der Trend dreht.";
+      case "avoid": return p.edge ? "Der Kurs liegt genau am 200-Tage-Schnitt. Abwarten, in welche Richtung er sich löst." : etf(p) ? "Für einen kurzfristigen Kauf ungeeignet, solange der Trend nach unten zeigt." : "Abwärtstrend – Finger weg, bis sich der Trend dreht.";
       default: return "Zu wenig Kursdaten für einen Plan.";
     }
   }
@@ -130,14 +146,9 @@
     const z = p.size;
     if (!z) return "";
     if (z.need) return "Für den Betrag fehlt der Depotwert – tragen Sie Ihr Depot ein oder geben Sie bei Mia unter Einstellungen Ihr Kapital an.";
+    if (z.full) return `Davon haben Sie genug: ${fmt(z.part, 0)} % des ${z.src === "manual" ? "Kapitals" : "Depots"}. Mehr als ${z.spec ? fmt(z.max / 2, 1) : z.max} % sollen nicht in einer Aktie stecken.`;
     const qty = Number.isFinite(z.qty) ? ` (≈ ${fmt(z.qty, z.qty >= 10 ? 0 : z.qty >= 1 ? 1 : 2)} Stück)` : "";
     return `Betrag: ca. ${eur(z.eur)}${qty}. Stop bei ${price(p.stop)} (${fmt(p.stopPct, 1)} %) – greift er, verlieren Sie rund ${eur(z.loss)}${z.capped ? `, gedeckelt auf ${z.spec ? fmt(z.max / 2, 1) : z.max} % des ${z.src === "manual" ? "Kapitals" : "Depots"}` : ` = ${fmt(z.spec ? z.risk / 2 : z.risk, 1)} % des ${z.src === "manual" ? "Kapitals" : "Depots"}`}${z.spec ? " (spekulativ: halbes Risiko)" : ""}. Ziel ${price(p.target)} (+${fmt(p.targetPct, 1)} %).`;
-  }
-  // Kurze Zeile für die Watchlist
-  function line(p) {
-    if (!p || p.state === "nodata") return "";
-    const z = p.size, amt = z && !z.need && (p.state === "buy" || p.state === "wait" || p.state === "alert") ? ` · ca. ${eur(z.eur)}` : "";
-    return `<div class="plan-line ${label(p)[1]}"><span class="plan-dot" aria-hidden="true"></span><span>${esc(when(p))}${esc(amt)}</span>${p.alarm && p.state !== "buy" ? ` <button type="button" class="link-btn" data-plan-alarm="${esc(p.sym)}">Alarm setzen</button>` : ""}</div>`;
   }
   // Kursalarm aus dem Plan anlegen (Werkzeuge → Kursalarme)
   function setAlarm(sym) {
@@ -155,5 +166,6 @@
     else toast("Kursalarm", "Für diese Aktie gibt es gerade keinen sinnvollen Alarm.", 3500);
   });
 
-  window.DTD.plan = { get, cfg, setCfg, base, when, howMuch, line, label, setAlarm, setupFor, rules, RISKS, MAXES };
+  for (const ev of ["dtd:portfolio", "dtd:shared"]) window.addEventListener(ev, () => { seen = null; });   // neue Kurse oder Wechselkurse
+  window.DTD.plan = { get, cfg, setCfg, base, when, howMuch, amount, label, setAlarm, setupFor, rules, RISKS, MAXES };
 })();

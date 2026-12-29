@@ -241,10 +241,10 @@ function tvChart(containerId, symbol, { style = "1", studies = [], hideVolume = 
   if (!host) return;
   const inner = `${containerId}-tv`, token = String(++tvSeq);
   host.innerHTML = `<div id="${inner}" data-tv="${token}" style="height:100%"></div>`;
-  loadTvLib().then(TV => {
+  loadTvLib().then(lib => {
     const el = document.getElementById(inner);
     if (!el || el.dataset.tv !== token) return;   // inzwischen neu gezeichnet: sonst entstünden zwei Diagramme übereinander
-    new TV.widget({
+    new lib.widget({
       container_id: inner, autosize: true, symbol, interval: "D", range: "12M", timezone: "Europe/Vienna", theme: TV.theme, style, locale: "de_DE",
       toolbar_bg: TV.bg, backgroundColor: TV.bg, gridColor: TV.grid, enable_publishing: false, allow_symbol_change: false,
       withdateranges: false, hide_side_toolbar: compact, hide_top_toolbar: false, hide_legend: false, save_image: false, details: false,
