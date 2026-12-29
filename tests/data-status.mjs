@@ -46,6 +46,10 @@ const same = build(sources, runs, st, now);
 ok(same.alerts.new.length === 0 && same.alerts.resolved.length === 0, "unverändert: nichts zu melden (keine Wiederholung)");
 ok(!JSON.stringify(st.sources).includes('"branch"') && st.sources.every(s => s.state), "Ausgabe ohne interne Felder, mit Zustand");
 
+// Rechenmodell: läuft nur samstags – eine Woche alt ist normal, nach einem ausgefallenen Samstag „verspätet“, nach zweien „ausgefallen“
+const model = SOURCES.find(s => s.id === "model"), sat = { ...model, updated: "2026-11-07T07:05:00Z" }, at = iso => stateOf(sat, Date.parse(iso));
+ok([at("2026-11-07T08:00:00Z"), at("2026-11-14T07:30:00Z"), at("2026-11-16T09:00:00Z"), at("2026-11-23T09:00:00Z")].join() === "ok,ok,warn,stale" && stateOf({ ...model, updated: null }, now) === "off", "Rechenmodell: Zustand über die Wochen");
+
 // 4) ganzer Lauf mit Dateien, dann die Handy-Meldung
 const dir = mkdtempSync(join(tmpdir(), "status-"));
 for (const s of SOURCES) if (s.id !== "alarms") writeFileSync(join(dir, `${s.id}.json`), JSON.stringify(s.mode === "due" ? { reviewed: "2026-11-11", nextReview: "2026-12-11" } : { updated: s.id === "fx" ? "2026-11-06T15:30:00Z" : "2026-11-11T11:00:00Z" }));
@@ -53,7 +57,7 @@ writeFileSync(join(dir, "runs.json"), JSON.stringify({ "trend-bot.yml": { conclu
 const node = (script, env) => new Promise(res => execFile(process.execPath, [new URL(script, import.meta.url).pathname], { env: { PATH: process.env.PATH, ...env }, timeout: 30000 }, (e, out) => res({ code: e ? e.code : 0, out: String(out || "") })));
 let r = await node("../scripts/data-status.mjs", { STATUS_DIR: dir, RUNS_JSON: join(dir, "runs.json"), STATUS_OUT: join(dir, "status.json"), NOW: "2026-11-11T12:00:00Z" });
 st = JSON.parse(readFileSync(join(dir, "status.json"), "utf8"));
-ok(r.code === 0 && /9 aktuell, 0 verspätet, 1 ausgefallen, 0 fehlen; 1 Läufe fehlgeschlagen; 2 neue/.test(r.out), `Lauf schreibt status.json (${r.out.split("\n")[0]})`);
+ok(r.code === 0 && /10 aktuell, 0 verspätet, 1 ausgefallen, 0 fehlen; 1 Läufe fehlgeschlagen; 2 neue/.test(r.out), `Lauf schreibt status.json (${r.out.split("\n")[0]})`);
 ok(st.sources.find(s => s.id === "fx").state === "stale" && st.sources.find(s => s.id === "alarms").state === "off" && st.sources.find(s => s.id === "research").state === "ok", "Wechselkurse ausgefallen, Kursalarme nicht eingerichtet, Forschungsstand im Plan");
 
 const got = [];

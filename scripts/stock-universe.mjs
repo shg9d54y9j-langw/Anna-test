@@ -155,7 +155,7 @@ export function stockStats(candles, spxByDay) {
   };
 }
 
-async function instrumentTypes() {
+export async function instrumentTypes() {
   const d = await call("/v1/market-data/instrument-types");
   const list = findArray(field(d, "instrumentTypes") ? { items: field(d, "instrumentTypes") } : d);
   const ids = { stock: null, etf: null };
@@ -169,7 +169,7 @@ async function instrumentTypes() {
 // Offizielle Typ-Zuordnung: Die Suche liefert das Typ-Feld nicht mit und ignoriert womöglich den Typ-Filter.
 // Die Instrumentenliste nennt zu jedem Instrument den Typ – nur so ist sicher, dass „Aktie“ wirklich eine Aktie ist
 // (und nicht Bitcoin, Gold oder ein Index). Nicht öffentliche Instrumente fallen heraus.
-async function typeIndex(typeIds) {
+export async function typeIndex(typeIds) {
   const d = await call("/v1/market-data/instruments", { instrumentTypeIds: typeIds.join(",") });
   const list = [field(d, "instrumentDisplayDatas"), findArray(d)].find(a => Array.isArray(a) && a.length) || [];
   const index = new Map();
@@ -185,7 +185,7 @@ async function typeIndex(typeIds) {
 // eine Anzahl ist, entscheiden bekannte Großwerte (die beliebtesten müssen vorne stehen).
 const PAGE = Number(process.env.SEARCH_PAGE_SIZE || 5000), MAX_PAGES = 200;
 const KNOWN = ["AAPL", "MSFT", "NVDA", "TSLA", "AMZN", "META", "GOOG", "GOOGL", "SPY", "QQQ"];
-async function allInstruments() {
+export async function allInstruments() {
   const fields = "instrumentId,internalSymbolFull,displayname,buyHoldingPct,popularityUniques7Day,isDelisted,isActiveInPlatform,isHiddenFromClient";
   const all = new Map();
   let total = null, size = PAGE;

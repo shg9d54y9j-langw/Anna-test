@@ -21,10 +21,11 @@ export const SOURCES = [
   { id: "trend", label: "Trend-Bot", branch: "trend-data", file: "trend-bot.json", mode: "work", warn: 30, stale: 54, cadence: "Mo–Fr einmal täglich", workflow: "trend-bot.yml" },
   { id: "fx", label: "Wechselkurse (EZB)", branch: "fx-data", file: "fx.json", mode: "work", warn: 30, stale: 54, cadence: "Mo–Fr einmal täglich", workflow: "fx-data.yml" },
   { id: "macro", label: "Zinsen und Inflation (EZB)", branch: "wealth-data", file: "macro.json", mode: "work", warn: 30, stale: 54, cadence: "Mo–Fr einmal täglich", workflow: "wealth-data.yml" },
+  { id: "model", label: "Rechenmodell (Risiko, Kursspannen, Regel-Test)", branch: "model-data", file: "model.json", mode: "work", warn: 126, stale: 246, cadence: "jeden Samstag", workflow: "model-data.yml", optional: true },
   { id: "research", label: "Forschungsstand im Bereich Vermögen", path: "data/wealth.json", mode: "due", field: "reviewed", dueField: "nextReview", cadence: "monatlich geprüft" },
 ];
 export const WORKFLOWS = [["stock-data.yml", "Aktien-Daten"], ["news-data.yml", "Nachrichten"], ["fund-data.yml", "Kennzahlen"], ["live-watch.yml", "Live-Wächter"],
-  ["daily-ranking.yml", "Tagesempfehlung"], ["trend-bot.yml", "Trend-Bot"], ["fx-data.yml", "Wechselkurse"], ["wealth-data.yml", "Zinsen und Inflation"], ["tests.yml", "Rechenkontrolle"]];
+  ["daily-ranking.yml", "Tagesempfehlung"], ["trend-bot.yml", "Trend-Bot"], ["fx-data.yml", "Wechselkurse"], ["wealth-data.yml", "Zinsen und Inflation"], ["model-data.yml", "Rechenmodell"], ["tests.yml", "Rechenkontrolle"]];
 
 // Stunden zwischen a und b (ms), gezählt nur an Werktagen (UTC) bzw. nur im Live-Fenster Mo–Fr 06:00–23:00 UTC
 export function hoursIn(a, b, live = false) {
