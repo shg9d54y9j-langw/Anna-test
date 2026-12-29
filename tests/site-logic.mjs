@@ -102,6 +102,82 @@ const plain = x => JSON.parse(JSON.stringify(x));
   ok(!/\d\s?€/.test(B.summary(B.analyze())) && /€/.test(B.summary(B.analyze(), true)), "Text für die KI: Beträge nur mit Freigabe");
 }
 
+// ---------- 1b. Haushaltsbuch: Erstattungen, Aufteilen, Suchen, Tage, Auffälliges, Fixkosten mit neuem Preis, Excel-Datei ----------
+{
+  const { D, mem, at } = site(["budget.js"], { now: "2026-12-14T10:00:00" }), B = D.budget, db = () => JSON.parse(mem["dtd-budget"]);
+  const put = l => B.addMany(l.map(([d, t, a, c, n, x = {}]) => ({ d, t, a, c, n, ...x }))), last = () => B.list()[0], by = n => B.list().filter(e => e.n === n);
+  put([["2026-12-01", "in", 2000, "gehalt", "Beispiel GmbH"], ["2026-12-02", "out", 120, "shop", "Zalando"], ["2026-12-05", "out", 50, "food", "Billa"], ["2026-12-05", "out", 8.5, "out", "Kaffeehaus"], ["2026-12-10", "out", 100, "save", "Sparplan"], ["2026-11-20", "out", 60, "food", "Billa"]]);
+  // Erstattung: mindert die Kategorie, zählt nicht als Einnahme und wird nicht hochgerechnet
+  put([["2026-12-09", "out", 40, "shop", "Zalando", { r: 1 }]]);
+  let an = B.analyze("2026-12"); const cat = (a, id) => a.cats.find(c => c.id === id);
+  ok(an.income === 2000 && cat(an, "shop").sum === 80 && Math.abs(an.out - 138.5) < .001 && an.back === 40, `Erstattung mindert Shopping auf 80 € und die Ausgaben, die Einnahmen bleiben 2.000 € (${an.income}, ${cat(an, "shop").sum}, ${an.out})`);
+  ok(B.val({ t: "out", a: 40, r: 1 }) === -40 && B.plus({ t: "out", r: 1 }) === true && B.plus({ t: "out" }) === false, "val und plus kennen Erstattungen");
+  B.addMany([{ d: "2026-12-10", t: "out", a: 10, c: "save", n: "X", r: 1 }, { d: "2026-12-10", t: "in", a: 10, c: "sonst", n: "Y", r: 1 }]);
+  ok(by("X")[0].r === undefined && by("Y")[0].r === undefined, "beim Sparen und bei Einnahmen gibt es keine Erstattung");
+  B.removeMany([...by("X"), ...by("Y")].map(e => e.id));
+  // Kategorie wählen: gemerkt fürs nächste Mal; „zählt nicht mit“ entfernt und merkt es sich; Rückgängig stellt alles wieder her
+  put([["2026-12-11", "out", 12, "other", "Trafik Huber", { q: 1 }], ["2026-12-12", "out", 14, "other", "Trafik Huber", { q: 1 }], ["2026-12-12", "in", 30, "sonst", "About You", { q: 1 }], ["2026-12-13", "out", 200, "other", "Anna Huber", { q: 1 }]]);
+  let old = B.setCat(by("Trafik Huber").map(e => e.id), "food");
+  ok(by("Trafik Huber").every(e => e.c === "food" && !e.q) && B.ruleOf("Trafik Huber") === "food" && B.catOf("Trafik Huber Wien") === "food" && old.length === 2, "Kategorie für beide Einträge gewählt und gemerkt");
+  B.put(old); ok(by("Trafik Huber").every(e => e.c === "other" && e.q === 1) && B.list().length === 11, "Rückgängig stellt die Einträge wieder her");
+  B.setCat(by("Trafik Huber").map(e => e.id), "food");
+  B.setCat(by("About You").map(e => e.id), "r:shop");
+  ok(by("About You")[0].t === "out" && by("About You")[0].r === 1 && by("About You")[0].c === "shop" && cat(B.analyze("2026-12"), "shop").sum === 50, "„Erstattung: Shopping“ macht aus der Einnahme eine Erstattung");
+  B.setCat(by("About You").map(e => e.id), "sonst"); ok(by("About You")[0].t === "in" && !by("About You")[0].r, "und zurück zur Einnahme");
+  B.setCat(by("About You").map(e => e.id), "r:shop");
+  old = B.setCat(by("Anna Huber").map(e => e.id), "-");
+  ok(!by("Anna Huber").length && B.ruleOf("Anna Huber") === "-" && B.catOf("Anna Huber") === null && old[0].a === 200, "„Zählt nicht mit“: Eintrag weg, der Name ist gemerkt, die Kategorie bleibt offen");
+  ok(!B.setCat(["b0000"], "food").length && !B.setCat(by("Billa").map(e => e.id), "gehalt").length && by("Billa").every(e => e.c === "food"), "unbekannter Eintrag oder falsche Art: nichts passiert");
+  // Aufteilen
+  const billa = by("Billa").find(e => e.d === "2026-12-05"); B.update(billa.id, { a: 50 });
+  let sp = B.split(billa.id, 20, "shop");
+  ok(sp && by("Billa").length === 3 && by("Billa").some(e => e.a === 30 && e.o === 50 && e.c === "food") && by("Billa").some(e => e.a === 20 && e.s === 1 && e.c === "shop"), "Aufteilen: 30 € Lebensmittel und 20 € Shopping, der ganze Betrag bleibt gemerkt");
+  B.put([sp.old], [sp.neu.id]); ok(by("Billa").length === 2 && by("Billa").some(e => e.a === 50 && !e.o), "Aufteilen rückgängig");
+  sp = B.split(billa.id, 25, "-"); ok(sp.neu === null && by("Billa").length === 2 && by("Billa").some(e => e.a === 25 && e.o === 50), "„zahlt jemand anders“: nur der eigene Teil bleibt");
+  ok(B.split(billa.id, 25, "food") === null && B.split(billa.id, 0, "food") === null && B.split(billa.id, 5, "gibtsnicht") === null && B.split(by("Beispiel GmbH")[0].id, 5, "food") === null, "ungültig aufgeteilt: nichts passiert");
+  // Betrag von Hand geändert: Der Betrag der Bank bleibt für den Abgleich gemerkt
+  put([["2026-12-13", "out", 80, "out", "Gasthaus", { h: "mt123456789012" }]]); B.update(by("Gasthaus")[0].id, { a: 40 });
+  ok(by("Gasthaus")[0].a === 40 && by("Gasthaus")[0].o === 80 && by("Gasthaus")[0].h === "mt123456789012", "geänderter Betrag: der ursprüngliche bleibt gemerkt");
+  // Suchen
+  const f = (q, l) => { const r = B.find(q, l); return r ? [r.items.length, Math.round(r.out * 100) / 100, Math.round(r.in * 100) / 100] : null; };
+  for (const [q, want] of [["Billa", [2, 85, 0]], ["billa dezember", [1, 25, 0]], ["Billa im November 2026", [1, 60, 0]], ["lebensmittel", [4, 111, 0]], ["zalando", [2, 80, 0]], ["zala", [2, 80, 0]], ["über 90", [3, 120, 2000]], ["zalando über 100", [1, 120, 0]], ["unter 10", [1, 8.5, 0]],
+    ["zwischen 50 und 70 euro", [1, 60, 0]], ["8,50", [1, 8.5, 0]], ["8", [1, 8.5, 0]], ["5.12.", [2, 33.5, 0]], ["05.12.2026", [2, 33.5, 0]], ["gestern", [1, 40, 0]], ["diese Woche", [0, 0, 0]], ["letzte Woche", [6, -4, 0]], ["letzten Monat", [1, 60, 0]], ["Einnahmen", [1, 0, 2000]], ["Erstattung", [2, -70, 0]], ["gibt es nicht", [0, 0, 0]], ["", null], ["bei", [1, 0, 2000]], ["sparplan", [1, 0, 0]]])
+    ok(JSON.stringify(f(q)) === JSON.stringify(want), `Suche „${q}“ → ${JSON.stringify(f(q))}`);
+  put([["2026-12-06", "out", 300, "fun", "Hotel Roma #rom"], ["2026-10-06", "out", 80, "fun", "Trattoria #rom"]]);
+  ok(f("#rom")[1] === 380 && B.find("#rom").months.length === 2 && B.find("#rom").avg === 190 && f("ohne kategorie")[0] === 0, "Suche nach eigenem Schlagwort #rom: Summe, Schnitt, Monate");
+  ok(B.find("sparplan").save === 100, "Gespartes hat in der Suche eine eigene Summe");
+  ok([B.find("50% rabatt"), B.find("((( [a"), B.find("a".repeat(200))].every(r => r && r.items.length === 0), "seltsame Eingaben stören die Suche nicht");
+  // Tage
+  const T = B.days("2026-12"); ok(T["2026-12-05"].out === 33.5 && T["2026-12-05"].n === 2 && T["2026-12-09"].out === -40 && T["2026-12-01"].in === 2000 && T["2026-12-10"].out === 0 && !T["2026-12-03"], "Tagessummen: Erstattung zieht ab, Sparen zählt nicht als Ausgabe");
+  // Doppelt abgebucht, Abo teurer
+  put([["2026-12-12", "out", 39.9, "shop", "MediaMarkt"], ["2026-12-13", "out", 39.9, "shop", "MediaMarkt"], ["2026-10-03", "out", 12.99, "abo", "Netflix"], ["2026-11-03", "out", 12.99, "abo", "Netflix"], ["2026-12-03", "out", 15.99, "abo", "Netflix"], ["2026-12-11", "out", 2.4, "mobil", "Wiener Linien"], ["2026-12-12", "out", 2.4, "mobil", "Wiener Linien"]]);
+  let ch = plain(B.checks("2026-12"));
+  ok(ch.length === 2 && ch[0].kind === "double" && ch[0].n === "MediaMarkt" && ch[0].a === 39.9 && ch[1].kind === "price" && ch[1].was === 12.99 && ch[1].a === 15.99 && Math.abs(ch[1].more - 36) < .5, `Auffällig: MediaMarkt doppelt, Netflix 3 € teurer = 36 € im Jahr (${JSON.stringify(ch)})`);
+  B.update(ch[0].id, { y: 1 }); B.update(ch[1].id, { y: 1 }); ok(!B.checks("2026-12").length, "„Passt so“: beide Hinweise weg");
+  put([["2026-12-01", "out", 14, "out", "Kantine"], ["2026-12-02", "out", 14, "out", "Kantine"], ["2026-12-03", "out", 14, "out", "Kantine"]]); ok(!B.checks("2026-12").length, "dreimal derselbe Preis (Kantine) ist kein Verdacht");
+  // Fixkosten mit neuem Preis: die echte Zahlung zählt, nicht zweimal
+  const spo = B.addFix({ t: "out", a: 10.99, c: "abo", n: "Spotify", day: 8, every: 1, from: "2026-12" }).fix;
+  let hit = B.fixFor({ t: "out", a: 12.99, d: "2026-12-09", n: "Spotify AB" });
+  ok(hit && hit.f.id === spo.id && hit.e && hit.e.a === 10.99, "Spotify AB 12,99 € gehört zu den Fixkosten „Spotify“ 10,99 €");
+  let u = B.takeFix(hit, { t: "out", a: 12.99, d: "2026-12-09", n: "Spotify AB", h: "mtabcabcabcabc" });
+  ok(by("Spotify").length === 1 && by("Spotify")[0].a === 12.99 && by("Spotify")[0].d === "2026-12-09" && B.fixed().find(x => x.id === spo.id).a === 12.99, "ein Eintrag mit dem neuen Preis, die Fixkosten ab jetzt auch");
+  B.untakeFix(u); ok(by("Spotify")[0].a === 10.99 && by("Spotify")[0].d === "2026-12-08" && B.fixed().find(x => x.id === spo.id).a === 10.99, "Rückgängig: alter Preis wieder da");
+  const ver = B.addFix({ t: "out", a: 50, c: "health", n: "Uniqa", day: 16, every: 1, from: "2026-12" }).fix;
+  hit = B.fixFor({ t: "out", a: 52, d: "2026-12-14", n: "Uniqa Versicherung" }); u = B.takeFix(hit, { t: "out", a: 52, d: "2026-12-14", n: "Uniqa Versicherung", h: "mtabcabcabcabd" });
+  ok(hit && !hit.e && by("Uniqa Versicherung").length === 1 && by("Uniqa Versicherung")[0].f === ver.id && B.fixed().find(x => x.id === ver.id).next === "2027-01-16", "zwei Tage vor dem Termin abgebucht: verknüpft, der nächste Termin ist im Jänner");
+  at("2026-12-17T10:00:00"); B.runFixed(); ok(by("Uniqa").length === 0 && by("Uniqa Versicherung").length === 1, "am Termin kommt kein zweiter Eintrag"); at("2026-12-14T10:00:00");
+  ok(B.fixFor({ t: "out", a: 30, d: "2026-12-09", n: "Spotify" }) === null && B.fixFor({ t: "out", a: 12.99, d: "2026-12-25", n: "Spotify" }) === null && B.fixFor({ t: "out", a: 12.99, d: "2026-12-09", n: "Billa" }) === null, "viel teurer, weit weg oder anderer Name: keine Fixkosten");
+  put([["2026-11-28", "out", 22, "abo", "A1 Telekom"]]); B.addFix({ t: "out", a: 20, c: "abo", n: "A1 Telekom", day: 28, every: 1, from: "2026-11" });
+  ok(by("A1 Telekom").length === 1 && by("A1 Telekom")[0].f && B.fixed().find(x => x.n === "A1 Telekom").a === 22, "neue Fixkosten übernehmen den schon gebuchten Betrag mit neuem Preis");
+  // Excel-Datei
+  const csv = B.csv([{ d: "2026-12-05", t: "out", a: 1234.5, c: "food", n: '=HYPERLINK("x")' }, { d: "2026-12-01", t: "in", a: 2000, c: "gehalt", n: "Lohn; Dezember" }, { d: "2026-12-06", t: "out", a: 40, c: "shop", n: "Zalando", r: 1 }]), L = csv.split("\r\n");
+  ok(csv.startsWith("\ufeff\"Datum\";") && L[1] === '01.12.2026;"Einnahme";2000,00;"Gehalt & Lohn";"Lohn; Dezember";""' && L[2] === `05.12.2026;"Ausgabe";-1234,50;"Lebensmittel & Drogerie";"'=HYPERLINK(""x"")";""` && L[3].startsWith('06.12.2026;"Erstattung";40,00;'), `Excel-Datei: Strichpunkt, Dezimalkomma, keine Formeln (${L[2]})`);
+  // Regeln: Bezeichnungen der Kategorien sind keine Namen; nur die letzten 400 bleiben, das Neueste zuerst gerettet
+  B.learn([{ t: "out", c: "fun", n: "Sonstiges" }]); ok(!db().rules.sonstiges, "„Sonstiges“ wird nicht als Geschäft gelernt");
+  B.learn(Array.from({ length: 420 }, (_, i) => ({ t: "out", c: "fun", n: `Laden ${"abcdefghijklmnopqrstuvwxyz"[i % 26]}${"abcdefghijklmnopqrstuvwxyz"[Math.floor(i / 26)]}x` }))); B.learn([{ t: "out", c: "food", n: "Neuester" }]);
+  ok(B.ruleOf("Neuester") === "food" && B.ruleOf("Trafik Huber") === null, "über 400 gelernte Namen: das Älteste fällt weg, das Neueste bleibt");
+}
+
 // ---------- 2. Kontoauszug ----------
 {
   const { D } = site(["budget.js", "trimport.js", "budget-import.js"], { now: "2026-12-28T10:00:00", extra: { $: () => null, openDrawer() {}, closeDrawer() {} } }), I = D.budgetImport;
