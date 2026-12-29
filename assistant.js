@@ -28,7 +28,7 @@
   const TTS = window.speechSynthesis, SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   const F_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Vienna", year: "numeric", month: "2-digit", day: "2-digit" });
   const today = () => F_DAY.format(new Date());
-  const hourVienna = () => Number(new Intl.DateTimeFormat("de-AT", { timeZone: "Europe/Vienna", hour: "numeric", hourCycle: "h23" }).format(new Date()));
+  const hourVienna = () => parseInt(new Intl.DateTimeFormat("de-AT", { timeZone: "Europe/Vienna", hour: "numeric", hourCycle: "h23" }).format(new Date()), 10);   // „10 Uhr“: Number() ergäbe NaN und damit immer „Guten Abend“
   const dShort = iso => (iso ? new Date(`${String(iso).slice(0, 10)}T12:00:00Z`).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" }) : "");
   const eur = (v, sign = false, dec = Math.abs(v) >= 1000 ? 0 : 2) => (fin(v) ? `${sign ? (v < 0 ? "−" : v > 0 ? "+" : "±") : v < 0 ? "−" : ""}${fmt(Math.abs(v), dec)}\u00a0€` : "–");
   const pc = (v, d = 1) => (fin(v) ? `${v > 0 ? "+" : v < 0 ? "−" : "±"}${fmt(Math.abs(v), d)} %` : "–");
@@ -107,24 +107,12 @@
     $p(".mia-name").textContent = n;
     fab.setAttribute("aria-label", `${n} öffnen – Ihre Depot-Assistentin`);
     fab.querySelector(".mia-fab-t b").textContent = n;
-    fab.hidden = !cfg.fab;
+    if (fab.hidden === !!cfg.fab) { fab.hidden = !cfg.fab; setTimeout(() => window.dispatchEvent(new Event("dtd:mia")), 0); }
     const m = $p('[data-mia="mute"]');
     m.innerHTML = cfg.speak ? ICON.speak : ICON.mute;
     m.setAttribute("aria-label", cfg.speak ? "Vorlesen ist an – ausschalten" : "Vorlesen ist aus – einschalten");
     m.setAttribute("aria-pressed", String(!cfg.speak));
     input.placeholder = "Schreiben …";
-    const strip = $("miaStrip");
-    if (strip) strip.querySelector(".mia-strip-t b").textContent = `${T("Fragen Sie", "Frag")} ${n}`;
-  }
-  // Zeile oben im Portfolio (bleibt beim Neuzeichnen des Depots stehen)
-  const pfBody = $("portfolioBody");
-  if (pfBody) {
-    const strip = document.createElement("div");
-    strip.className = "mia-strip";
-    strip.id = "miaStrip";
-    strip.innerHTML = `<button type="button" class="mia-strip-face" data-mia-open="talk" aria-label="Mit Mia sprechen">${avatar(CROP)}</button><button type="button" class="mia-strip-t" data-mia-open="brief"><b></b><span class="small muted">Was ist heute zu tun?</span></button>
-      <button type="button" class="btn mia-say" data-mia-open="talk">${ICON.mic}Sprechen</button>`;
-    pfBody.before(strip);
   }
   paintChrome();
   // Himmel nach Tageszeit, Wetter nach der Marktlage
@@ -376,6 +364,13 @@
       s: `${T("Sie wollten", "Du wolltest")} erinnert werden: ${r.t}.${daysTo(r.d) < 0 ? ` Das steht schon ${Rm.when(r)} auf der Liste.` : ""}`, k: "data", m: "wink" });
     for (const a of alarmsNow().filter(a => a.hit)) add(1, nmOf(a.sym), "Kursalarm erreicht", "yellow", { sym: a.sym, html: `<b>Kursalarm erreicht:</b> ${linkSym(a.sym)} ${a.dir === "up" ? "über" : "unter"} ${price(a.price)}${a.x ? ` (Kurs ${price(a.x.last)})` : ""}${a.note ? ` – ${esc(a.note)}` : ""}.`, speech: `Kursalarm erreicht bei ${nmOf(a.sym)}.`, btn: openBtn(a.sym),
       s: `Kursalarm! ${nmOf(a.sym)} war ${a.dir === "up" ? "über" : "unter"} ${price(a.price)}${a.x ? `, der Kurs steht jetzt bei ${price(a.x.last)}` : ""}.`, k: "data", m: "surprise" });
+    for (const r of D.filter(r => r.stop > 0)) {
+      const hit = r.x.last <= r.stop || (fin(r.x.lo1d) && r.x.lo1d <= r.stop), dist = (r.x.last / r.stop - 1) * 100;
+      if (!hit && dist > 3) continue;
+      add(1, nm(r), hit ? "Stop erreicht" : "Stop ganz nah", hit ? "red" : "yellow", { sym: r.sym, html: `<b>${hit ? "Stop erreicht" : "Stop ganz nah"}:</b> ${link(r)} – Stop ${price(r.stop)} ${cs(r)}, zuletzt ${price(r.x.last)}${hit ? ", beim Broker prüfen" : ""}.`, speech: `${nm(r)}: ${hit ? "Der Stop ist erreicht, bitte beim Broker prüfen" : "Der Stop ist ganz nah"}.`, btn: openBtn(r.sym),
+        s: hit ? `${nm(r)} hat ${T("Ihren", "deinen")} Stop bei ${price(r.stop)} ${cs(r)} erreicht. Bitte beim Broker nachsehen, ob verkauft wurde.` : `${nm(r)} liegt nur noch ${fmt(dist, 1)} Prozent über ${T("Ihrem", "deinem")} Stop. Der Stop bleibt, wo er ist – nachgeben kostet meistens mehr.`, ev: ["stop"], k: "regel", m: hit ? "surprise" : "strict",
+        p: PR.gauge({ last: r.x.last, cur: cs(r), marks: [{ v: r.stop, l: "Stop", k: "stop" }, { v: r.buy, l: "Kauf", k: "buy" }] }) });
+    }
     for (const r of D.filter(r => r.verdict && r.verdict.key === "sell")) add(1, nm(r), "Verkauf prüfen", "red", { sym: r.sym, html: `<b>Verkauf prüfen:</b> ${link(r)} – Trend gebrochen (unter dem 200-Tage-Schnitt).`, speech: `${nm(r)}: Verkauf prüfen, der Trend ist gebrochen.`, btn: openBtn(r.sym),
       s: `${nm(r)}: Der Trend ist gebrochen, der Kurs liegt unter dem 200-Tage-Schnitt. Verkauf prüfen – oder bewusst entscheiden, warum ${T("Sie die Aktie halten", "du die Aktie hältst")}.`, ev: ["trend", "disposition"], k: "regel", m: "concern",
       p: PR.gauge({ last: r.x.last, cur: cs(r), marks: [{ v: avg(r.x, "d200"), l: "200-Tage", k: "high" }, { v: r.buy, l: "Kauf", k: "buy" }] }) });
@@ -395,7 +390,7 @@
       else if ((p.state === "wait" || p.state === "alert") && p.alarm && !hasAlarm(sym, p.alarm)) add(4, nmOf(sym, p.name), "Alarm vorschlagen", "", { sym, html: `<b>Alarm vorschlagen:</b> ${linkSym(sym, p.name)} – ${esc(P.when(p))}`, btn: `<button type="button" class="mia-act" data-plan-alarm="${esc(sym)}">Alarm setzen</button>`,
         s: `${whenSay(p)} Soll ich mich dann melden?`, k: "regel", ev: ["momentum"], p: PR.gauge({ last: p.x.last, marks: planMarks(p) }) });
     }
-    for (const r of D.filter(r => { const n = earnIn(r); return n !== null && n >= 0 && n <= 7; })) add(3, nm(r), `Zahlen ${whenTxt(earnIn(r), r.x.earn.date)}`, "yellow", { sym: r.sym, html: `<b>Zahlen:</b> ${link(r)} meldet ${whenTxt(earnIn(r), r.x.earn.date)} – davor nicht nachkaufen.`, speech: `${nm(r)} meldet ${whenTxt(earnIn(r), r.x.earn.date)} Zahlen.`,
+    for (const r of D.filter(r => { const n = earnIn(r); return n !== null && n >= 0 && n <= 7; })) add(earnIn(r) <= 1 ? 1 : 3, nm(r), `Zahlen ${whenTxt(earnIn(r), r.x.earn.date)}`, "yellow", { sym: r.sym, html: `<b>Zahlen:</b> ${link(r)} meldet ${whenTxt(earnIn(r), r.x.earn.date)} – davor nicht nachkaufen.`, speech: `${nm(r)} meldet ${whenTxt(earnIn(r), r.x.earn.date)} Zahlen.`,
       s: `${nm(r)} meldet ${whenTxt(earnIn(r), r.x.earn.date)} Quartalszahlen. Davor nicht nachkaufen – an solchen Tagen springt der Kurs gern in beide Richtungen.`, k: "rat" });
     for (const r of D.filter(r => !r.stop && r.verdict && r.verdict.stop && r.verdict.key !== "sell").slice(0, 3)) add(3, nm(r), "Stop setzen", "", { sym: r.sym, html: `<b>Stop setzen:</b> ${link(r)} etwa ${price(r.verdict.stop)} ${cs(r)} (3 Tagesspannen unter dem Kurs).`, btn: alarmBtn(r.sym, "down", r.verdict.stop, "Stop-Alarm"),
       s: `Für ${nm(r)} fehlt ein Stop. Mein Vorschlag: ${price(r.verdict.stop)} ${cs(r)}, das sind drei Tagesspannen unter dem Kurs.`, ev: ["stop"], k: "regel", p: PR.gauge({ last: r.x.last, cur: cs(r), marks: [{ v: r.verdict.stop, l: "Stop", k: "stop" }, { v: r.buy, l: "Kauf", k: "buy" }] }) });
@@ -446,7 +441,7 @@
     const todo = actions(snap);
     if (todo.length) {
       const hot = todo.filter(a => a.prio === 1), rest = todo.length - hot.length;   // dringend wie auf der Startseite: Alarm erreicht, Trend gebrochen, Erinnerung fällig
-      const s = hot.length ? `${hot.length === 1 ? "Eine Sache ist" : `${cap(zahl(hot.length))} Dinge sind`} heute dringend.${rest ? ` ${rest === 1 ? "Ein weiterer Punkt hat" : `${cap(zahl(rest))} weitere Punkte haben`} Zeit.` : ""}` : `Nichts Dringendes heute. ${rest === 1 ? "Einen Vorschlag" : `${cap(zahl(rest))} Vorschläge`} habe ich trotzdem.`;
+      const s = hot.length ? `${hot.length === 1 ? "Eine Sache" : `${cap(zahl(hot.length))} Dinge`} zuerst.${rest ? ` ${rest === 1 ? "Ein weiterer Punkt hat" : `${cap(zahl(rest))} weitere Punkte haben`} Zeit.` : ""}` : `Nichts Dringendes heute. ${rest === 1 ? "Einen Vorschlag" : `${cap(zahl(rest))} Vorschläge`} habe ich trotzdem.`;
       beats.push({ s, more: todo.filter(a => a.speech).slice(0, 2).map(a => a.speech).join(" "), h: todoRows(todo, 4), ask: [[todo.length > 1 ? "Der Reihe nach durchgehen" : "Genauer, bitte", "todo"]], k: "regel", m: todo[0].m || "neutral" });
     } else beats.push({ s: "Zu tun ist heute nichts. Klingt langweilig, ist aber genau richtig so.", k: "regel", m: "wink" });
     if (W.length && P) {
@@ -1284,7 +1279,7 @@ ${context()}`;
       <div class="btn-row"><button type="button" class="btn ghost" data-mia="voice-test">Stimme probieren</button></div>
       <label class="mia-check small"><input type="checkbox" id="miaSpeak" ${cfg.speak ? "checked" : ""}> Antworten vorlesen</label>
       <label class="mia-check small"><input type="checkbox" id="miaHands" ${cfg.handsfree ? "checked" : ""}${SR ? "" : " disabled"}> Freihändig: nach einer gesprochenen Frage danach wieder zuhören${SR ? "" : " (in diesem Browser ohne Spracheingabe)"}</label>
-      <label class="mia-check small"><input type="checkbox" id="miaFab" ${cfg.fab ? "checked" : ""}> Knopf unten rechts zeigen (sonst über „Mehr“ und das Portfolio)</label>
+      <label class="mia-check small"><input type="checkbox" id="miaFab" ${cfg.fab ? "checked" : ""}> Knopf in der Leiste zeigen (sonst über „Mehr“ und das Portfolio)</label>
       <h3 class="mia-h" id="miaPlan">Einstieg und Watchlist</h3>
       ${planSettings()}
       <h3 class="mia-h" id="miaKI">Freie Fragen: KI-Schlüssel</h3>
@@ -1406,7 +1401,7 @@ ${context()}`;
     if (first) greet(action);
     store.set(SEEN, today());
     if (action === "brief" && !first) { me("Tagesüberblick"); daily(); }
-    if (["news", "tips", "todo", "budget", "watch", "alarms", "risk", "week", "quiz", "know"].includes(action)) chip(action);
+    if (["news", "tips", "todo", "budget", "watch", "alarms", "risk", "week", "quiz", "know", "goals"].includes(action)) chip(action);
     if (action === "talk") { setTimeout(() => { if (!panel.hidden && state !== "listening") listen(); }, first ? 250 : 0); return; }
     // am Computer gleich ins Feld; am Handy nicht – sonst schiebt die Tastatur Mia aus dem Bild
     if (setEl.hidden && finePointer()) setTimeout(() => input.focus({ preventScroll: true }), 50);
@@ -1444,7 +1439,11 @@ ${context()}`;
       setTimeout(() => el.classList.remove("mia-spot"), 2600);
     }, 120);
   }
-  fab.addEventListener("click", () => (panel.hidden ? open() : close()));
+  // kurz tippen öffnet Mia, länger halten (ab 0,45 s) hört beim Loslassen gleich zu
+  let held = 0;
+  fab.addEventListener("pointerdown", e => { held = e.timeStamp; });
+  fab.addEventListener("contextmenu", e => e.preventDefault());
+  fab.addEventListener("click", e => { const long = e.detail > 0 && held && e.timeStamp - held > 450; held = 0; if (panel.hidden) open(long ? "talk" : ""); else close(); });
   teaser.addEventListener("click", () => open(teaser.dataset.open || "brief"));
   $p(".mia-input").addEventListener("submit", e => {
     e.preventDefault();
@@ -1543,14 +1542,14 @@ ${context()}`;
   window.addEventListener("dtd:market", paintSky);
   window.addEventListener("storage", e => { if (e.key === "dtd-portfolio") stale = true; });
   window.DTD.openMia = open;
-  window.DTD.mia = { name: () => cfg.name || "Mia", face: () => avatar(CROP), addr, mic: ICON.mic, open, close, talk, send, daily, briefing, todo: todoView, actions: () => actions(snapNow()), intent: t => !!intent(String(t), fold(t)), tips, localNews, risk, week, quiz, know, md, spoken, sentences, aiBeats, sourcesOf, conv: () => conv, setState, stage };
+  window.DTD.mia = { shown: () => !!cfg.fab, name: () => cfg.name || "Mia", face: () => avatar(CROP), addr, mic: ICON.mic, open, close, talk, send, daily, briefing, todo: todoView, actions: () => actions(snapNow()), intent: t => !!intent(String(t), fold(t)), tips, localNews, risk, week, quiz, know, md, spoken, sentences, aiBeats, sourcesOf, conv: () => conv, setState, stage };
 
   // Ist eine Karte mit „Mit Mia sprechen“ im Bild, tritt der schwebende Knopf am Handy zur Seite – sonst verdeckt er dort nur etwas
-  const docked = () => matchMedia("(min-width: 1100px)").matches;   // am Computer sitzt er fest in der Seitenleiste
+  const docked = () => matchMedia("(min-width: 1100px), (max-width: 760px)").matches;   // am Computer sitzt er fest in der Seitenleiste, am Handy in der Mitte der Leiste unten
   const near = new Set(), seenMia = new WeakSet();
-  const tuck = () => { for (const el of near) if (!el.isConnected) near.delete(el); fab.classList.toggle("tucked", near.size > 0); };
+  const tuck = () => { for (const el of near) if (!el.isConnected) near.delete(el); fab.classList.toggle("tucked", near.size > 0 && !docked()); };
   const io = "IntersectionObserver" in window ? new IntersectionObserver(l => { for (const x of l) near[x.isIntersecting ? "add" : "delete"](x.target); tuck(); }, { threshold: .5 }) : null;
-  const spotMia = () => { if (!io) return; for (const el of document.querySelectorAll("#briefing .mia-say, #miaStrip, .bd-say")) if (!seenMia.has(el)) { seenMia.add(el); io.observe(el); } tuck(); };
+  const spotMia = () => { if (!io) return; for (const el of document.querySelectorAll("#briefing .mia-say, .bd-say")) if (!seenMia.has(el)) { seenMia.add(el); io.observe(el); } tuck(); };
   for (const ev of ["dtd:sections", "dtd:view"]) window.addEventListener(ev, spotMia);
   spotMia();
 
@@ -1570,6 +1569,11 @@ ${context()}`;
   window.addEventListener("dtd:budget", e => {
     const d = e.detail, B = window.DTD.budget;
     if (own || !B || !d || !d.added) return;
+    const goal = d.added.g && B.goals().find(g => g.id === d.added.g);
+    if (goal && goal.done) {   // Sparziel erreicht: Funkeln und Lob
+      if (window.DTD.motion) window.DTD.motion.sparks(document.querySelector("#budget:not([hidden]) #bdZiele") || fab, 26);
+      return pop(`${goal.n} ist geschafft! ${T("Sie haben", "Du hast")} das ganze Ziel zusammen.`, "goals", "happy", 9000);
+    }
     const x = d.added, an = B.analyze(x.d.slice(0, 7)), [line, mood] = x.t === "in" ? ["Schön, Rückenwind für die Kasse. Gleich etwas davon zur Seite legen?", "happy"] : spendLine(an.cats.find(c => c.id === x.c), x);
     pop(line, "budget", mood);
   });
@@ -1583,7 +1587,7 @@ ${context()}`;
   setTimeout(() => {
     if (store.get(SEEN, "") === today() || !(window.DTD.portfolioCount && window.DTD.portfolioCount())) return;
     let k = 0;
-    try { k = actions(snapNow()).filter(a => a.prio === 1).length; } catch { k = 0; }   // nur was heute wirklich dringend ist
-    pop(k ? `${k === 1 ? "Eine Sache ist" : `${cap(zahl(k))} Dinge sind`} heute dringend` : `${T("Ihr", "Dein")} Tagesüberblick ist bereit`, "brief", "", 9000);
+    try { k = window.DTD.briefingItems().filter(i => i.rank <= 1).length; } catch { k = 0; }   // dieselbe Zählung wie die Karte „Heute wichtig“
+    pop(k ? `${k === 1 ? "Ein Punkt" : `${cap(zahl(k))} Punkte`} heute zu prüfen` : `${T("Ihr", "Dein")} Tagesüberblick ist bereit`, "brief", "", 9000);
   }, 4000);
 })();

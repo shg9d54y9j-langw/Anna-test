@@ -323,7 +323,7 @@
     const kept = ["scQ", "alSym", "alPrice", "alNote"].reduce((o, id) => { const el = $(id); if (el && el.value) o[id] = el.value; return o; }, {});
     const act = document.activeElement, focusId = act && act.id && host.contains(act) ? act.id : null;   // Tippen nicht unterbrechen
     const cmpOn = !!(window.DTD.compare && window.DTD.compare.list().length);   // gewählte Aktien oben, sonst die Erklärung weiter unten
-    host.innerHTML = (stocks ? "" : `<article class="card"><p class="muted">${loading ? "Lade die Aktien-Daten …" : "Noch keine Aktien-Daten vorhanden."}</p></article>`)
+    host.innerHTML = (stocks ? "" : `<article class="card"><div class="muted">${loading ? skel("Lade die Aktien-Daten …", 6) : "Noch keine Aktien-Daten vorhanden."}</div></article>`)
       + (cmpOn ? window.DTD.compare.card() : "") + screenerCard() + (window.DTD.noteTrackCard ? window.DTD.noteTrackCard() : "") + (stocks && window.DTD.sectorsCard ? window.DTD.sectorsCard() : "")
       + calendarCard() + insiderCard() + alarmCard() + (window.DTD.compare && !cmpOn ? window.DTD.compare.card() : "") + moreCard() + (window.DTD.lexiconCard ? window.DTD.lexiconCard() : "");
     if (window.DTD.compare) window.DTD.compare.charts();

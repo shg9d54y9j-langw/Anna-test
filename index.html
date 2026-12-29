@@ -57,12 +57,13 @@
   <main id="views">
     <!-- ÜBERSICHT -->
     <section id="home" class="view" role="tabpanel" aria-labelledby="tab-home" hidden>
-      <div class="view-head">
+      <div class="view-head hero-head">
+        <div class="scene" id="ovScene" aria-hidden="true"></div>
         <div>
           <p class="eyebrow" id="ovDate"></p>
           <h1 id="ovGreeting">Übersicht</h1>
         </div>
-        <p class="lead">Was heute wichtig ist: Ihre Aktien, Termine und die Marktlage.</p>
+        <p class="ov-open" id="ovOpen"></p>
       </div>
       <div id="ovSmart" class="stack"></div>
       <div class="stack" id="ovDash">
@@ -70,7 +71,7 @@
         <article class="card" data-home="sessions" data-fold="ovSessions">
           <div class="card-head"><h2 class="card-title">Börsen</h2><span class="muted small" id="ovSessSum">Öffnungszeiten heute</span></div>
           <div id="ovSessions" class="session-list"></div>
-          <p class="hint">Feiertage sind nicht berücksichtigt.</p>
+          <p class="hint">Haupthandel, Feiertage und kurze Tage sind berücksichtigt. Auf Xetra können Privatanleger je nach Broker auch von 8 bis 9 und von 17:30 bis 22 Uhr handeln, meist mit größeren Kursspannen.</p>
         </article>
         <article class="card" data-home="journal" data-fold="ovJournal">
           <div class="card-head"><h2 class="card-title">Mein Handelstag</h2><span class="muted small" id="ovJourSum">Trades und Tageslimit</span></div>
@@ -172,7 +173,7 @@
       </div>
       <article class="card" data-section="Nachrichten erklärt" id="newsExplained">
         <div class="card-head"><h2 class="card-title">Nachrichten mit Erklärung</h2></div>
-        <div id="newsBody"><p class="muted small">Lade die Nachrichten …</p></div>
+        <div id="newsBody"><div class="skel" role="status"><span class="sr-only">Lade die Nachrichten …</span><i></i><i></i><i></i><i></i><i></i></div></div>
       </article>
       <article class="card" data-section="News" data-fold="topnews">
         <div class="card-head"><h2 class="card-title">Top-News Aktienmarkt</h2><span class="muted small">auf Englisch</span></div>
@@ -195,7 +196,7 @@
         <div><p class="eyebrow">Vermögen · langfristig und wissenschaftlich belegt</p><h1>Langfristig Vermögen aufbauen</h1></div>
         <p class="lead">Ihr Profil, ein Musterportfolio aus ETFs und was daraus werden kann – mit Belegen.</p>
       </div>
-      <div id="wealthBody" class="stack"><p class="muted">Lade …</p></div>
+      <div id="wealthBody" class="stack"><article class="card"><div class="skel" role="status"><span class="sr-only">Lade …</span><i></i><i></i><i></i><i></i></div></article></div>
     </section>
 
     <!-- HAUSHALTSBUCH · Einnahmen und Ausgaben, bleibt nur in diesem Browser -->
@@ -204,7 +205,7 @@
         <div><p class="eyebrow">Haushaltsbuch · bleibt nur in diesem Browser</p><h1>Einnahmen und Ausgaben</h1></div>
         <p class="lead">Tippen oder Mia sagen: „45 Euro bei Billa“.</p>
       </div>
-      <div id="budgetBody" class="stack"><p class="muted">Lade …</p></div>
+      <div id="budgetBody" class="stack"><article class="card"><div class="skel" role="status"><span class="sr-only">Lade …</span><i></i><i></i><i></i><i></i></div></article></div>
     </section>
 
     <!-- AKTIEN-CHECK -->
@@ -490,6 +491,7 @@
   <div class="toasts" id="toasts" aria-live="polite"></div>
 
   <script src="app.js"></script>
+  <script src="motion.js"></script>
   <script src="fold.js"></script>
   <script src="data.js"></script>
   <script src="login.js"></script>

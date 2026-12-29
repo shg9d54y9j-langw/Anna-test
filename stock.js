@@ -353,9 +353,9 @@
       </section>` : ""}
 
       ${share ? foldCard("skKraft", "Finanzkraft", "Finanzkraft", "", `<div id="skFin"><p class="muted small">Prüfe die Bilanz …</p></div>`)
-        + foldCard("skWerte", "Kennzahlen", "Kennzahlen", "", `<div id="skFund"><p class="muted small">Lade Kennzahlen …</p></div>`)
-        + foldCard("skZahlen", "Quartalszahlen", "Quartalszahlen", x.earn && x.earn.date ? `am ${dLong(x.earn.date)}` : "", `<div id="skEarn"><p class="muted small">Lade die Quartalszahlen …</p></div>`)
-        + foldCard("skRivalen", "Konkurrenz", "Konkurrenz", "", `<div id="skPeers"><p class="muted small">Lade die Branche …</p></div>`) : ""}
+        + foldCard("skWerte", "Kennzahlen", "Kennzahlen", "", `<div id="skFund">${skel("Lade Kennzahlen …")}</div>`)
+        + foldCard("skZahlen", "Quartalszahlen", "Quartalszahlen", x.earn && x.earn.date ? `am ${dLong(x.earn.date)}` : "", `<div id="skEarn">${skel("Lade die Quartalszahlen …")}</div>`)
+        + foldCard("skRivalen", "Konkurrenz", "Konkurrenz", "", `<div id="skPeers">${skel("Lade die Branche …")}</div>`) : ""}
       ${x ? foldCard("skAehnlich", "Ähnliche", share ? "Ähnliche Aktien" : "Ähnliche Fonds", "", `<div id="skSimilar"><p class="muted small">Suche Werte mit ähnlichem Profil …</p></div>`)
         + foldCard("skRisiko", "Schwankung", "Schwankung", Number.isFinite(x.vol60) ? `${fmt(x.vol60, 0)} % im Jahr` : "", `<div class="pf-nums">
           ${num(T("d200", "Zum 200-Tage-Schnitt"), pctCell(x.d200))}

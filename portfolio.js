@@ -296,7 +296,7 @@
     return `<article class="card brief" data-section="Überblick">
       <div class="card-head"><h2 class="card-title">Ihr Depot</h2><span class="muted small">${t ? `Kurse vom ${t} Uhr` : "Kurse werden geladen …"}</span></div>
       ${totalHead(withData)}
-      <div class="stats">${kpi("Aktien", rows.length)}${kpi("Verkauf prüfen", `<span class="${sells ? "down" : ""}">${sells}</span>`)}${kpi("Wichtige Hinweise", high)}</div>
+      <div class="stats">${kpi("Aktien", rows.length)}${kpi("Verkauf prüfen", `<span class="${sells ? "down" : ""}">${sells}</span>`)}${kpi("Hinweise", high)}</div>
       <details class="more" data-keep="pf-sum"><summary>Kurs, Währung und Risiko-Mischung</summary>
         ${fxLine}
         <p class="small">Risiko-Mischung: <b>${count("Solide")}</b> solide, <b>${count("Mittel")}</b> mittel, <b>${count("Riskant")}</b> riskant${withData.length < rows.length ? ` · ${rows.length - withData.length} ohne Kennzahlen` : ""}.${E.length ? ` Ø Ergebnis je Aktie ${pc(avg)}.` : ""} ${count("Riskant") > withData.length / 2 && withData.length >= 2 ? "Mehr als die Hälfte ist riskant – ein Rückschlag trifft dann das ganze Depot." : ""}</p>

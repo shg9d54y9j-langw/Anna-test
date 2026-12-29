@@ -218,7 +218,7 @@
   function render() {
     const host = $("swingBody");
     if (!host) return;
-    if (!data) { host.innerHTML = `<article class="card"><p class="muted">${loading ? "Lade den Swing-Plan …" : "Noch kein Swing-Plan vorhanden – er entsteht beim nächsten Aktien-Datenlauf (Mo–Fr gegen 6 und 14:35 Uhr)."}</p></article>`; return; }
+    if (!data) { host.innerHTML = `<article class="card"><div class="muted">${loading ? skel("Lade den Swing-Plan …", 6) : "Noch kein Swing-Plan vorhanden – er entsteht beim nächsten Aktien-Datenlauf (Mo–Fr gegen 6 und 14:35 Uhr)."}</div></article>`; return; }
     const info = themeInfo(), theory = data.setups.filter(s => s.src === "theory");
     const buyNow = theory.filter(s => s.state === "buy" && !s.earnSoon);
     const soon = theory.filter(s => (s.state === "buy" && s.earnSoon) || s.state === "wait" || s.state === "alert");

@@ -41,10 +41,13 @@
     if (n || force) join();
   }
   const remember = (key, on) => { mem[key] = on; try { sessionStorage.setItem(VISIT, JSON.stringify(mem)); } catch { /* gilt dann nur bis zum Neuladen */ } };
+  const grow = (el, from) => { if (window.DTD.motion) window.DTD.motion.height(el, from); };
   function set(el, on, { smooth = false } = {}) {
+    const from = smooth ? el.offsetHeight : 0;
     remember(el.dataset.fold, on);
     dress(el);
     join();
+    if (smooth) grow(el, from);
     if (!on) return;
     if (smooth) { el.classList.add("unfolding"); setTimeout(() => el.classList.remove("unfolding"), 500); }
     requestAnimationFrame(() => window.dispatchEvent(new Event("resize")));   // Diagramme messen ihre Breite erst, wenn sie sichtbar sind
@@ -61,7 +64,10 @@
   // Übrige Aufklapper (<details>): Inhalt gleitet nur beim Antippen herein, nicht bei jedem Neuzeichnen
   document.addEventListener("click", e => {
     const s = e.target.closest("summary"), d = s && s.parentElement;
-    if (d && d.tagName === "DETAILS" && !d.open) { d.classList.add("unfolding"); setTimeout(() => d.classList.remove("unfolding"), 500); }
+    if (!d || d.tagName !== "DETAILS") return;
+    if (!d.open) { d.classList.add("unfolding"); setTimeout(() => d.classList.remove("unfolding"), 500); }
+    const from = d.offsetHeight;
+    requestAnimationFrame(() => { if (d.isConnected) grow(d, from); });
   });
   document.addEventListener("toggle", e => { if (e.target.matches && e.target.matches("details.card")) join(); }, true);
   window.DTD.folds = {

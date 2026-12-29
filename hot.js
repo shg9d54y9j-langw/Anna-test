@@ -113,7 +113,7 @@
   function render() {
     const host = $("hotBody");
     if (!host) return;
-    if (!data) { host.innerHTML = `<article class="card"><p class="muted">${loading ? "Lade die Tagesdaten …" : "Noch keine Tagesdaten vorhanden – sie erscheinen nach dem nächsten Datenlauf."}</p></article>`; return; }
+    if (!data) { host.innerHTML = `<article class="card"><div class="muted">${loading ? skel("Lade die Tagesdaten …", 6) : "Noch keine Tagesdaten vorhanden – sie erscheinen nach dem nächsten Datenlauf."}</div></article>`; return; }
     const L = lists(data.items), hasExperts = data.items.some(x => x.rec);
     const t = new Date(data.updated).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" });
     const head = `<p class="stand-line muted small">Stand ${t} Uhr · ${data.items.length} Aktien und ETFs geprüft${hasExperts ? "" : " · ohne Analystendaten"}</p>`;

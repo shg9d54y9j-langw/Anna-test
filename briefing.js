@@ -52,6 +52,11 @@
       if (a.where === "Depot" && (a.level === "high" || a.level === "warn")) add(a.level === "high" ? 1 : 2, a.level === "high" ? "down" : "warn", window.DTD.smartLine(a), { sym: a.sym });
       if (a.where === "Watchlist" && a.level === "good" && (a.type === "swing" || a.type === "note")) add(2, "up", window.DTD.smartLine(a), { sym: a.sym });
     }
+    // Gebrochene Trends im Depot: dieselbe Einschätzung wie im Portfolio („Verkauf prüfen“), in einer Zeile
+    const told = new Set(smart.filter(a => a.where === "Depot" && a.level === "high").map(a => a.sym));
+    const sells = (window.DTD.pfSnapshot ? window.DTD.pfSnapshot().rows : []).filter(r => r.x && r.verdict && r.verdict.key === "sell" && !told.has(r.sym));
+    if (sells.length === 1) add(1, "down", `${nameOf(sells[0].sym)}: Trend gebrochen, Kurs unter dem 200-Tage-Schnitt – Verkauf prüfen.`, { sym: sells[0].sym });
+    else if (sells.length) { const n = sells.map(r => nameOf(r.sym)), k = n.length > 3 ? 2 : n.length - 1; add(1, "down", `Verkauf prüfen: ${n.slice(0, k).join(", ")} und ${n.length > 3 ? `${n.length - 2} weitere` : n[k]} – Trend gebrochen (unter dem 200-Tage-Schnitt).`, { href: "#portfolio" }); }
     // Zinsentscheid heute oder morgen
     for (const d of window.DTD.nextMarketDates ? window.DTD.nextMarketDates() : []) {
       const day = viennaDay(d.date);

@@ -120,10 +120,13 @@ function toast(title, text, ms = 9000) {
   const b = document.createElement("b");
   b.textContent = title;
   t.append(b, document.createTextNode(text));
-  t.addEventListener("click", () => t.remove());   // Hinweis antippen: sofort weg (verdeckt sonst Felder)
+  const bye = () => { if (!window.DTD.motion || window.DTD.motion.calm()) return t.remove(); t.style.pointerEvents = "none"; t.animate([{ opacity: 1 }, { opacity: 0, transform: "translateY(8px)" }], { duration: 170, fill: "forwards" }).finished.then(() => t.remove(), () => t.remove()); };
+  t.addEventListener("click", bye);   // Hinweis antippen: sofort weg (verdeckt sonst Felder)
   $("toasts").append(t);
-  setTimeout(() => t.remove(), ms);
+  setTimeout(bye, ms);
 }
+// Platzhalter beim Laden: graue Zeilen statt „Lade …“ (für Vorlesen und Suche bleibt der Text stehen)
+const skel = (text, n = 3) => `<div class="skel" role="status"><span class="sr-only">${text}</span>${Array.from({ length: n }, () => "<i></i>").join("")}</div>`;
 // Erster Besuch: noch keine eigenen Daten (Depot, Watchlist, Journal) – dann Willkommen statt Änderungsliste
 window.DTD.isNewUser = () => !["dtd-portfolio", "dtd-watch", "daytrade-journal-v1"].some(k => { const v = store.get(k, null); return Array.isArray(v) ? v.length > 0 : !!(v && typeof v === "object" && Object.keys(v).length); });
 // Als App installieren: Chrome und Android bieten es selbst an (beforeinstallprompt), iPhone über „Teilen → Zum Home-Bildschirm“
@@ -162,6 +165,7 @@ function closeDrawer() {
   if (drawerReturn && drawerReturn.focus) drawerReturn.focus();
 }
 $("drawerClose").addEventListener("click", closeDrawer);
+setTimeout(() => window.DTD.motion && window.DTD.motion.sheet($("drawer"), $("drawer").querySelector(".drawer-head"), closeDrawer), 0);
 $("drawerBackdrop").addEventListener("click", closeDrawer);
 document.addEventListener("keydown", e => { if (e.key === "Escape") closeDrawer(); });
 
@@ -473,8 +477,11 @@ function showView(id, { scrollTo = null } = {}) {
   // sanfter Wechsel: Karten des neuen Bereichs gleiten gestaffelt herein (nur beim Wechsel, nicht beim Neuzeichnen)
   const el = $(id);
   if (was !== id && !(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)) {
+    // Richtung wie in der Leiste: weiter rechts kommt von rechts; im selben Bereich bleibt der Umschalter oben ruhig stehen
+    el.style.setProperty("--dx", `${was ? Math.sign(VIEWS.indexOf(id) - VIEWS.indexOf(was)) * 20 : 0}px`);
+    el.classList.toggle("same", !!was && GROUP_OF[was] === group);
     el.classList.remove("view-enter"); void el.offsetWidth; el.classList.add("view-enter");
-    clearTimeout(showView.t); showView.t = setTimeout(() => el.classList.remove("view-enter"), 750);
+    clearTimeout(showView.t); showView.t = setTimeout(() => el.classList.remove("view-enter", "same"), 800);
   }
   for (const g of GROUP_ORDER) {
     const tab = $(`tab-${g}`), on = g === group;
@@ -563,7 +570,38 @@ document.querySelector(".tabs").addEventListener("keydown", e => {
 });
 window.addEventListener("hashchange", route);
 
-// ---------- Börsenzeiten mit Countdown (ohne Feiertage) ----------
+// ---------- Börsenzeiten mit Countdown (mit Feiertagen und kurzen Tagen) ----------
+// Feiertage nach Regel, damit die Liste nicht jedes Jahr gepflegt werden muss. Xetra: Neujahr, Karfreitag, Ostermontag, 1. Mai,
+// 24.–26. und 31. Dezember; am letzten Handelstag des Jahres nur bis 14 Uhr. NYSE: die zehn US-Feiertage (am Samstag → Freitag, am
+// Sonntag → Montag; Neujahr am Samstag entfällt); nach Thanksgiving, am 24. Dezember und am 3. Juli nur bis 13 Uhr Ortszeit.
+const ymd = (y, m, d) => new Date(Date.UTC(y, m - 1, d)).toISOString().slice(0, 10);
+const wdOf = iso => new Date(`${iso}T00:00:00Z`).getUTCDay();
+const nthDay = (y, m, wd, n) => { const first = (wd - wdOf(ymd(y, m, 1)) + 7) % 7 + 1; if (n > 0) return ymd(y, m, first + (n - 1) * 7); const len = new Date(Date.UTC(y, m, 0)).getUTCDate(); return ymd(y, m, first + Math.floor((len - first) / 7) * 7); };
+function easter(y) {   // Ostersonntag (gregorianisch, Verfahren nach Meeus/Jones/Butcher)
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, g = Math.floor((8 * b + 13) / 25), h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  return [Math.floor((h + l - 7 * m + 114) / 31), (h + l - 7 * m + 114) % 31 + 1];
+}
+const HOLI = new Map();
+function holidays(name, y) {
+  const key = `${name}${y}`;
+  if (HOLI.has(key)) return HOLI.get(key);
+  const [em, ed] = easter(y), off = new Set(), short = new Map();
+  if (name === "Xetra") {
+    for (const d of [ymd(y, 1, 1), ymd(y, em, ed - 2), ymd(y, em, ed + 1), ymd(y, 5, 1), ymd(y, 12, 24), ymd(y, 12, 25), ymd(y, 12, 26), ymd(y, 12, 31)]) off.add(d);
+    let d = 30;
+    while ([0, 6].includes(wdOf(ymd(y, 12, d)))) d--;
+    short.set(ymd(y, 12, d), [14, 0]);
+  } else {
+    const obs = (m, d) => { const iso = ymd(y, m, d), w = wdOf(iso); return w === 6 ? ymd(y, m, d - 1) : w === 0 ? ymd(y, m, d + 1) : iso; };
+    if (wdOf(ymd(y, 1, 1)) !== 6) off.add(obs(1, 1));
+    for (const d of [nthDay(y, 1, 1, 3), nthDay(y, 2, 1, 3), ymd(y, em, ed - 2), nthDay(y, 5, 1, -1), obs(6, 19), obs(7, 4), nthDay(y, 9, 1, 1), nthDay(y, 11, 4, 4), obs(12, 25)]) off.add(d);
+    const thx = nthDay(y, 11, 4, 4);
+    for (const d of [ymd(y, 11, Number(thx.slice(8)) + 1), ymd(y, 12, 24), ymd(y, 7, 3)]) if (!off.has(d) && ![0, 6].includes(wdOf(d))) short.set(d, [13, 0]);
+  }
+  const out = { off, short };
+  HOLI.set(key, out);
+  return out;
+}
 const MARKETS = [
   { name: "Xetra", tz: "Europe/Berlin", open: [9, 0], close: [17, 30] },
   { name: "NYSE", tz: "America/New_York", open: [9, 30], close: [16, 0] },
@@ -582,10 +620,13 @@ function marketState(mk, now = new Date()) {
   const t = tzParts(mk.tz, now);
   const nowL = Date.UTC(t.y, t.m - 1, t.d, t.H, t.M, t.S);
   const at = (off, [h, mi]) => Date.UTC(t.y, t.m - 1, t.d + off, h, mi);
-  const weekday = off => { const wd = (t.wd + off) % 7; return wd >= 1 && wd <= 5; };
-  if (weekday(0) && nowL >= at(0, mk.open) && nowL < at(0, mk.close)) return { open: true, ms: at(0, mk.close) - nowL };
-  for (let off = 0; off < 8; off++) if (weekday(off) && at(off, mk.open) > nowL) return { open: false, ms: at(off, mk.open) - nowL };
-  return { open: false, ms: NaN };
+  const iso = off => ymd(t.y, t.m, t.d + off), hol = off => holidays(mk.name, Number(iso(off).slice(0, 4)));
+  const trades = off => ![0, 6].includes(wdOf(iso(off))) && !hol(off).off.has(iso(off));
+  const close = off => hol(off).short.get(iso(off)) || mk.close;
+  const free = ![0, 6].includes(wdOf(iso(0))) && !trades(0), short = trades(0) && hol(0).short.has(iso(0));   // Feiertag bzw. kurzer Tag heute
+  if (trades(0) && nowL >= at(0, mk.open) && nowL < at(0, close(0))) return { open: true, ms: at(0, close(0)) - nowL, free, short };
+  for (let off = 0; off < 12; off++) if (trades(off) && at(off, mk.open) > nowL) return { open: false, ms: at(off, mk.open) - nowL, free, short };
+  return { open: false, ms: NaN, free, short };
 }
 function duration(ms) {
   const m = Math.max(0, Math.round(ms / 6e4)), h = Math.floor(m / 60);

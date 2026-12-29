@@ -22,6 +22,8 @@
   const F_TIME = new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" });
   const F_HOUR = new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", hour: "numeric", hour12: false });
   const F_DATE = new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Berlin" });
+  const F_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" });
+  const F_WD = new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", weekday: "short" });
   const berlin = d => F_TIME.format(d);
   const setText = (id, t) => { const el = $(id); if (el && el.textContent !== t) el.textContent = t; };
   const goto = (id, text) => `<a class="btn ghost" href="#${id}">${text} →</a>`;
@@ -31,7 +33,22 @@
     const addr = window.DTD.mia ? window.DTD.mia.addr() : "";   // „, mein Herr“, wenn in Mias Einstellungen so gewählt
     setText("ovGreeting", (h >= 5 && h < 11 ? "Guten Morgen" : h >= 11 && h < 18 ? "Guten Tag" : "Guten Abend") + addr);
     setText("ovDate", F_DATE.format(now));
+    const sc = $("ovScene"), tod = h >= 5 && h < 10 ? "morgen" : h >= 10 && h < 17 ? "tag" : h >= 17 && h < 21 ? "abend" : "nacht";
+    if (sc) { if (!sc.firstChild) sc.innerHTML = SCENE; if (sc.dataset.tod !== tod) sc.dataset.tod = tod; }
+    // „Xetra offen bis 17:30 · NYSE ab 15:30“
+    const t = now.getTime(), L = marketsNow().map(mk => {
+      if (!Number.isFinite(mk.ms)) return `${mk.name} zu`;
+      const at = new Date(t + mk.ms), other = F_DAY.format(at) !== F_DAY.format(now);
+      return mk.open ? `${mk.name} offen bis ${berlin(at)}` : `${mk.name}${mk.free ? " heute zu," : ""} ab ${other ? `${F_WD.format(at)} ` : ""}${berlin(at)}`;
+    });
+    setText("ovOpen", L.join(" · "));
   }
+  // Startbild: Morgenlicht, Horizont und ein Segelboot, nur mit feinen Linien gezeichnet (Farben und Bewegung in style.css)
+  const WAVE = (y, w, a) => `M0 ${y}q${w / 4} ${-a} ${w / 2} 0` + `t${w / 2} 0`.repeat(Math.ceil(5200 / w));
+  const SCENE = `<svg class="sc-sun" viewBox="0 0 120 120"><circle cx="60" cy="60" r="59"/><circle cx="60" cy="60" r="38"/></svg>
+    <svg class="sc-sea a" width="2600" height="24"><path d="${WAVE(12, 64, 5)}"/></svg>
+    <svg class="sc-boat" viewBox="0 0 64 64"><path class="sail" d="M33 8c9 9 13 20 14 33H33z"/><path class="sail b" d="M29 14c-1 11-5 20-12 27h12z"/><path d="M31 4v41M12 46h42c-3 7-8 10-14 10H25c-7 0-11-4-13-10z"/><path class="flag" d="M31 4c4-2 7 2 11 0v5c-4 2-7-2-11 0z"/></svg>
+    <svg class="sc-sea b" width="2600" height="24"><path d="${WAVE(12, 88, 6)}"/></svg><svg class="sc-sea c" width="2600" height="24"><path d="${WAVE(12, 120, 6)}"/></svg>`;
 
   let sessHtml = "";
   function renderSessions() {
@@ -39,8 +56,8 @@
     const html = marketsNow().map(mk => {
       const at = Number.isFinite(mk.ms) ? berlin(new Date(now + mk.ms)) : "–";
       return `<div class="session">
-        <div class="name"><span class="status-dot ${mk.open ? "open" : ""}"></span>${mk.name}<span class="chip ${mk.open ? "open" : ""}">${mk.open ? "offen" : "geschlossen"}</span></div>
-        <div class="when">${mk.open ? "schließt" : "öffnet"} um ${at} Uhr · in <b>${duration(mk.ms)}</b></div>
+        <div class="name"><span class="status-dot ${mk.open ? "open" : ""}"></span>${mk.name}<span class="chip ${mk.open ? "open" : ""}">${mk.open ? "offen" : mk.free ? "Feiertag" : "geschlossen"}</span></div>
+        <div class="when">${mk.open ? "schließt" : "öffnet"} um ${at} Uhr · in <b>${duration(mk.ms)}</b>${mk.short ? " · kurzer Tag" : ""}</div>
       </div>`;
     }).join("");
     if (html === sessHtml) return;   // ändert sich nur jede Minute

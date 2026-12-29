@@ -12,6 +12,18 @@
   const total = r => (r ? r.sb + r.b + r.h + r.s + r.ss : 0);
   const buy = r => (total(r) >= 5 ? (r.sb + r.b) / total(r) : null);
 
+  // Verlauf seit dem ersten gemerkten Tag (verlauf.js), gestrichelt zum Vergleich der MSCI World; Antippen öffnet den Depot-Verlauf
+  function spark() {
+    const sr = window.DTD.depotHistorySeries ? window.DTD.depotHistorySeries() : null;
+    if (!sr || sr.dates.length < 5) return "";
+    const N = sr.dates.length - 1, cmp = sr.world.some(fin) ? ["MSCI World", sr.world] : sr.spx.some(fin) ? ["S&P 500", sr.spx] : null;
+    const all = [...sr.dep, ...(cmp ? cmp[1] : [])].filter(fin), lo = Math.min(...all), hi = Math.max(...all), span = hi - lo || 1;
+    const X = i => (i / N) * 300, Y = v => 4 + (hi - v) / span * 52;
+    const path = a => a.map((v, i) => (fin(v) ? `${i && fin(a[i - 1]) ? "L" : "M"}${X(i).toFixed(1)} ${Y(v).toFixed(1)}` : "")).join("");
+    const end = a => a.filter(fin).pop(), since = new Date(`${sr.dates[0]}T12:00:00Z`).toLocaleDateString("de-DE", { day: "numeric", month: "long" });
+    return `<a class="spark" href="#pfHist" aria-label="Depot-Verlauf öffnen"><svg viewBox="0 0 300 60" preserveAspectRatio="none" aria-hidden="true"><path class="area wipe" d="${path(sr.dep)}L300 60L0 60Z"/>${cmp ? `<path class="w wipe" d="${path(cmp[1])}"/>` : ""}<path class="l wipe" d="${path(sr.dep)}"/></svg>
+      <small><span>seit ${since} ${pc(end(sr.dep))}</span>${cmp ? `<span>${esc(cmp[0])} ${pc(end(cmp[1]))}</span>` : ""}</small></a>`;
+  }
   function depotCard() {
     const l = depot();
     if (!l.length) return `<article class="card"><h2 class="card-title">Ihr Depot</h2><p class="small">Noch keine Aktien eingetragen. Im <a href="#portfolio">Portfolio</a> mit Kaufpreis eintragen – dann sehen Sie hier Ergebnis, Tagesbewegung und Hinweise.</p></article>`;
@@ -19,7 +31,7 @@
     const first = byDay[0], last = byDay[byDay.length - 1], word = first ? dayWord(first.asOf === last.asOf ? first.asOf : "", true) : "";
     const day = /heute|gestern|zuletzt/.test(word) ? word : `am ${word}`;
     return `<article class="card" data-section="Ihr Depot"><div class="card-head"><h2 class="card-title">Ihr Depot</h2><a class="small" href="#portfolio">Öffnen →</a></div>
-      ${window.DTD.pfTotal ? window.DTD.pfTotal() : ""}
+      ${window.DTD.pfTotal ? window.DTD.pfTotal() : ""}${spark()}
       ${byDay.length >= 2 ? `<ul class="movers"><li><span class="muted">Stärkste ${day}</span> ${chip(first, ` ${pc(first.chg1d)}`)}</li><li><span class="muted">Schwächste ${day}</span> ${chip(last, ` ${pc(last.chg1d)}`)}</li></ul>` : ""}
     </article>`;
   }
@@ -157,7 +169,7 @@
         busy = true; tried = Date.now();
         S.all().then(() => window.DTD.scoreReady && window.DTD.scoreReady()).catch(() => null).then(() => { busy = false; if (S.get("stocks")) render(); else if ($("ovSmart")) $("ovSmart").innerHTML = `<article class="card"><p class="muted small">Die Aktien-Daten sind gerade nicht erreichbar – ohne Netz oder bei Störungen. Die Seite versucht es beim nächsten Öffnen erneut.</p></article>`; });
       }
-      if (busy) host.innerHTML = `<article class="card"><p class="muted small">Lade Ihre Übersicht …</p></article>`;
+      if (busy) host.innerHTML = `<article class="card">${skel("Lade Ihre Übersicht …", 6)}</article><article class="card">${skel("", 4)}</article>`;
       return;
     }
     // eigene Karten in der Reihenfolge aus „Seite anpassen“ (layout.js); ausgeblendete fehlen
