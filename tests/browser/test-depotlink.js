@@ -1,14 +1,15 @@
 // Browser-Test (Playwright) – läuft in der Rechenkontrolle über tests/browser/run.sh
 // Depot-Link (depotlink.js): …/#depot=tr,eur,SYM:Stück:Einstand[:Datum] öffnet das Portfolio und zeigt die Positionen zur
 // Bestätigung; bis dahin bleibt die Adresse stehen, gespeichert wird nichts. Übernehmen: Einstand in Euro wird zum EZB-Kurs in die
-// Währung der Kursdaten umgerechnet (ohne Datum zum Tag des letzten EZB-Kurses), so bleibt der Einstand in Euro genau wie im Link;
+// Währung der Kursdaten umgerechnet (ohne Datum zum letzten EZB-Kurs, der Kauf bleibt dann ohne Datum), der Einstand in Euro bleibt wie im Link;
 // Positionen verschwinden aus der Adresse; „Rückgängig“ steht bereit. Mehrere Käufe je Wert, unlesbare Einträge (auch HTML) bleiben
 // draußen; Abbrechen speichert nichts; erneuter Link aus demselben Depot ersetzt, anderes Depot wird zusammengeführt; Link in Dollar;
-// Einfügen von Hand unter „Sichern und übertragen“; Hinweis fürs iPhone mit „Link kopieren“. Erfundene Positionen, keine echten.
+// Einfügen von Hand unter „Vom Broker übernehmen“; Hinweis fürs iPhone mit „Link kopieren“. Erfundene Positionen, keine echten.
 // node test-depotlink.js <port> <ausgabe>
 const { chromium, devices } = require('playwright');
 const fs = require('fs');
 const path = require('path');
+const { openRows, text } = require('./helpers');
 const stocks = fs.readFileSync(path.join(__dirname, 'fixtures', 'stocks.json'), 'utf8');
 const fxBody = fs.readFileSync(path.join(process.env.FIXTURES_TMP || '/tmp/rojko-fixtures', 'fx.json'), 'utf8');
 const fx = JSON.parse(fxBody);
@@ -59,8 +60,13 @@ const usdOn = d => { let k = fx.dates.findIndex(x => x > d); k = k < 0 ? fx.date
   check(after.hash === '#portfolio' && after.drawer && /Depot übernommen/.test(after.toast) && after.undo, `übernommen: Adresse ohne Positionen (${after.hash}), Meldung, Rückgängig bereit`);
   check(list.length === 3 && nv && nv.lots && nv.lots.length === 2 && Math.abs(nv.qty - 4) < 1e-9 && rh && rh.qty === 1 && Math.abs(rh.buy - 500) < 1e-9 && xy && xy.qty === 3, `Positionen: ${list.map(h => `${h.sym} ${h.qty}`).join(', ')}`);
   const l1 = nv && nv.lots.find(l => l.q === 2.5), l2 = nv && nv.lots.find(l => l.q === 1.5);
-  check(l1 && l1.d === fx.last && Math.abs(l1.p - 100 * usdOn(fx.last)) < 1e-3 && l2 && l2.d === '2026-01-15' && Math.abs(l2.p - 120 * usdOn('2026-01-15')) < 1e-3 && l1.s === 'tr',
-    `Dollar-Kurse zum EZB-Kurs: ${l1 && l1.p} $ am ${l1 && l1.d}, ${l2 && l2.p} $ am ${l2 && l2.d}`);
+  check(l1 && l1.d === null && l1.e === 100 && l2.e === 120 && Math.abs(l1.p - 100 * usdOn(fx.last)) < 1e-3 && l2 && l2.d === '2026-01-15' && Math.abs(l2.p - 120 * usdOn('2026-01-15')) < 1e-3 && l1.s === 'tr',
+    `Dollar-Kurse zum EZB-Kurs, Euro-Preis bleibt erhalten: ${l1 && l1.p} $ ohne Datum, ${l2 && l2.p} $ am ${l2 && l2.d}`);
+  await openRows(A.p, '#portfolioBody'); await A.p.waitForTimeout(200);
+  const row = await text(A.p, '#portfolioBody details.pf-card:has([data-sym="NVDA"], [data-open="NVDA"])');
+  check(/Ø Kauf 107,50 € ≈ [\d,.]+ \$/.test(row) && !/In Euro bezahlt|Davon/.test(row), `ohne Kaufdatum: Euro-Preis zuerst, kein erfundener Währungsanteil (${(/Ø Kauf .{0,60}/.exec(row) || [''])[0]})`);
+  const undo = await text(A.p, '#pfImport .bd-undo').catch(() => '');
+  check(/^Zuletzt übernommen: Depot-Link \(Trade Republic\), .+ Rückgängig$/.test(undo), `Rückgängig direkt bei „Vom Broker übernehmen“ (${undo})`);
   await A.p.waitForTimeout(500);
   const snap = await A.p.evaluate(() => { const s = window.DTD.pfSnapshot(); const r = s.rows.find(x => x.sym === 'NVDA'); return { cost: r && r.eur ? r.eur.cost : null, rh: (s.rows.find(x => x.sym === 'RHM.DE') || {}).eur }; });
   check(snap.cost !== null && Math.abs(snap.cost - 430) < 0.02 && snap.rh && Math.abs(snap.rh.cost - 500) < 1e-6, `Einstand in Euro wie im Link: NVIDIA ${snap.cost && snap.cost.toFixed(2)} € (2,5 × 100 + 1,5 × 120 = 430), Rheinmetall 500 €`);
@@ -119,7 +125,7 @@ const usdOn = d => { let k = fx.dates.findIndex(x => x > d); k = k < 0 ? fx.date
   await B.p.click('[data-dl-act="apply"]');
   await B.p.waitForTimeout(600);
   const ko = (await pf(B.p)).find(h => h.sym === 'KO');
-  check(ko && ko.qty === 4 && Math.abs(ko.lots[0].p - Math.round(55.5 * usdOn(fx.last) * 1e4) / 1e4) < 1e-9, `von Hand eingefügt und übernommen (KO ${ko && ko.qty} Stück zu ${ko && ko.lots[0].p} $)`);
+  check(ko && ko.qty === 4 && ko.lots[0].d === null && ko.lots[0].e === 55.5 && Math.abs(ko.lots[0].p - Math.round(55.5 * usdOn(fx.last) * 1e4) / 1e4) < 1e-9, `von Hand eingefügt und übernommen (KO ${ko && ko.qty} Stück zu ${ko && ko.lots[0].p} $)`);
   await B.ctx.close();
 
   // 6) iPhone-Browser: Hinweis auf getrennten Speicher und „Link kopieren“

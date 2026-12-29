@@ -7,7 +7,7 @@
 // Wert eine gemeinsame Position. Käufe (auch Sparplan, Saveback, Round-up) und Verkäufe je ISIN ergeben Stück und
 // Ø Kaufkurs nach dem gleitenden Durchschnittspreis (wie bei der KESt). Die Kurse werden zum EZB-Kurs am Handelstag in die
 // Währung der Kursdaten umgerechnet (US-Aktien in Dollar), das Kürzel schlägt der Import über Name und ISIN-Land vor.
-// Übernommen wird erst nach einem Klick; der bisherige Stand bleibt 7 Tage über „Stand vor dem Laden zurückholen“ erhalten.
+// Übernommen wird erst nach einem Klick; der bisherige Stand bleibt 7 Tage erhalten („Rückgängig“ bei „Vom Broker übernehmen“).
 (() => {
   const MAX_BYTES = 5e6, MAX_ROWS = 20000;
   const FIELDS = ["date", "type", "isin", "name", "qty", "price", "amount", "fee", "cur", "status"];
@@ -201,7 +201,7 @@
       <p class="small">${open.length ? `<b>${open.length}</b> Werte im Bestand` : "Kein Bestand erkannt"}${sold.length ? `, ${sold.length} ganz verkauft` : ""}${skip ? ` · ${skip} Zeilen übersprungen (ohne ISIN, Einzahlungen, Zinsen, Dividenden${s.bad ? ` oder ohne Stück, Kurs oder Datum: ${s.bad}` : ""})` : ""}.</p>
       ${res.list.length ? `<div class="table-wrap"><table class="tr-table"><thead><tr><th scope="col"><span class="sr-only">Übernehmen</span></th><th scope="col">Wert</th><th scope="col" class="num">Bestand</th></tr></thead>
         <tbody>${res.list.map(row).join("")}</tbody></table></div>
-        <p class="small muted">Ø Kauf nach dem gleitenden Durchschnittspreis, in der Währung der Datei. Beim Übernehmen rechnet die Seite zum EZB-Kurs des Handelstags in die Währung der Kursdaten um (US-Aktien in Dollar). Ein Wert mit gleichem Kürzel im Portfolio wird ersetzt; der bisherige Stand bleibt 7 Tage über „Stand vor dem Laden zurückholen“ erhalten.</p>
+        <p class="small muted">Ø Kauf nach dem gleitenden Durchschnittspreis, in der Währung der Datei. Beim Übernehmen rechnet die Seite zum EZB-Kurs des Handelstags in die Währung der Kursdaten um (US-Aktien in Dollar). Ein Wert mit gleichem Kürzel im Depot wird ersetzt. Rückgängig machen geht 7 Tage lang unter „Vom Broker übernehmen“.</p>
         <div class="btn-row"><button type="button" class="btn" data-tr-act="apply">Ins Depot übernehmen</button><button type="button" class="btn ghost" data-tr-act="close">Abbrechen</button></div>`
         : `<p class="small down" role="alert">Keine Käufe oder Verkäufe gefunden. Bitte unter „Spalten zuordnen“ mindestens Datum, ISIN, Stück und Kurs oder Betrag wählen.</p>`}`;
   }

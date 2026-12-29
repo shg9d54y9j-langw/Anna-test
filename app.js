@@ -44,9 +44,11 @@ const store = {
 };
 window.DTD = window.DTD || {};
 // Neu zeichnen, ohne dass aufgeklappte Zeilen (details mit data-keep) wieder zufallen
+// Zahl und Einheit bleiben in einer Zeile: „1 %“, „20 €“
+const tie = html => String(html).replace(/(\d) (?=[%€$](?![\w{]))/g, "$1\u00a0");
 const redraw = (host, html) => {
   const open = new Set([...host.querySelectorAll("details[open][data-keep]")].map(d => d.dataset.keep));
-  host.innerHTML = html;
+  host.innerHTML = tie(html);
   if (open.size) host.querySelectorAll("details[data-keep]").forEach(d => { if (open.has(d.dataset.keep)) d.open = true; });
 };
 // Zeile zum Aufklappen, überall gleich (Depot, Watchlist, Markt, Ideen): links Name und Lage, rechts Wert, beim Antippen die Details
@@ -158,7 +160,7 @@ let drawerReturn = null;
 function openDrawer(title, html, after) {
   drawerReturn = document.activeElement;
   $("drawerTitle").textContent = title;
-  $("drawerBody").innerHTML = html;
+  $("drawerBody").innerHTML = tie(html);
   $("drawer").hidden = false;
   $("drawerBackdrop").hidden = false;
   document.body.style.overflow = "hidden";

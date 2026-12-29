@@ -244,7 +244,8 @@
       f ? `Zukunftsfirma: ${{ leader: "Marktführer", supplier: "Zulieferer", challenger: "Herausforderer", spec: "spekulativ" }[f.role] || ""}` : null,
     ].filter(Boolean) : [];
     const shown = A.filter(a => !/:(trend|edge)$/.test(a.key));   // steht schon in der Einschätzung
-    const e = euro(h, x), n = A.filter(a => a.level !== "info").length, qty = h.qty ? `${fmt(h.qty, h.qty % 1 ? 2 : 0)} Stück` : "";
+    const e = euro(h, x), own = !!e && e.cur !== "EUR", paidEur = own && (h.lots && h.lots.length ? h.lots.every(l => l.e > 0) : h.eb > 0), inEur = own ? `${price(e.cost / h.qty)}\u00a0€` : "";
+    const n = A.filter(a => a.level !== "info").length, qty = h.qty ? `${fmt(h.qty, h.qty % 1 ? 2 : 0)} Stück` : "";
     // Zeile: Name, Einschätzung und heutige Bewegung links, Wert und Ergebnis rechts – alles Weitere erst beim Antippen
     return `<details class="pf-card" data-id="${esc(h.id)}" data-keep="pos-${esc(h.id)}">
       <summary class="pf-row">
@@ -255,12 +256,12 @@
       </summary>
       <div class="pf-body">
       <div class="pf-nums">
-        <div><span>${h.lots && h.lots.length > 1 ? "Ø Kauf" : "Kauf"}</span> <span><b class="num">${price(h.buy)}${cs(h.sym)}</b>${qty ? ` · ${qty}` : ""}${h.lots && h.lots.length > 1 ? ` <span class="muted">(${h.lots.length} Käufe)</span>` : ""}</span></div>
-        ${e && e.cur !== "EUR" ? `<div><span>In Euro bezahlt</span> <span><b class="num">${price(e.cost / h.qty)}\u00a0€</b> <span class="muted">je Stück</span></span></div>` : ""}
+        <div><span>${h.lots && h.lots.length > 1 ? "Ø Kauf" : "Kauf"}</span> <span>${paidEur && !e.dated ? `<b class="num">${inEur}</b> <span class="num">≈ ${price(h.buy)}${cs(h.sym)}</span>` : `<b class="num">${price(h.buy)}${cs(h.sym)}</b>`}${qty ? ` · ${qty}` : ""}${h.lots && h.lots.length > 1 ? ` <span class="muted">(${h.lots.length} Käufe)</span>` : ""}</span></div>
+        ${own && e.dated ? `<div><span>In Euro bezahlt</span> <span><b class="num">${inEur}</b> <span class="muted">je Stück</span></span></div>` : own && !paidEur ? `<div><span>In Euro</span> <span><b class="num">≈ ${inEur}</b> <span class="muted">zum heutigen Kurs</span></span></div>` : ""}
         <div><span>Jetzt</span> <span>${x ? both(x.last, h.sym) : "–"}</span></div>
         ${x && Number.isFinite(x.chg1d) ? `<div><span>${dayCap(dayWord(x.asOf, true))}</span> <span>${pc(x.chg1d)}${e ? ` <span class="num">(${eur(e.value - e.value * 100 / (100 + x.chg1d), true)})</span>` : ""}</span></div>` : ""}
         <div><span>Ergebnis</span> <span>${e ? `<b class="num ${e.gain < 0 ? "down" : "up"}">${eur(e.gain, true)}</b> <span class="num">(${pc(e.pct)})</span>` : `<b class="num">${x ? pc(pl) : "–"}</b>${amt !== null ? ` <span class="num">${money(amt, h.sym)}</span>` : ""}`}</span></div>
-        ${e && e.cur !== "EUR" && e.dated ? `<div class="pf-eur"><span>Davon</span> <span>Kurs <span class="num">${eur(e.stock, true)}</span>, Währung <span class="num">${eur(e.fx, true)}</span></span></div>` : ""}
+        ${own && e.dated ? `<div class="pf-eur"><span>Davon</span> <span>Kurs <span class="num">${eur(e.stock, true)}</span>, Währung <span class="num">${eur(e.fx, true)}</span></span></div>` : ""}
         ${v && v.stop ? `<div><span>${MARK[v.via]}</span> <span>${both(v.stop, h.sym)} <span class="num">(${pc((v.stop / x.last - 1) * 100)})</span></span></div>` : ""}
         ${r ? `<div><span>Risiko</span> <span class="light ${r.cls}">${r.label}</span></div>` : ""}
       </div>
@@ -471,6 +472,7 @@
   // ---------- Meldungen aufs Handy über ntfy ----------
   // Kanalname (wirkt wie ein Passwort) und Push-Liste entstehen hier im Browser; der Besitzer trägt beides als GitHub-Secret ein
   // (NTFY_TOPIC, PUSH_WATCH). Die Seite schickt selbst nichts – die Meldungen kommen aus den GitHub-Abläufen (scripts/notify.mjs).
+  let pushText = "";   // ohne Zwischenablage: Liste im Feld zum Markieren, bleibt auch beim Neuzeichnen stehen
   const PUSH_SYM = /^[A-Z0-9][A-Z0-9.\-_]{0,19}$/, NTFY_KEY = "dtd-ntfy-topic", PUSH_COPIED = "dtd-push-copied";
   const REPO_URL = "https://github.com/shg9d54y9j-langw/Anna-test";
   function pushList() {
@@ -566,7 +568,7 @@
             In der App auf „+“ tippen, den Namen eintragen (Server ntfy.sh) und abonnieren. Der Name wirkt wie ein Passwort – nicht weitergeben.</li>
           <li><label class="push-brief"><input type="checkbox" data-push-brief${store.get("dtd-push-brief", false) === true ? " checked" : ""}> Morgens das Tagesbriefing schicken (Mo–Fr gegen 7:40 Uhr)</label>
             <button type="button" class="btn ghost" data-act="ntfy-list">Push-Liste kopieren</button> <span class="muted small">${counts}</span>
-            <textarea id="pfPushText" class="push-val" rows="3" readonly hidden aria-label="Ihre Push-Liste"></textarea></li>
+            <textarea id="pfPushText" class="push-val" rows="3" readonly${pushText ? "" : " hidden"} aria-label="Ihre Push-Liste">${esc(pushText)}</textarea></li>
           <li>Auf GitHub zwei Secrets anlegen (im Browser, angemeldet): ${ext(`${REPO_URL}/settings/secrets/actions/new`, "Neues Secret")} → Name <code>NTFY_TOPIC</code>, Wert: der Kanalname. Noch einmal → Name <code>PUSH_WATCH</code>, Wert: die Push-Liste.</li>
           <li>Probe: ${ext(`${REPO_URL}/actions/workflows/weekly-push.yml`, "Ablauf „Wochenbericht aufs Handy“")} → „Run workflow“ (Probe-Meldung). Nach etwa einer Minute meldet sich das Handy.</li>
         </ol>
@@ -721,7 +723,7 @@
     const u = importUndo();
     return `<article class="card" id="pfImport" data-section="Übernehmen" data-fold="pfImport">
       <div class="card-head"><h2 class="card-title">Vom Broker übernehmen</h2><span class="muted small">CSV, Link</span></div>
-      ${u ? `<p class="bd-undo">Zuletzt übernommen: ${esc(u.from || "Import")}, ${new Date(u.t).toLocaleDateString("de-DE", { day: "numeric", month: "long" })} <button type="button" class="link-btn" data-act="undo-restore">Rückgängig</button></p>` : ""}
+      ${u ? `<p class="bd-undo">Zuletzt übernommen: ${esc(String(u.from || "Import").replace(/^dem (Import aus )?/, ""))}, ${new Date(u.t).toLocaleDateString("de-DE", { day: "numeric", month: "long" })} <button type="button" class="link-btn" data-act="undo-restore">Rückgängig</button></p>` : ""}
       <h3 class="swing-h3">Trade Republic und Scalable</h3>
       <p class="small"><b>Trade Republic:</b> in der App unter Profil → Kontoauszüge → Transaktionsexport die CSV-Datei sichern. <b>Scalable Capital:</b> im Web-Broker am Computer unter Transaktionen als CSV exportieren (laut Scalable für PRIME und PRIME+). Dann hier wählen – je Depot eine Datei; Werte in beiden Depots werden zusammengeführt.</p>
       <p class="small muted">Die Seite liest die Datei nur in diesem Browser, zeigt Stück und Ø Kaufkurs je Wert und übernimmt erst nach Ihrer Bestätigung.</p>
@@ -957,8 +959,8 @@
     if (act === "ntfy-copy") { const t = String(store.get(NTFY_KEY, "") || ""); if (t) copyOut(t, () => note("Kanalname kopiert – in der App ntfy abonnieren und auf GitHub als Secret NTFY_TOPIC eintragen."), $("pfTopic")); return; }
     if (act === "ntfy-list") {
       const text = pushList();
-      store.set(PUSH_COPIED, text);   // ohne Zwischenablage nicht neu zeichnen – sonst verschwände das Feld zum Markieren
-      copyOut(text, () => { pushOpen = true; paint(); note("Push-Liste kopiert – auf GitHub als Secret PUSH_WATCH eintragen (oder ersetzen)."); }, $("pfPushText"));
+      store.set(PUSH_COPIED, text); pushOpen = true; pushText = text;
+      copyOut(text, () => { pushText = ""; paint(); note("Push-Liste kopiert – auf GitHub als Secret PUSH_WATCH eintragen (oder ersetzen)."); }, $("pfPushText"));
       return;
     }
     if (act === "tr-import") { const f = $("trFile"); if (f) f.click(); return; }
@@ -1014,7 +1016,7 @@
     if (window.DTD.scoreReady && !(window.DTD.scoreAll && window.DTD.scoreAll() && window.DTD.shared.get("fund"))) window.DTD.scoreReady().then(() => render());
   }
   // Für den Trade-Republic-Import (trimport.js): Währung der Kursdaten, EZB-Kurs am Tag und das Übernehmen fertiger Positionen.
-  // Gleiche Kürzel werden ersetzt; der bisherige Stand bleibt 7 Tage über „Stand vor dem Laden zurückholen“ erhalten.
+  // Gleiche Kürzel werden ersetzt; der bisherige Stand bleibt 7 Tage erhalten („Rückgängig“ in importCard).
   window.DTD.pfCurrency = currency;
   window.DTD.pfRateOn = rateOn;
   // Mehrere Depots: Käufe und Verkäufe tragen ihr Depot (s). Ein Import aus Depot X ersetzt nur die X-Einträge der Werte in der

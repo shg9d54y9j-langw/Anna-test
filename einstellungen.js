@@ -47,8 +47,12 @@
     const fs = e.target.closest("[data-folds-set]");
     if (fs) { D.folds.setAll(fs.dataset.foldsSet === "true"); return render(); }
   });
+  // Eigene Eingaben sofort zeigen; treffen nur Daten ein, warten, solange der Cursor in einem Textfeld steht (Kanalname, Push-Liste)
   let soon = 0;
-  for (const ev of ["dtd:settings", "dtd:backup", "dtd:watch", "dtd:alarms", "dtd:portfolio", "dtd:plan", "dtd:access", "dtd:shared", "dtd:layout"]) window.addEventListener(ev, () => { clearTimeout(soon); soon = setTimeout(render, 60); });
+  const busy = () => { const a = document.activeElement; return !!a && $("settingsBody").contains(a) && /^(INPUT|TEXTAREA)$/.test(a.tagName) && a.type !== "checkbox"; };
+  const later = () => { if (busy()) soon = setTimeout(later, 1000); else render(); };
+  window.addEventListener("dtd:settings", () => { clearTimeout(soon); render(); });
+  for (const ev of ["dtd:backup", "dtd:watch", "dtd:alarms", "dtd:portfolio", "dtd:plan", "dtd:access", "dtd:shared", "dtd:layout"]) window.addEventListener(ev, () => { clearTimeout(soon); soon = setTimeout(later, 60); });
   window.addEventListener("dtd:view", e => { if (e.detail === "einstellungen") render(); });
   D.startSettings = () => { render(); D.shared.load("stocks"); };
 })();

@@ -232,7 +232,7 @@
       const pulls = plan.filter(p => p.act === "pull"), pushes = plan.filter(p => p.act === "push"), drops = plan.filter(p => p.act === "drop");
       if (pulls.some(p => p.undo)) {   // vorher den Stand dieses Geräts sichern – gleiches Format wie beim Laden einer Sicherung
         const before = {}; for (const p of pulls) before[p.k] = ls.get(p.k);
-        original("dtd-restore-undo", { at: new Date().toISOString(), from: "dem Konto", data: before });
+        original("dtd-restore-undo", { at: new Date().toISOString(), from: "Konto", data: before });
       }
       for (const p of pulls) { ls.set(p.k, p.rv); st.hash[p.k] = p.rh; }
       if (pushes.length) {

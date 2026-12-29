@@ -10,7 +10,7 @@
   const line = (key, title, tag, body) => `<details class="w-ev acc" data-acc="${key}"><summary><span class="w-ev-title">${title}</span>${tag}</summary><div class="acc-body">${body}</div></details>`;
   function redraw(host, html) {
     const open = new Set([...host.querySelectorAll("details.acc[open]")].map(d => d.dataset.acc));
-    host.innerHTML = html;
+    host.innerHTML = tie(html);
     host.querySelectorAll("details.acc").forEach(d => { if (open.has(d.dataset.acc)) d.open = true; });
   }
 
