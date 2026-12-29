@@ -140,7 +140,7 @@
       <div class="card-head"><h2 class="card-title">Screener</h2><span class="muted small">${stocks ? `${rows.length} von ${stocks.items.length} Werten` : "lade …"}</span></div>
       <div class="seg wrap-seg" role="group" aria-label="Vorlagen">${Object.entries(PRESETS).map(([k, p]) => `<button type="button" data-preset="${k}" aria-pressed="${ui.preset === k}">${p.label}</button>`).join("")}</div>
       <p class="muted small" style="margin:8px 0 0">${(PRESETS[ui.preset] || PRESETS.all).note}${noFund ? ` ${noFund}` : ""}</p>
-      <details class="scr-more"${ui.custom && Object.keys(ui.custom).length ? " open" : ""}><summary>Eigene Filter</summary>
+      <details class="scr-more" data-keep="scEigen"${ui.custom && Object.keys(ui.custom).length ? " open" : ""}><summary>Eigene Filter</summary>
         <div class="calc scr-grid">
           <label>Suche<input id="scQ" value="${esc(f.q || "")}" placeholder="Name oder Kürzel"></label>
           <label>Art${sel("scType", [["Aktie", "Aktien"], ["ETF", "ETFs"], ["all", "Alle"]], f.type)}</label>
@@ -261,16 +261,21 @@
     if (shown("markt")) drawMarket();
   }
   const waiting = () => (stocks ? "" : `<article class="card"><div class="muted">${loading ? skel("Lade die Aktien-Daten …", 6) : "Noch keine Aktien-Daten vorhanden."}</div></article>`);
+  // Kommen neue Daten, während jemand die eigenen Filter ausfüllt, bleiben die Eingaben und der Cursor. Nach „Filtern“, einer Vorlage
+  // oder „Zurücksetzen“ (setFilter) gilt, was dort gewählt wurde.
+  let chosen = false;
+  const drawnValue = e => (e.tagName === "SELECT" ? ([...e.options].find(o => o.defaultSelected) || e.options[0] || {}).value : e.defaultValue);
   function drawSearch() {
-    const host = $("toolsBody"), el = $("scQ"), q = el ? el.value : "";
-    const typing = !!el && document.activeElement === el;   // Tippen nicht unterbrechen
+    const host = $("toolsBody"), act = document.activeElement, back = act && act.id && host.contains(act) ? [act.id, caretOf(act)] : null;
+    const typed = chosen ? [] : [...host.querySelectorAll(".scr-grid input, .scr-grid select")].filter(e => e.value !== drawnValue(e)).map(e => [e.id, e.value]);
+    chosen = false;
     const cmpOn = !!(window.DTD.compare && window.DTD.compare.list().length);   // gewählte Aktien oben, sonst die Erklärung weiter unten
     redraw(host, waiting() + (cmpOn ? window.DTD.compare.card() : "") + screenerCard() + (window.DTD.compare && !cmpOn ? window.DTD.compare.card() : "")
       + insiderCard() + (window.DTD.noteTrackCard ? window.DTD.noteTrackCard() : "") + moreCard());
     if (window.DTD.compare) window.DTD.compare.charts();
     if (window.DTD.noteTrackDraw) window.DTD.noteTrackDraw();
-    if (q && $("scQ")) $("scQ").value = q;
-    if (typing && $("scQ")) $("scQ").focus({ preventScroll: true });
+    for (const [id, v] of typed) if ($(id)) $(id).value = v;
+    if (back) caretBack($(back[0]), back[1]);
     window.dispatchEvent(new Event("dtd:sections"));
   }
   function drawMarket() {
@@ -283,17 +288,23 @@
     return { q: v("scQ"), type: v("scType"), region: v("scRegion"), trend: v("scTrend"), theory: v("scTheory"), ind: v("scInd"),
       minMom: num(v("scMom")), maxBelowHigh: num(v("scHigh")), minBuy: num(v("scBuy")), maxPe: num(v("scPe")), minRevG: num(v("scRev")), minDiv: num(v("scDiv")) };
   }
+  const setFilter = c => { ui.custom = c; chosen = true; };
+  const applyFilters = () => { setFilter(readFilters()); ui.preset = "all"; render(); };
+  document.addEventListener("keydown", e => {   // Eingabetaste im Filterfeld wirkt wie „Filtern“
+    if (e.key !== "Enter" || !e.target.closest || !e.target.closest("#screener .scr-grid input")) return;
+    e.preventDefault(); applyFilters();
+  });
   document.addEventListener("click", e => {
     const b = e.target.closest("[data-preset],[data-sort],[data-cal],[data-act]");
     if (!b || !b.closest("#toolsBody, #marktTermine")) return;
-    if (b.dataset.preset) { const p = PRESETS[b.dataset.preset]; ui.preset = b.dataset.preset; ui.custom = null; if (p && p.sort) { ui.sort = p.sort; ui.dir = -1; } else if (COLS.some(c => c.key === ui.sort && c.only && c.only !== ui.preset)) { ui.sort = "momRank"; ui.dir = -1; } saveUi(); return render(); }
+    if (b.dataset.preset) { const p = PRESETS[b.dataset.preset]; ui.preset = b.dataset.preset; setFilter(null); if (p && p.sort) { ui.sort = p.sort; ui.dir = -1; } else if (COLS.some(c => c.key === ui.sort && c.only && c.only !== ui.preset)) { ui.sort = "momRank"; ui.dir = -1; } saveUi(); return render(); }
     if (b.dataset.sort) { ui.dir = ui.sort === b.dataset.sort ? -ui.dir : (b.dataset.sort === "sym" ? 1 : -1); ui.sort = b.dataset.sort; saveUi(); return render(); }
     if (b.dataset.cal) { ui.cal = b.dataset.cal; calAll = false; saveUi(); return render(); }
     if (b.dataset.act === "scrAll" || b.dataset.act === "scrLess") { scrAll = b.dataset.act === "scrAll"; render(); if (!scrAll && $("screener")) $("screener").scrollIntoView({ block: "start" }); return; }
     if (b.dataset.act === "insAll" || b.dataset.act === "insLess") { insAll = b.dataset.act === "insAll"; render(); if (!insAll && $("insider")) $("insider").scrollIntoView({ block: "start" }); return; }
     if (b.dataset.act === "calAll" || b.dataset.act === "calLess") { calAll = b.dataset.act === "calAll"; render(); if (!calAll && $("kalender")) $("kalender").scrollIntoView({ block: "start" }); return; }
-    if (b.dataset.act === "scApply") { ui.custom = readFilters(); ui.preset = "all"; return render(); }
-    if (b.dataset.act === "scReset") { ui.custom = null; ui.preset = "best"; ui.sort = "note"; ui.dir = -1; saveUi(); return render(); }
+    if (b.dataset.act === "scApply") return applyFilters();
+    if (b.dataset.act === "scReset") { setFilter(null); ui.preset = "best"; ui.sort = "note"; ui.dir = -1; saveUi(); return render(); }
   });
   async function load(force = false) {
     if (loading || (stocks && !force)) { if (stocks) render(); return; }
@@ -312,7 +323,7 @@
   window.DTD.startTools = () => load(false);
   // Branche aus dem Konkurrenz-Vergleich im Screener zeigen (nach Gesamtnote sortiert)
   window.DTD.screenerIndustry = ind => {
-    ui.custom = { ind, type: "Aktie" }; ui.preset = "all"; ui.sort = "note"; ui.dir = -1; saveUi();
+    setFilter({ ind, type: "Aktie" }); ui.preset = "all"; ui.sort = "note"; ui.dir = -1; saveUi();
     location.hash = "screener";
   };
   // beide Seiten beim Öffnen neu zeichnen (Filter, Vergleich oder Depot können sich inzwischen geändert haben)

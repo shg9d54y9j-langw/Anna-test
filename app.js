@@ -43,6 +43,13 @@ const store = {
   set(k, val) { try { localStorage.setItem(k, JSON.stringify(val)); } catch {} },
 };
 window.DTD = window.DTD || {};
+// Cursor nach dem Neuzeichnen zurück an dieselbe Stelle, damit beim Tippen kein Buchstabe verloren geht
+const caretOf = el => (el && /^(text|search|tel|url|password|textarea)$/.test(el.type) ? [el.selectionStart, el.selectionEnd] : null);
+function caretBack(el, pos) {
+  if (!el) return;
+  if (document.activeElement !== el) el.focus({ preventScroll: true });
+  if (pos && caretOf(el)) el.setSelectionRange(...pos);
+}
 // Neu zeichnen, ohne dass aufgeklappte Zeilen (details mit data-keep) wieder zufallen
 // Zahl und Einheit bleiben in einer Zeile: „1 %“, „20 €“ – nur im sichtbaren Text, Attribute (value, data-…, aria-label) bleiben, wie sie sind
 const tie = html => String(html).replace(/(\d) (?=[%€$](?![\w{]))(?![^<>]*>)/g, "$1\u00a0");
@@ -322,8 +329,10 @@ function attachSuggest(input, { source, onPick, emptyTitle = "" }) {
   input.setAttribute("autocomplete", "off");
   const wrap = document.createElement("span");
   wrap.className = "suggest-wrap";
+  const pos = document.activeElement === input ? caretOf(input) || [] : null;   // das Umhängen nimmt dem Feld den Cursor
   input.before(wrap);
   wrap.append(input);
+  if (pos) caretBack(input, pos.length ? pos : null);
   const box = document.createElement("div");
   box.className = "suggest";
   box.id = `${input.id || "in"}-vorschlaege`;

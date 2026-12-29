@@ -829,7 +829,7 @@ details.info .calc { margin-top: 12px; }
 /* ---------- Kopfzeile: Punkt und Uhrzeit der Kurse, öffnet den Datenstand ---------- */
 .livechip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 0; border: none; background: transparent; font-size: 13px; white-space: nowrap; margin-left: 10px; color: var(--text-2); }
 .livechip b { font: 600 12.5px var(--font); color: var(--text); }
-.livechip .dot { width: 7px; height: 7px; border: none; border-radius: 50%; background: var(--up); display: inline-block; box-shadow: 0 0 0 3px var(--up-bg); margin-right: 3px; }
+.livechip .dot { width: 7px; height: 7px; border: none; border-radius: 50%; background: var(--muted); display: inline-block; box-shadow: 0 0 0 3px var(--surface-3); margin-right: 3px; transition: background .4s, box-shadow .4s; }   /* grau, bis der Datenstand da ist */
 @media (max-width: 760px) { .livechip { margin-left: auto; } .livechip .lc-v { display: none; } }
 @media (max-width: 384px) { .livechip .lc-w { display: none; } }
 /* Signal-Tabelle des Trend-Bots: auf dem Handy ohne Nebenspalten, Name und gekauftes ETF unter dem Signal */
@@ -1612,6 +1612,7 @@ p.sp-goal { display: block; }
 button.livechip { font: inherit; font-size: 13px; cursor: pointer; }
 button.livechip:hover b { text-decoration: underline; text-decoration-color: var(--gold); text-underline-offset: 4px; }
 button.livechip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.livechip[data-health="ok"] .dot { background: var(--up); box-shadow: 0 0 0 3px var(--up-bg); }
 .livechip[data-health="warn"] .dot { background: var(--warn); box-shadow: 0 0 0 3px var(--warn-bg); }
 .livechip[data-health="bad"] .dot { background: var(--down); box-shadow: 0 0 0 3px var(--down-bg); }
 .ds-list { list-style: none; margin: 10px 0 14px; padding: 0; display: grid; }
