@@ -1,7 +1,7 @@
 // Browser-Test (Playwright) – läuft in der Rechenkontrolle über tests/browser/run.sh
 // Bedienung: Karten sind zugeklappt und öffnen auf Tipp (Tastatur und Vorlesen: aria-expanded), Sprungziele öffnen ihre Karte, der
 // Zustand bleibt beim Wechseln; Leiste unten mit Mia in der Mitte, langer Druck hört sofort zu; Fenster und Mia nach unten ziehen
-// zum Schließen (kurzes Ziehen schließt nicht); Kopfzeile macht beim Lesen Platz; „Mehr“ mit Kacheln; Feiertage an Xetra und NYSE;
+// zum Schließen (kurzes Ziehen schließt nicht); Kopfzeile macht beim Lesen Platz; Feiertage an Xetra und NYSE;
 // nirgends läuft etwas seitlich über (fünf Breiten, alles aufgeklappt); mit „Bewegung reduzieren“ bewegt sich nichts.
 // node test-ui.js <port> <ausgabe>
 const { chromium } = require('playwright');
@@ -54,20 +54,18 @@ const SEED = { 'dtd-welcome': '1', 'dtd-swipe-hint': 'true', 'dtd-portfolio': [{
       const j = await p.evaluate(([id, k]) => { const c = document.querySelector(`[data-fold="${k}"]`), r = c && c.getBoundingClientRect(); return { open: !!c && !c.classList.contains('is-folded'), seen: !!r && r.top < innerHeight * .75 && r.bottom > 60 }; }, [h, key]);
       check(j.open && j.seen, `Link #${h} öffnet und zeigt die Karte (${JSON.stringify(j)})`);
     }
-    // Leiste, „Mehr“
+    // Leiste unten
     const bar = await p.evaluate(() => ({ names: [...document.querySelectorAll('.bottomnav button > span:not(.badge)')].map(e => e.textContent.trim()), h: Math.min(...[...document.querySelectorAll('.bottomnav button')].map(e => e.getBoundingClientRect().height)), mid: !!document.querySelector('.bottomnav .nav-mid') }));
-    check(bar.names.join() === 'Start,Depot,Markt,Mehr' && bar.mid && bar.h >= 44, `Leiste: ${bar.names.join(', ')}, Mia in der Mitte, Knöpfe ${Math.round(bar.h)} px hoch`);
-    await p.tap('.bottomnav [data-more]'); await p.waitForTimeout(500);
-    const tiles = await p.$$eval('.navtiles .navtile b', l => l.map(e => e.textContent));
-    check(tiles.join() === 'Vermögen,Haushalt,Rechner,Aktien-Check,Werkzeuge,Ideen', `„Mehr“: ${tiles.join(', ')}`);
-    await p.tap('.navtile[data-hash="budget"]'); await p.waitForTimeout(700);
-    check(await p.evaluate(() => location.hash === '#budget' && !document.getElementById('budget').hidden && document.getElementById('drawer').hidden), 'Kachel „Haushalt“ öffnet das Haushaltsbuch');
+    check(bar.names.join() === 'Start,Depot,Ideen,Geld' && bar.mid && bar.h >= 44, `Leiste: ${bar.names.join(', ')}, Mia in der Mitte, Knöpfe ${Math.round(bar.h)} px hoch`);
+    await p.tap('.bottomnav [data-go="geld"]'); await p.waitForTimeout(700);
+    const geld = await p.evaluate(() => ({ hash: location.hash, on: [...document.querySelectorAll('.bottomnav .on')].map(e => e.dataset.go).join(), at: getComputedStyle(document.querySelector('.bottomnav')).getPropertyValue('--at').trim() }));
+    check(geld.on === 'geld' && geld.at === '4' && /^#(budget|bdFix|vermoegen|rechner)$/.test(geld.hash), `„Geld“: Bereich offen und in der Leiste markiert (${JSON.stringify(geld)})`);
     // Ziehen zum Schließen
     const cdp = await ctx.newCDPSession(p);
     const touch = (t, x, y) => cdp.send('Input.dispatchTouchEvent', { type: t, touchPoints: t === 'touchEnd' ? [] : [{ x, y }] });
     const drag = async (x, y0, y1) => { await touch('touchStart', x, y0); for (let i = 1; i <= 8; i++) { await touch('touchMove', x, y0 + (y1 - y0) * i / 8); await p.waitForTimeout(16); } await touch('touchEnd'); };
     const hid = id => p.evaluate(i => document.getElementById(i).hidden, id);
-    await p.tap('.bottomnav [data-more]'); await p.waitForTimeout(550);
+    await p.evaluate(() => window.DTD.layout.open()); await p.waitForTimeout(550);
     const y = await p.evaluate(() => { const r = document.querySelector('#drawer .drawer-panel, #drawer > *').getBoundingClientRect(); return Math.max(8, r.top) + 24; });
     await drag(195, y, y + 45); await p.waitForTimeout(500); const still = !(await hid('drawer'));
     await drag(195, y, y + 330); await p.waitForTimeout(600);

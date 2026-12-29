@@ -80,7 +80,7 @@ const stocks = fs.readFileSync(path.join(__dirname, 'fixtures', 'stocks.json'), 
   const csv = Buffer.from(['Buchungsdatum;Partnername;Betrag;Währung;Buchungs-Info', '12.12.2026;BILLA DANKT 0001234;-45,00;EUR;BILLA DANKT', '11.12.2026;HOFER DANKT 0567;-41,10;EUR;HOFER', '10.12.2026;Paul Beispiel;-35,00;EUR;Danke',
     '09.12.2026;OMV 2231 WIEN;-61,20;EUR;OMV', '08.12.2026;Umbuchung;-500,00;EUR;Umbuchung Sparkonto'].join('\r\n'), 'utf8');
   const file = { name: 'umsaetze.csv', mimeType: 'text/csv', buffer: csv }, n0 = (await data()).items.length;
-  await openFold('bdImport');
+  await p.click('#bdImport'); await p.waitForTimeout(400);
   await p.setInputFiles('#bdFile', file); await p.waitForTimeout(500);
   const win = await text(p, '#drawerBody');
   check(/3 Buchungen/.test(win) && /1 Buchung steht schon im Haushaltsbuch/.test(win) && /Bitte zuordnen/.test(win) && /Paul Beispiel/.test(win) && /Umbuchungen: 1, nicht mitgezählt/.test(win), `Kontoauszug geprüft: Doppeltes, Unbekanntes und Umbuchung erkannt (${win.slice(0, 150)}…)`);
@@ -90,7 +90,7 @@ const stocks = fs.readFileSync(path.join(__dirname, 'fixtures', 'stocks.json'), 
   const again = await text(p, '#drawerBody');
   check(n1 === n0 + 3 && !/Paul|Hofer|OMV/.test(again) && /Nichts Neues/.test(again) && /nur Umbuchungen/.test(again), `übernommen (${n1 - n0}), dieselbe Datei bringt nichts Doppeltes (${again.slice(0, 90)}…)`);
   await p.click('#drawerBody [data-bi="close"]'); await p.waitForTimeout(400);
-  await openFold('bdImport'); await p.click('[data-bi="undo"]'); await p.waitForTimeout(200);
+  await p.click('#bdLast [data-bi="undo"]'); await p.waitForTimeout(200);
   check((await data()).items.length === n0, 'letzter Import zurückgenommen');
 
   // 7) Mia bucht, setzt Limits und erinnert

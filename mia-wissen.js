@@ -118,7 +118,7 @@
     { id: "verkaufen", q: "Wann soll ich verkaufen?", re: /(verkaufs?.?linie|verkaufs.?marke|wann (soll|sollte|muss) (ich|man) (eine aktie |aktien )?verkaufen|wann verkauf)/,
       beats: c => [
         { s: "Zwei Marken genügen. Die erste ist der Stop vom Kauf: drei Tagesspannen darunter, und dort bleibt er liegen.", ev: ["stop"], k: "regel" },
-        { s: `Die zweite ist die Verkaufslinie, der 200-Tage-Schnitt. Solange der Kurs darüber liegt, halten. Schließt er darunter, verkaufen. Die Linie steigt mit der Aktie mit, nachziehen muss${c.T("en Sie", "t du")} nichts.`, ev: ["regel", "trend"], k: "regel", m: "wink" },
+        { s: `Die zweite ist die Verkaufslinie, der 200-Tage-Schnitt. Solange der Kurs darüber liegt, halten. Schließt er darunter, verkaufen. Die Linie steigt mit der Aktie mit, nachziehen ${c.T("müssen Sie", "musst du")} nichts.`, ev: ["regel", "trend"], k: "regel", m: "wink" },
         { s: "Ehrlich dazu: Nur etwa drei von zehn Käufen enden so mit Gewinn. Wenige große Gewinner tragen das Ergebnis – darum darf man sie nicht zu früh verkaufen.", ev: ["regel", "disposition"], ask: [["Was soll ich tun?", "todo"]] },
       ] },
     { id: "etf", q: "ETF oder Einzelaktien?", strong: true, re: /(\betfs?\b.{0,40}(einzelaktie|einzelne aktie|\baktien\b|besser|oder)|einzelaktien?.{0,30}(etf|sinn|besser|oder)|index.?fonds)/,

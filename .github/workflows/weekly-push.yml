@@ -1,6 +1,6 @@
 name: Wochenbericht aufs Handy
 
-# Über ntfy – nur wenn die Secrets NTFY_TOPIC und PUSH_WATCH eingerichtet sind (Portfolio → Benachrichtigungen):
+# Über ntfy – nur wenn die Secrets NTFY_TOPIC und PUSH_WATCH eingerichtet sind (App: Einstellungen → Benachrichtigungen):
 # freitags der Wochenbericht, an Börsentagen morgens das Tagesbriefing (nur wenn in der Push-Liste eingeschaltet).
 # Von Hand gestartet auch als Probe-Meldung.
 on:

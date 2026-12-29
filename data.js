@@ -1,9 +1,9 @@
 // ---------- Gemeinsame Daten für Watchlist, Gesamtnote, Vergleiche, Alarme und Startseite ----------
-// Lädt jede Quelle einmal und gibt sie an alle Bereiche weiter (Aktien-Check, HotStuff, Portfolio, Swing-Planer, Werkzeuge,
-// Theorie, Startseite) – die große Aktien-Datei kommt so nur einmal übers Netz. Erneutes Laden (Live-Prüfung, Ziehen zum
+// Lädt jede Quelle einmal und gibt sie an alle Bereiche weiter (Aktie, Kaufideen, Depot, Suchen, Markt, Wissen,
+// Startseite) – die große Aktien-Datei kommt so nur einmal übers Netz. Erneutes Laden (Live-Prüfung, Ziehen zum
 // Aktualisieren) holt höchstens einmal pro Minute neu; gleichzeitige Anfragen teilen sich einen Abruf.
 // stocks.json: Kennzahlen aus eToro-Tageskerzen, Analysten und Quartalszahlen (2× pro Börsentag)
-// fund.json: Kennzahlen, Branche, Sitzland und Insider (nachts) · swing.json: Swing-Planer · firms.json: Theorie-Firmen
+// fund.json: Kennzahlen, Branche, Sitzland und Insider (nachts) · swing.json: Kaufideen · firms.json: Zukunftsfirmen
 (() => {
   const RAW = "https://raw.githubusercontent.com/shg9d54y9j-langw/Anna-test/";
   const get = url => fetch(url, { cache: "no-store" }).then(r => (r.ok ? r.json() : null)).catch(() => null);
@@ -25,14 +25,14 @@
   function load(name, force = false) {
     if (!SRC[name]) return Promise.resolve(null);
     if (pending[name]) return pending[name];
-    // schon da – und beim erneuten Laden gerade erst geholt: nicht noch einmal übers Netz
-    if (name in cache && (!force || (cache[name] && Date.now() - (fetched[name] || 0) < 60 * 1000))) return Promise.resolve(cache[name]);
+    // schon da – und beim erneuten Laden gerade erst geholt: nicht noch einmal übers Netz (nach einem Fehlschlag frühestens nach 5 Sekunden)
+    if (name in cache && (!force || Date.now() - (fetched[name] || 0) < (cache[name] ? 60 : 5) * 1000)) return Promise.resolve(cache[name]);
     pending[name] = SRC[name](Date.now()).then(d => {
-      const old = cache[name];
-      if (d || !(name in cache)) cache[name] = d || null;
+      const old = cache[name], first = !(name in cache);
+      if (d || first) cache[name] = d || null;
       fetched[name] = Date.now();
       delete pending[name];
-      if (!old || !d || old.updated !== d.updated) window.dispatchEvent(new CustomEvent("dtd:shared", { detail: name }));
+      if (first || (d && (!old || old.updated !== d.updated))) window.dispatchEvent(new CustomEvent("dtd:shared", { detail: name }));
       return cache[name];
     });
     return pending[name];

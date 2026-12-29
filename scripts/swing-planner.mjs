@@ -1,7 +1,7 @@
-// Swing-Planer: langfristige Swing-Trades (2–12 Monate) aus Theorie und Kurs. Läuft nach den Aktien-Daten, ohne Schlüssel.
+// Kaufideen (früher „Swing-Planer“): Aktien für 2–12 Monate aus Theorie, Experten und Kurs. Läuft nach den Aktien-Daten, ohne Schlüssel.
 // Eingaben: stocks.json (Tageskennzahlen), firms.json (Firmen-Steckbriefe der Theorie-Seite) und das bisherige swing.json
 // (Papier-Bilanz). Ausgabe: swing.json – je Firma Zustand, Kauf, Stop und Verkaufslinie (200-Tage-Schnitt); Rückenwind je Theorie;
-// starke Aktien ohne Steckbrief („Neu entdeckt“); eine Papier-Bilanz aller Kaufsignale.
+// starke Aktien ohne Steckbrief („Neu entdeckt“), Favoriten der Analysten; eine Papier-Bilanz aller Kaufsignale.
 //
 // Feste Regeln. Die Einstiege wurden vorab festgelegt; der Ausstieg folgt seit Dezember 2026 dem Regel-Test (model-data.mjs):
 //  - Gekauft wird nur im Aufwärtstrend: Kurs über dem 200-Tage-Schnitt, 50er über dem 200er, Momentum (12 bis 1 Monat) positiv.
@@ -17,6 +17,8 @@
 //  - Läge der Stop weiter als 20 % entfernt, ist die Aktie zu unruhig: abwarten (Momentum bricht vor allem in unruhigen Phasen
 //    ein, Barroso & Santa-Clara 2015). Mehr als 3 ATR unter dem 50er ist der Trend beschädigt: nur beobachten.
 //  - Quartalszahlen in den nächsten 10 Tagen: neue Käufe erst danach. Spätestens nach 12 Monaten wird neu bewertet.
+//  - Analysten zählen nur zusammen mit dem Trend, und Hochstufungen sagen mehr als der Stand (Jegadeesh u. a. 2004).
+//  - Außen vor: Pennystocks, Kurse, die an einem Übernahmeangebot kleben, und Firmen, die die Recherche abgelehnt hat (firms.json, skip).
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { dirname } from "node:path";
@@ -29,8 +31,10 @@ export const RULES = {
   targetR: 2,                                // nur noch im Regel-Test: Teilziel der alten Verkaufsregel bei 2 × Risiko
   reclaimMax: -3,                            // mehr als 3 ATR unter dem 50er: Trend beschädigt, nur beobachten
   earnDays: 10, maxDays: 365, cost: 0.3,     // Pause vor Quartalszahlen, Höchstdauer, Kosten hin und zurück in %
-  maxOpen: 20, cooldownDays: 14, keepClosed: 300,
+  maxOpen: 40, cooldownDays: 14, keepClosed: 300,
   scanMinRank: 90, scanMaxBelowHigh: -10, scanMinAtrPct: 1, scanMaxAtrPct: 6, scanMinBuy: 0.55, scanTop: 8, minAnalysts: 5,
+  expertMin: 8, expertBuy: 0.65, raised: 0.08, raisedBuy: 0.5, expertTop: 14,   // Favoriten: viele Kaufempfehlungen oder deutlich hochgestuft
+  minPrice: 1, minPence: 50,                 // darunter: Pennystock (London in Pence)
 };
 export const ACTIVE = ["buy", "wait", "alert"];
 // Verkaufsregel der Papier-Bilanz: fester Stop, dann Verkaufslinie. Trades ohne Kennung stammen von vorher und laufen nach der alten
@@ -123,12 +127,17 @@ export function themeStats(members, map) {
     heat: r4(0.5 * share + 0.5 * (Number.isFinite(medMom) ? medMom : 50) / 100),
   };
 }
-const scanOk = x => {
-  if (x.type !== "Aktie" || trend(x).kind !== "up") return false;
-  // kaum Bewegung (unter 1 % am Tag) heißt oft: Übernahmeangebot, der Kurs klebt am Angebotspreis – kein Swing-Trade
-  if (!(x.momRank >= RULES.scanMinRank) || !(x.dHi52 >= RULES.scanMaxBelowHigh) || !(x.atrPct >= RULES.scanMinAtrPct && x.atrPct <= RULES.scanMaxAtrPct)) return false;
-  return !(x.rec && total(x.rec) >= RULES.minAnalysts && buyShare(x.rec) < RULES.scanMinBuy);
-};
+const penny = x => !(x.last >= (/\.L$/i.test(x.sym) ? RULES.minPence : RULES.minPrice));
+// Grundbedingung ohne Steckbrief: Aktie im Aufwärtstrend, kein Pennystock, weder Übernahme-Kandidat noch zu unruhig.
+// Kaum Bewegung (unter 1 % am Tag) heißt oft: Übernahmeangebot, der Kurs klebt am Angebotspreis
+const calmUp = x => x.type === "Aktie" && !penny(x) && trend(x).kind === "up" && x.atrPct >= RULES.scanMinAtrPct && x.atrPct <= RULES.scanMaxAtrPct;
+const scanOk = x => calmUp(x) && x.momRank >= RULES.scanMinRank && x.dHi52 >= RULES.scanMaxBelowHigh
+  && !(x.rec && total(x.rec) >= RULES.minAnalysts && buyShare(x.rec) < RULES.scanMinBuy);
+function expertOk(x) {
+  if (!calmUp(x) || !x.rec || total(x.rec) < RULES.expertMin) return false;
+  const buy = buyShare(x.rec), up = x.recPrev && total(x.recPrev) >= RULES.minAnalysts ? buy - buyShare(x.recPrev) : 0;
+  return buy >= RULES.expertBuy || (up >= RULES.raised && buy >= RULES.raisedBuy);
+}
 
 // ---------- Papier-Bilanz: jedes Kaufsignal wird so verfolgt, als hätte man die Einstellungen genau so gesetzt ----------
 const current = t => {
@@ -177,6 +186,7 @@ function group(list) {
 }
 const summary = (open, closed) => ({
   ...group(closed), theory: group(closed.filter(t => t.src === "theory")), scan: group(closed.filter(t => t.src === "scan")),
+  experts: group(closed.filter(t => t.src === "experts")),
   open: open.length, openRet: open.length ? r2(mean(open.map(t => t.ret))) : null,
 });
 export function updateLedger(prevL, setups, map, today) {
@@ -238,12 +248,16 @@ export function plan(stocks, firms, prev, now = new Date()) {
   const theory = Object.keys(profiles).map(s => s.toUpperCase());
   const setups = [], missing = [];
   for (const sym of theory) { const x = map.get(sym); if (x) setups.push(make(sym, x, "theory")); else missing.push(sym); }
-  const known = new Set(theory);
+  // schon mit Steckbrief dabei oder von der Recherche abgelehnt
+  const known = new Set([...theory, ...Object.keys(firms.skip || {}).map(s => s.toUpperCase())]);
   const scan = items.filter(x => !known.has(x.sym.toUpperCase()) && scanOk(x)).map(x => make(x.sym.toUpperCase(), x, "scan"))
     .filter(s => ACTIVE.includes(s.state)).sort((a, b) => b.score - a.score).slice(0, RULES.scanTop);
   const seen = {};
   for (const s of scan) { seen[s.sym] = (prev && prev.seen && prev.seen[s.sym]) || today; s.found = seen[s.sym]; }
-  setups.push(...scan);
+  for (const s of scan) known.add(s.sym);
+  const experts = items.filter(x => !known.has(x.sym.toUpperCase()) && expertOk(x)).map(x => make(x.sym.toUpperCase(), x, "experts"))
+    .filter(s => ACTIVE.includes(s.state)).sort((a, b) => STATE_ORDER[a.state] - STATE_ORDER[b.state] || b.score - a.score).slice(0, RULES.expertTop);
+  setups.push(...scan, ...experts);
   setups.sort((a, b) => STATE_ORDER[a.state] - STATE_ORDER[b.state] || (b.score ?? 0) - (a.score ?? 0) || (a.sym < b.sym ? -1 : 1));
   for (const t of themes) t.top = setups.filter(s => s.themes.includes(t.key) && ACTIVE.includes(s.state)).slice(0, 3).map(s => s.sym);
   themes.sort((a, b) => (b.heat ?? -1) - (a.heat ?? -1) || (a.key < b.key ? -1 : 1));
@@ -276,7 +290,7 @@ async function main() {
   const count = st => out.setups.filter(s => s.src === "theory" && s.state === st).length;
   const L = out.ledger;
   console.log(`Swing-Planer: ${out.setups.filter(s => s.src === "theory").length} Firmen mit Daten – Kaufzone ${count("buy")}, Order ${count("wait")}, Kursalarm ${count("alert")}, beobachten ${count("watch")}, Finger weg ${count("avoid")}; ohne Daten: ${out.missing.length}`);
-  console.log(`Rückenwind: ${out.themes.filter(t => t.status === "tail").map(t => t.key).join(", ") || "keine Theorie"}; neu entdeckt: ${out.needProfile.join(", ") || "keine"}`);
+  console.log(`Rückenwind: ${out.themes.filter(t => t.status === "tail").map(t => t.key).join(", ") || "keine Theorie"}; neu entdeckt: ${out.needProfile.join(", ") || "keine"}; Experten: ${out.setups.filter(s => s.src === "experts").map(s => s.sym).join(", ") || "keine"}`);
   const sum = s => `${s.open} offen, ${s.n} abgeschlossen${s.n ? `, Trefferquote ${s.winRate} %, im Schnitt ${s.avgRet} % je Trade` : ""}`;
   console.log(`Papier-Bilanz seit ${L.startedAt}: ${sum(L.stats)}${L.old ? `; alte Verkaufsregel ab ${L.old.from}: ${sum(L.old)}` : ""}`);
 }

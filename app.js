@@ -44,9 +44,11 @@ const store = {
 };
 window.DTD = window.DTD || {};
 // Neu zeichnen, ohne dass aufgeklappte Zeilen (details mit data-keep) wieder zufallen
+// Zahl und Einheit bleiben in einer Zeile: „1 %“, „20 €“ – nur im sichtbaren Text, Attribute (value, data-…, aria-label) bleiben, wie sie sind
+const tie = html => String(html).replace(/(\d) (?=[%€$](?![\w{]))(?![^<>]*>)/g, "$1\u00a0");
 const redraw = (host, html) => {
   const open = new Set([...host.querySelectorAll("details[open][data-keep]")].map(d => d.dataset.keep));
-  host.innerHTML = html;
+  host.innerHTML = tie(html);
   if (open.size) host.querySelectorAll("details[data-keep]").forEach(d => { if (open.has(d.dataset.keep)) d.open = true; });
 };
 // Zeile zum Aufklappen, überall gleich (Depot, Watchlist, Markt, Ideen): links Name und Lage, rechts Wert, beim Antippen die Details
@@ -54,14 +56,23 @@ const foldRow = ({ key, name, sub = "", tag = "", state = "", mid = "", val = "�
     <summary class="pf-row"><span class="pf-who"><b>${esc(name)}</b>${tag}${sub ? `<small>${esc(sub)}</small>` : ""}</span><span class="pf-state">${state}</span>${mid ? `<span class="pf-mid">${mid}</span>` : ""}<span class="pf-worth"><b class="num">${val}</b><small class="num">${small}</small></span></summary>
     <div class="pf-body">${body}</div></details>`;
 // Firmenname ohne Rechtsform und Börsenzusatz: „NVIDIA Corporation“ → „NVIDIA“
-const KNOWN = { "Advanced Micro Devices": "AMD", "Taiwan Semiconductor Manufacturing": "TSMC", "International Business Machines": "IBM", "Deutsche Boerse": "Deutsche Börse", "Hims & Hers Health": "Hims & Hers" };
-const shortName = n => { const t = String(n || "").replace(/\s*\((?:The|ADR|NEW|Class [A-C])\)|\s+-?\s*ADR$|\s+Ser\.?\s?[A-C]$|\s+in München$/gi, "").replace(/,?\s+(?:Inc|Incorporated|Corp|Corporation|PLC|Ltd|Limited|AG|SE|N\.?V|S\.?A|S\.?p\.?A|SpA|AB|ASA|A\/S|Co|Company|Holdings?|Group|KGaA|GmbH|Aktiengesellschaft)\b\.?(?=\s|,|$)/gi, "").replace(/\s+(?:&|and)$/i, "").replace(/[,.\s]+$/, "").trim(); return KNOWN[t] || (t.length >= 2 ? t : String(n || "")); };
+const KNOWN = { "Muenchener Rueck": "Münchener Rück", "Hannover Rueck": "Hannover Rück", "Duerr": "Dürr", "Stroeer": "Ströer", "Kuehne & Nagel International": "Kühne + Nagel", "Advanced Micro Devices": "AMD", "Taiwan Semiconductor Manufacturing": "TSMC", "International Business Machines": "IBM", "Deutsche Boerse": "Deutsche Börse", "Hims & Hers Health": "Hims & Hers", "Tesla Motors": "Tesla", "Amazon.com": "Amazon", "GlaxoSmithKline": "GSK", "BlackStone": "Blackstone", "The Swatch": "Swatch", "Soundhound Ai": "SoundHound AI", "Amadeus IT Hold -A": "Amadeus", "Petroleo Brasileiro Petrobras": "Petrobras" };
+const shortName = n => {
+  let t = String(n || "").trim();
+  // Zusätze am Ende können gehäuft sein: „Alphabet Inc Class A“, „Sandisk Corp/DE“, „Sea Ltd-ADR“, „The Swatch Group SA - B Shares“
+  for (let i = 0; i < 3; i++) t = t.replace(/\s*\((?:The|ADR|NEW|DE|Class [A-C])\)|(?:\s*-\s*|\s+)(?:ADR|GDR|ADS|Class [A-C]|[A-C] Shares?)$|\s+Ser\.?\s?[A-C]$|\s+in München$|\/(?:[A-Z]{2}|NEW)$/gi, "").replace(/(\b(?:Inc|Corp|Co|Ltd)\.?)(?:-|\s+)[A-C]$/i, "$1").trim();
+  t = t.replace(/,?\s+(?:Inc|Incorporated|Corp|Corporation|PLC|Ltd|Limited|AG|SE|N\.?V|S\.?A|S\.?p\.?A|SpA|AB|ASA|A\/S|Co|Company|Holdings?|Group|KGaA|GmbH|Aktiengesellschaft|L\.?P|Oyj|OAO|OJSC)\b\.?(?=\s|,|$)/gi, "").replace(/\s+(?:&|and)$/i, "").replace(/[,.\s-]+$/, "").trim();
+  return KNOWN[t] || (t.length >= 2 ? t : String(n || ""));
+};
 // Prozent mit Vorzeichen und Farbe: was gerundet null ist, bleibt neutral; Zahl und Zeichen bleiben in einer Zeile (.pc)
 const pcHtml = (x, d = 1) => { if (!Number.isFinite(x)) return "–"; const r = Number(x.toFixed(d)); return `<span class="pc${r < 0 ? " down" : r > 0 ? " up" : ""}">${r > 0 ? "+" : ""}${fmt(x, d)} %</span>`; };
 // Branchen von Finnhub auf Deutsch
 const IND_DE = { "Technology": "Software und IT", "Media": "Medien", "Financial Services": "Finanzdienste", "Semiconductors": "Halbleiter", "Biotechnology": "Biotechnologie", "Retail": "Handel", "Pharmaceuticals": "Pharma", "Energy": "Energie", "Health Care": "Gesundheit", "Real Estate": "Immobilien", "Metals & Mining": "Metalle und Bergbau", "Automobiles": "Autobauer", "Aerospace & Defense": "Luftfahrt und Rüstung", "Electrical Equipment": "Elektrotechnik", "Hotels, Restaurants & Leisure": "Hotels und Gastronomie", "Textiles, Apparel & Luxury Goods": "Mode und Luxus", "Food Products": "Lebensmittel", "Banking": "Banken", "Machinery": "Maschinenbau", "Telecommunication": "Telekom", "Life Sciences Tools & Services": "Labortechnik", "Consumer products": "Konsumgüter", "Beverages": "Getränke", "Airlines": "Fluglinien", "Professional Services": "Beratung und Dienste", "Chemicals": "Chemie", "Road & Rail": "Bahn und Straße", "Utilities": "Versorger", "Industrial Conglomerates": "Mischkonzerne", "Insurance": "Versicherungen", "Tobacco": "Tabak", "Communications": "Kommunikation", "Marine": "Schifffahrt", "Auto Components": "Autozulieferer", "Diversified Consumer Services": "Dienste für Verbraucher", "Leisure Products": "Freizeitprodukte", "Logistics & Transportation": "Logistik", "Commercial Services & Supplies": "Firmendienste", "Distributors": "Großhandel" };
 const indName = i => IND_DE[i] || i;
-// Name zu einem Kürzel (ohne Daten: das Kürzel selbst), als Knopf in den Aktien-Check und als kleine Schaltfläche mit Zahl
+// Pennystock: unter 1 der Kurswährung, in London unter 50 Pence – oft Pleite- oder Mantelfirmen. Sie stehen in keiner Liste, sind über
+// die Suche aber zu finden (gleiche Regel wie in scripts/swing-planner.mjs)
+const pennyStock = x => !(x.last >= (/\.L$/i.test(x.sym) ? 50 : 1));
+// Name zu einem Kürzel (ohne Daten: das Kürzel selbst), als Knopf zur Seite der Aktie und als kleine Schaltfläche mit Zahl
 const nameOf = (sym, name) => { const S = window.DTD.shared, x = !name && S ? S.item(sym) : null; return shortName(name || (x && x.name) || sym); };
 const whoBtn = (sym, name, cls = "") => { const n = nameOf(sym, name); return `<button type="button" class="who-btn${cls ? ` ${cls}` : ""}" data-open="${esc(sym)}" title="${esc(name || n)}"><b>${esc(n)}</b>${n === sym ? "" : `<small>${esc(sym)}</small>`}</button>`; };
 const nameChip = (sym, name, extra = "", title = "") => `<button type="button" class="chip-btn" data-open="${esc(sym)}" title="${esc(title || `${name || nameOf(sym)} (${sym})`)}"><span class="c-n">${esc(nameOf(sym, name))}</span>${extra ? ` ${extra}` : ""}</button>`;
@@ -127,8 +138,8 @@ function toast(title, text, ms = 9000) {
 }
 // Platzhalter beim Laden: graue Zeilen statt „Lade …“ (für Vorlesen und Suche bleibt der Text stehen)
 const skel = (text, n = 3) => `<div class="skel" role="status"><span class="sr-only">${text}</span>${Array.from({ length: n }, () => "<i></i>").join("")}</div>`;
-// Erster Besuch: noch keine eigenen Daten (Depot, Watchlist, Journal) – dann Willkommen statt Änderungsliste
-window.DTD.isNewUser = () => !["dtd-portfolio", "dtd-watch", "daytrade-journal-v1"].some(k => { const v = store.get(k, null); return Array.isArray(v) ? v.length > 0 : !!(v && typeof v === "object" && Object.keys(v).length); });
+// Erster Besuch: noch keine eigenen Daten (Depot, Watchlist, Journal, Haushalt, Vermögen) – dann Willkommen statt Änderungsliste
+window.DTD.isNewUser = () => !((store.get("dtd-budget", null) || {}).items || []).length && !["dtd-portfolio", "dtd-watch", "daytrade-journal-v1", "dtd-net"].some(k => { const v = store.get(k, null); return Array.isArray(v) ? v.length > 0 : !!(v && typeof v === "object" && Object.keys(v).length); });
 // Als App installieren: Chrome und Android bieten es selbst an (beforeinstallprompt), iPhone über „Teilen → Zum Home-Bildschirm“
 let installEvt = null;
 window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvt = e; });
@@ -137,20 +148,19 @@ window.DTD.installApp = () => {
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
   toast("Als App installieren", ios ? "Unten in Safari auf „Teilen“ (Quadrat mit Pfeil) tippen, dann „Zum Home-Bildschirm“." : "Im Browser-Menü (⋮) „App installieren“ oder „Zum Startbildschirm hinzufügen“ wählen.", 9000);
 };
-// Kurze Anleitung: wie die App aufgebaut ist (aus „Mehr“ und der Willkommenskarte)
+// Kurze Anleitung: wie die App aufgebaut ist (aus den Einstellungen und der Willkommenskarte)
 window.DTD.showGuide = () => openDrawer("Kurze Anleitung", `<ol class="guide">
-  <li><b>Start</b> – was heute wichtig ist: Marktlage, Hinweise zu Ihren Aktien, Termine. Oben die Kacheln für den schnellen Einstieg.</li>
-  <li><b>Depot</b> – Ihre Aktien mit Gewinn, Risiko und Ausstiegs-Plan. Eintragen von Hand oder als Umsatzliste aus Trade Republic oder Scalable (unter „Sichern und übertragen“).</li>
-  <li><b>Aktie</b> – Namen oder Kürzel eintippen: Note, Trend, Termine, Analysten und Nachrichten. Mit dem Stern kommt sie auf die Watchlist.</li>
-  <li><b>Markt</b> – Ampel für neue Käufe, Heatmap, Nachrichten und Wirtschaftstermine.</li>
-  <li><b>Mehr</b> – Vermögensaufbau, Haushaltsbuch, Werkzeuge (Screener, Kalender, Kursalarme) und Ideen.</li>
-  <li><b>Mia</b> – das Gesicht unten rechts: Tagesüberblick, Nachrichten und Tipps zu Ihrem Depot, auf Wunsch vorgelesen; aufs Mikrofon tippen und fragen.</li>
-  </ol><p class="small muted">Tipps: Die Lupe oben sucht auf jeder Seite. Fachbegriffe mit gepunkteter Linie antippen – dann kommt die Erklärung. Am Handy wechselt Wischen nach links oder rechts den Bereich. Ihre Daten bleiben in diesem Browser.</p>`);
+  <li><b>Start</b> – was heute wichtig ist, Ihr Depot auf einen Blick und was im Haushalt noch frei ist.</li>
+  <li><b>Depot</b> – Ihre Aktien mit Ergebnis und klarer Einschätzung: halten oder verkaufen. Daneben die Watchlist mit Kursalarmen und das Journal für die Steuer.</li>
+  <li><b>Ideen</b> – Kaufideen mit Betrag und Stop, die Suche nach jeder Aktie, die Marktlage und Wissen zum Nachlesen.</li>
+  <li><b>Geld</b> – Haushaltsbuch, Vermögen und alle Rechner.</li>
+  <li><b>Mia</b> – das Gesicht in der Leiste. Kurz tippen öffnet das Gespräch, lange drücken hört sofort zu.</li>
+  </ol><p class="small muted">Jede Aktie öffnet sich als eigene Seite, „Zurück“ bringt Sie wieder dorthin, wo Sie waren. Die Lupe oben sucht von überall. Fachbegriffe mit gepunkteter Linie erklären sich beim Antippen. Am Handy wechselt Wischen die Seite. Ihre Daten bleiben in diesem Browser.</p>`);
 let drawerReturn = null;
 function openDrawer(title, html, after) {
   drawerReturn = document.activeElement;
   $("drawerTitle").textContent = title;
-  $("drawerBody").innerHTML = html;
+  $("drawerBody").innerHTML = tie(html);
   $("drawer").hidden = false;
   $("drawerBackdrop").hidden = false;
   document.body.style.overflow = "hidden";
@@ -188,7 +198,7 @@ function tvWidget(containerId, script, config) {
 }
 const COMMON = { colorTheme: TV.theme, isTransparent: true, locale: "de_DE" };
 
-// Großes Kursdiagramm einer Aktie: Tageskerzen der letzten 12 Monate (für Aktien-Check, Portfolio und Swing-Planer)
+// Großes Kursdiagramm einer Aktie: Tageskerzen der letzten 12 Monate (für die Seite der Aktie und das Depot)
 function bigChart(containerId, symbol) {
   tvWidget(containerId, "advanced-chart", {
     ...COMMON, isTransparent: false, backgroundColor: TV.bg, gridColor: TV.grid, autosize: true, symbol,
@@ -259,7 +269,7 @@ function tvChart(containerId, symbol, { style = "1", studies = [], hideVolume = 
 }
 window.DTD.tvChart = tvChart;
 
-// ---------- Aktie öffnen: jedes Element mit data-open="KÜRZEL" führt in jedem Bereich zum Aktien-Check ----------
+// ---------- Aktie öffnen: jedes Element mit data-open="KÜRZEL" führt überall zur Seite dieser Aktie ----------
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-open]");
   if (!b || !b.dataset.open) return;
@@ -268,7 +278,7 @@ document.addEventListener("click", e => {
   if (window.DTD.openStock) window.DTD.openStock(b.dataset.open);
 });
 
-// ---------- Vorschläge beim Tippen (Aktien-Suche, Portfolio, Kursalarme) ----------
+// ---------- Vorschläge beim Tippen (Aktien-Suche, Depot, Kursalarme) ----------
 // Treffer nach Güte: Kürzel genau, Kürzel beginnt so, Name beginnt so, ein Wort im Namen beginnt so, enthält – sonst nach Beliebtheit.
 // Namen auch über Zusatznamen (aka: z. B. „Münchener Rück“, Wiener Kürzel „POS“). Umlaute in jeder Schreibweise: „Münchener“,
 // „Muenchener“ und „Munchener“ finden dasselbe – je zwei Formen (ohne Punkte; ae/oe/ue zusammengezogen) werden verglichen.
@@ -400,42 +410,54 @@ function loadSymbol(sym) {
 $("symbolBtn").addEventListener("click", () => loadSymbol(symIn.value.trim().toUpperCase()));
 symIn.addEventListener("keydown", e => { if (e.key === "Enter") loadSymbol(symIn.value.trim().toUpperCase()); });
 
-// ---------- Reiter-Navigation ----------
-// Zusammengelegt: News → Markt, Journal (mit Steuer) → Portfolio, Copy-Trading und Trader-Vergleich → „daily“ (Reiter Copy-Trading).
-// Alte Adressen wie #news, #journal, #copy, #compare springen zum Abschnitt im neuen Bereich.
-const VIEWS = ["home", "portfolio", "vermoegen", "budget", "rechner", "aktie", "setup", "markt", "tools", "hot", "swing", "ideen", "theorie", "bot", "daily"];
-// Sieben Bereiche: Ähnliches ist zusammengelegt und wird oben im Bereich umgeschaltet (alte Adressen wie #swing gelten weiter)
-const GROUPS = { home: ["home"], portfolio: ["portfolio"], vermoegen: ["vermoegen", "budget", "rechner"], aktie: ["aktie", "setup"], markt: ["markt"], tools: ["tools"], ideas: ["hot", "swing", "ideen", "theorie"], bots: ["bot", "daily"] };
+// ---------- Navigation: vier Bereiche mit ihren Seiten, dazu Detailseiten mit „Zurück“ ----------
+// Start · Depot (Aktien, Watchlist, Journal) · Ideen (Kaufideen, Suchen, Markt, Wissen) · Geld (Haushalt, Vermögen, Rechner).
+// Am Computer stehen alle Seiten links im Menü, am Handy die Bereiche unten (nav.js) und ihre Seiten oben als Umschalter. Aktie,
+// Day-Trade-Planer und Einstellungen sind Detailseiten: Oben steht, wohin „Zurück“ führt, und die Seite davor kommt an derselben
+// Stelle wieder. Jede Aktie hat eine eigene Adresse (#aktie/AAPL). Alte Adressen führen zur neuen Seite (ALIAS, CARDS).
+const GROUPS = { home: ["home"], depot: ["portfolio", "watchlist", "journal"], ideas: ["ideen", "suchen", "markt", "wissen"], geld: ["budget", "vermoegen", "rechner"], bots: ["bot", "daily"] };
+const GROUP_LABEL = { home: "Start", depot: "Depot", ideas: "Ideen", geld: "Geld", bots: "Bots und Copy-Trading" };
 const GROUP_ORDER = Object.keys(GROUPS);
 const GROUP_OF = Object.fromEntries(Object.entries(GROUPS).flatMap(([g, l]) => l.map(v => [v, g])));
-const GROUP_LABEL = { vermoegen: "Vermögen", aktie: "Aktien-Check", ideas: "Ideen", bots: "Bots & Copy-Trading" };
-const SUB_LABEL = { vermoegen: ["Vermögen aufbauen", "Vermögen"], budget: ["Haushaltsbuch", "Haushalt"], rechner: ["Rechner", "Rechner"], aktie: ["Aktie prüfen", "Prüfen"], setup: ["Trade planen", "Planen"], hot: ["HotStuff", "HotStuff"], swing: ["Swing-Planer", "Swing"], ideen: ["Trade-Ideen", "Muster"], theorie: ["Theorie", "Theorie"], bot: ["Trend-Bot", "Trend-Bot"], daily: ["Copy-Trading & Tagesempfehlung", "Copy-Trading"] };
-const lastOf = g => { const l = store.get("dtd-group-last", {}) || {}; return GROUPS[g].includes(l[g]) ? l[g] : GROUPS[g][0]; };
-// Umschaltleiste oben in jedem Teil eines zusammengelegten Bereichs
-for (const [g, members] of Object.entries(GROUPS)) {
-  if (members.length < 2) continue;
-  for (const m of members) {
-    const bar = document.createElement("div");
+const PARENT = { aktie: "suchen", setup: "suchen", einstellungen: "home" };   // Detailseite → Ziel von „Zurück“, wenn sie direkt geöffnet wurde
+const VIEWS = [...GROUP_ORDER.flatMap(g => GROUPS[g]), ...Object.keys(PARENT)];
+const PAGE = { home: "Start", portfolio: "Aktien", watchlist: "Watchlist", journal: "Journal", ideen: "Kaufideen", suchen: "Suchen", markt: "Markt", wissen: "Wissen", budget: "Haushalt", vermoegen: "Vermögen", rechner: "Rechner",
+  bot: "Trend-Bot", daily: "Copy-Trading", aktie: "Aktie", setup: "Day-Trade planen", einstellungen: "Einstellungen" };
+// Seiten von früher → wo ihr Inhalt jetzt steht
+const ALIAS = { hot: "ideen", swing: "ideen", tools: "suchen", theorie: "wissen", merkliste: "watchlist" };
+// Karten, die erst beim Öffnen ihrer Seite entstehen: Seite → Adressen
+const CARDS = {
+  portfolio: "pfForm pfImport pfMix pfHist pfRisk pfVol", watchlist: "alarme hinweise erinnerungen", journal: "pfTax",
+  ideen: "ideenListe bald neuheute abwarten rueckenwind bilanz auswahl", suchen: "screener vergleich insider notebilanz", markt: "branchen kalender boersen", wissen: "zukunft moon strategien theorien termine lexikon",
+  budget: "bdAnalysis bdZiele bdFix bdListe bdImport", vermoegen: "netto wProfil wPortfolio wAusblick wRebal wForschung wZinsen wSteuer",
+  rechner: "sparplan zeitmaschine rc-verkauf rc-nachkauf rc-dividende rc-kauf rc-kredit rc-kurs", einstellungen: "pfBackup pfPush neues",
+};
+const LAZY = Object.fromEntries(Object.entries(CARDS).flatMap(([v, l]) => l.split(" ").map(id => [id, v])));
+const calmMotion = () => !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
+const offPages = () => new Set(window.DTD.layout ? window.DTD.layout.get().hide : []);   // unter „Startseite und Bereiche“ ausgeblendet
+const pagesOf = g => { const off = offPages(), l = GROUPS[g].filter(v => !off.has(v)); return l.length ? l : GROUPS[g]; };
+// zuletzt benutzte Seite je Bereich – gilt bis zum nächsten Start der App
+const lastPage = {};
+const lastOf = g => (pagesOf(g).includes(lastPage[g]) ? lastPage[g] : pagesOf(g)[0]);
+
+// Umschalter oben auf jeder Seite eines Bereichs mit mehreren Seiten (am Computer steht dasselbe links im Menü)
+for (const [g, pages] of Object.entries(GROUPS)) {
+  if (pages.length < 2) continue;
+  for (const m of pages) {
+    const bar = document.createElement("nav");
     bar.className = "viewswitch";
-    bar.setAttribute("role", "tablist");
-    bar.setAttribute("aria-label", GROUP_LABEL[g]);
-    bar.innerHTML = members.map(x => `<button type="button" role="tab"${x === m ? ` id="vs-${x}"` : ""} data-view="${x}" aria-selected="${x === m}" aria-controls="${x}" tabindex="${x === m ? 0 : -1}"><span class="vs-long">${SUB_LABEL[x][0]}</span><span class="vs-short" aria-hidden="true">${SUB_LABEL[x][1]}</span></button>`).join("");
+    bar.setAttribute("aria-label", `Seiten in ${GROUP_LABEL[g]}`);
+    bar.innerHTML = pages.map(x => `<a href="#${x}" data-view="${x}"${x === m ? ' aria-current="page"' : ""}>${PAGE[x]}</a>`).join("");
     $(m).prepend(bar);
   }
 }
-document.addEventListener("click", e => { const b = e.target.closest(".viewswitch [data-view]"); if (b) location.hash = b.dataset.view; });
-document.addEventListener("keydown", e => {
-  const b = e.target.closest && e.target.closest(".viewswitch [data-view]");
-  if (!b) return;
-  const l = [...b.parentElement.querySelectorAll("[data-view]")], i = l.indexOf(b);
-  const n = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: l.length - 1 }[e.key];
-  if (n === undefined) return;
-  e.preventDefault();
-  const id = l[(n + l.length) % l.length].dataset.view;
-  location.hash = id;
-  setTimeout(() => { const f = document.querySelector(`#${id} > .viewswitch [data-view="${id}"]`); if (f) f.focus(); }, 0);
-});
-const TITLES = { home: "Übersicht", portfolio: "Portfolio", vermoegen: "Vermögen", budget: "Haushaltsbuch", rechner: "Rechner", markt: "Markt", aktie: "Aktien-Check", tools: "Werkzeuge", ideen: "Trade-Ideen", hot: "HotStuff", swing: "Swing-Planer", bot: "Trend-Bot", setup: "Trade-Setup", daily: "Copy-Trading", theorie: "Theorie" };
+for (const id of Object.keys(PARENT)) {
+  const bar = document.createElement("div");
+  bar.className = "backbar";
+  bar.innerHTML = `<button type="button" class="back" data-back><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 5-7 7 7 7"/></svg><span class="sr-only">Zurück zu </span><b></b></button>`;
+  $(id).prepend(bar);
+}
+
 // Erst laden, wenn der Abschnitt in die Nähe kommt (TradingView-Fenster sind schwer)
 function whenNear(el, fn) {
   if (!el || !("IntersectionObserver" in window)) return fn();
@@ -443,9 +465,13 @@ function whenNear(el, fn) {
   io.observe(el);
 }
 const VIEW_INIT = {
-  portfolio: () => { window.DTD.startPortfolio(); window.DTD.renderWatch(); },
+  portfolio: () => window.DTD.startPortfolio(),
+  watchlist: () => window.DTD.renderWatch(),
+  ideen: () => window.DTD.startIdeas(),
+  suchen: () => { window.DTD.startSearch(); window.DTD.startTools(); },
   // schwere Fenster erst laden, wenn sie zu sehen sind (zugeklappte Karten also erst beim Aufklappen)
   markt: () => {
+    window.DTD.startTools();
     whenNear($("marketOverview"), () => window.DTD.loadMarketLive());
     whenNear($("heatmapWidget"), () => loadHeatmap(heatSel.value));
     whenNear($("hotlistWidget"), loadHotlist);
@@ -453,121 +479,164 @@ const VIEW_INIT = {
     whenNear($("calendarWidget"), loadCalendar);
     whenNear($("newsExplained"), () => { if (window.DTD.startNews) window.DTD.startNews(); });
   },
-  aktie: () => window.DTD.startStock(),
-  vermoegen: () => window.DTD.startWealth(),
+  wissen: () => window.DTD.startKnowledge(),
+  vermoegen: () => { window.DTD.startRechner(); window.DTD.startWealth(); },
   budget: () => window.DTD.startBudget(),
   rechner: () => window.DTD.startRechner(),
-  tools: () => window.DTD.startTools(),
-  ideen: () => window.DTD.renderIdeas(),
-  hot: () => window.DTD.startHot(),
-  swing: () => window.DTD.startSwing(),
-  bot: () => window.DTD.startBot(),
   setup: () => loadSymbol(symIn.value.trim().toUpperCase()),
+  einstellungen: () => window.DTD.startSettings(),
+  bot: () => window.DTD.startBot(),
   daily: () => window.DTD.startBacktest(),
-  theorie: () => window.DTD.renderTheory(),
 };
 const initialized = new Set();
-function showView(id, { scrollTo = null } = {}) {
+
+// Offene Seite: view = Seite, menu = ihr Platz im Menü (bei Detailseiten der Platz, von dem man kam), group = Bereich
+let here = { view: "", menu: "", group: "" };
+window.DTD.here = () => here;
+// Name für „Zurück“: bei einer Aktie ihr Name
+const hereName = () => (here.view === "aktie" ? ($("aktie").querySelector(".stock-name") || {}).textContent || PAGE.aktie : here.view === "portfolio" ? "Depot" : PAGE[here.view] || "");
+// Verlauf: Jeder Eintrag merkt sich seine Nummer, den Namen der Seite davor (from) und ihren Platz im Menü (menu); dazu merkt sich
+// die App je Eintrag die Stelle auf der Seite – so führt „Zurück“ genau dorthin, wo man war.
+let spot = null;                 // offener Eintrag: { i, hash }
+const scrollAt = new Map();      // Nummer → Stelle
+if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+window.addEventListener("scroll", () => { if (spot && spot.hash === location.hash) scrollAt.set(spot.i, window.scrollY); }, { passive: true });
+
+function showView(id, { scrollTo = null, sym = "", y = 0 } = {}) {
   if (!VIEWS.includes(id)) id = "home";
-  // Bots & Copy-Trading: mit eingerichteter Anmeldung nur für den Besitzer (login.js)
-  if (GROUP_OF[id] === "bots" && window.DTD.botsAllowed && !window.DTD.botsAllowed()) { id = "home"; if (location.hash !== "#home") history.replaceState(null, "", "#home"); }
-  const group = GROUP_OF[id];
-  const was = VIEWS.find(name => !$(name).hidden);
+  // Bots und Copy-Trading: mit eingerichteter Anmeldung nur für den Besitzer (login.js)
+  if (GROUP_OF[id] === "bots" && window.DTD.botsAllowed && !window.DTD.botsAllowed()) { id = "home"; if (location.hash !== "#home") history.replaceState(history.state, "", "#home"); }
+  const was = here.view, st = history.state || {};
+  const menu = !PARENT[id] ? id : id === "einstellungen" ? "" : GROUP_OF[st.menu] ? st.menu : PARENT[id];
+  const group = GROUP_OF[menu] || "", before = here;
+  here = { view: id, menu, group };
   for (const name of VIEWS) $(name).hidden = name !== id;
-  // sanfter Wechsel: Karten des neuen Bereichs gleiten gestaffelt herein (nur beim Wechsel, nicht beim Neuzeichnen)
+  // sanfter Wechsel: Karten der neuen Seite gleiten gestaffelt herein (nur beim Wechsel, nicht beim Neuzeichnen)
   const el = $(id);
-  if (was !== id && !(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)) {
-    // Richtung wie in der Leiste: weiter rechts kommt von rechts; im selben Bereich bleibt der Umschalter oben ruhig stehen
-    el.style.setProperty("--dx", `${was ? Math.sign(VIEWS.indexOf(id) - VIEWS.indexOf(was)) * 20 : 0}px`);
-    el.classList.toggle("same", !!was && GROUP_OF[was] === group);
+  if (was !== id && !calmMotion()) {
+    // Richtung wie im Menü: weiter hinten kommt von rechts, Detailseiten kommen von rechts und gehen dorthin zurück
+    const at = v => (PARENT[v] ? VIEWS.length : VIEWS.indexOf(v));
+    el.style.setProperty("--dx", `${was ? Math.sign(at(id) - at(was)) * 20 : 0}px`);
+    el.classList.toggle("same", !!was && !PARENT[id] && !PARENT[was] && before.group === group);   // der Umschalter oben bleibt ruhig stehen
     el.classList.remove("view-enter"); void el.offsetWidth; el.classList.add("view-enter");
     clearTimeout(showView.t); showView.t = setTimeout(() => el.classList.remove("view-enter", "same"), 800);
   }
-  for (const g of GROUP_ORDER) {
-    const tab = $(`tab-${g}`), on = g === group;
-    if (!tab) continue;   // „Bots & Copy-Trading“ hat keinen Reiter, sondern den eigenen Knopf oben
-    tab.setAttribute("aria-selected", String(on));
-    tab.tabIndex = on ? 0 : -1;
-    if (on) tab.setAttribute("aria-controls", id);
-  }
-  const bb = $("botsBtn");
-  if (bb) { if (group === "bots") bb.setAttribute("aria-current", "page"); else bb.removeAttribute("aria-current"); }
-  store.set("dtd-tab", id);
-  if (GROUPS[group].length > 1) store.set("dtd-group-last", { ...(store.get("dtd-group-last", {}) || {}), [group]: id });
-  document.title = `${TITLES[id]} · RojkoMoney`;
+  if (GROUP_OF[id] && GROUPS[group].length > 1) lastPage[group] = id;
+  // Menü links bzw. oben: Seite und Bereich markieren
+  for (const a of document.querySelectorAll(".tabs .tab")) { const on = a.dataset.view === menu; a.classList.toggle("on", on); if (on) a.setAttribute("aria-current", id === menu ? "page" : "true"); else a.removeAttribute("aria-current"); }
+  for (const a of document.querySelectorAll(".tabs .tab-h")) { const g = a.dataset.group; a.classList.toggle("on", g === group); a.setAttribute("href", `#${lastOf(g)}`); }
+  for (const [btn, on] of [[$("botsBtn"), group === "bots"], [$("setBtn"), id === "einstellungen"]]) if (btn) { if (on) btn.setAttribute("aria-current", "page"); else btn.removeAttribute("aria-current"); }
+  // „Zurück“ steht auf der Seite, am Handy in der Kopfzeile an der Stelle des App-Namens
+  document.body.classList.toggle("detail", !!PARENT[id]);
+  if (PARENT[id]) for (const b of document.querySelectorAll(".bar-back b, .view:not([hidden]) > .backbar b")) b.textContent = (st.i > 0 && st.from) || PAGE[PARENT[id]];
+  document.title = `${id === "portfolio" ? "Depot" : PAGE[id]} · RojkoMoney`;
   window.dispatchEvent(new CustomEvent("dtd:view", { detail: id }));
   if (!initialized.has(id)) { initialized.add(id); if (VIEW_INIT[id]) VIEW_INIT[id](); }
-  // Diagramme kennen ihre Breite erst, wenn der Bereich sichtbar ist
+  if (id === "aktie") window.DTD.showStock(sym);
+  // Diagramme kennen ihre Breite erst, wenn die Seite sichtbar ist
   requestAnimationFrame(() => window.dispatchEvent(new Event("resize")));
-  if ($(`tab-${group}`)) $(`tab-${group}`).scrollIntoView({ block: "nearest", inline: "nearest" });
+  const link = document.querySelector(".tabs .on");
+  if (link) link.scrollIntoView({ block: "nearest", inline: "nearest" });
+  if (y > 0) return backTo(y);
   if (scrollTo && $(scrollTo)) jumpTo($(scrollTo));
   else if (scrollTo) waitAndJump(scrollTo);
-  else window.scrollTo({ top: 0 });
+  else window.scrollTo(0, 0);
 }
-// Abschnitte, die erst beim ersten Öffnen ihres Bereichs entstehen (Werkzeuge, Portfolio): kurz warten, dann springen
-const LAZY = { alarme: "tools", netto: "rechner", "rc-kauf": "rechner", "rc-kredit": "rechner", "rc-kurs": "rechner", "rc-verkauf": "rechner", "rc-nachkauf": "rechner", "rc-dividende": "rechner", bdAnalysis: "budget", bdZiele: "budget", bdFix: "budget", bdListe: "budget", bdImport: "budget", vergleich: "tools", screener: "tools", branchen: "tools", lexikon: "tools", kalender: "tools", pfTax: "portfolio", pfBackup: "portfolio", pfMix: "portfolio", pfHist: "portfolio", pfPush: "portfolio", pfRisk: "portfolio", pfVol: "portfolio", notebilanz: "tools", sparplan: "vermoegen", zeitmaschine: "vermoegen", wProfil: "vermoegen", wPortfolio: "vermoegen", wRebal: "vermoegen", wForschung: "vermoegen", wZinsen: "vermoegen", wSteuer: "vermoegen", hinweise: "home" };
 function waitAndJump(id, tries = 50) {
   if ($(id)) return jumpTo($(id));
   if (tries > 0) setTimeout(() => waitAndJump(id, tries - 1), 100);
 }
+const STOPS = ["wheel", "touchstart", "keydown", "pointerdown"];   // der Besucher bewegt die Seite selbst: nicht mehr nachführen
+// „Zurück“: an die alte Stelle. Ist die Seite noch nicht hoch genug, weil Inhalte nachladen, bis zu eine Sekunde lang versuchen.
+function backTo(y) {
+  const end = performance.now() + 1000;
+  let stop = false;
+  const off = () => { stop = true; };
+  STOPS.forEach(t => window.addEventListener(t, off, { once: true, passive: true }));
+  const step = () => { if (stop) return; window.scrollTo(0, y); if (Math.abs(window.scrollY - y) > 2 && performance.now() < end) requestAnimationFrame(step); };
+  step();
+}
 // Sprung zu einem Abschnitt: Inhalte darüber laden oft noch nach und schieben ihn weg – bis zu 3 Sekunden nachführen,
 // aber sofort aufhören, sobald der Besucher selbst scrollt oder tippt.
 function jumpTo(el) {
-  const evs = ["wheel", "touchstart", "keydown", "pointerdown"];
   let ro = null, done = false;
-  // Bereiche zeichnen nach dem Laden oft neu und ersetzen dabei das Element – daher das Ziel bei jedem Nachführen neu suchen
+  // Seiten zeichnen nach dem Laden oft neu und ersetzen dabei das Element – daher das Ziel bei jedem Nachführen neu suchen
   const id = el.id;
   const cur = () => (id && document.getElementById(id)) || el;
   const go = () => {
     if (done) return;
     const t = cur();
+    if (!t.offsetParent && t.closest(".view[hidden]")) return stop();   // Seite inzwischen gewechselt
     if (window.DTD.folds) window.DTD.folds.open(t);   // zugeklappte Karte oder <details>: beim Sprung dorthin aufklappen
     t.scrollIntoView({ block: "start" });
   };
-  const stop = () => { done = true; if (ro) ro.disconnect(); evs.forEach(t => window.removeEventListener(t, stop, true)); };
-  evs.forEach(t => window.addEventListener(t, stop, { capture: true, passive: true }));
+  const stop = () => { done = true; if (ro) ro.disconnect(); STOPS.forEach(t => window.removeEventListener(t, stop, true)); };
+  STOPS.forEach(t => window.addEventListener(t, stop, { capture: true, passive: true }));
   const view = el.closest(".view");
   if ("ResizeObserver" in window && view) { ro = new ResizeObserver(go); ro.observe(view); }
   go();
   setTimeout(stop, 3000);
 }
-// Beim Öffnen springt der Browser sonst zum Anker (#home …) und schiebt Kopfzeile mit Logo und Live-Uhr aus dem Bild
-window.addEventListener("load", () => { const h = decodeURIComponent(location.hash.slice(1)); if (!h || VIEWS.includes(h)) setTimeout(() => window.scrollTo(0, 0), 0); });
+// Adresse → Seite. Ein neuer Verlaufseintrag hat noch keine Nummer; ein bekannter kommt über „Zurück“ oder „Vor“.
+const hashText = () => { const h = location.hash.slice(1); try { return decodeURIComponent(h); } catch { return h; } };
+const readdress = to => { history.replaceState(history.state, "", `${location.pathname}${location.search}#${to}`); if (spot) spot.hash = location.hash; return to; };
 function route() {
-  const h = decodeURIComponent(location.hash.slice(1));
-  if (VIEWS.includes(h)) return showView(h);
+  const st = history.state, known = !!st && Number.isInteger(st.i) && !(spot && st.i === spot.i && location.hash !== spot.hash);
+  if (!known) history.replaceState({ i: spot ? spot.i + 1 : 0, from: spot ? hereName() : "", menu: spot ? here.menu : "" }, "");
+  const i = history.state.i, y = known && spot && i !== spot.i ? scrollAt.get(i) || 0 : 0;
+  spot = null;                    // bis die Seite steht, keine Stelle merken
+  let h = hashText();
+  if (ALIAS[h]) h = readdress(ALIAS[h]);
+  const stock = /^aktie(?:\/(.{1,60}))?$/.exec(h), sym = stock ? stock[1] || store.get("dtd-stock", "") : "";
+  if (stock && !sym) h = readdress("suchen");       // noch keine Aktie angesehen: zur Suche
+  else if (stock && !stock[1]) readdress(`aktie/${encodeURIComponent(sym)}`);
+  spot = { i, hash: location.hash };
+  if (sym) return showView("aktie", { sym, y });
+  if (VIEWS.includes(h)) return showView(h, { y });
   if (/^depot=/.test(h)) return showView("portfolio");   // Depot-Link (depotlink.js): Adresse bleibt bis zur Bestätigung stehen
-  if (GROUPS[h]) return showView(lastOf(h));
-  const el = h && document.getElementById(h);
-  const view = el && el.closest(".view");
-  if (view) return showView(view.id, { scrollTo: h });
-  if (LAZY[h]) return showView(LAZY[h], { scrollTo: h });
-  // gespeicherter Reiter von früher (z. B. „journal“) → der Bereich, in dem er jetzt steckt
-  const saved = store.get("dtd-tab", "home"), home = !VIEWS.includes(saved) && document.getElementById(saved);
-  showView(home && home.closest(".view") ? home.closest(".view").id : saved);
+  if (GROUPS[h]) return showView(lastOf(h), { y });
+  const el = h && document.getElementById(h), view = el && el.closest(".view");
+  if (view) return showView(view.id, { scrollTo: h, y });
+  if (LAZY[h]) return showView(LAZY[h], { scrollTo: h, y });
+  showView("home", { y });
 }
-// Bereich öffnen: bei zusammengelegten Bereichen der zuletzt benutzte Teil
+// Bereich öffnen: zuletzt benutzte Seite; wer schon dort ist, kommt zur ersten Seite des Bereichs und dann nach oben
 function openGroup(g) {
-  const id = lastOf(g);
-  if (location.hash === `#${id}`) showView(id); else location.hash = id;
+  const first = pagesOf(g)[0], id = here.group !== g ? lastOf(g) : here.view !== here.menu ? here.menu : first;
+  if (location.hash === `#${id}`) window.scrollTo({ top: 0, behavior: calmMotion() ? "auto" : "smooth" });
+  else location.hash = id;
+}
+function goBack() {
+  const st = history.state;
+  if (st && st.i > 0) history.back(); else location.hash = PARENT[here.view] || "home";
 }
 window.DTD.openGroup = openGroup;
+window.DTD.goBack = goBack;
+window.DTD.readdress = readdress;
+// Zahlen am Menü, je Seite aus mehreren Quellen: Depot (Handlungsbedarf), Watchlist (neue Hinweise, erreichte Kursalarme). Am Handy
+// steht die Summe des Bereichs an der Leiste unten und die Zahl der Seite am Umschalter oben.
+const BADGES = {};
+function paintBadges() {
+  const sum = v => Object.values(BADGES[v] || {}).reduce((a, b) => a + b, 0);
+  const put = (host, cls, n) => { if (!host) return; let b = host.querySelector(`.${cls}`); if (!b) { if (!n) return; b = document.createElement("b"); b.className = cls; host.append(b); } b.textContent = String(n); b.hidden = !n; };
+  for (const g of GROUP_ORDER) {
+    for (const v of GROUPS[g]) { put($(`tab-${v}`), "new", sum(v)); document.querySelectorAll(`.viewswitch [data-view="${v}"]`).forEach(a => put(a, "vs-n", sum(v))); }
+    const all = GROUPS[g].reduce((a, v) => a + sum(v), 0);
+    put(document.querySelector(`.bottomnav [data-go="${g}"]`), "nav-badge", all);
+    put(document.querySelector(`.tabs .tab-h[data-group="${g}"]`), "new", all);
+  }
+}
+window.DTD.badge = (view, src, n) => { (BADGES[view] = BADGES[view] || {})[src] = n; paintBadges(); };
+window.addEventListener("dtd:bar", paintBadges);
 if ($("botsBtn")) $("botsBtn").addEventListener("click", () => openGroup("bots"));
-window.DTD.groupOf = id => GROUP_OF[id];
-document.querySelector(".tabs").addEventListener("click", e => {
-  const tab = e.target.closest(".tab");
-  if (tab) openGroup(tab.dataset.tab);
+document.addEventListener("click", e => {
+  if (e.target.closest("[data-back]")) return goBack();
+  // schon offene Seite noch einmal angetippt: nach oben
+  const a = e.target.closest(".tabs a, .viewswitch a");
+  if (a && a.hash === location.hash && !e.metaKey && !e.ctrlKey) { e.preventDefault(); window.scrollTo({ top: 0, behavior: calmMotion() ? "auto" : "smooth" }); }
 });
-document.querySelector(".tabs").addEventListener("keydown", e => {
-  const i = GROUP_ORDER.indexOf(document.activeElement.dataset.tab);
-  if (i < 0) return;
-  const next = { ArrowRight: i + 1, ArrowDown: i + 1, ArrowLeft: i - 1, ArrowUp: i - 1, Home: 0, End: GROUP_ORDER.length - 1 }[e.key];
-  if (next === undefined) return;
-  e.preventDefault();
-  const g = GROUP_ORDER[(next + GROUP_ORDER.length) % GROUP_ORDER.length];
-  openGroup(g);
-  $(`tab-${g}`).focus();
-});
+// Beim Öffnen springt der Browser sonst zum Anker (#home …) und schiebt Kopfzeile mit Logo und Live-Uhr aus dem Bild
+window.addEventListener("load", () => { const h = hashText(); if (!h || VIEWS.includes(h) || /^aktie\//.test(h)) setTimeout(() => window.scrollTo(0, 0), 0); });
 window.addEventListener("hashchange", route);
 
 // ---------- Börsenzeiten mit Countdown (mit Feiertagen und kurzen Tagen) ----------
@@ -653,6 +722,10 @@ const STYLES = {
 };
 
 const broker = () => (store.get("dtd-broker", "eu") === "etoro" ? "etoro" : "eu");
+// Kontowährung: die gemerkte Wahl, sonst die des Brokers (eToro rechnet in Dollar)
+const calcCur = () => { const c = store.get("dtd-calc-cur", null); return c === "$" || c === "€" ? c : broker() === "etoro" ? "$" : "€"; };
+$("cCur").value = calcCur();
+$("jMoney").value = store.get("dtd-journal-cur", "EUR") === "USD" ? "USD" : "EUR";
 function calc() {
   document.querySelectorAll("[data-broker]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.broker === broker())));
   const account = +$("cAccount").value, riskPct = +$("cRisk").value;
@@ -745,6 +818,7 @@ document.addEventListener("click", e => {
   const b = e.target.closest("[data-broker]");
   if (!b) return;
   store.set("dtd-broker", b.dataset.broker);
+  $("cCur").value = calcCur();
   calc();
 });
 symIn.addEventListener("input", calc);
@@ -786,8 +860,18 @@ copyCalc();
 // ---------- Trade-Journal (nur lokal im Browser) ----------
 const J_KEY = "daytrade-journal-v1";
 const DAY_LIMIT_PCT = 3, DAY_LIMIT_LOSSES = 3;   // Tagesregeln: −3 % des Kontos oder 3 Verlusttrades
-const jCur = () => $("cCur").value || "$";
-const pl = t => (t.out - t.in) * t.qty * (t.dir === "Short" ? -1 : 1);
+// Ergebnis eines Trades: in Euro, sobald für jeden Trade der Wechselkurs bekannt ist (tradeEur in portfolio.js) – sonst ließen sich
+// Dollar- und Euro-Aktien nicht zusammenzählen. Bis dahin in der Währung der Trades, bei gemischten in der Kontowährung.
+const jUnit = { eur: false, cur: "€", mixed: false };
+const pl = t => (jUnit.eur ? window.DTD.tradeEur(t) : (t.out - t.in) * t.qty * (t.dir === "Short" ? -1 : 1));
+const jCur = () => jUnit.cur;
+function setUnit() {
+  const D = window.DTD, all = D.tradeCur ? [...new Set(journal.map(D.tradeCur))] : [];
+  jUnit.eur = !!D.tradeEur && journal.every(t => Number.isFinite(D.tradeEur(t)));
+  jUnit.mixed = !jUnit.eur && all.length > 1;
+  jUnit.cur = jUnit.eur || !journal.length ? "€" : (all.length === 1 && { EUR: "€", USD: "$", GBP: "£" }[all[0]]) || $("cCur").value;
+}
+window.DTD.journalCur = jCur;
 const dayKey = d => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
 function parseOldDate(s) {   // ältere Einträge: „04.11.26, 19:05“
   const m = /^(\d{1,2})\.(\d{1,2})\.(\d{2,4}),?\s*(\d{1,2}):(\d{2})/.exec(s || "");
@@ -814,11 +898,13 @@ const J_COLS = [
 const account = () => { const x = parseFloat($("cAccount").value); return Number.isFinite(x) && x > 0 ? x : null; };
 
 function journalSummary() {
+  setUnit();
   const today = dayKey(new Date());
   const todays = journal.filter(t => dayKey(new Date(t.ts)) === today);
   const todayPl = todays.reduce((s, t) => s + pl(t), 0);
   const losses = todays.filter(t => pl(t) < 0).length;
-  const acc = account();
+  // Kontostand in derselben Währung wie die Ergebnisse
+  const usd = jUnit.eur && $("cCur").value === "$" ? window.DTD.pfRateOn("USD", null) : 1, acc = account() && usd ? account() / usd : null;
   const lossPct = acc && todayPl < 0 ? -todayPl / acc * 100 : 0;
   const usage = Math.max(lossPct / DAY_LIMIT_PCT, losses / DAY_LIMIT_LOSSES);
   const pls = journal.map(pl);
@@ -841,7 +927,8 @@ function limitHtml(s) {
 
 function renderJ() {
   const s = journalSummary(), cur = jCur();
-  $("portfolio").classList.toggle("no-trades", !journal.length);   // leeres Journal: nur „Trade eintragen“ zeigen
+  $("journal").classList.toggle("no-trades", !journal.length);   // leeres Journal: nur „Trade eintragen“ zeigen
+  $("jToday").hidden = !s.trades;   // Tageslimit nur an Tagen mit einem Trade, sonst steht es unter „Day-Trade planen“
   $("jToday").innerHTML = `
     <article class="card ${s.stop ? "reco no" : ""}">
       <h2 class="card-title">Heute</h2>
@@ -852,7 +939,7 @@ function renderJ() {
         ${kpi("Verlust in % vom Konto", s.acc ? `${fmt(s.lossPct, 1)} / ${DAY_LIMIT_PCT} %` : "–", s.lossPct ? "down" : "")}
       </div>
       ${limitHtml(s)}
-      ${s.acc ? "" : `<p class="small muted">Kontostand im Trade-Setup eintragen, dann wird auch das Limit in Prozent geprüft.</p>`}
+      ${s.acc ? "" : `<p class="small muted">Kontostand im <a href="#setup">Day-Trade-Planer</a> eintragen, dann wird auch das Limit in Prozent geprüft.</p>`}
     </article>`;
 
   const thead = $("jTable").querySelector("thead");
@@ -861,7 +948,7 @@ function renderJ() {
     const p = pl(t);
     const when = new Date(t.ts).getTime() ? new Date(t.ts).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" }) : esc(t.date || "–");
     return `<tr><td>${when}</td><td>${/^[A-Z0-9][A-Z0-9.\-_:]{0,24}$/.test(String(t.sym || "")) ? `<button type="button" class="name-link" data-open="${esc(t.sym)}">${esc(t.sym)}</button>` : esc(t.sym)}</td><td>${t.dir === "Short" ? "Short" : "Long"}</td><td class="num">${fmt(t.in)}</td><td class="num">${fmt(t.out)}</td>
-      <td class="num">${fmt(t.qty, 0)}</td><td class="num ${p >= 0 ? "up" : "down"}">${fmt(p)} ${cur}</td><td>${esc(t.note || "")}</td>
+      <td class="num">${fmt(t.qty, t.qty % 1 ? 2 : 0)}</td><td class="num ${p >= 0 ? "up" : "down"}">${fmt(p)} ${cur}</td><td>${esc(t.note || "")}</td>
       <td class="actions"><button type="button" data-del="${esc(t.id)}" title="Löschen" aria-label="Trade löschen">✕</button></td></tr>`;
   }).join("") || `<tr><td colspan="9" class="muted">Noch keine Trades eingetragen.</td></tr>`;
 
@@ -869,6 +956,7 @@ function renderJ() {
   const wins = pls.filter(p => p > 0), losses = pls.filter(p => p < 0);
   const sum = a => a.reduce((x, y) => x + y, 0);
   const pf = losses.length ? sum(wins) / Math.abs(sum(losses)) : null;
+  $("jFx").hidden = !jUnit.mixed;
   $("jStats").innerHTML =
     kpi("Trades gesamt", journal.length) +
     kpi("Trefferquote", journal.length ? `${fmt(wins.length / journal.length * 100, 0)} %` : "–") +
@@ -910,7 +998,7 @@ function renderEquity() {
     <text class="tick" x="${m.l}" y="${H - 6}">1. Trade</text><text class="tick" x="${m.l + pw}" y="${H - 6}" text-anchor="end">${trades.length}. Trade</text>
   </svg>`;
 }
-window.addEventListener("resize", () => { if (!$("portfolio").hidden) renderEquity(); });
+window.addEventListener("resize", () => { if (!$("journal").hidden) renderEquity(); });
 
 $("jForm").addEventListener("submit", e => {
   e.preventDefault();
@@ -919,17 +1007,22 @@ $("jForm").addEventListener("submit", e => {
     id: `j${now.getTime().toString(36)}`, ts: now.toISOString(),
     date: now.toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" }),
     sym: $("jSym").value.trim().toUpperCase(), dir: $("jDir").value,
-    in: +$("jIn").value, out: +$("jOut").value, qty: +$("jQty").value, note: $("jNote").value.trim(),
+    in: +$("jIn").value, out: +$("jOut").value, qty: +$("jQty").value, note: $("jNote").value.trim(), cur: $("jMoney").value,
   });
-  saveJ(); renderJ(); e.target.reset();
+  const cur = $("jMoney").value;
+  store.set("dtd-journal-cur", cur);
+  saveJ(); renderJ(); e.target.reset(); $("jMoney").value = cur;
   const s = journalSummary();
   if (s.stop) toast("Tageslimit erreicht", " Für heute nicht mehr handeln – so steht es in Ihren Tagesregeln.");
 });
-// Einträge aus anderen Bereichen (Teilverkauf im Portfolio) – über das Journal hier, damit nichts überschrieben wird
+// Einträge aus anderen Bereichen (Teilverkauf im Depot) – über das Journal hier, damit nichts überschrieben wird
 window.DTD.addJournal = t => {
-  journal.push({ id: `j${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, ...t });
+  const id = `j${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+  journal.push({ id, ...t });
   saveJ(); renderJ();
+  return id;
 };
+window.DTD.dropJournal = ids => { journal = journal.filter(t => !ids.includes(t.id)); saveJ(); renderJ(); };
 $("jTable").querySelector("tbody").addEventListener("click", e => {
   const b = e.target.closest("button[data-del]");
   if (!b) return;
@@ -940,7 +1033,7 @@ $("jTable").querySelector("tbody").addEventListener("click", e => {
 $("jExport").addEventListener("click", () => {
   const n = x => (Number.isFinite(x) ? String(x).replace(".", ",") : "");
   const q = s => `"${String(s ?? "").replace(/"/g, '""')}"`;
-  const rows = [["Datum", "Symbol", "Richtung", "Einstieg", "Ausstieg", "Stück", "Gewinn/Verlust", "Notiz"]]
+  const rows = [["Datum", "Symbol", "Richtung", "Einstieg", "Ausstieg", "Stück", `Gewinn/Verlust in ${jCur()}`, "Notiz"]]
     .concat([...journal].sort((a, b) => a.ts.localeCompare(b.ts)).map(t => [new Date(t.ts).toLocaleString("de-DE"), t.sym, t.dir, n(t.in), n(t.out), n(t.qty), n(Math.round(pl(t) * 100) / 100), t.note]));
   const csv = "﻿" + rows.map(r => r.map(q).join(";")).join("\r\n");
   const a = document.createElement("a");
@@ -949,7 +1042,15 @@ $("jExport").addEventListener("click", () => {
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 });
-$("cCur").addEventListener("change", renderJ);
+$("cCur").addEventListener("change", () => { store.set("dtd-calc-cur", $("cCur").value); renderJ(); });
+// Wechselkurse erst holen, wenn das Journal sie braucht
+window.addEventListener("dtd:view", e => {
+  if (e.detail !== "journal" && e.detail !== "setup") return;
+  renderJ();
+  const S = window.DTD.shared;
+  if (!jUnit.eur && journal.length && S && !S.get("fx")) S.load("fx").then(d => { if (d) renderJ(); }).catch(() => null);
+});
+window.addEventListener("dtd:shared", e => { if (e.detail === "fx" && journal.length) renderJ(); });
 $("cAccount").addEventListener("input", renderJ);
 renderJ();
 

@@ -75,7 +75,7 @@
     write({ ...db, hist: { ...Object.fromEntries(Object.entries(db.hist).slice(-119)), [m]: Math.round(n.sum) } }, false);
   }
   const reserveText = n => {
-    if (!n.spend) return `<p class="small">Wie lange Ihre Reserve reicht, steht hier, sobald das <a href="#budget">Haushaltsbuch</a> einen vollen Monat kennt. Oder gleich: <button type="button" class="link-btn" data-net-spend>Ausgaben im Monat eintragen</button></p>`;
+    if (!n.spend) return `<p class="small">Wie lange Ihre Reserve reicht, steht hier, sobald der <a href="#budget">Haushalt</a> einen vollen Monat kennt. Oder gleich: <button type="button" class="link-btn" data-net-spend>Ausgaben im Monat eintragen</button></p>`;
     const src = n.spend.src === "budget" ? "laut Haushaltsbuch" : n.spend.src === "own" ? "wie von Ihnen eingetragen" : "hochgerechnet aus diesem Monat";
     if (n.months === null) return `<p class="small"><b>Noch keine Reserve eingetragen.</b> Bei ${eur(n.spend.v)} Ausgaben im Monat (${src}) wären drei Monate ${eur(n.spend.v * 3)}.</p>`;
     const need = n.spend.v * 3 - n.groups.cash;
@@ -91,7 +91,7 @@
     const row = i => `<details class="bd-goal" data-keep="nw-${esc(i.id)}"><summary><span class="bd-cat-n"><b>${esc(i.n)}</b>${i.n !== KINDS[i.k].n ? `<small class="muted">${KINDS[i.k].n}</small>` : ""}</span><b class="num${i.k === "kredit" ? " down" : ""}">${i.k === "kredit" ? "−" : ""}${eur(i.a)}</b></summary>
       <form class="bd-edit" data-net-set="${esc(i.id)}" autocomplete="off"><label>${i.k === "kredit" ? "Noch offen in €" : "Stand heute in €"}<input type="text" inputmode="decimal" name="a" value="${show(i.a)}"></label><button type="submit" class="btn">Speichern</button><button type="button" class="btn ghost" data-net-del="${esc(i.id)}">Löschen</button></form></details>`;
     const dep = n.wait ? `<a class="nv-dep" href="#portfolio"><span class="bd-cat-n"><b>Ihr Depot</b><small class="muted">Kurse laden noch</small></span><b class="num">…</b></a>`
-      : n.depot !== null ? `<a class="nv-dep" href="#portfolio"><span class="bd-cat-n"><b>Ihr Depot</b><small class="muted">automatisch aus dem Portfolio</small></span><b class="num">${eur(n.depot)}</b></a>` : "";
+      : n.depot !== null ? `<a class="nv-dep" href="#portfolio"><span class="bd-cat-n"><b>Ihr Depot</b><small class="muted">rechnet sich von selbst</small></span><b class="num">${eur(n.depot)}</b></a>` : "";
     return `${total("Das gehört Ihnen", n.wait ? "…" : eur(n.sum), p, n.sum < 0 ? "down" : "")}${bar}
       ${n.hist.length >= 2 ? `<div class="chart-host" id="nwHist"></div>` : ""}
       ${reserveText(n)}<div class="bd-cats nv-list">${dep}${[...n.items].sort((a, b) => (a.k === "kredit") - (b.k === "kredit") || b.a - a.a).map(row).join("")}</div>${netForm(!n.own)}`;
@@ -267,16 +267,24 @@
   const box = (t, x) => `${x.fields() ? `<div class="calc rc-form" data-rc-form="${t}">${x.fields()}</div>` : ""}<div class="rc-out" data-rc-out="${t}" role="status">${x.out()}</div>`;
   const rowsOf = g => Object.entries(TOOLS).filter(([, x]) => x.group === g).map(([t, x]) => `<details class="pf-card rc-row" id="rc-${t}" data-keep="rc-${t}"><summary class="pf-row"><span class="pf-who"><b>${x.name}</b><small>${x.what}</small></span></summary><div class="pf-body">${box(t, x)}</div></details>`).join("");
 
-  // ---------- Seite ----------
+  // ---------- Zwei Seiten: „Vermögen“ beginnt mit dem Nettovermögen, „Rechner“ zeigt Sparplan, Zeitmaschine und die kleinen Rechner ----------
   let started = false;
-  const typing = () => { const a = document.activeElement; return !!(a && a.closest && a.closest("#rechnerBody") && /^(INPUT|SELECT)$/.test(a.tagName)); };
+  const shown = id => { const v = $(id); return !!v && !v.hidden; };
+  const typing = () => { const a = document.activeElement; return !!(a && a.closest && a.closest("#rechnerBody, #netBody") && /^(INPUT|SELECT)$/.test(a.tagName)); };
   function render() {
-    const host = $("rechnerBody");
-    if (!host) return;
-    redraw(host, `<article class="card" id="netto"><div class="card-head"><h2 class="card-title">Nettovermögen</h2><span class="muted small">bleibt in diesem Browser</span></div><div id="nwBody">${netBody()}</div></article>
-      <div class="grid-2 rc-grid"><article class="card" id="rcDepot"><div class="card-head"><h2 class="card-title">Rund ums Depot</h2></div><div class="pf-list">${rowsOf("depot")}</div></article>
-      <article class="card" id="rcAlltag"><div class="card-head"><h2 class="card-title">Im Alltag</h2></div><div class="pf-list">${rowsOf("alltag")}</div></article></div>`);
-    drawHist();
+    if (shown("vermoegen") && !$("netto")) {
+      redraw($("netBody"), `<article class="card" id="netto" data-section="Nettovermögen"><div class="card-head"><h2 class="card-title">Nettovermögen</h2><span class="muted small">bleibt in diesem Browser</span></div><div id="nwBody">${netBody()}</div></article>`);
+      drawHist();
+    }
+    if (shown("rechner") && !$("rcDepot")) {
+      const D = window.DTD;
+      redraw($("rechnerBody"), `${D.sparplanCard ? D.sparplanCard() : ""}${D.zeit ? D.zeit.card() : ""}
+        <div class="grid-2 rc-grid"><article class="card" id="rcDepot" data-section="Rund ums Depot"><div class="card-head"><h2 class="card-title">Rund ums Depot</h2></div><div class="pf-list">${rowsOf("depot")}</div></article>
+        <article class="card" id="rcAlltag" data-section="Im Alltag"><div class="card-head"><h2 class="card-title">Im Alltag</h2></div><div class="pf-list">${rowsOf("alltag")}</div></article></div>`);
+      if (D.sparplanDraw) D.sparplanDraw();
+      if (D.zeit) D.zeit.start();
+    }
+    window.dispatchEvent(new Event("dtd:sections"));
   }
   const paintNet = () => { if ($("nwBody")) { redraw($("nwBody"), netBody()); drawHist(); } };
   const paintOut = t => { const o = document.querySelector(`[data-rc-out="${t}"]`); if (o) redraw(o, TOOLS[t].out()); };
@@ -284,7 +292,7 @@
   // Neue Kurse oder Buchungen: Ergebnisse auffrischen, ohne jemandem beim Tippen das Feld wegzunehmen
   let queued = false;
   function later() {
-    if (queued || !started || $("rechner").hidden) return;
+    if (queued || !started || !(shown("rechner") || shown("vermoegen"))) return;
     queued = true;
     requestAnimationFrame(() => {
       queued = false;
@@ -294,9 +302,10 @@
     });
   }
   function start() {
-    const S = window.DTD.shared;
+    const S = window.DTD.shared, first = !started;
     started = true;
     render(); remember();
+    if (!first) return later();
     Promise.all(["stocks", "fx", "fund", "swing", "firms"].map(n => S.load(n))).then(later);
   }
 
@@ -362,7 +371,7 @@
   });
   for (const ev of ["dtd:portfolio", "dtd:shared", "dtd:budget", "dtd:sparplan", "dtd:journal"]) window.addEventListener(ev, later);
   for (const ev of ["dtd:view", "dtd:net"]) window.addEventListener(ev, later);
-  window.addEventListener("resize", () => { if (started && !$("rechner").hidden) drawHist(); });
+  window.addEventListener("resize", () => { if (started && shown("vermoegen")) drawHist(); });
   window.DTD.startRechner = start;
   // Monatsstand auch ohne Besuch dieser Seite merken, sobald Kurse da sind
   window.addEventListener("dtd:shared", e => { if (e.detail === "stocks" || e.detail === "fx") setTimeout(remember, 0); });

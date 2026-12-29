@@ -1,4 +1,4 @@
-// ---------- Konkurrenz-Vergleich im Aktien-Check: die Aktie neben Firmen derselben Branche ----------
+// ---------- Konkurrenz-Vergleich: die Aktie neben Firmen derselben Branche ----------
 // Branche aus den nächtlichen Kennzahlen (Finnhub, nur US-Aktien); verglichen werden die 6 Firmen mit dem ähnlichsten
 // Börsenwert. Daraus Sätze wie „günstiger bewertet als 4 von 6 Konkurrenten“.
 (() => {

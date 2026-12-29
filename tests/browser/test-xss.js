@@ -55,7 +55,7 @@ const json = body => ({ status: 200, contentType: 'application/json', body: JSON
     set('dtd-alarms', [{ id: 'al1', sym: 'NVDA', dir: 'up', price: 9999, note: `Alarm${bad}`, created: '2026-11-01' }]);
     set('dtd-watch', ['NVDA', 'AAPL', `<b data-xss="6">`]);
     set('dtd-stock-recent', ['NVDA', `<b data-xss="7">`]);
-    set('dtd-layout', { hide: [`<b data-xss="8">`], dash: [`x${bad}`] });
+    set('dtd-layout', { v: 2, hide: [`<b data-xss="8">`], homeHide: [`<b data-xss="8">`], top: [`x${bad}`] });
     set('dtd-swipe-hint', true);
   }, BAD);
   // GitHub-Daten: alles abweisen, was nicht präpariert geliefert wird; die präparierten zuletzt (gelten zuerst)
@@ -86,7 +86,7 @@ const json = body => ({ status: 200, contentType: 'application/json', body: JSON
   await p.goto(`http://localhost:${port}/#home`, { waitUntil: 'load' });
   await p.waitForTimeout(2500);
   let seen = false;
-  for (const v of ['home', 'portfolio', 'vermoegen', 'aktie', 'setup', 'markt', 'tools', 'hot', 'swing', 'ideen', 'theorie', 'bot', 'daily']) {
+  for (const v of ['home', 'portfolio', 'watchlist', 'journal', 'ideen', 'suchen', 'markt', 'wissen', 'budget', 'vermoegen', 'rechner', 'aktie', 'setup', 'einstellungen', 'bot', 'daily']) {
     await p.evaluate(id => { location.hash = id; }, v);
     await p.waitForTimeout(v === 'home' ? 600 : 1500);
     if (v === 'aktie') { await p.evaluate(() => window.DTD.openStock('NVDA')); await p.waitForTimeout(2500); }
@@ -108,11 +108,13 @@ const json = body => ({ status: 200, contentType: 'application/json', body: JSON
     seen = seen || r.shown;
   }
   check(seen, 'präparierte Texte erscheinen als harmloser Text (also wirklich geprüft)');
-  // Vorschläge (Aktien-Check und Schnellsuche) und das Datenstand-Fenster
-  await p.evaluate(() => { location.hash = 'aktie'; }); await p.waitForTimeout(500);
-  await p.fill('#stockInput', ''); await p.type('#stockInput', 'Zusatz', { delay: 5 }); await p.waitForTimeout(300); await scan('Vorschläge im Aktien-Check');
+  // Vorschläge (Suchen und Schnellsuche) und das Datenstand-Fenster
+  const search = async () => { await p.evaluate(() => { location.hash = 'suchen'; }); await p.waitForSelector('#stockInput', { state: 'visible' }); await p.waitForTimeout(400); };
+  await search();
+  await p.fill('#stockInput', ''); await p.type('#stockInput', 'Zusatz', { delay: 5 }); await p.waitForTimeout(300); await scan('Vorschläge auf der Seite „Suchen“');
   await p.fill('#stockInput', ''); await p.type('#stockInput', 'Ohne eToro', { delay: 5 }); await p.waitForTimeout(300); await scan('Vorschläge: Werte ohne eToro');
-  await p.evaluate(() => window.DTD.openStock('VIE:XSSA')); await p.waitForTimeout(800); await scan('Aktien-Check: Wert ohne eToro');
+  await p.evaluate(() => window.DTD.openStock('VIE:XSSA')); await p.waitForTimeout(800); await scan('Seite der Aktie: Wert ohne eToro');
+  await search();
   await p.fill('#stockInput', ''); await p.focus('#stockInput'); await p.waitForTimeout(300); await scan('zuletzt angesehene Werte');
   await p.click('#qsInput').catch(() => null); await p.type('#qsInput', 'NV', { delay: 5 }).catch(() => null); await p.waitForTimeout(300); await scan('Schnellsuche');
   await p.keyboard.press('Escape');

@@ -2,7 +2,7 @@
 // Ein Link wie …/#depot=tr,eur,SAP.DE:3:180,NVDA:2.5:100 trägt je Wert Kürzel, Stück und Einstandskurs (optional
 // ein Kaufdatum als vierten Teil) hinter dem #. Dieser Teil der Adresse geht nie an einen Server, auch nicht an GitHub Pages – so
 // landen keine Positionen im öffentlichen Repository. Die Seite zeigt sie zur Bestätigung und übernimmt erst dann (pfImport aus
-// portfolio.js, mit „Stand vor dem Laden zurückholen“); danach oder beim Abbrechen verschwinden sie aus der Adresse.
+// portfolio.js, 7 Tage lang rückgängig zu machen); danach oder beim Abbrechen verschwinden sie aus der Adresse.
 // Kurse in Euro (wie in Trade Republic und Scalable): Werte mit Dollar- oder Franken-Kursen werden zum EZB-Kurs umgerechnet. Ohne
 // Kaufdatum gilt der Tag dieses EZB-Kurses, damit der Einstand in Euro genau dem aus der Broker-App entspricht.
 // Dieses Skript sendet nichts und schreibt nichts ins Protokoll.
@@ -10,7 +10,6 @@
   const SYM = /^[A-Z0-9][A-Z0-9.\-_]{0,19}$/, DAY = /^\d{4}-\d{2}-\d{2}$/, MAX = 60;
   const DEPOTS = { tr: "Trade Republic", sc: "Scalable Capital", ot: "anderes Depot" };
   const S = () => window.DTD.shared;
-  const F_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Vienna", year: "numeric", month: "2-digit", day: "2-digit" });
   const dDate = iso => new Date(`${iso}T12:00:00Z`).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" });
   const qty = v => fmt(v, v % 1 ? Math.min(4, Math.max(2, (String(v).split(".")[1] || "").length)) : 0);   // Anzeige; übernommen wird genau
   const eur = v => (Number.isFinite(v) ? `${v < 0 ? "−" : ""}${fmt(Math.abs(v), Math.abs(v) >= 1000 ? 0 : 2)} €` : "–");
@@ -39,18 +38,17 @@
   }
 
   // ---------- Umrechnen in die Währung der Kursdaten ----------
-  // EZB-Kurse: Einheiten je 1 Euro. Ohne Datum: Tag des letzten EZB-Kurses (oder heute, wenn nichts umzurechnen ist).
+  // EZB-Kurse: Einheiten je 1 Euro. Ohne Datum gilt der letzte EZB-Kurs; der Kauf bleibt dann ohne Datum, und der Euro-Preis zählt (e).
   function build(P) {
-    const fx = S() && S().get("fx"), fxDay = fx && fx.last, today = F_DAY.format(new Date());
     const rate = (c, d) => (c === "EUR" ? 1 : window.DTD.pfRateOn ? window.DTD.pfRateOn(c, d) : null);
     const recs = [], skip = [];
     for (const r of P.recs) {
       const target = window.DTD.pfCurrency ? window.DTD.pfCurrency(r.sym) : "";
       if (!target) { skip.push({ sym: r.sym, why: "Währung der Kursdaten unklar – bitte von Hand eintragen" }); continue; }
       const lots = r.lots.map((l, k) => {
-        const conv = target !== P.cur, d = l.d || (conv ? fxDay : today) || today;
+        const conv = target !== P.cur, d = l.d || null;
         const a = rate(P.cur, d), b = rate(target, d), p = conv ? (a && b ? l.p / a * b : null) : l.p;
-        return { q: l.q, p: p ? Math.round(p * 1e4) / 1e4 : null, d, t: k, eurIn: P.cur === "EUR" ? l.p : null };
+        return { q: l.q, p: p ? Math.round(p * 1e4) / 1e4 : null, d, t: k, eurIn: P.cur === "EUR" ? l.p : null, ...(conv && P.cur === "EUR" ? { e: l.p } : {}) };
       });
       if (lots.some(l => !(l.p > 0))) { skip.push({ sym: r.sym, why: "Wechselkurs fehlt – später noch einmal öffnen" }); continue; }
       recs.push({ sym: r.sym, target, lots });
@@ -83,12 +81,12 @@
       ${cost !== null ? `<tfoot><tr><th scope="row">Summe</th><td></td><td class="num">${eur(cost)}</td><td class="num">${value !== null ? `${eur(value)}<div class="small">${pct((value / cost - 1) * 100)}</div>` : "–"}</td></tr></tfoot>` : ""}</table></div>
       ${B.skip.length ? `<p class="small warn-t">Nicht übernommen: ${B.skip.map(s => `${esc(s.sym)} (${esc(s.why)})`).join(", ")}.</p>` : ""}
       ${P.bad.length ? `<p class="small warn-t">${P.bad.length} ${P.bad.length === 1 ? "Eintrag ist" : "Einträge sind"} unlesbar und ${P.bad.length === 1 ? "bleibt" : "bleiben"} draußen.</p>` : ""}
-      <p class="small muted">${conv.length ? `Werte mit Kursen in anderer Währung (${conv.map(esc).join(", ")}) werden zum EZB-Kurs${fx && fx.last ? ` vom ${dDate(fx.last)}` : ""} umgerechnet – der Einstand in Euro bleibt wie in der Broker-App. ` : ""}Ältere Einträge aus ${esc(DEPOTS[P.src])} zu diesen Werten werden ersetzt, Käufe aus anderen Depots bleiben. Rückgängig: „Stand vor dem Laden zurückholen“ unter Sichern und übertragen (7 Tage). Kurse in der Spalte „Wert jetzt“ kommen aus den Kursdaten der Seite und können etwas älter sein als in der App.</p>
-      ${cur.fromAddress && iosBrowser() ? `<p class="small dl-ios"><b>App vom Home-Bildschirm?</b> Safari, die App und Browser in anderen Apps (WhatsApp, Claude …) speichern getrennt. Dann „Link kopieren“ tippen und in der App unter Depot → Sichern und übertragen → „Depot-Link einfügen“ einfügen.</p>` : ""}
+      <p class="small muted">${conv.length ? `Werte mit Kursen in anderer Währung (${conv.map(esc).join(", ")}) werden zum EZB-Kurs${fx && fx.last ? ` vom ${dDate(fx.last)}` : ""} umgerechnet – der Einstand in Euro bleibt wie in der Broker-App. ` : ""}Ältere Einträge aus ${esc(DEPOTS[P.src])} zu diesen Werten werden ersetzt, Käufe aus anderen Depots bleiben. Rückgängig machen geht 7 Tage lang unter „Vom Broker übernehmen“. Kurse in der Spalte „Wert jetzt“ kommen aus den Kursdaten der Seite und können etwas älter sein als in der App.</p>
+      ${cur.fromAddress && iosBrowser() ? `<p class="small dl-ios"><b>App vom Home-Bildschirm?</b> Safari, die App und Browser in anderen Apps (WhatsApp, Claude …) speichern getrennt. Dann „Link kopieren“ tippen und in der App unter Depot → „Vom Broker übernehmen“ → „Depot-Link einfügen“ einfügen.</p>` : ""}
       <div class="btn-row"><button type="button" class="btn" data-dl-act="apply">${n === 1 ? "Position" : `${n} Positionen`} übernehmen</button>${cur.fromAddress ? '<button type="button" class="btn ghost" data-dl-act="copy">Link kopieren</button>' : ""}<button type="button" class="btn ghost" data-dl-act="cancel">Abbrechen</button></div>`;
   }
   // Adresse ohne Positionen (ersetzt den Eintrag im Verlauf)
-  const clearAddress = () => { if (/^#depot=/.test(location.hash)) history.replaceState(null, "", `${location.pathname}${location.search}#portfolio`); };
+  const clearAddress = () => { if (/^#depot=/.test(location.hash)) { if (window.DTD.readdress) window.DTD.readdress("portfolio"); else history.replaceState(history.state, "", `${location.pathname}${location.search}#portfolio`); } };
   async function show(P, fromAddress) {
     cur = { P, fromAddress, link: fromAddress ? location.href : "" };
     openDrawer("Depot aus Link übernehmen", `<p class="muted small">Lade Kurse und Wechselkurse …</p>`);
@@ -100,7 +98,7 @@
     if (!B.recs.length || !window.DTD.pfImport) return;
     if ($("portfolio").hidden) location.hash = "portfolio";
     clearAddress();
-    const res = window.DTD.pfImport(B.recs.map(r => ({ sym: r.sym, lots: r.lots.map(({ q, p, d, t }) => ({ q, p, d, t })), sells: [], note: "" })), `Depot-Link (${DEPOTS[P.src]})`, P.src, []);
+    const res = window.DTD.pfImport(B.recs.map(r => ({ sym: r.sym, lots: r.lots.map(({ eurIn: _, ...l }) => l), sells: [], note: "" })), `Depot-Link (${DEPOTS[P.src]})`, P.src, []);
     cur = null;
     closeDrawer();
     toast("Depot übernommen", `${res.added} ${res.added === 1 ? "Wert" : "Werte"} aus dem Link übernommen${res.merged ? `, ${res.merged} mit einem anderen Depot zusammengeführt` : ""}${res.replaced ? `, ${res.replaced} ersetzt` : ""}. Gespeichert nur in diesem Browser.`, 8000);
@@ -113,7 +111,7 @@
     if (act === "apply" && cur) return apply();
     if (act === "cancel") { cur = null; clearAddress(); return closeDrawer(); }
     if (act === "copy" && cur && cur.link) {
-      const t = cur.link, done = () => toast("Link kopiert", "Jetzt RojkoMoney vom Home-Bildschirm öffnen: Depot → Sichern und übertragen → „Depot-Link einfügen“.", 7000);
+      const t = cur.link, done = () => toast("Link kopiert", "Jetzt RojkoMoney vom Home-Bildschirm öffnen: Depot → „Vom Broker übernehmen“ → „Depot-Link einfügen“.", 7000);
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, () => toast("Kopieren ging nicht", "Bitte die Adresse oben im Browser lange drücken und kopieren.", 6000));
       return;
     }
@@ -127,14 +125,14 @@
   const drawerClosed = () => { if (cur && $("drawer").hidden) { cur = null; clearAddress(); } };
   new MutationObserver(drawerClosed).observe($("drawer"), { attributes: true, attributeFilter: ["hidden"] });
 
-  // Einfügen von Hand (Portfolio → Sichern und übertragen)
+  // Einfügen von Hand (Depot → „Vom Broker übernehmen“)
   window.DTD.openDepotLink = () => openDrawer("Depot-Link einfügen", `<p class="small">Den ganzen Link einfügen – er beginnt mit https:// und enthält „#depot=“. Die Positionen werden zuerst angezeigt und erst nach Ihrer Bestätigung gespeichert, nur in diesem Browser.</p>
     <label class="small" for="dlText">Depot-Link</label><textarea id="dlText" rows="4" spellcheck="false" autocomplete="off" placeholder="https://…/#depot=tr,eur,…"></textarea>
     <p class="small warn-t" id="dlHint" role="status"></p>
     <div class="btn-row"><button type="button" class="btn" data-dl-act="read">Weiter</button><button type="button" class="btn ghost" data-dl-act="cancel">Abbrechen</button></div>`, () => { const t = $("dlText"); if (t) t.focus(); });
   window.DTD.depotLink = { parse, build };
 
-  // Beim Öffnen der Seite mit #depot=…: nach dem ersten Zeichnen (app.js zeigt dafür das Portfolio) zur Bestätigung.
+  // Beim Öffnen der Seite mit #depot=…: nach dem ersten Zeichnen (app.js zeigt dafür das Depot) zur Bestätigung.
   // Ist die Seite schon offen (Link in die Adresszeile eingefügt), ändert sich nur der Teil hinter dem # – dann ebenso.
   const P0 = parse(location.hash);
   if (P0) document.addEventListener("DOMContentLoaded", () => setTimeout(() => show(P0, true), 0));

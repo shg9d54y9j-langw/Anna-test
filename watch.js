@@ -1,5 +1,5 @@
-// ---------- Watchlist: Stern bei jeder Aktie, Liste im Portfolio und auf der Startseite ----------
-// Bleibt nur in diesem Browser (localStorage, Schlüssel dtd-watch) – wie das Portfolio nirgends hochgeladen.
+// ---------- Watchlist: Stern bei jeder Aktie, eigene Seite im Depot und kurze Liste auf der Startseite ----------
+// Bleibt nur in diesem Browser (localStorage, Schlüssel dtd-watch) – wie das Depot nirgends hochgeladen.
 (() => {
   const KEY = "dtd-watch";
   const SYM = /^[A-Z0-9][A-Z0-9.\-_:]{0,24}$/;
@@ -19,7 +19,7 @@
     const l = list(), on = !l.includes(sym);
     store.set(KEY, on ? [sym, ...l] : l.filter(s => s !== sym));
     document.querySelectorAll("[data-watch]").forEach(b => { if (b.dataset.watch !== sym || b.dataset.watchText === "") return; if (b.dataset.watchText) { b.setAttribute("aria-pressed", String(on)); b.textContent = btnText(on); return; } b.setAttribute("aria-pressed", String(on)); b.textContent = on ? "★" : "☆"; b.title = starTitle(on); b.setAttribute("aria-label", `${sym}: ${starTitle(on)}`); });
-    toast("Watchlist", on ? `${sym} ist jetzt auf Ihrer Watchlist – im Depot und auf der Startseite.` : `${sym} von der Watchlist genommen.`, 3500);
+    toast("Watchlist", on ? `${sym} ist jetzt auf Ihrer Watchlist.` : `${sym} von der Watchlist genommen.`, 3500);
     render();
     window.dispatchEvent(new CustomEvent("dtd:watch", { detail: { sym, on } }));
   }
@@ -31,8 +31,11 @@
     toggle(b.dataset.watch);
   });
 
-  // Eine Zeile je Aktie: links Name und Plan (wann, wie viel), rechts Kurs und Tag. Im Portfolio klappt sie auf (Satz zum Einstieg,
-  // Betrag und Verkauf, Note, Knöpfe), auf der Startseite führt sie direkt in den Aktien-Check.
+  // Eine Zeile je Aktie: links Name und Plan (wann, wie viel), rechts Kurs und Tag. Auf der Seite „Watchlist“ klappt sie auf (Satz zum
+  // Einstieg, Betrag und Verkauf, Note, Knöpfe), auf der Startseite führt sie direkt zur Seite der Aktie. Was jetzt zu tun ist, steht
+  // vorn: Kaufzone, dann Limit-Kauf und Kursalarm; bei Gleichstand die zuletzt gemerkte.
+  const RANK = { buy: 0, wait: 1, alert: 2, watch: 3, avoid: 4, nodata: 5 };
+  const sorted = () => { const P = window.DTD.plan, at = s => { const p = P && S.item(s) ? P.get(s) : null; return p && RANK[p.state] !== undefined ? RANK[p.state] : 6; }; return list().map((s, i) => [s, at(s), i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map(r => r[0]); };
   const SHORT = { buy: "Kaufzone", wait: "Limit-Kauf", alert: "Alarm setzen", watch: "Beobachten", avoid: "Finger weg", nodata: "Zu wenig Daten" };
   function head(sym, x, plan) {
     const P = window.DTD.plan, much = plan && P ? P.amount(plan) : "", amt = much ? ` · ${much}` : "";
@@ -62,7 +65,7 @@
           <div><span>12 Monate</span> <span class="num">${pc(x.ret12m, 0)}</span></div>
         </div>` : `<p class="small">Kennzahlen erscheinen nach dem nächsten Datenlauf, sofern es die Aktie bei eToro gibt.</p>`}
         <div class="btn-row pf-actions">
-          <button type="button" class="btn ghost" data-open="${esc(sym)}">Aktien-Check</button>
+          <button type="button" class="btn ghost" data-open="${esc(sym)}">Zur Aktie</button>
           ${plan && plan.alarm ? `<button type="button" class="btn ghost" data-plan-alarm="${esc(sym)}">${plan.state === "buy" ? "Stop-Alarm setzen" : "Alarm setzen"}</button>` : ""}
           <button type="button" class="btn ghost" data-watch="${esc(sym)}" data-watch-text aria-pressed="true">Entfernen</button>
         </div>
@@ -70,16 +73,16 @@
   }
   function render() {
     const host = $("watchBody");
-    if (!host || $("portfolio").hidden) return;
-    const l = list();
+    if (!host || $("watchlist").hidden) return;
+    const l = sorted();
     redraw(host, l.length
-      ? `<article class="card"><div class="pf-list">${l.map(s => row(s)).join("")}</div><p class="hint">Betrag: Greift der Stop, verlieren Sie höchstens ${window.DTD.plan ? fmt(window.DTD.plan.cfg().risk, window.DTD.plan.cfg().risk % 1 ? 1 : 0) : 1} % Ihres Depots. Antippen zeigt Stop, Verkaufslinie und Gründe.</p></article>`
-      : `<article class="card"><p class="small">Noch leer. Tippen Sie bei einer Aktie auf den Stern ☆ – im Aktien-Check, im Screener oder bei den Ideen. Oder sagen Sie Mia: „Setz Apple auf die Watchlist.“</p></article>`);
+      ? `<article class="card"><div class="card-head"><h2 class="card-title">Ihre Watchlist</h2><span class="muted small">${l.length} ${l.length === 1 ? "Aktie" : "Aktien"}</span></div><div class="pf-list">${l.map(s => row(s)).join("")}</div><p class="hint">Betrag: Greift der Stop, verlieren Sie höchstens ${window.DTD.plan ? fmt(window.DTD.plan.cfg().risk, window.DTD.plan.cfg().risk % 1 ? 1 : 0) : 1} % Ihres Depots. Antippen zeigt Stop, Verkaufslinie und Gründe.</p></article>`
+      : `<article class="card"><p class="small">Noch leer. Tippen Sie bei einer Aktie auf den Stern ☆, dann steht hier, wann und mit wie viel Sie einsteigen. Oder sagen Sie Mia: „Setz Apple auf die Watchlist.“</p><div class="btn-row"><a class="btn" href="#suchen">Aktie suchen</a><a class="btn ghost" href="#ideen">Kaufideen ansehen</a></div></article>`);
     if (window.DTD.fillWhy) window.DTD.fillWhy(host);
   }
-  window.DTD.watch = { list, has, toggle, star, button, row };
+  window.DTD.watch = { list, sorted, has, toggle, star, button, row };
   window.DTD.renderWatch = () => S.all().then(() => (window.DTD.scoreReady ? window.DTD.scoreReady() : null)).then(render);
   window.addEventListener("dtd:shared", () => render());
   window.addEventListener("dtd:plan", () => render());
-  window.addEventListener("dtd:view", e => { if (e.detail === "portfolio") window.DTD.renderWatch(); });
+  window.addEventListener("dtd:view", e => { if (e.detail === "watchlist") window.DTD.renderWatch(); });
 })();

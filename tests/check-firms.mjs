@@ -1,6 +1,6 @@
-// Prüft die Firmen-Steckbriefe der Theorie-Seite und des Swing-Planers (data/firms.json): passende Sparten und Ideen,
+// Prüft die Firmen-Steckbriefe der Seiten „Wissen“ und „Kaufideen“ (data/firms.json): passende Sparten und Ideen,
 // vollständige Steckbriefe (Rolle, was, warum, worauf achten, Quelle mit https), keine doppelten Firmen je Sparte,
-// eigene Theorie (theme) für Firmen nur im Swing-Planer. Warnt, wenn der Stand alt wird.
+// eigene Theorie (theme) für Firmen nur unter Kaufideen, Gründe für abgelehnte Firmen (skip). Warnt, wenn der Stand alt wird.
 // Aufruf: node tests/check-firms.mjs
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
@@ -45,6 +45,15 @@ for (const [s, f] of Object.entries(d.firms)) {
   if (f.tv !== undefined && !/^[A-Z]+:[A-Z0-9_]+$/.test(f.tv)) errors.push(`${s}: ungültiges TradingView-Symbol ${f.tv}`);
   if ((f.tv === undefined) !== (f.listing === undefined)) errors.push(`${s}: Börse (listing) und TradingView-Symbol (tv) nur zusammen`);
   if (/\.(KS|KQ|T|HK|SS|SZ)$/.test(s) && !f.tv) errors.push(`${s}: Asien-Börse ohne TradingView-Symbol`);
+}
+// skip: von der Recherche geprüft und abgelehnt – Kürzel mit kurzem Grund, nicht zugleich mit Steckbrief
+if (d.skip !== undefined) {
+  if (!d.skip || typeof d.skip !== "object" || Array.isArray(d.skip)) errors.push("skip muss Kürzel mit Grund enthalten");
+  else for (const [s, why] of Object.entries(d.skip)) {
+    if (!SYM.test(s)) errors.push(`skip ${s}: ungültiges Kürzel`);
+    if (d.firms[s]) errors.push(`skip ${s}: hat zugleich einen Steckbrief`);
+    if (typeof why !== "string" || why.trim().length < 10 || why.length > 160 || /<|>/.test(why)) errors.push(`skip ${s}: Grund fehlt oder ist zu lang`);
+  }
 }
 for (const m of Object.values(d.moon)) if (m.note && !(Array.isArray(m.note) && m.note.length === 3 && /^https:\/\//.test(m.note[1]))) errors.push(`Hinweis ohne Quelle: ${JSON.stringify(m.note).slice(0, 60)}`);
 

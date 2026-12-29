@@ -6,7 +6,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
-const { allOpen, openRows, text } = require('./helpers');
+const { allOpen, openRows, text, tap } = require('./helpers');
 const stocks = fs.readFileSync(path.join(__dirname, 'fixtures', 'stocks.json'), 'utf8');
 const fxBody = fs.readFileSync(path.join(process.env.FIXTURES_TMP || '/tmp/rojko-fixtures', 'fx.json'), 'utf8');
 const FX = JSON.parse(fxBody), ST = JSON.parse(stocks);
@@ -42,7 +42,7 @@ const eur = (v, sign) => `${sign ? (v < 0 ? '−' : v > 0 ? '+' : '±') : v < 0 
   const sap = { value: 4 * last('SAP.DE'), cost: 800 }; sap.gain = sap.value - sap.cost;
   const { p, fxReq } = await page({
     'dtd-portfolio': [{ id: 'a', sym: 'NVDA', buy: 150, qty: 10, date: '2026-01-02' }, { id: 'b', sym: 'SAP.DE', buy: 200, qty: 4, date: '2026-03-02' }, { id: 'c', sym: 'AAPL', buy: 180 }],
-    'daytrade-journal-v1': [{ id: 'j1', ts: '2026-11-02T10:00:00Z', date: '02.11.', sym: 'AMD', dir: 'Long', in: 100, out: 120, qty: 3, note: '' }],
+    'daytrade-journal-v1': [{ id: 'j1', ts: '2026-11-02T10:00:00Z', date: '02.11.', sym: 'AMD', dir: 'Long', in: 100, out: 120, qty: 3, note: '' }, { id: 'j2', ts: '2026-10-01T10:00:00Z', date: '01.10.', sym: 'SAP.DE', dir: 'Long', in: 200, out: 190, qty: 1, note: '' }],
   });
   check(fxReq.length === 1, `EZB-Kurse einmal geladen (${fxReq.length})`);
   const sum = await text(p, '#portfolioBody [data-section="Überblick"]');
@@ -56,11 +56,13 @@ const eur = (v, sign) => `${sign ? (v < 0 ? '−' : v > 0 ? '+' : '±') : v < 0 
   check(N.worth === `${eur(nv.value)} ${pct(nv.gain, nv.cost)}` && N.body.includes(`Kauf 150,00 $ · 10 Stück`) && N.body.includes(`In Euro bezahlt ${de(150 / rB, 2)} € je Stück`) && N.body.includes(`Ergebnis ${eur(nv.gain, true)} (${pct(nv.gain, nv.cost)})`) && N.body.includes(`Davon Kurs ${eur(nv.stock, true)}, Währung ${eur(nv.fx, true)}`), `NVDA in Euro: ${N.worth} | ${N.body}`);
   check(P.worth === `${eur(sap.value)} ${pct(sap.gain, sap.cost)}` && P.body.includes('Kauf 200,00 € · 4 Stück') && !P.eur && !/bezahlt|≈/.test(P.body), `SAP.DE ohne Währungsteil: ${P.worth} | ${P.body}`);
   check(!A.eur && /Kauf 180,00 \$/.test(A.body), 'AAPL ohne Stückzahl: keine Euro-Aufteilung');
-  // Steuer-Schätzer: AMD +60 USD am 2.11.2026 → Euro
-  const tax = await text(p, '#pfTax');
-  const amd = 60 / rate('USD', '2026-11-02');
-  check(/in Euro umgerechnet zum EZB-Referenzkurs am Verkaufstag/i.test(tax) && tax.includes(`${de(amd, 2)} €`), `Steuer-Schätzer in Euro (${de(amd, 2)} €)`);
   try { await (await p.$('#portfolioBody [data-section="Überblick"]')).screenshot({ path: `${out}/euro-summary.png` }); } catch { /* Bildschirmfoto nur zur Ansicht */ }
+
+  // Journal und Steuer: Dollar- und Euro-Trades zusammen in Euro (AMD +60 $ am 2.11., SAP −10 € am 1.10.)
+  await p.evaluate(() => { location.hash = 'journal'; }); await p.waitForTimeout(700);
+  const amd = 60 / rate('USD', '2026-11-02'), stats = await text(p, '#jStats'), tax = await text(p, '#pfTax');
+  check(stats.includes(`Gesamt ${de(amd - 10, 2)} €`) && stats.includes(`Ø Gewinn ${de(amd, 2)} €`) && /Ø Verlust [−-]10,00 €/.test(stats), `Journal zählt in Euro zusammen (${de(amd, 2)} − 10 = ${de(amd - 10, 2)} €)`);
+  check(/in Euro umgerechnet zum EZB-Referenzkurs/i.test(tax) && tax.includes(`${de(amd, 2)} €`) && tax.includes(`${de(amd - 10, 2)} €`), `Steuer-Schätzer in Euro (${de(amd, 2)} €)`);
 
   // nur Euro-Aktien: keine Kurse laden
   const e = await page({ 'dtd-portfolio': [{ id: 'b', sym: 'SAP.DE', buy: 200, qty: 4 }] });
@@ -70,7 +72,7 @@ const eur = (v, sign) => `${sign ? (v < 0 ? '−' : v > 0 ? '+' : '±') : v < 0 
   const h = await page({ 'dtd-portfolio': [{ id: 'b', sym: 'SAP.DE', buy: 200, qty: 4 }] }), q = h.p;
   const pos = sym => q.evaluate(s => (JSON.parse(localStorage.getItem('dtd-portfolio')) || []).find(x => x.sym === s), sym);
   const sel = () => q.$eval('#pfCur', s => ({ v: s.value, off: s.disabled, own: s.options[1].textContent }));
-  const add = async o => { await q.fill('#pfSym', o.sym); await q.keyboard.press('Escape'); await q.fill('#pfBuy', o.buy); if (o.cur) await q.selectOption('#pfCur', o.cur); await q.fill('#pfQty', o.qty); await q.fill('#pfDate', o.date || ''); await q.fill('#pfStop', o.stop || ''); await q.click('#pfForm button[type=submit]'); await q.waitForTimeout(500); };
+  const add = async o => { await q.fill('#pfSym', o.sym); await q.keyboard.press('Escape'); await q.fill('#pfBuy', o.buy); if (o.cur) await q.selectOption('#pfCur', o.cur); await q.fill('#pfQty', o.qty); await q.fill('#pfDate', o.date || ''); await q.fill('#pfStop', o.stop || ''); await tap(q, '#pfForm button[type=submit]'); await q.waitForTimeout(500); };
   await q.fill('#pfSym', 'SAP.DE'); const s1 = await sel(); await q.fill('#pfSym', 'NVDA'); const s2 = await sel();
   check(s1.off && s1.v === 'EUR' && !s2.off && s2.own === '$' && s2.v === 'own', `Währung am Preisfeld: Euro-Aktie fest in €, US-Aktie wählbar (${JSON.stringify([s1, s2])})`);
   // Neue Kurse zeichnen das Formular neu, während eine Euro-Aktie im Feld steht: Das feste „€“ darf nicht zur eigenen Wahl werden
@@ -106,6 +108,11 @@ const eur = (v, sign) => `${sign ? (v < 0 ? '−' : v > 0 ? '+' : '±') : v < 0 
   await openRows(q, '#portfolioBody .pf-card');
   const c3 = await text(q, `#portfolioBody .pf-card[data-id="${n1.id}"] .pf-nums`), avg = (5.5 * 131.4 + 160) / 6.5;
   check(c3.includes(`In Euro bezahlt ${de(avg, 2)} € je Stück`), `Durchschnitt in Euro ${de(avg, 2)} €`);
+  // Verkauf in Euro: das Ergebnis steht genau so im Journal, Kauf und Verkauf zum Kurs ihres Tages
+  await act(n1.id, 'lotsell');
+  await q.fill('form.pf-trade input[name=q]', '2'); await q.fill('form.pf-trade input[name=p]', '170'); await q.fill('form.pf-trade input[name=d]', '2026-11-03'); await q.click('form.pf-trade button[type=submit]'); await q.waitForTimeout(500);
+  const jv = await q.evaluate(() => JSON.parse(localStorage.getItem('daytrade-journal-v1') || '[]')), ge = (170 - avg) * 2;
+  check(jv.length === 1 && Math.abs(jv[0].ge - ge) < 0.006 && Math.abs(jv[0].out - 170 * rate('USD', '2026-11-03')) < 0.001 && /Gewinn \+?\d+,\d\d €/.test(await text(q, '#toasts, .toast')), `Teilverkauf in Euro: ${de(ge, 2)} € (${JSON.stringify(jv[0])})`);
   // „ohne Euro“ eingetragen: Kurswährung wie bisher
   await add({ sym: 'AMD', buy: '100', cur: 'own', qty: '1' });
   const am = await pos('AMD');

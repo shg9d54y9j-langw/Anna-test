@@ -3,7 +3,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
-const { allOpen, openRows } = require('./helpers');
+const { allOpen, openRows, tap } = require('./helpers');
 // Testdaten: feste Dateien in tests/browser/fixtures, abgeleitete aus make-fixtures.mjs (FIXTURES_TMP)
 const FX = { 'stocks-2053.json': 'stocks.json', 'fund-cty.json': 'fund.json', 'swing-2053.json': 'swing.json', 'fund-earn.json': 'fund-earn.json' };
 const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(process.env.FIXTURES_TMP || '/tmp/rojko-fixtures', n));
@@ -19,7 +19,7 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
   await p.addInitScript(() => { if (!localStorage.getItem('seeded')) { localStorage.setItem('seeded', '1'); localStorage.setItem('dtd-portfolio', JSON.stringify([{ id: 'p1', sym: 'NVDA', buy: 150, qty: 10, date: '2026-03-02', stop: null, note: '' }])); } });
   await p.route('**/stock-data/stocks.json*', r => r.fulfill({ status: 200, contentType: 'application/json', body: stocks }));
   await p.route('**/fund-data/fund.json*', r => r.fulfill({ status: 200, contentType: 'application/json', body: fund }));
-  await p.route(/tradingview|finnhub\.io|news-data|note-track|swing\.json|note-recent/, r => r.abort());
+  await p.route(/tradingview|finnhub\.io|news-data|note-track|swing\.json|note-recent|fx-data|model-data/, r => r.abort());   // ohne Wechselkurs: Ergebnis in Dollar (in Euro: test-euro.js)
   let dialogs = [];
   p.on('dialog', d => { dialogs.push(d.message()); d.accept(); });
   await p.goto(`http://localhost:${port}/#portfolio`, { waitUntil: 'load' });
@@ -28,13 +28,13 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
   const toastText = () => p.evaluate(() => [...document.querySelectorAll('.toast')].map(t => t.innerText.replace(/\s+/g, ' ')).join(' | '));
   async function trade(kind, q, price, d) {
     await openRows(p, '.pf-card[data-id="p1"]');
-    if (!(await p.$('.pf-card[data-id="p1"] [data-act="lotbuy"]'))) await p.click('.pf-card[data-id="p1"] [data-act="more"]');   // Nachkauf/Teilverkauf stehen hinter „Mehr …“
-    await p.click(`.pf-card[data-id="p1"] [data-act="${kind === 'buy' ? 'lotbuy' : 'lotsell'}"]`);
+    if (!(await p.$('.pf-card[data-id="p1"] [data-act="lotbuy"]'))) await tap(p, '.pf-card[data-id="p1"] [data-act="more"]');   // Nachkauf/Teilverkauf stehen hinter „Mehr …“
+    await tap(p, `.pf-card[data-id="p1"] [data-act="${kind === 'buy' ? 'lotbuy' : 'lotsell'}"]`);
     await p.waitForSelector('form.pf-trade');
     await p.fill('form.pf-trade input[name=q]', String(q));
     await p.fill('form.pf-trade input[name=p]', String(price));
     if (d) await p.fill('form.pf-trade input[name=d]', d);
-    await p.click('form.pf-trade button[type=submit]');
+    await tap(p, 'form.pf-trade button[type=submit]');
     await p.waitForTimeout(300);
   }
   const today = new Date().toISOString().slice(0, 10);
@@ -52,8 +52,8 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
   check(/Ø Kauf 168,75 \$ · 20 Stück \(3 Käufe\)/.test(c), `gleitender Durchschnitt nach Verkauf und Nachkauf: ${c}`);
   // zu viel verkaufen
   await trade('sell', 50, '170', today);
-  check(/hatten Sie nur 20 Stück/.test(await toastText()), 'Zu viel verkaufen wird abgelehnt');
-  await p.click('form.pf-trade [data-act="tradecancel"]').catch(() => null);
+  check(/waren es nur 20 Stück/.test(await toastText()), 'Zu viel verkaufen wird abgelehnt');
+  await tap(p, 'form.pf-trade [data-act="tradecancel"]').catch(() => null);
   // Verlauf aufklappbar
   const log = await p.$eval('.pf-card[data-id="p1"] .pf-log summary', e => e.textContent).catch(() => '');
   check(/Käufe und Verkäufe \(4\)/.test(log), `Verlauf: ${log}`);
@@ -62,13 +62,15 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
   const j2 = await p.evaluate(() => JSON.parse(localStorage.getItem('daytrade-journal-v1') || '[]'));
   check((await card()) === 'weg' && j2.length === 2 && j2[1].in === 168.75 && j2[1].qty === 20, `Ganz verkauft: Position weg, Journal ${JSON.stringify(j2[1])}`);
   // Steuer-Schätzer sieht die Verkäufe
+  await p.evaluate(() => { location.hash = 'journal'; }); await p.waitForTimeout(500);
   const tax = await p.$eval('#pfTax', e => e.innerText.replace(/\s+/g, ' ')).catch(() => '');
   check(/2026/.test(tax) && /2 /.test(tax), `Steuer-Schätzer: ${tax.slice(0, 160)}`);
+  await p.evaluate(() => { location.hash = 'portfolio'; }); await p.waitForTimeout(500);
   // gleiche Aktie zweimal eintragen → Nachkauf zusammenführen
   dialogs = [];
   for (const [price, q] of [['60', '10'], ['70', '10']]) {
     await p.fill('#pfSym', 'KO'); await p.keyboard.press('Escape'); await p.fill('#pfBuy', price); await p.fill('#pfQty', q); await p.fill('#pfDate', '2026-05-0' + (price === '60' ? '1' : '2'));
-    await p.click('#pfForm button[type=submit]'); await p.waitForTimeout(400);
+    await tap(p, '#pfForm button[type=submit]'); await p.waitForTimeout(400);
   }
   await openRows(p, '#portfolioBody .pf-card[data-id]');
   const ko = await p.$$eval('#portfolioBody .pf-card[data-id]', l => l.map(x => x.querySelector('.pf-nums').innerText.replace(/\s+/g, ' ')));

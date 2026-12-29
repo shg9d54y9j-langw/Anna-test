@@ -304,7 +304,7 @@
       <div class="card-head"><h2 class="card-title">Steuern in Österreich</h2><span class="muted small">27,5 % KESt</span></div>
       <p class="muted small">Geprüft am ${dLong(W.reviewed)}</p>
       <ul class="w-tax">${W.tax.map(t => `<li><b>${esc(t.t)}:</b> ${esc(t.text)} <span class="w-src small">${srcList(t.sources)}</span></li>`).join("")}</ul>
-      <p class="hint">Allgemeine Information, keine Steuerberatung. Den Steuer-Schätzer für Ihre Trades finden Sie im <a href="#pfTax">Portfolio</a>.</p>
+      <p class="hint">Allgemeine Information, keine Steuerberatung. Den Steuer-Schätzer für Ihre Trades finden Sie im <a href="#pfTax">Journal</a>.</p>
     </article>`;
   }
 
@@ -313,10 +313,8 @@
     const host = $("wealthBody");
     if (!host) return;
     if (!W) { host.innerHTML = `<article class="card"><div class="muted">${loading ? skel("Lade den Forschungsstand …", 5) : "Die Inhalte sind gerade nicht erreichbar – bitte später noch einmal."}</div></article>`; return; }
-    host.innerHTML = profileCard() + portfolioCard() + (window.DTD.sparplanCard ? window.DTD.sparplanCard() : "") + (window.DTD.zeit ? window.DTD.zeit.card() : "") + rebalCard() + researchCard() + macroCard() + taxCard();
+    host.innerHTML = profileCard() + portfolioCard() + rebalCard() + researchCard() + macroCard() + taxCard();
     update();
-    if (window.DTD.sparplanDraw) window.DTD.sparplanDraw();
-    if (window.DTD.zeit) window.DTD.zeit.start();
     window.dispatchEvent(new Event("dtd:sections"));
   }
   function update() {
@@ -361,7 +359,7 @@
       const exp = expected(allocation(quota().q), rates());
       window.DTD.sparplanSet({ ret: Math.round(exp * 10) / 10 });
       toast("Sparplan-Rechner", `Rendite ${pc(Math.round(exp * 10) / 10)} übernommen.`, 4000);
-      if ($("sparplan")) { window.DTD.folds.open($("sparplan")); $("sparplan").scrollIntoView({ behavior: "smooth", block: "start" }); }
+      location.hash = "sparplan";
     }
   });
   let queued = false, fanQ = false;

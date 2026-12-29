@@ -1,5 +1,5 @@
 // ---------- Mia: Depot-Assistentin mit Gesicht, Stimme und Ohr ----------
-// Eine gezeichnete Figur (mia-face.js: eigene Gestaltung, lippensynchron) unten rechts und im Portfolio. Antippen öffnet ihre Bühne
+// Eine gezeichnete Figur (mia-face.js: eigene Gestaltung, lippensynchron) in der Leiste und auf der Startseite. Antippen öffnet ihre Bühne
 // (mia-stage.js): Mia sagt einen Gedanken nach dem anderen, mit Reglern, kleinen Diagrammen und Antworten zum Antippen; der große
 // Knopf „Sprechen“ hört zu (Spracherkennung des Browsers), sonst einfach schreiben. „Verlauf“ zeigt alles Gesagte.
 // Tagesgespräch: Beim ersten Öffnen am Tag erzählt Mia, was los ist – Depot heute, was zu tun ist (Verkauf prüfen, Stops,
@@ -71,7 +71,7 @@
     red: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 15.5a4 4 0 0 1-.4-8 5.5 5.5 0 0 1 10.6 1.3 3.4 3.4 0 0 1-.4 6.7zM9 18.5l-1 2.5M13 18.5l-1 2.5M17 18.5L16 21"/></svg>',
   };
 
-  // ---------- Fenster, Knopf und Karte im Portfolio ----------
+  // ---------- Fenster und Knopf ----------
   const panel = document.createElement("section");
   panel.className = "mia-panel";
   panel.id = "mia";
@@ -539,7 +539,7 @@
     const P = window.DTD.plan;
     return reply(`So rechne ich jeden Einstieg: Greift der Stop, darf nur ein kleiner Teil weg sein – und in eine einzelne Aktie fließt nie mehr als die Obergrenze. ${T("Probieren Sie", "Probier")} aus, was ${T("Ihnen", "dir")} passt. Es gilt sofort.`, "", { p: P ? PR.risk({ value: P.base().value }) : "", ev: ["stop", "streuen"], k: "regel", end: [["Watchlist", "watch"]] });
   }
-  // Aktie im Satz finden: Depot, dann Kürzel, dann Name (Suche wie im Aktien-Check)
+  // Aktie im Satz finden: Depot, dann Kürzel, dann Name (Suche wie auf der Seite „Suchen“)
   const STOP = new Set("setz setze setzt nimm nehm pack packe fug fuge merk merke beobachte beobacht bitte mal auf die der das den dem des zur zum in im meine meiner meinen mein watchlist merkliste beobachtungsliste liste hinzu dazu drauf rauf entferne entfern losch losche weg von aus runter streich streiche alarm alarme kursalarm bescheid sag sage mir gib melde meld dich wenn falls unter uber steigt fallt sinkt kurs bei euro eur prozent wann soll sollte ich kaufen kaufe einsteigen einstieg wie viel wieviel investieren rein lohnt sich jetzt plan fur ist es gut aktie aktien was mit und oder noch hat haben einen eine ein informier informiere benachrichtige knackt erreicht tiefer hoher mehr weniger ware ware passiert verliert um borse markt markte depot".split(" "));
   function findStock(text) {
     const h = findHolding(text, snapNow().rows);
@@ -607,7 +607,7 @@
     target = target >= 1 ? Math.round(target * 100) / 100 : Math.round(target * 10000) / 10000;
     let ok = false;
     quiet(() => { ok = !!(window.DTD.addAlarm && window.DTD.addAlarm(s.sym, dir, target, "per Mia")); });
-    if (!ok) return reply("Den Alarm konnte ich nicht anlegen. Bitte unter Werkzeuge bei den Kursalarmen eintragen.", "", { go: [["Kursalarme", "alarme"]] });
+    if (!ok) return reply("Den Alarm konnte ich nicht anlegen. Bitte auf der Seite „Watchlist“ bei den Kursalarmen eintragen.", "", { go: [["Kursalarme", "alarme"]] });
     const dist = x && fin(x.last) ? (target / x.last - 1) * 100 : null, verb = dir === "up" ? "steigt" : "fällt";
     return reply(`Erledigt: Ich melde mich, wenn ${name} ${dir === "up" ? "über" : "unter"} ${wishE ? `${price(wishE)}\u00a0€ ${verb} – das sind heute ${at(s.sym, target)}` : `${at(s.sym, target)} ${verb}`}.`, `<p class="small muted">${dist !== null ? `Kurs jetzt ${at(s.sym, x.last)}, bis zum Alarm ${pc(dist)}. ` : ""}Erreichte Alarme zeigt die App beim Öffnen; mit eingerichtetem Handy-Push kommt die Meldung auch so.</p>`,
       { p: alarmGauge({ sym: s.sym, x, dir, price: target }), k: "data", m: "happy", ask: [["Alle Alarme", "alarms"], ["Einstiegsplan", `say:Wann soll ich ${name} kaufen?`]] });
@@ -641,6 +641,14 @@
     const mine = new Set(added.map(e => e.c)), top = an.cats.filter(c => c.sum > 0 && c.id !== "save").sort((a, b) => mine.has(b.id) - mine.has(a.id) || b.sum - a.sum).slice(0, 3);
     return reply(`Notiert: ${und(added.map(e => `${fmt(e.a, e.a % 1 ? 2 : 0)} Euro ${B.label(e.t, e.c)}`))}. ${line}`, `<ul class="mia-bd">${lines}</ul>`,
       { p: goal ? goalBars([goal]) : e0.t === "out" && !e0.planned && top.length > 1 ? budgetBars(an, top) : "", k: "data", src: "Haushaltsbuch", m: mood, end: goal ? [["Sparziele", "goals"], ["Auswertung", "budget"]] : e0.fix ? [["Alle Fixkosten", "fix"], ["Auswertung", "budget"]] : [["Auswertung", "budget"], ["Was ist noch frei?", "free"], ...(c0 && !c0.limit && e0.c !== "save" ? [["Limit setzen", `say:Limit für ${B.label("out", e0.c)}`]] : [])] });
+  }
+  function noticeView() {
+    const b = (how, text, ghost) => `<button type="button" class="mia-act${ghost ? " ghost" : ""}" data-bi="${how}">${text}</button>`;
+    return scene([
+      { s: "Selbst mitlesen darf ich nicht. Apple lässt keine Webseite an die Mitteilungen anderer Apps.", m: "concern" },
+      { s: `Es geht trotzdem: Ab iOS 27 sammelt ${T("Ihr", "dein")} iPhone sie selbst in einer Datei. ${T("Sie geben", "Du gibst")} sie mir, und ich erkenne Betrag, Geschäft und Kategorie.`, m: "wink", btn: [b("open:auto", "So wird es eingerichtet")] },
+      { s: `Ohne Einrichten geht es auch: den Text aus einem Bildschirmfoto kopieren oder den Kontoauszug der Bank wählen. Gelesen wird alles nur auf ${T("Ihrem", "deinem")} Gerät.`, m: "happy", btn: [b("paste", "Text einfügen"), b("open:csv", "Kontoauszug", true)] },
+    ], { ask: [["Auswertung", "budget"], ["Was ist noch frei?", "free"]] });
   }
   const budgetBars = (an, L) => PR.bars(L.map(c => ({ name: c.n, v: c.share, t: `${eur(c.sum, false, 0)} · ${fmt(c.share, 0)} %`, ref: c.ref || null, over: c.over })), { refText: `Anteil ${an.income ? "am Einkommen" : "an allen Ausgaben"}, Strich = Richtwert${an.income ? " (Faustregel)" : " (Schnitt in Österreich)"}` });
   function budgetLast() {
@@ -829,13 +837,13 @@
       h: `<p class="small muted">${[fin(x.ret1m) ? `1 Monat ${pc(x.ret1m)}` : "", fin(x.ret12m) ? `12 Monate ${pc(x.ret12m, 0)}` : "", fin(r.weight) ? `Anteil am Depot ${fmt(r.weight, 0)} %` : ""].filter(Boolean).join(" · ")}</p><span data-why="${esc(r.sym)}"></span>`,
       p: PR.gauge({ last: x.last, cur: cs, marks: [{ v: r.buy, l: "Kauf", k: "buy" }, { v: x.lo52, l: "Tief", k: "high" }, { v: x.hi52, l: "Hoch", k: "high" }] }), k: "data", src: x.asOf ? `Kurse vom ${dShort(x.asOf)}, Tief und Hoch aus 52 Wochen` : "", m: fin(x.chg1d) ? (x.chg1d <= -3 ? "concern" : x.chg1d >= 3 && !(r.pl < -10) ? "happy" : "neutral") : "neutral", onShow: el => { if (window.DTD.fillWhy) window.DTD.fillWhy(el); } }];
     if (r.verdict) beats.push({ s: `Signal: ${r.verdict.label}. ${r.verdict.text}`, btn: [r.verdict.via === "own" || r.verdict.via === "first" ? alarmBtn(r.sym, "down", r.verdict.stop, "Stop-Alarm") : "", openBtn(r.sym)], ev: r.verdict.key === "etf" ? ["timing", "trend"] : r.verdict.key === "sell" ? ["regel", "disposition"] : r.verdict.via ? ["regel", "trend"] : ["langfrist", "timing"], k: "regel", m: r.verdict.key === "sell" ? "concern" : r.verdict.key === "run" ? "wink" : "neutral" });
-    const rest = [r.risk ? `Risiko: ${r.risk.label} (${r.risk.plain}).` : "", tot >= 3 ? `Von ${tot} Analysten raten ${fmt((rec.sb + rec.b) / tot * 100, 0)} Prozent zum Kauf – ein Stimmungsbild, kein Fahrplan.` : "", n !== null && n >= 0 ? `Die nächsten Quartalszahlen kommen ${whenTxt(n, x.earn.date)}.` : ""].filter(Boolean).join(" ");
+    const rest = [r.risk ? `Risiko: ${r.risk.label} (${r.risk.plain}).` : "", tot >= 3 ? `Von ${tot} Analysten raten ${fmt((rec.sb + rec.b) / tot * 100, 0)} Prozent zum Kauf – ein Stimmungsbild, kein Fahrplan.` : "", n !== null && n >= 0 ? `Die nächsten Quartalszahlen kommen ${whenTxt(n, x.earn.date)}.`.replace(/\.\.$/, ".") : ""].filter(Boolean).join(" ");
     if (rest) beats.push({ s: rest, ev: tot >= 3 ? ["kursziel"] : [], k: "data", p: fin(r.weight) ? PR.drop({ name: nm(r), w: r.weight, value: snapNow().value, start: 20 }) : "" });
     const el = scene(beats, { ask: [["Nachkaufen?", "t:nachkaufen"], ["Einstiegsplan", `say:Wann soll ich ${nm(r)} kaufen?`], ["News", "news"]] });
     if (el && window.DTD.fillWhy) window.DTD.fillWhy(el);
     return el;
   }
-  // „Mia fragen“ im Aktien-Check: gehaltene Aktie → Stand und Signal, sonst der Einstiegsplan
+  // „Mia fragen“ bei einer Aktie: gehaltene Aktie → Stand und Signal, sonst der Einstiegsplan
   async function aboutStock(sym) {
     if (busy) return;
     stopSpeaking();
@@ -885,7 +893,7 @@
   function know() {
     const L = KNOW.TOPICS, off = Math.floor(Date.parse(`${today()}T12:00:00Z`) / 864e5) * 5 % L.length, pick = knowAll ? L : Array.from({ length: 6 }, (_, i) => L[(off + i * 5) % L.length]).filter((t, i, a) => a.indexOf(t) === i);
     lastTopic = "know";
-    return reply(`Was ${T("wollten Sie", "wolltest du")} über Geld immer schon wissen? Zu jeder Antwort gibt es den Beleg – und wo sich die Forschung nicht einig ist, sage ich das auch.`, `<div class="mia-asks wrap">${pick.map(t => ST.askBtn([t.q, `t:${t.id}`])).join("")}${knowAll ? "" : ST.askBtn([`Alle ${L.length} Fragen`, "knowall"])}</div>`, { m: "happy" });
+    return reply(`Was ${T("wollten Sie", "wolltest du")} über Geld immer schon wissen? Zu jeder Antwort gibt es den Beleg – und wo sich die Forschung nicht einig ist, sage ich das auch.`, `<div class="mia-asks wrap">${pick.map(t => ST.askBtn([t.q, `t:${t.id}`])).join("")}${knowAll ? "" : ST.askBtn([`Alle ${L.length} Fragen`, "knowall"])}${ST.askBtn(["Begriffe im Lexikon", "go:lexikon"])}</div>`, { m: "happy" });
   }
 
   // ---------- Schätzfrage ----------
@@ -1160,10 +1168,14 @@ ${context()}`;
   function intent(t, low) {
     if (/[<>]/.test(t)) return null;
     const B = window.DTD.budget, P = window.DTD.plan, num = /\d/.test(low), pct = /%|prozent/.test(low);
+    // „Wie viel verliere ich, wenn alle Stops greifen?“ – diese Zahl kennt das Depot schon
+    if (/(verlier|verlust|kostet|minus)/.test(low) && /(\bstop+s?\b|verkaufs.?(linie|marke)|ausstieg)/.test(low) && /\b(alle\w*|depots?|gesamt\w*|insgesamt)\b/.test(low) && !/alarm/.test(low)) return () => exitLoss();
     // Ausprobieren: „Was, wenn die Börse 30 % fällt?“ – vor den Kursalarmen („wenn … fällt“) prüfen
     if (/^(und )?(was|wie)\b.{0,24}\b(wenn|falls|bei einem)\b/.test(low) && /(fall|sink|verlier|absturz|absturzt|crash|einbricht|rutsch|minus|halbier)/.test(low) && !/\b(alarm|bescheid)/.test(low)) return () => whatIf(t, low);
     if (/(schatzfrage|\bquiz|teste mich|frag mich (was|etwas)|stell mir eine frage)/.test(low)) return () => quiz();
     if (/(wochenruckblick|(meine|diese|letzte|vergangene) woche|wie (war|lief) die woche)/.test(low) && !num) return () => week();
+    // Mitteilungen der Bank oder ein Kontoauszug (budget-import.js)
+    if (!num && /(mitteilung|benachrichtigung|push.?(nachricht|meldung)|kontoauszug)/.test(low) && /(les|trag|nehm|erfass|sammel|einricht|import|automat)/.test(low)) return () => noticeView();
     // Kursalarme
     const alarmish = /\b(kurs)?alarme?\b/.test(low) || /\b(bescheid|benachrichtig|meld(e)? dich|informier|erinner)\w*\b.{0,60}\b(wenn|falls|sobald)\b/.test(low)
       || /\b(wenn|falls|sobald)\b.{1,50}\b(unter|uber|steigt|fallt|sinkt|knackt|erreicht)\b/.test(low);
@@ -1201,8 +1213,30 @@ ${context()}`;
     }
     // Auswertung und Einträge
     if (B && !num && /(ausgaben|haushalt|budget|wo gebe ich|zu viel ausgegeben|spar(en|tipp|quote|potenzial)|wofur gebe|wie ?viel\b.{0,30}ausgegeben|einnahmen|geld (geht|bleibt))/.test(low)) return () => budgetView();
-    if (B && num && !/\?\s*$/.test(t) && !Q_START.test(low)) { const e = B.parse(t); if (e.length) return () => budgetAdd(e); }
+    if (B && num && !/\?\s*$/.test(t) && !Q_START.test(low)) { const e = (window.DTD.budgetImport && window.DTD.budgetImport.single(t)) || B.parse(t); if (e.length) return () => budgetAdd(e); }
     return null;
+  }
+  // ---------- Begriffe aus dem Lexikon der App: „Was ist ein ETF?“, „Wie hoch ist das KGV von Apple?“ ----------
+  const ASK_TERM = /^(?:und\s+)?(?:was (?:ist|sind|bedeutet|bedeuten|heisst|heissen|meint man mit|meinst du mit|versteht man unter|war nochmal)|wofur steht|erklar\w*|definition)\s+(.+?)\s*[?.!]*$/;
+  const FILL = /\b(?:denn|eigentlich|genau|nochmal|mir|mal|bitte|uberhaupt|kurz|von|eine?[nm]?|der|die|das|den|dem|begriff|abkurzung|wort|an der borse|bei aktien|in osterreich)\b/g;
+  const TERM_NEXT = { aktie: ["etf", "langfrist"], etf: ["etf", "kosten"], index: ["etf", "langfrist"], streuung: ["anzahl", "heimat"], sparplan: ["zinseszins", "raten"], dividende: ["dividenden"], stop: ["verkaufen", "stop"], d200: ["verkaufen"], ma: ["verkaufen"], momentum: ["momentum"],
+    analysten: ["kursziele"], hebel: ["hebel", "handeln"], swing: ["handeln", "verkaufen"], order: ["stop"], schwankung: ["anzahl"], beta: ["anzahl"], rueckgang: ["crash"] };
+  function termQuestion(t, low) {
+    const G = window.DTD.terms, m = ASK_TERM.exec(low);
+    if (!G) return null;
+    const key = m ? G.find(m[1].replace(/[„“"'?!]/g, " ").replace(FILL, " ").replace(/\s+/g, " ").trim()) : "";
+    if (key) return { key };
+    const k = /^(wie|was|welche|hat|zahlt)\b/.test(low) ? G.find(low, "value") : "", s = k ? findStock(G.strip(low, k).replace(/\b(wie|hoch|gross|stark|gut|gute[rsn]?|teuer|niedrig\w*|welche\w*|haben|hat|zahlt|sind|ist|von|beim?|derzeit|gerade|aktuell|pro jahr|im jahr|depot|portfolio)\b/g, " ")) : null;
+    return s ? { key: k, sym: s.sym, name: s.name } : null;
+  }
+  async function termView({ key, sym, name }) {
+    const G = window.DTD.terms, w = G.info(key);
+    if (sym) await Promise.race([Promise.all([ready(), S.get("fund") ? null : S.load("fund")]).catch(() => null), new Promise(r => setTimeout(r, 4000))]);
+    const v = sym ? G.value(key, sym) : "", next = key === "kest" || key === "steuereinfach" ? [["Was zahle ich an Steuern?", "say:Was zahle ich an Steuern?"]] : key === "kaufzone" ? [["Regeln für den Einstieg", "rules"], ["Watchlist", "watch"]]
+      : (TERM_NEXT[key] || []).map(id => KNOW.TOPICS.find(o => o.id === id)).filter(Boolean).map(o => [o.q, `t:${o.id}`]);
+    lastTopic = "know";
+    return scene([sym ? { s: v ? `${nmOf(sym, name)}: ${v}.` : `Für ${nmOf(sym, name)} fehlt mir dieser Wert. Was der Begriff heißt, weiß ich aber.`, k: "stand", src: "letzter Datenstand", btn: [openBtn(sym)], m: v ? "neutral" : "concern" } : null,
+      { s: w.what, k: "lex", m: "neutral" }, w.read ? { s: w.read, k: "lex", m: "neutral" } : null, w.tip ? { s: w.tip, k: "lex", m: "wink" } : null].filter(Boolean), { ask: [...next, ["Lexikon", "go:lexikon"]] });
   }
   async function send(text, opt = {}) {
     const t = String(text || "").trim().slice(0, 1500);
@@ -1211,9 +1245,11 @@ ${context()}`;
     stopSpeaking();
     setView("stage");
     const low = fold(t);
-    if (NEEDS_DATA.test(low)) await ready();
+    if (NEEDS_DATA.test(low) || (window.DTD.terms && window.DTD.terms.find(low, "value"))) await ready();
     const own = opt.ai ? null : KNOW.exact(t);
     if (own) { me(t); return topicView(own, t); }
+    const term = opt.ai ? null : termQuestion(t, low);
+    if (term) { me(t); return termView(term); }
     const h = intent(t, low);
     if (h) { me(t); return h(); }
     const hit = findHolding(t, snapNow().rows), key = !!getKey();
@@ -1235,6 +1271,8 @@ ${context()}`;
     if (/^(hallo|hi|servus|gruss|guten|griass|hey|moin|ahoi)/.test(low)) return reply(`${hello()} Was liegt an?`, "", { m: "happy", end: endAsk() });
     if (/danke/.test(low)) return reply(T("Gern geschehen! Dafür bin ich da.", "Gern! Dafür bin ich da."), "", { m: "happy" });
     if (/(langweil|keine lust|witz|lustig)/.test(low)) return quiz();
+    const word = t.length <= 80 && window.DTD.terms ? window.DTD.terms.find(low, "any") : "";
+    if (word && word !== "aktie") return termView({ key: word });
     return reply(`Dazu habe ich keinen geprüften Beleg, und raten will ich nicht. ${T("Fragen Sie", "Frag")} mich etwas zum Depot – oder etwas aus meiner Sammlung.`,
       "", { btn: ['<button type="button" class="mia-act ghost" data-mia="settings" data-sec="miaKI">Freie Fragen mit KI-Schlüssel</button>'], m: "concern", end: [["Frag mich etwas", "know"], ["Was ist heute zu tun?", "todo"], ["Hilfe", "help"]] });
   }
@@ -1266,6 +1304,18 @@ ${context()}`;
     if (!sum) return;
     return ask(`Hier ist mein Haushaltsbuch aus der App:\n${sum}\nWo gebe ich im Vergleich zu üblichen Werten in Österreich zu viel aus, und welche 3 konkreten Spartipps passen zu mir? Kurz, ohne Websuche, wenn sie nicht nötig ist.`, "Ausgaben mit KI auswerten");
   }
+  // Was es kostet, wenn jede Aktie an ihrer Marke verkauft wird
+  const exitBeat = snap => {
+    const out = snap.exit, late = snap.rows.filter(r => !r.stop && r.verdict && r.verdict.key === "sell");
+    return out ? { s: `Fallen alle Aktien bis zu ihrer Verkaufsmarke, kostet das etwa ${fmt(out.pct, out.pct < 2 ? 1 : 0)} Prozent des Depots, also ${eur(out.loss)}. Mehr sollte es nicht werden, wenn dort auch wirklich verkauft wird.${late.length ? ` Schon darunter: ${und(late.slice(0, 3).map(nm))}.` : ""}`, ev: ["regel", "stop"], k: "data", src: "Stops und Verkaufslinien" } : null;
+  };
+  async function exitLoss() {
+    const snap = await ready(), b = snap.rows.length ? exitBeat(snap) : null, max = window.DTD.plan ? window.DTD.plan.cfg().max : 10;
+    if (!b) return risk();
+    lastTopic = "risk";
+    b.go = [["Verlust bis zum Ausstieg", "pfRisk"]];
+    return scene([b, { s: `Über Nacht kann ein Kurs aber auch unter die Marke springen. Dann wird es mehr als berechnet – darum gehören nie mehr als ${fmt(max, 0)} Prozent in eine einzige Aktie.`, ev: ["anzahl"], k: "regel" }], { ask: [["Mein Risiko", "risk"], ["Wann soll ich verkaufen?", "t:verkaufen"]] });
+  }
   // Risiko: größte Positionen, Rutsch zum Ausprobieren, Verlust bis zum Ausstieg, Dollar
   async function risk() {
     const snap = await ready(), R = snap.rows, beats = [];
@@ -1275,8 +1325,8 @@ ${context()}`;
     const top = model ? [] : R.filter(r => fin(r.weight)).sort((a, b) => b.weight - a.weight), risky = R.filter(r => r.risk && r.risk.label === "Riskant");
     if (top.length) beats.push({ s: `Größte Positionen: ${und(top.slice(0, 3).map(r => `${nm(r)} mit ${fmt(r.weight, 0)} Prozent`))}.${risky.length ? ` ${cap(zahl(risky.length))} ${risky.length === 1 ? "Wert gilt" : "Werte gelten"} als riskant: ${und(risky.slice(0, 3).map(nm))}.` : ""}`, p: weightBars(R), ev: ["streuen", "anzahl"], k: "data", m: top[0].weight >= 25 ? "strict" : "neutral" });
     beats.push({ s: `${T("Schieben Sie", "Schieb")} selbst: So sähe ein Rutsch bei allen Aktien aus. Fühlt sich das noch erträglich an? Wenn nicht, ist der Aktienanteil zu hoch.`, p: PR.drop({ whole: true, value: snap.value, start: 30 }), ev: ["praemie", "aufholen"], k: "rechnung", m: "concern" });
-    const out = snap.exit, late = R.filter(r => !r.stop && r.verdict && r.verdict.key === "sell");
-    if (out) beats.push({ s: `Fallen alle Aktien bis zu ihrer Verkaufsmarke, kostet das etwa ${fmt(out.pct, out.pct < 2 ? 1 : 0)} Prozent des Depots, also ${eur(out.loss)}. Mehr sollte es nicht werden, wenn dort auch wirklich verkauft wird.${late.length ? ` Schon darunter: ${und(late.slice(0, 3).map(nm))}.` : ""}`, ev: ["regel", "stop"], k: "data", src: "Stops und Verkaufslinien" });
+    const exit = exitBeat(snap);
+    if (exit) beats.push(exit);
     const us = R.filter(r => r.cur === "USD" && fin(r.weight)).reduce((a, r) => a + r.weight, 0);
     if (us >= 30) beats.push({ s: `${fmt(us, 0)} Prozent laufen in Dollar. Fällt der Dollar gegen den Euro, sinkt der Euro-Wert mit.`, ev: ["waehrung"], k: "data" });
     if (model) beats.unshift(...model);
@@ -1297,7 +1347,7 @@ ${context()}`;
       <div class="btn-row"><button type="button" class="btn ghost" data-mia="voice-test">Stimme probieren</button></div>
       <label class="mia-check small"><input type="checkbox" id="miaSpeak" ${cfg.speak ? "checked" : ""}> Antworten vorlesen</label>
       <label class="mia-check small"><input type="checkbox" id="miaHands" ${cfg.handsfree ? "checked" : ""}${SR ? "" : " disabled"}> Freihändig: nach einer gesprochenen Frage danach wieder zuhören${SR ? "" : " (in diesem Browser ohne Spracheingabe)"}</label>
-      <label class="mia-check small"><input type="checkbox" id="miaFab" ${cfg.fab ? "checked" : ""}> Knopf in der Leiste zeigen (sonst über „Mehr“ und die Startseite)</label>
+      <label class="mia-check small"><input type="checkbox" id="miaFab" ${cfg.fab ? "checked" : ""}> Knopf in der Leiste zeigen (sonst über die Startseite)</label>
       <h3 class="mia-h" id="miaPlan">Einstieg und Watchlist</h3>
       ${planSettings()}
       <h3 class="mia-h" id="miaKI">Freie Fragen: KI-Schlüssel</h3>
@@ -1348,7 +1398,7 @@ ${context()}`;
     stopSpeaking();
     renderSettings();
     setView("settings");
-    const f = sec ? $(sec) : null;
+    const f = sec ? setEl.querySelector(`label[for="${sec}"]`) || $(sec) : null;   // samt Beschriftung
     setEl.scrollTop = f ? f.offsetTop - setEl.offsetTop - 44 : 0;
     if (sec === "miaKI" && finePointer()) $("miaKey").focus();
   }
@@ -1409,7 +1459,7 @@ ${context()}`;
     }
     if (action) setView("stage");
     const first = !greeted;
-    // Aus dem Aktien-Check („Mia fragen“) oder direkt in einen Teil der Einstellungen
+    // Von der Seite einer Aktie („Mia fragen“) oder direkt in einen Teil der Einstellungen
     const sym = /^stock:([A-Z0-9][A-Z0-9.\-_:]{0,24})$/.exec(action), sec = /^set:(mia[A-Z]\w+)$/.exec(action);
     if (sym || sec) {
       if (first) { greeted = true; wave(); store.set(INTRO, true); }
@@ -1523,7 +1573,7 @@ ${context()}`;
     const a = b.dataset.miaAct, sym = b.dataset.sym || "";
     if (a === "alarm") {
       const p = Number(b.dataset.price), dir = b.dataset.dir === "up" ? "up" : "down";
-      if (!window.DTD.addAlarm || !fin(p) || !window.DTD.addAlarm(sym, dir, p, b.dataset.note || "per Mia")) return toast("Alarm nicht gesetzt", "Bitte unter Werkzeuge → Kursalarme eintragen.", 5000);
+      if (!window.DTD.addAlarm || !fin(p) || !window.DTD.addAlarm(sym, dir, p, b.dataset.note || "per Mia")) return toast("Alarm nicht gesetzt", "Bitte unter Watchlist → Kursalarme eintragen.", 5000);
       b.disabled = true; b.textContent = "Alarm gesetzt ✓";
       face.mood("wink", 2500);
       return toast("Kursalarm gesetzt", `${nmOf(sym)} ${dir === "up" ? "über" : "unter"} ${at(sym, p)}`, 4000);

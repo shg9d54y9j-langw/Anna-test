@@ -11,7 +11,7 @@ import { join } from "node:path";
 
 // mode: work = Stunden an Werktagen (UTC), live = Stunden im Live-Fenster (Mo–Fr 06–23 UTC), due = Prüftermin
 export const SOURCES = [
-  { id: "stocks", label: "Aktien-Daten und Swing-Planer", branch: "stock-data", file: "stocks.json", mode: "work", warn: 20, stale: 30, cadence: "Mo–Fr zweimal täglich", workflow: "stock-data.yml" },
+  { id: "stocks", label: "Aktien-Daten und Kaufideen", branch: "stock-data", file: "stocks.json", mode: "work", warn: 20, stale: 30, cadence: "Mo–Fr zweimal täglich", workflow: "stock-data.yml" },
   { id: "news", label: "Nachrichten", branch: "news-data", file: "news.json", mode: "work", warn: 12, stale: 26, cadence: "Mo–Fr viermal täglich", workflow: "news-data.yml" },
   { id: "fund", label: "Kennzahlen und Insider", branch: "fund-data", file: "fund.json", mode: "work", warn: 30, stale: 54, cadence: "nachts nach jedem US-Handelstag", workflow: "fund-data.yml" },
   { id: "live", label: "Live-Wächter und Marktlage", branch: "live-data", file: "live.json", mode: "live", warn: 1.5, stale: 4, cadence: "Mo–Fr etwa alle 15 Minuten (7–24 Uhr)", workflow: "live-watch.yml" },

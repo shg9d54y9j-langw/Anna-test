@@ -35,10 +35,12 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
     await p.route(/tradingview\.com\/external-embedding|finnhub\.io/, r => r.abort());
     const view = () => p.evaluate(() => [...document.querySelectorAll('.view')].filter(v => !v.hidden).map(v => v.id).join(','));
     const stockName = () => p.$eval('#stockBody .stock-name', e => e.textContent).catch(() => '–');
+    const addr = () => p.evaluate(() => decodeURIComponent(location.hash));
+    const search = async () => { await p.evaluate(() => { location.hash = 'suchen'; }); await p.waitForSelector('#stockInput', { state: 'visible' }); await p.waitForTimeout(250); };
     const tvLast = () => p.evaluate(() => (window.__tv || []).slice(-1)[0] || null);
 
     // 1) Suche mit Vorschlägen
-    await p.goto(`http://localhost:${port}/#aktie`, { waitUntil: 'load' });
+    await p.goto(`http://localhost:${port}/#suchen`, { waitUntil: 'load' });
     await p.waitForFunction(() => window.DTD.stockData && window.DTD.stockData());
     await p.click('#stockInput'); await p.fill('#stockInput', 'nvi'); await p.waitForTimeout(150);
     const sugg = await p.$$eval('#stockInput-vorschlaege .sugg-opt', o => o.map(x => x.querySelector('.sugg-sym').textContent + ' ' + x.querySelector('.sugg-name').textContent));
@@ -47,17 +49,22 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
     try { if (name !== 'small') await p.screenshot({ path: `${out}/${name}-suggest.png` }); } catch { /* Bildschirmfoto nur zur Ansicht */ }
     await p.keyboard.press('ArrowDown'); await p.keyboard.press('Enter'); await p.waitForTimeout(400);
     check(/NVIDIA/i.test(await stockName()), `${name}: Pfeil+Enter öffnet ${await stockName()}`);
+    await search();
     await p.fill('#stockInput', 'apple'); await p.press('#stockInput', 'Escape'); await p.press('#stockInput', 'Enter'); await p.waitForTimeout(400);
-    check(/Apple/i.test(await stockName()) && (await p.inputValue('#stockInput')) === 'AAPL', `${name}: „apple“ + Enter öffnet ${await stockName()} (${await p.inputValue('#stockInput')})`);
+    check(/Apple/i.test(await stockName()) && (await addr()) === '#aktie/AAPL', `${name}: „apple“ + Enter öffnet ${await stockName()} (${await addr()})`);
+    await search();
     await p.fill('#stockInput', 'tesla'); await p.waitForTimeout(150);
     await p.click('#stockInput-vorschlaege .sugg-opt'); await p.waitForTimeout(400);
     check(/Tesla/i.test(await stockName()), `${name}: Klick auf Vorschlag öffnet ${await stockName()}`);
-    await p.fill('#stockInput', ''); await p.evaluate(() => document.activeElement.blur()); await p.click('#stockInput'); await p.waitForTimeout(150);
+    await search();
+    check((await p.inputValue('#stockInput')) === '', `${name}: Suchfeld beim Zurückkommen nicht leer`);
+    await p.click('#stockInput'); await p.waitForTimeout(150);
     const recent = await p.$$eval('#stockInput-vorschlaege .sugg-sym', o => o.map(x => x.textContent));
     const title = await p.$eval('#stockInput-vorschlaege .sugg-title', e => e.textContent).catch(() => '');
     console.log(`${name} leeres Feld: „${title}“ ${JSON.stringify(recent)}`);
     check(title === 'Zuletzt angesehen' && recent.slice(0, 3).join() === 'TSLA,AAPL,NVDA', `${name}: zuletzt angesehen ${recent}`);
     await p.press('#stockInput', 'Escape');
+    await p.evaluate(() => { location.hash = 'aktie/TSLA'; }); await p.waitForTimeout(500);
 
     // 2) Diagramm-Schalter
     let c = await tvLast();
@@ -88,7 +95,7 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
     for (const k of ['ma20', 'rsi', 'lvl', 'vol']) await p.click(`#skTools [data-ind="${k}"]`);
     await p.click('#skTools [data-cstyle="1"]');
 
-    // 3) Namen in allen Bereichen führen zur Aktienübersicht
+    // 3) Namen auf allen Seiten führen zur Seite der Aktie
     const tryOpen = async (hash, sel, label) => {
       await p.goto(`http://localhost:${port}/#${hash}`, { waitUntil: 'load' });
       await p.waitForTimeout(800); await openRows(p, '.view:not([hidden])');   // Zeilen und kleine Klappen öffnen
@@ -96,19 +103,19 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
       if (!el) { fails.push(`${name}: ${label} – kein ${sel}`); return; }
       const want = await el.evaluate(e => e.dataset.open);
       await el.scrollIntoViewIfNeeded(); await el.click(); await p.waitForTimeout(700);
-      const v = await view(), inp = await p.inputValue('#stockInput'), nm = await stockName();
-      check(v === 'aktie' && inp === want, `${name}: ${label} → ${v}, Feld ${inp} statt ${want}`);
+      const v = await view(), to = await addr(), nm = await stockName();
+      check(v === 'aktie' && to === `#aktie/${want}`, `${name}: ${label} → ${v}, ${to} statt ${want}`);
       return `${label}: ${want} → ${nm}`;
     };
     const res = [];
-    res.push(await tryOpen('hot', '#hotBody .hs-plan-row[data-open]', 'HotStuff Planer-Name'));
-    res.push(await tryOpen('swing', '#swingBody .idea [data-open]', 'Swing-Planer Name'));
-    res.push(await tryOpen('tools', '#toolsBody button.scr-name', 'Screener Name'));
-    res.push(await tryOpen('tools', '#toolsBody .cal-name .who-btn', 'Kalender Name'));
-    res.push(await tryOpen('portfolio', '#portfolioBody .pf-card [data-open]', 'Portfolio Zeile'));
-    res.push(await tryOpen('portfolio', '#jTable [data-open]', 'Journal Kürzel'));
-    res.push(await tryOpen('theorie', '#theoryBody .firm button[data-open]:not(.ext)', 'Theorie Firma (mit Kennzahlen)'));
-    const extRes = await tryOpen('theorie', '#theoryBody .firm button[data-open].ext', 'Theorie Firma (andere Börse)');
+    res.push(await tryOpen('ideen', '#ideenListe .idea [data-open]', 'Kaufidee'));
+    res.push(await tryOpen('neuheute', '#neuheute [data-open]', 'Neu heute'));
+    res.push(await tryOpen('suchen', '#toolsBody button.scr-name', 'Screener Name'));
+    res.push(await tryOpen('kalender', '#kalender .cal-name .who-btn', 'Kalender Name'));
+    res.push(await tryOpen('portfolio', '#portfolioBody .pf-card [data-open]', 'Depot Zeile'));
+    res.push(await tryOpen('journal', '#jTable [data-open]', 'Journal Kürzel'));
+    res.push(await tryOpen('zukunft', '#zukunft .firm button[data-open]:not(.ext)', 'Zukunftsfirma (mit Kennzahlen)'));
+    const extRes = await tryOpen('zukunft', '#zukunft .firm button[data-open].ext', 'Zukunftsfirma (andere Börse)');
     res.push(extRes);
     if (extRes) { const tvBtn = await p.$eval('#stockBody .stock-head .btn', e => e.textContent).catch(() => ''); check(/TradingView/.test(tvBtn), `${name}: andere Börse ohne TradingView-Knopf (${tvBtn})`); }
     console.log(`${name} Klicks: ${res.filter(Boolean).join(' · ')}`);
@@ -121,13 +128,13 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
     if (ps.length) { await p.click('#pfSym-vorschlaege .sugg-opt'); await p.waitForTimeout(150); }
     const pv = await p.inputValue('#pfSym'), focus = await p.evaluate(() => document.activeElement && document.activeElement.id);
     check(ps[0] === 'PLTR' && pv === 'PLTR' && focus === 'pfBuy', `${name}: Portfolio-Vorschlag ${ps} → ${pv}, Fokus ${focus}`);
-    await p.goto(`http://localhost:${port}/#tools`, { waitUntil: 'load' }); await p.waitForSelector('#alSym');
+    await p.goto(`http://localhost:${port}/#alarme`, { waitUntil: 'load' }); await p.waitForSelector('#alSym');
     await p.click('#alSym'); await p.type('#alSym', 'tesla'); await p.waitForTimeout(200);
     const as = await p.$$eval('#alSym-vorschlaege .sugg-sym', o => o.map(x => x.textContent));
     check(as[0] === 'TSLA', `${name}: Alarm-Vorschlag ${as}`);
     console.log(`${name} Formulare: Portfolio „palan“ → ${ps.slice(0, 3)} · Alarm „tesla“ → ${as.slice(0, 3)}`);
     w = await p.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
-    check(w[0] <= w[1], `${name}: Werkzeuge zu breit ${w}`);
+    check(w[0] <= w[1], `${name}: Watchlist zu breit ${w}`);
     await ctx.close();
   }));
   console.log('JS-Fehler:', JSON.stringify(errs));

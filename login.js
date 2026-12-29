@@ -1,7 +1,7 @@
 // ---------- Konto: Anmeldung nur auf Einladung, Ende-zu-Ende verschlüsselte Synchronisierung, App teilen ----------
 // Dienst: Supabase (EU-Server), eingerichtet in data/login.json (öffentliche Projektadresse und öffentlicher Schlüssel – nie der
 // geheime). Anmeldung mit dem Anmelde-Passwort aus der Einladung oder mit einem Code aus der E-Mail; Fremde können sich nicht
-// registrieren (create_user: false, Registrierung im Projekt aus, die App ruft nie /signup auf). Die eigenen Daten (Portfolio, Journal, Watchlist, Alarme, Vermögen …) werden vor dem Hochladen mit einem
+// registrieren (create_user: false, Registrierung im Projekt aus, die App ruft nie /signup auf). Die eigenen Daten (Depot, Journal, Watchlist, Alarme, Vermögen …) werden vor dem Hochladen mit einem
 // Schlüssel aus dem Sync-Passwort verschlüsselt (PBKDF2-SHA-256 → AES-256-GCM, Name des Eintrags als Zusatzdaten): Der Dienst
 // und der Besitzer des Projekts sehen nur Zeichensalat. Der Schlüssel bleibt nicht exportierbar in diesem Browser (IndexedDB).
 // Bots & Copy-Trading: sobald die Anmeldung eingerichtet ist, nur für die Rolle „owner“ (Tabelle profiles) – Ausblenden der
@@ -10,7 +10,7 @@
   const AUTH = "dtd-auth", PENDING = "dtd-auth-pending", SYNC = "dtd-sync", CFG = "dtd-login", REQ = "dtd-auth-req";
   // Was zwischen den Geräten mitwandert: die eigenen Daten – keine Bedienzustände (zuletzt offener Bereich, Gesehen-Markierungen …)
   const SYNC_KEYS = ["dtd-portfolio", "daytrade-journal-v1", "dtd-watch", "dtd-alarms", "dtd-wealth", "dtd-sparplan", "dtd-layout", "dtd-risk-budget",
-    "dtd-account", "dtd-cmp", "dtd-smart", "dtd-swing", "daytrade-traders-v1", "dtd-ntfy-topic", "dtd-push-brief"];
+    "dtd-account", "dtd-cmp", "dtd-smart", "daytrade-traders-v1", "dtd-ntfy-topic", "dtd-push-brief"];
   const CHECK = "__check", ITER = 310000, VERIFY = "rojkomoney-sync-v1";
   const enc = new TextEncoder(), dec = new TextDecoder();
   const APP_URL = `${location.origin}${location.pathname}`;
@@ -226,13 +226,13 @@
       }
       if (firstConflicts.length) {
         const names = firstConflicts.map(c => LABEL[c.k] || c.k).join(", ");
-        const cloud = confirm(`Auf diesem Gerät und in Ihrem Konto stehen unterschiedliche Daten: ${names}.\n\nOK = die Daten aus dem Konto übernehmen. Die bisherigen dieses Geräts bleiben eine Woche lang über „Rückgängig“ (Portfolio → Sicherung) erhalten.\nAbbrechen = die Daten dieses Geräts behalten und ins Konto hochladen.`);
+        const cloud = confirm(`Auf diesem Gerät und in Ihrem Konto stehen unterschiedliche Daten: ${names}.\n\nOK = die Daten aus dem Konto übernehmen. Die bisherigen dieses Geräts bleiben eine Woche lang erhalten: Einstellungen → „Alles sichern“ → „Stand vor dem Laden zurückholen“.\nAbbrechen = die Daten dieses Geräts behalten und ins Konto hochladen.`);
         for (const c of firstConflicts) plan.push(cloud ? { k: c.k, act: "pull", rv: c.rv, rh: c.rh, undo: true } : { k: c.k, act: "push", local: c.local, lh: c.lh });
       }
       const pulls = plan.filter(p => p.act === "pull"), pushes = plan.filter(p => p.act === "push"), drops = plan.filter(p => p.act === "drop");
       if (pulls.some(p => p.undo)) {   // vorher den Stand dieses Geräts sichern – gleiches Format wie beim Laden einer Sicherung
         const before = {}; for (const p of pulls) before[p.k] = ls.get(p.k);
-        original("dtd-restore-undo", { at: new Date().toISOString(), from: "dem Konto", data: before });
+        original("dtd-restore-undo", { at: new Date().toISOString(), from: "Konto", data: before });
       }
       for (const p of pulls) { ls.set(p.k, p.rv); st.hash[p.k] = p.rh; }
       if (pushes.length) {
@@ -259,9 +259,9 @@
     toast("Konto", "Neue Daten von einem anderen Gerät sind da – die Seite lädt neu, sobald Sie fertig sind.", 6000);
     document.addEventListener("focusout", () => setTimeout(() => location.reload(), 400), { once: true });
   }
-  const LABEL = { "dtd-portfolio": "Portfolio", "daytrade-journal-v1": "Journal", "dtd-watch": "Watchlist", "dtd-alarms": "Kursalarme", "dtd-wealth": "Vermögensprofil",
-    "dtd-sparplan": "Sparplan", "dtd-layout": "Seite anpassen", "dtd-risk-budget": "Risiko-Budget", "dtd-account": "Kontogröße", "dtd-cmp": "Vergleich", "dtd-smart": "Hinweise",
-    "dtd-swing": "Swing-Planer", "daytrade-traders-v1": "Trader", "dtd-ntfy-topic": "Handy-Kanal", "dtd-push-brief": "Morgen-Meldung" };
+  const LABEL = { "dtd-portfolio": "Depot", "daytrade-journal-v1": "Journal", "dtd-watch": "Watchlist", "dtd-alarms": "Kursalarme", "dtd-wealth": "Vermögensprofil",
+    "dtd-sparplan": "Sparplan", "dtd-layout": "Startseite und Bereiche", "dtd-risk-budget": "Risiko-Budget", "dtd-account": "Kontogröße", "dtd-cmp": "Vergleich", "dtd-smart": "Hinweise",
+    "daytrade-traders-v1": "Trader", "dtd-ntfy-topic": "Handy-Kanal", "dtd-push-brief": "Morgen-Meldung" };
 
   // ---------- Bots & Copy-Trading: mit eingerichteter Anmeldung nur für den Besitzer ----------
   window.DTD.botsAllowed = () => !cfg || (session() || {}).role === "owner";
@@ -273,21 +273,20 @@
 
   // ---------- App teilen ----------
   async function share() {
-    const data = { title: "RojkoMoney", text: "RojkoMoney – Börsen-Cockpit: Aktien-Check, Marktlage, Vermögen. Ihre Daten bleiben bei Ihnen.", url: APP_URL };
+    const data = { title: "RojkoMoney", text: "RojkoMoney – Depot, Kaufideen, Marktlage und Haushaltsbuch in einer App. Ihre Daten bleiben bei Ihnen.", url: APP_URL };
     if (navigator.share) { try { await navigator.share(data); return; } catch (e) { if (e && e.name === "AbortError") return; } }
     try { await navigator.clipboard.writeText(APP_URL); toast("Teilen", "Link kopiert – jetzt einfach in einer Nachricht einfügen.", 4000); }
     catch { const el = $("accLink"); if (el) { el.focus(); el.select(); } toast("Teilen", "Link markiert – kopieren und verschicken.", 4000); }
   }
 
   // ---------- Knopf in der Kopfzeile und Fenster ----------
-  const ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>';
-  let btn = null;
+  // Stand des Kontos: als Punkt am Zahnrad in der Kopfzeile (nur wenn etwas zu tun ist) und als Zeile in den Einstellungen
+  const accState = () => { const s = session(); return !cfg ? "off" : !s ? "out" : !key ? "lock" : lastError ? "err" : "on"; };
+  let painted = "";
   function paintButton() {
-    if (!btn) return;
-    const s = session(), state = !cfg ? "off" : !s ? "out" : !key ? "lock" : lastError ? "err" : "on";
-    btn.dataset.acc = state;
-    const label = { off: "Konto und App teilen", out: "Anmelden, Konto und App teilen", lock: "Konto: Sync-Passwort fehlt", err: "Konto: Abgleich gestört", on: "Konto: angemeldet und abgeglichen" }[state];
-    btn.setAttribute("aria-label", label); btn.title = label;
+    const state = accState(), btn = $("setBtn"), todo = { lock: "Konto: Sync-Passwort fehlt", err: "Konto: Abgleich gestört" }[state];
+    if (btn) { btn.dataset.acc = state; btn.setAttribute("aria-label", todo ? `Einstellungen – ${todo}` : "Einstellungen"); btn.title = todo || "Einstellungen"; }
+    if (state !== painted) { painted = state; window.dispatchEvent(new Event("dtd:settings")); }
   }
   const ago = t => { if (!t) return "noch nie"; const m = Math.round((Date.now() - t) / 60000); return m < 1 ? "gerade eben" : m < 60 ? `vor ${m} Min.` : `vor ${Math.round(m / 60)} Std.`; };
   function body() {
@@ -316,7 +315,7 @@
       const owner = s.role === "owner";
       top = `<p class="small">Angemeldet als <b>${esc(s.user.email)}</b>${owner ? " · Besitzer" : ""}. Zuletzt abgeglichen: ${busy ? "läuft …" : ago(lastSync || syncState().last)}.</p>
         ${lastError ? `<p class="small down" role="alert">${esc(lastError)}</p>` : ""}
-        <p class="small muted">Portfolio, Journal, Watchlist, Kursalarme, Vermögen, Sparplan und Ihre Seiten-Einstellungen sind auf allen Ihren Geräten gleich – Ende-zu-Ende verschlüsselt.</p>
+        <p class="small muted">Depot, Journal, Watchlist, Kursalarme, Vermögen, Sparplan und Ihre Einstellungen sind auf allen Ihren Geräten gleich – Ende-zu-Ende verschlüsselt.</p>
         <div class="btn-row"><button class="btn" type="button" data-acc-act="sync">Jetzt abgleichen</button><button class="btn ghost" type="button" data-acc-act="logout">Abmelden</button><button class="btn ghost" type="button" data-acc-act="forget">Passwort auf diesem Gerät vergessen</button></div>
         <details class="more acc-more"${passMsg ? " open" : ""}><summary>Anmelde-Passwort ändern</summary>
           <form class="acc-form" data-acc-form="loginpass"><p class="small muted">Das Passwort aus der Einladung kennt auch der Besitzer – am besten gleich ein eigenes festlegen. Das Sync-Passwort bleibt davon unberührt.</p>
@@ -333,6 +332,7 @@
   function refreshDrawer() { if (isOpen()) { $("drawerBody").innerHTML = body(); } }
   const focusFirst = () => { const el = $("drawerBody").querySelector("input:not([readonly])"); if (el) el.focus(); };
   window.DTD.openAccount = open;
+  window.DTD.accountState = accState;
   window.DTD.shareApp = share;
 
   document.addEventListener("click", e => {
@@ -386,15 +386,7 @@
     paintButton(); refreshDrawer(); focusFirst();
   });
 
-  // Kopfzeile: Konto-Knopf (neben dem Farbschema)
-  const bar = document.querySelector(".appbar");
-  if (bar) {
-    btn = document.createElement("button");
-    btn.type = "button"; btn.className = "icon-btn acc-btn"; btn.innerHTML = ICON;
-    btn.addEventListener("click", open);
-    bar.insertBefore(btn, bar.querySelector(".livechip"));
-    paintButton();
-  }
+  paintButton();
 
   // ---------- Start ----------
   (async () => {

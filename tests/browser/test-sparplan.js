@@ -40,9 +40,9 @@ const MONTHS = ['Jänner', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', '
   }
 
   const p = await open();
-  check(await p.$eval('#vermoegen', e => !e.hidden), 'Sprung #sparplan öffnet den Bereich Vermögen');
+  check(await p.$eval('#rechner', e => !e.hidden), 'Sprung #sparplan öffnet die Seite „Rechner“');
   await p.waitForTimeout(300);
-  check((await p.$$eval('#vermoegen > .subnav button', bs => bs.map(x => x.textContent))).includes('Sparplan'), 'Knopf „Sparplan“ in der Leiste „Springen zu“');
+  check((await p.$$eval('#rechner > .subnav button', bs => bs.map(x => x.textContent))).includes('Sparplan'), 'Knopf „Sparplan“ in der Leiste „Springen zu“');
 
   // 1) Rentenformel: 100 € am Monatsanfang, 6 % im Jahr, 10 Jahre, ohne Kosten und Dividenden
   await set(p, { start: 0, rate: 100, years: 10, ret: 6, goal: '', ter: 0, fee: 0, dyn: 0, infl: 2, div: 0 });
@@ -122,7 +122,7 @@ const MONTHS = ['Jänner', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', '
   const m = await open(360);
   const wide = await m.evaluate(() => { const t = document.querySelector('#spOut .table-wrap'); return { doc: document.documentElement.scrollWidth, card: document.getElementById('sparplan').scrollWidth, cw: document.getElementById('sparplan').clientWidth, table: t.scrollWidth, tw: t.clientWidth, cols: getComputedStyle(document.querySelector('#sparplan .sp-in')).gridTemplateColumns.split(' ').length }; });
   check(wide.doc <= 360 && wide.card <= wide.cw + 1 && wide.table <= wide.tw + 1, `Handy 360 px: nichts ragt hinaus, auch die Tabelle nicht (${JSON.stringify(wide)})`);
-  check(wide.cols === 2 && await m.$eval('#sparplan [data-sp-ret="7"]', e => e.innerText.trim() === 'Ø 7 %' && e.getAttribute('aria-label') === 'Welt-Aktien Ø 7 %'), 'Handy: Eingaben in zwei Spalten, Vorgaben kurz (voller Name für Screenreader)');
+  check(wide.cols === 2 && await m.$eval('#sparplan [data-sp-ret="7"]', e => e.innerText.replace(/\s+/g, ' ').trim() === 'Ø 7 %' && e.getAttribute('aria-label') === 'Welt-Aktien Ø 7 %'), 'Handy: Eingaben in zwei Spalten, Vorgaben kurz (voller Name für Screenreader)');
   try { await (await m.$('#sparplan')).screenshot({ path: `${out}/sparplan-360.png` }); } catch { /* Bildschirmfoto nur zur Ansicht */ }
 
   check(!errs.length, `Keine Skriptfehler${errs.length ? ': ' + errs.join(' | ') : ''}`);

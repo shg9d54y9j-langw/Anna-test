@@ -18,7 +18,7 @@
   // Punkte mit Rang: 0 = sofort handeln, 1 = heute prüfen, 2 = gut zu wissen, 3 = Erinnerung
   function items() {
     const out = [], seen = new Set();
-    const add = (rank, tone, text, extra = {}) => { const k = `${extra.sym || ""}|${text}`; if (!seen.has(k)) { seen.add(k); out.push({ rank, tone, text, ...extra }); } };
+    const add = (rank, tone, line, extra = {}) => { const text = line.replace(/(\d) (?=[%€$])/g, "$1\u00a0"), k = `${extra.sym || ""}|${text}`; if (!seen.has(k)) { seen.add(k); out.push({ rank, tone, text, ...extra }); } };
     const today = viennaDay(), tomorrow = addDays(today, 1);
     const hs = holdings(), mine = new Set(hs.map(h => h.sym)), watch = new Set(watched().filter(s => !mine.has(s)));
     // Stops
@@ -52,7 +52,7 @@
       if (a.where === "Depot" && (a.level === "high" || a.level === "warn")) add(a.level === "high" ? 1 : 2, a.level === "high" ? "down" : "warn", window.DTD.smartLine(a), { sym: a.sym });
       if (a.where === "Watchlist" && a.level === "good" && (a.type === "swing" || a.type === "note")) add(2, "up", window.DTD.smartLine(a), { sym: a.sym });
     }
-    // Gebrochene Trends im Depot: dieselbe Einschätzung wie im Portfolio („Verkauf prüfen“), in einer Zeile
+    // Gebrochene Trends im Depot: dieselbe Einschätzung wie im Depot („Verkauf prüfen“), in einer Zeile
     const told = new Set(smart.filter(a => a.where === "Depot" && a.level === "high").map(a => a.sym));
     const sells = (window.DTD.pfSnapshot ? window.DTD.pfSnapshot().rows : []).filter(r => r.x && r.verdict && r.verdict.key === "sell" && !told.has(r.sym));
     if (sells.length === 1) add(1, "down", `${nameOf(sells[0].sym)}: unter der Verkaufslinie (200-Tage-Schnitt) – Verkauf prüfen.`, { sym: sells[0].sym });

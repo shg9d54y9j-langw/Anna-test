@@ -32,7 +32,7 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
   }
   const text = (p, sel) => p.$eval(sel, e => e.innerText.replace(/\s+/g, ' ')).catch(() => '');
 
-  // 1) Volle Bilanz im Bereich Werkzeuge
+  // 1) Volle Bilanz auf der Seite „Suchen“
   const p = await page(full);
   await p.goto(`http://localhost:${port}/#notebilanz`, { waitUntil: 'load' });
   await p.waitForSelector('#ntBody .nt-table', { timeout: 15000 }).catch(() => null);
@@ -53,7 +53,7 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
   try { await (await p.$('#notebilanz')).screenshot({ path: `${out}/bilanz-desk.png` }); } catch { /* Bildschirmfoto nur zur Ansicht */ }
   // „Note lernt dazu“: angepasst, mit Treffsicherheit je Teilnote
   check(/Note lernt dazu/.test(t1) && /Seit 240 Messtagen gemessen – die Gewichte sind zu 50 % an die eigenen Messungen angepasst \(voll ab 360 Tagen\)/.test(t1), `Lernstand: ${(t1.match(/Seit \d+ Messtagen[^.]*\./) || ['fehlt'])[0]}`);
-  const lw = await p.$$eval('#notebilanz .nt-learn tbody tr', r => r.map(x => [...x.cells].map(c => c.innerText.trim())));
+  const lw = await p.$$eval('#notebilanz .nt-learn tbody tr', r => r.map(x => [...x.cells].map(c => c.innerText.replace(/\s+/g, ' ').trim())));
   console.log('  Gewichte:', JSON.stringify(lw));
   const pct = s => parseFloat(s.replace(',', '.'));
   check(lw.length === 6 && lw.every(r => r.length === 5) && lw[0][0] === 'Trend' && lw[0][1] === '25 %' && pct(lw[0][2]) > 25 && /^\+0,0\d\d$/.test(lw[0][3]) && lw[4][0] === 'Experten' && pct(lw[4][2]) < 15 && /^−0,0\d\d$/.test(lw[4][3]) && /^−\d/.test(lw[4][4]), 'Tabelle: Trend stärker, Experten schwächer gewichtet, Treffsicherheit mit Vorzeichen');
@@ -90,7 +90,7 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
   if (link) {
     await link.click(); await p.waitForTimeout(1200);
     const st = await p.evaluate(() => ({ view: [...document.querySelectorAll('.view')].filter(v => !v.hidden).map(v => v.id).join(), top: document.getElementById('notebilanz') ? Math.round(document.getElementById('notebilanz').getBoundingClientRect().top) : null }));
-    check(st.view === 'tools' && st.top !== null && st.top < 260, `Sprung in die Werkzeuge zur Bilanz (Ansicht ${st.view}, oben ${st.top}px)`);
+    check(st.view === 'suchen' && st.top !== null && st.top < 260, `Sprung zur Bilanz auf der Seite „Suchen“ (Ansicht ${st.view}, oben ${st.top}px)`);
   }
 
   // 4) Früher Stand: noch keine Bilanz, Termine

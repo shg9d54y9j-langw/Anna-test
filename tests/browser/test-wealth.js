@@ -62,10 +62,10 @@ const fv = (start, rate, years, r) => { const g = Math.pow(1 + r / 100, 1 / 12) 
   const split = a => [a.b ? ['Anleihen', a.b] : null, a.c ? ['Geldmarkt', a.c] : null].filter(Boolean), said = (q, a) => { const l = split(a); return `${q} % Aktien${100 - q ? `, ${100 - q} % sicherer Teil (${l.length === 1 ? l[0][0] : l.map(([n, v]) => `${v} % ${n}`).join(', ')})` : ''}`; };
 
   const p = await open();
-  // Navigation: eigener Hauptbereich nach dem Portfolio, Abschnitte in der Leiste
-  const nav = await p.evaluate(() => ({ order: [...document.querySelectorAll('.tabs .tab')].map(t => t.dataset.tab).join(), sel: document.querySelector('.tab[aria-selected="true"]').dataset.tab, sub: [...document.querySelectorAll('#vermoegen > .subnav button')].map(x => x.textContent).join('|') }));
-  check(nav.order.startsWith('home,portfolio,vermoegen') && nav.sel === 'vermoegen', `Reiter „Vermögen“ nach dem Portfolio, gewählt (${nav.order})`);
-  check(nav.sub === 'Profil|Musterportfolio|Ausblick|Sparplan|Zeitmaschine|Rebalancing|Forschung|Zinsen & Inflation|Steuern', `Abschnitte: ${nav.sub}`);
+  // Navigation: Seite im Bereich „Geld“ zwischen Haushalt und Rechner, Abschnitte in der Leiste
+  const nav = await p.evaluate(() => ({ order: [...document.querySelectorAll('.tabs .tab')].map(t => t.dataset.view).join(), sel: document.querySelector('.tabs .tab[aria-current="page"]').dataset.view, sub: [...document.querySelectorAll('#vermoegen > .subnav button')].map(x => x.textContent).join('|') }));
+  check(nav.order.endsWith('budget,vermoegen,rechner') && nav.sel === 'vermoegen', `„Vermögen“ im Bereich Geld, gewählt (${nav.order})`);
+  check(/^(Nettovermögen\|)?Profil\|Musterportfolio\|Ausblick\|Rebalancing\|Forschung\|Zinsen & Inflation\|Steuern$/.test(nav.sub), `Abschnitte: ${nav.sub}`);
 
   // Profil → Aktienquote
   const cases = [
@@ -121,10 +121,12 @@ const fv = (start, rate, years, r) => { const g = Math.pow(1 + r / 100, 1 / 12) 
   try { await (await p.$('#wPortfolio')).screenshot({ path: `${out}/wealth-portfolio.png` }); } catch { /* Bildschirmfoto nur zur Ansicht */ }
 
   // Übernahme in den Sparplan-Rechner
-  await p.click('[data-w-act="toSparplan"]'); await p.waitForTimeout(300);
+  await p.click('[data-w-act="toSparplan"]'); await p.waitForTimeout(700);
+  check(await p.evaluate(() => !document.getElementById('rechner').hidden), 'Knopf führt zum Sparplan auf der Seite „Rechner“');
   check(await p.$eval('#spRet', e => e.value) === String(Math.round(exp * 10) / 10), `Rendite ${pc(Math.round(exp * 10) / 10)} im Sparplan-Rechner`);
 
   // Rebalancing (Horizont 10–20 Jahre: 60 % Aktien, 40 % Anleihen)
+  await p.evaluate(() => { location.hash = 'vermoegen'; }); await p.waitForTimeout(600);
   await profile(p, { horizon: '10to20', loss: 30, reaction: 'hold' });
   await p.fill('[data-w-reb="aktien"]', '26000'); await p.fill('[data-w-reb="anleihen"]', '15000'); await p.fill('[data-w-reb="add"]', '2000'); await p.waitForTimeout(150);
   let rb = await txt(p, '#wRebalOut');

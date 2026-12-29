@@ -24,39 +24,49 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
   await p.route(/tradingview|finnhub\.io|news-data|note-track/, r => r.abort());
   await p.goto(`http://localhost:${port}/#home`, { waitUntil: 'load' });
   await p.waitForSelector('#ovSmart .whatsnew', { timeout: 15000 }).catch(() => null);
-  const items = await p.$$eval('#ovSmart .whatsnew .wn-list li b', l => l.map(x => x.textContent));
-  check(items.length >= 15 && items.every(Boolean) && new Set(items).size === items.length, `Karte mit ${items.length} Einträgen (neue und „Früher neu“): ${items.slice(0, 4).join(', ')} …`);
-  const fresh = await p.$$eval('#ovSmart .whatsnew > .wn-list > li', l => l.length), hint = await p.$eval('#ovSmart .whatsnew .card-head', e => e.innerText.replace(/\s+/g, ' '));
-  check(fresh === 4 && /10 Neuerungen/.test(hint), `vier sofort sichtbar, höchstens zehn als neu gezählt (${hint})`);
-  const firstCards = await p.$eval('#ovSmart', e => [...e.children].slice(0, 4).map(c => c.dataset.home).join());
-  check(firstCards === 'brief,depot,start,neu', `Karte steht nach „Heute wichtig“, Depot und Schnellknöpfen (${firstCards})`);
+  const fresh = await p.$$eval('#ovSmart .whatsnew > .wn-list > li b', l => l.map(x => x.textContent)), hint = await p.$eval('#ovSmart .whatsnew .card-head', e => e.innerText.replace(/\s+/g, ' '));
+  const rest = await p.$$eval('#ovSmart .whatsnew details.more li', l => l.length);
+  check(fresh.length === 3 && rest === 7 && /10 Neuerungen/.test(hint), `Startseite: drei sofort sichtbar, höchstens zehn als neu gezählt (${hint}: ${fresh.join(', ')})`);
+  const order = await p.$eval('#ovSmart', e => [...e.children].map(c => c.dataset.home));
+  check(order[order.length - 1] === 'neu', `Karte steht ganz unten, das Eigene zuerst (${order.join()})`);
   try { await (await p.$('#ovSmart .whatsnew')).screenshot({ path: `${out}/neu-phone.png` }); } catch { /* Bildschirmfoto nur zur Ansicht */ }
-  // jeder Link führt an ein vorhandenes Ziel
-  const targets = [...new Set(await p.$$eval('#ovSmart .whatsnew a[href^="#"]', l => l.map(a => a.getAttribute('href'))))];
+  // ganze Liste in den Einstellungen; jeder Link führt an ein vorhandenes Ziel
+  const list = async () => { await p.evaluate(() => { location.hash = 'neues'; }); await p.waitForSelector('#neues .wn-list'); await p.waitForTimeout(350); };
+  await list();
+  const items = await p.$$eval('#neues .wn-list li b', l => l.map(x => x.textContent));
+  check(items.length >= 15 && items.every(Boolean) && new Set(items).size === items.length && fresh.every(t => items.includes(t)), `Einstellungen: alle ${items.length} Neuerungen`);
+  const targets = [...new Set(await p.$$eval('#neues a[href^="#"]', l => l.map(a => a.getAttribute('href'))))];
+  check(targets.length >= 12, `${targets.length} Sprungziele`);
   for (const href of targets) {
-    await p.goto(`http://localhost:${port}/#home`); await p.waitForSelector('#ovSmart .whatsnew', { timeout: 10000 }); await openRows(p, '#ovSmart .whatsnew');
-    if (!(await p.$(`#ovSmart .whatsnew a[href="${href}"]`))) { check(false, `${href}: Link fehlt (unter „Früher neu“?)`); continue; }
-    await tap(p, `#ovSmart .whatsnew a[href="${href}"]`);
-    await p.waitForTimeout(1500);
+    await list();
+    await tap(p, `#neues a[href="${href}"]`);
+    await p.waitForTimeout(1300);
     const id = href.slice(1);
     const st = await p.evaluate(id => { const el = document.getElementById(id); const v = [...document.querySelectorAll('.view')].find(x => !x.hidden); return { ok: !!el && !!v && (el === v || v.contains(el)), view: v && v.id, top: el ? Math.round(el.getBoundingClientRect().top) : null }; }, id);
-    check(st.ok && (st.top === null || st.top < 400), `${href} → Bereich ${st.view}, Ziel oben bei ${st.top}px`);
+    check(st.ok && (st.top === null || st.top < 400), `${href} → Seite ${st.view}, Ziel oben bei ${st.top}px`);
   }
-  // Schnellsuche öffnet sich
-  await p.goto(`http://localhost:${port}/#home`); await p.waitForSelector('#ovSmart .whatsnew', { timeout: 10000 });
-  await openRows(p, '#ovSmart .whatsnew');
-  await tap(p, '#ovSmart .whatsnew [data-wn-act="search"]'); await p.waitForTimeout(200);
+  // Einträge mit eigener Aktion: öffnen Fenster, Mia oder die Schnellsuche
+  const ACTS = { import: /Einlesen/, guide: /Kurze Anleitung/, layout: /Startseite und Bereiche/, account: /Konto|teilen/i, status: /Datenstand/ };
+  for (const [act, want] of Object.entries(ACTS)) {
+    await list(); await tap(p, `#neues [data-wn-act="${act}"]`); await p.waitForTimeout(450);
+    const t = await p.evaluate(() => (document.getElementById('drawer').hidden ? '' : document.getElementById('drawerTitle').textContent));
+    check(want.test(t), `Aktion „${act}“ öffnet „${t}“`);
+    await p.keyboard.press('Escape'); await p.waitForTimeout(450);
+  }
+  await list(); await tap(p, '#neues [data-wn-act="search"]'); await p.waitForTimeout(250);
   check(await p.evaluate(() => document.activeElement && document.activeElement.id === 'qsInput'), 'Schnellsuche öffnet sich mit Fokus');
-  await p.keyboard.press('Escape');
-  // „Mia spricht mit Ihnen“ öffnet Mia
-  await tap(p, '#ovSmart .whatsnew [data-wn-act="mia"]'); await p.waitForTimeout(700);
+  await p.keyboard.press('Escape'); await p.waitForTimeout(250);
+  await list(); await tap(p, '#neues [data-wn-act="mia"]'); await p.waitForTimeout(700);
   check(await p.evaluate(() => { const m = document.getElementById('mia'); return !!m && !m.hidden; }), 'Eintrag zu Mia öffnet das Gespräch');
   await p.keyboard.press('Escape'); await p.waitForTimeout(500);
+  await p.evaluate(() => { location.hash = 'home'; }); await p.waitForSelector('#ovSmart .whatsnew'); await p.waitForTimeout(500);
   // Gelesen: weg und bleibt weg
   await tap(p, '#ovSmart .whatsnew [data-wn-done]'); await p.waitForTimeout(300);
   check(!(await p.$('#ovSmart .whatsnew')), 'Nach „Gelesen“ ausgeblendet');
   await p.reload(); await p.waitForSelector('#ovSmart .card', { timeout: 15000 }); await p.waitForTimeout(500);
   check(!(await p.$('#ovSmart .whatsnew')), 'Bleibt nach dem Neuladen ausgeblendet');
+  await list();
+  check((await p.$$eval('#neues .wn-list li', l => l.length)) === items.length, 'die ganze Liste bleibt in den Einstellungen');
   const ov = await p.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
   check(ov[0] <= ov[1], `Kein seitliches Scrollen (${ov[0]} ≤ ${ov[1]})`);
   check(!errs.length, `Keine Skriptfehler${errs.length ? ': ' + errs.join(' | ') : ''}`);

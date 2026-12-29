@@ -31,7 +31,7 @@ const de = (v, d = 0) => v.toLocaleString('de-DE', { minimumFractionDigits: d, m
     const add = async (k, n, a) => { if (!(await p.$eval('[data-keep="nwNeu"]', d => d.open))) await tap(p, '[data-keep="nwNeu"] > summary'); await p.selectOption('#nwK', k); await p.fill('#nwN', n); await p.fill('#nwA', a); await tap(p, '#nwForm button[type=submit]'); await p.waitForTimeout(150); };
 
     // ---------- Nettovermögen ----------
-    await p.goto(`http://localhost:${port}/#rechner`, { waitUntil: 'load' });
+    await p.goto(`http://localhost:${port}/#netto`, { waitUntil: 'load' });   // steht ganz oben auf der Seite „Vermögen“
     await p.waitForFunction(() => /€/.test((document.querySelector('#nwBody .pf-total b') || {}).textContent || ''));
     say((await text(p, '#nwBody .pf-total')).includes(eur(depot)), `Nettovermögen beginnt mit dem Depot (${eur(depot)})`);
     await add('spar', 'Notgroschen', '1.800');                                     // „hatte ich schon vorher“ ist angehakt

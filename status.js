@@ -61,7 +61,7 @@
     return `<p class="small">${h.level === "ok" ? "Alle Auswertungen sind aktuell." : h.level === "warn" ? "Einzelne Auswertungen kommen verspätet – meist holt der nächste Lauf das nach." : "Mindestens eine Auswertung ist ausgefallen oder ein Lauf ist fehlgeschlagen."} Kurse und Grafiken (TradingView) laufen unabhängig davon in Echtzeit.</p>
       <ul class="ds-list">${rows}</ul>
       ${f.length ? `<h3 class="swing-h3">Fehlgeschlagene Läufe</h3><ul class="ds-list">${f.map(w => `<li class="ds-row"><span class="ds-dot ds-bad" aria-hidden="true"></span><span class="ds-main"><b>${esc(w.name)}</b><span class="muted small">${w.at ? new Date(w.at).toLocaleString("de-AT", { dateStyle: "short", timeStyle: "short" }) : ""}</span></span>${/^https:\/\/github\.com\//.test(w.url || "") ? `<a class="ds-state" href="${esc(w.url)}" target="_blank" rel="noopener noreferrer">Protokoll</a>` : ""}</li>`).join("")}</ul>` : ""}
-      <p class="hint">Geprüft vom Workflow „Daten-Status“ alle zwei Stunden (zuletzt ${ago(S.updated)}); das Alter oben rechnet die Seite laufend neu. Ausfälle und ihre Behebung kommen aufs Handy, wenn Meldungen mit ntfy eingerichtet sind (Portfolio → Benachrichtigungen). Am Wochenende ruhen die meisten Läufe – das zählt nicht als Verspätung.</p>`;
+      <p class="hint">Geprüft vom Workflow „Daten-Status“ alle zwei Stunden (zuletzt ${ago(S.updated)}); das Alter oben rechnet die Seite laufend neu. Ausfälle und ihre Behebung kommen aufs Handy, wenn Meldungen mit ntfy eingerichtet sind (Einstellungen → Benachrichtigungen). Am Wochenende ruhen die meisten Läufe – das zählt nicht als Verspätung.</p>`;
   }
   async function load(force) {
     const d = await window.DTD.shared.load("status", force);

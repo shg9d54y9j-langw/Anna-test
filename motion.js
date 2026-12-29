@@ -24,7 +24,7 @@
   }
 
   // Umschalter: Das helle Feld gleitet von der alten zur neuen Auswahl, auch wenn die Leiste inzwischen neu gezeichnet wurde
-  const ON = '[aria-selected="true"], [aria-pressed="true"]';
+  const ON = '[aria-current="page"], [aria-pressed="true"]';
   const place = b => (b && b.offsetWidth ? { x: b.offsetLeft, y: b.offsetTop, w: b.offsetWidth } : null);
   function slide(b, from) {
     const to = place(b);

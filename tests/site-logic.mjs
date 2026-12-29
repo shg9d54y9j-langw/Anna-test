@@ -1,4 +1,5 @@
-// Rechnungen und Sätze der Seite ohne Browser prüfen: Haushaltsbuch (budget.js), Kontoauszug (budget-import.js), Erinnerungen
+// Rechnungen und Sätze der Seite ohne Browser prüfen: Haushaltsbuch (budget.js), Kontoauszug und Mitteilungen (budget-import.js,
+// mitteilungen.js), Erinnerungen
 // (reminders.js), Einstiegsplan (plan.js – muss Aktie für Aktie dasselbe sagen wie der Swing-Planer im Skript), Börsen-Feiertage
 // (app.js – müssen zu den Listen des Trend-Bots passen), Rechner (rechner.js), Zeitmaschine (zeitmaschine.js), Depot-Risiko (modell.js)
 // und was Mia davon versteht (mia-rechnen.js). Jede Zahl wird hier auf einem anderen Weg nachgerechnet. Alle Beträge, Konten und
@@ -127,6 +128,97 @@ const plain = x => JSON.parse(JSON.stringify(x));
     [["12-27", "out", 22.15, "Lidl Dienstl", "food"], ["12-26", "in", 1900, "Arbeitgeber", "gehalt"]], "Auszug mit Vorspann");
   same(run(Buffer.from("Buchungstag;Buchungstext;Soll;Haben;Saldo\n27.12.2026;PENNY SAGT DANKE 4321;17,80;;1.000,00\n26.12.2026;Einzahlung;;300,00;1.000,00")).l,
     [["12-27", "out", 17.8, "Penny", "food"], ["12-26", "in", 300, "Einzahlung", ""]], "Auszug mit Soll und Haben");
+}
+
+// ---------- 2b. Mitteilungen anderer Apps ----------
+// Banken veröffentlichen ihre Texte nicht: alle Beispiele sind erfunden, in vielen Schreibweisen
+{
+  const fxRate = { USD: 1.07, CHF: .94 };
+  const { D, mem, at } = site(["budget.js", "trimport.js", "budget-import.js", "mitteilungen.js"], { now: "2026-12-29T18:00:00", dtd: { pfRateOn: c => fxRate[c] || null }, extra: { $: () => null, openDrawer() {}, closeDrawer() {}, navigator: {} } });
+  const N = D.notices, I = D.budgetImport, B = D.budget, one = s => N.read({ d: "2026-12-28", hm: "14:23", parts: s.split(/\s*[;|]\s*/) });
+  const short = x => (x.skip ? `– ${x.skip}` : x.order ? `Order ${x.order.side} ${x.order.q} ${x.order.name} ${x.order.p} ${x.order.cur}` : `${x.t} ${x.a} ${x.cur} ${I.merchant(x.who, "") || x.who || "?"} ${B.catOf(x.who, x.t) || B.catOf(x.rest, x.t, true) || "?"}`);
+  for (const [text, want] of [
+    // Karte
+    ["George; Kartenzahlung; 23,40 € bei BILLA DANKT 1234 WIEN", "out 23.4 EUR Billa food"],
+    ["Kartenzahlung; Sie haben EUR 12,90 bei HOFER bezahlt. Verfügbar: EUR 1.234,56", "out 12.9 EUR Hofer food"],
+    ["ELBA; Umsatz auf Ihrem Konto: -61,20 EUR, OMV TANKSTELLE GRAZ. Kontostand: 512,33 EUR", "out 61.2 EUR OMV Tankstelle mobil"],
+    ["N26; Du hast 9,99 € bei Spotify ausgegeben 🎵", "out 9.99 EUR Spotify abo"],
+    ["Revolut; Amazon; Du hast 34,99 € bei Amazon bezahlt. Dein Guthaben: 201,10 €", "out 34.99 EUR Amazon shop"],
+    ["Revolut; 🛒 Paid €12.40 at Lidl; Spending today: €20.10", "out 12.4 EUR Lidl food"],
+    ["Trade Republic; Kartenzahlung; Du hast 7,80 € bei McDonald's bezahlt. 0,08 € Saveback gesammelt", "out 7.8 EUR McDonald's out"],
+    ["Klarna; Deine Zahlung von 49,90 € an H&M war erfolgreich", "out 49.9 EUR H&M shop"],
+    ["Neue Kartenzahlung; Betrag: 54,10 EUR; Händler: MEDIA MARKT WIEN; Datum: 28.12.2026", "out 54.1 EUR Media Markt shop"],
+    ["Ihre Karte wurde mit 23,40 EUR belastet (BILLA DANKT 1234).", "out 23.4 EUR Billa food"],
+    ["SPAR DANKT 4711 € 18,90", "out 18.9 EUR Spar food"],
+    ["Apple Pay; Uber Eats; 21,30 €", "out 21.3 EUR Uber Eats out"],
+    ["Payment to Uber; €14.20", "out 14.2 EUR Uber mobil"],
+    ["Paid €1,249.00 at IKEA", "out 1249 EUR Ikea shop"],
+    ["LIBRO; 7,99", "out 7.99 EUR Libro shop"],
+    ["Kartenzahlung; 45,00 CHF (47,90 €) bei SBB", "out 47.9 EUR SBB mobil"],
+    ["Tesco; £4.50", "out 4.5 GBP Tesco food"],
+    ["Du hast 7,80 € bezahlt und 0,08 € Cashback erhalten; Bäckerei Beispiel", "out 7.8 EUR Bäckerei Beispiel food"],
+    // Geld kommt
+    ["Geldeingang; Beispiel GmbH hat Ihnen 2.400,00 € überwiesen", "in 2400 EUR Beispiel ?"],
+    ["Paul sent you €20.00", "in 20 EUR Paul ?"],
+    ["Überweisung von Paul Beispiel: 50,00 €", "in 50 EUR Paul Beispiel ?"],
+    ["Gehaltseingang; 2.300,00 EUR wurden Ihrem Konto gutgeschrieben", "in 2300 EUR Gehalt gehalt"],
+    ["Amazon hat Ihnen 30,00 € zurückerstattet", "in 30 EUR Amazon sonst"],
+    // Geld geht
+    ["Überweisung gesendet; Du hast 25,00 € an Paul Beispiel überwiesen", "out 25 EUR Paul Beispiel ?"],
+    ["Lastschrift; Wien Energie GmbH hat 89,00 € abgebucht", "out 89 EUR Wien Energie wohnen"],
+    ["PayPal; Sie haben 29,99 € an Zalando gezahlt. Der Betrag wird von Ihrem Bankkonto abgebucht.", "out 29.99 EUR Zalando shop"],
+    // keine Zahlung
+    ["Kartenzahlung abgelehnt; 23,40 € bei BILLA. Zu wenig Guthaben.", "– fail"],
+    ["Ihre TAN lautet 123456 für EUR 120,00 an Zalando", "– ask"],
+    ["Bitte bestätigen Sie die Zahlung von 49,90 € an H&M in der App", "– ask"],
+    ["Paul Beispiel bittet dich um 12,00 €", "– ask"],
+    ["Ihr Kontostand beträgt 1.234,56 €", "– balance"],
+    ["Netflix: 13,99 € werden am 02.01.2027 abgebucht", "– later"],
+    ["Ihre Rechnung über 49,90 € ist da", "– later"],
+    ["NVIDIA ist um 5 % auf 162,30 € gestiegen", "– quote"],
+    ["Nur heute: 20 € Rabatt bei Zalando", "– ad"],
+    ["Neue Nachricht von Ihrem Berater", "– none"],
+    // Orders
+    ["Trade Republic; Order ausgeführt; Du hast 2 Aktien von NVIDIA zu 142,30 € gekauft", "Order buy 2 NVIDIA 142.3 EUR"],
+    ["Trade Republic; Deine Order wurde ausgeführt: 2 Apple zu 212,30 € gekauft", "Order buy 2 Apple 212.3 EUR"],
+    ["Sparplan ausgeführt; 0,5 Stück iShares Core MSCI World für 50,00 €", "Order buy 0.5 iShares Core MSCI World 100 EUR"],
+    ["Verkauf ausgeführt: 10 Stück Porr AG zu 27,45 EUR", "Order sell 10 Porr AG 27.45 EUR"],
+    ["Deine Limit-Order für Rheinmetall wurde ausgeführt", "– order"],
+  ]) same(short(one(text)), want, `Mitteilung „${text}“`);
+  // ganze Dateien: Datum in vielen Schreibweisen, Umbrüche, Bildschirmfoto, doppelt Gemeldetes
+  const pays = t => N.digest(t).pays.map(x => `${x.d} ${x.hm || "--:--"} ${x.t} ${x.a} ${x.who}`);
+  same(pays("29.12.2026, 14:23; Kartenzahlung; Du hast 23,40 € bei Billa bezahlt\n29.12.2026 um 14:23; BILLA; 23,40 €\n27. Dez. 2026 um 18:00; Geldeingang; Paul Beispiel hat Ihnen 50,00 € überwiesen\n27.12.26, 18:01; Ihr Kontostand beträgt 1.234,56 €"),
+    ["2026-12-29 14:23 out 23.4 Billa", "2026-12-27 18:00 in 50 Paul Beispiel"], "Datei: Bank und Wallet melden dieselbe Zahlung nur einmal");
+  same(pays("Dec 28, 2026 at 2:23\u202fPM; Card payment; €12.40 at Lidl\n12/28/2026, 9:05 AM; Payment; €5.00 to Uber\n2026-12-28T09:05:11+01:00; Kartenzahlung; 9,99 € bei Spotify"), ["2026-12-28 14:23 out 12.4 Lidl", "2026-12-28 09:05 out 5 Uber", "2026-12-28 09:05 out 9.99 Spotify"], "Datei: englische Daten und ISO");
+  same(pays("29.12.2026, 14:23\nKartenzahlung\nDu hast 23,40 € bei Billa bezahlt\nVerfügbar: 1.200,00 €\n29.12.2026, 15:10\nKartenzahlung\n12,90 € bei HOFER"), ["2026-12-29 14:23 out 23.4 Billa", "2026-12-29 15:10 out 12.9 HOFER"], "Datei: Umbruch in der Mitteilung");
+  same(pays("Kartenzahlung\n14:23\nDu hast 23,40 € bei Billa\nbezahlt. Verfügbar: 1.200,00 €\nGeldeingang\nGestern, 09:12\nPaul Beispiel hat Ihnen 50,00 € überwiesen"), ["2026-12-29 14:23 out 23.4 Billa", "2026-12-28 09:12 in 50 Paul Beispiel"], "Bildschirmfoto: Uhrzeit neben der Überschrift");
+  same(pays("BILLA 23,40 €\nHOFER 12,90 €"), ["2026-12-29 --:-- out 23.4 BILLA", "2026-12-29 --:-- out 12.9 HOFER"], "Text: je Zeile eine Zahlung");
+  same(pays("29.12.2026, 08:01; Trafik Huber; 3,20 €\n29.12.2026, 08:01; Trafik Huber; 3,20 €\n29.12.2026, 17:40; Trafik Huber; 3,20 €").length, 2, "Doppelt gesammelt zählt einmal, der zweite Besuch extra");
+  same(N.digest("30.12.2026, 08:00; Kartenzahlung; 5,00 € bei Billa").left[0].skip, "future", "Datum in der Zukunft bleibt draußen");
+  ok(N.looksLike("29.12.2026, 14:23; Kartenzahlung; 23,40 € bei Billa") && !N.looksLike("Buchungsdatum;Partnername;Betrag;Währung\n12.12.2026;BILLA DANKT 0001234;-45,00;EUR") && !N.looksLike('27.12.2026;"Bezahlung Karte 26.12. 18:22 K002 SPAR DANKT 4711";27.12.2026;-18,90;EUR;27.12.2026 04:11:22:333'), "Mitteilungen und Kontoauszug werden unterschieden");
+  // Abgleich mit dem Haushaltsbuch
+  const file = "26.12.2026, 10:00; Kartenzahlung; 23,40 € bei Billa\n26.12.2026, 12:00; Kartenzahlung; 40,00 $ bei Steam\n26.12.2026, 13:00; Umbuchung; 200,00 € auf Ihr Sparkonto\n26.12.2026, 14:00; Kartenzahlung; 3,00 $ bei Kiosk";
+  const r = plain(I.notes(file));
+  same(r.list.map(e => [e.n, e.a, e.c, e.own, e.was || ""]), [["Billa", 23.4, "food", false, ""], ["Steam", 37.38, "fun", false, "40,00 USD"], ["Umbuchung", 200, "save", true, ""], ["Kiosk", 2.8, null, false, "3,00 USD"]].map(x => { const e = r.list.find(y => y.n === x[0]); return [x[0], x[1], e && x[2] === null ? e.c : x[2], x[3], x[4]]; }), "Mitteilungen → Buchungen, Dollar zum Kurs umgerechnet");
+  ok(r.list.every(e => N.isMark(e.h)) && N.isFx(r.list[1].h) && !N.isFx(r.list[0].h), "Prüfwerte: umgerechnete Zahlungen sind erkennbar");
+  same(B.addMany(r.list.filter(e => !e.own).map(e => ({ t: e.t, a: e.a, d: e.d, c: e.c || "other", n: e.n, h: e.h }))), 3, "drei Buchungen übernommen");
+  N.remember(r.list.map(e => e.h));
+  const again = plain(I.notes(`${file}\n27.12.2026, 09:00; Kartenzahlung; 4,10 € bei Trafik Beispiel`));
+  same([again.list.map(e => e.a), again.skip.known], [[4.1], 4], "dieselbe Datei noch einmal: nur Neues, auch die abgewählte Umbuchung nicht wieder");
+  ok(N.daysSince() === 0, "zuletzt eingelesen: heute");
+  // der Kontoauszug danach: dieselben Zahlungen, später gebucht und mit dem Kurs der Bank
+  const csv = (rows, head = "Buchungsdatum;Partnername;Betrag;Währung") => plain(I.entries(I.read([head, ...rows].join("\n"))));
+  at("2027-01-04T10:00:00");
+  same(csv(["28.12.2026;BILLA DANKT 0001234;-23,40;EUR", "30.12.2026;STEAM GAMES;-37,90;EUR", "28.12.2026;HOFER DANKT 0567;-41,10;EUR", "04.01.2027;BILLA DANKT 0001234;-23,40;EUR"]).list.map(e => [e.n, e.a]), [["Hofer", 41.1], ["Billa", 23.4]], "Kontoauszug nach den Mitteilungen: keine Buchung doppelt, spätere mit gleichem Betrag bleibt");
+  // umgekehrt: erst der Kontoauszug oder von Hand, dann die Mitteilung
+  B.addMany([{ t: "out", a: 12.9, d: "2026-12-30", c: "food", n: "Hofer", h: "abc123def" }]); B.add({ t: "out", a: 8.5, d: "2026-12-30", c: "out", n: "Mittagessen" });
+  same(plain(I.notes("28.12.2026, 10:00; Kartenzahlung; 12,90 € bei HOFER\n30.12.2026, 12:10; Kartenzahlung; 8,50 € bei Gasthaus Beispiel\n30.12.2026, 12:40; Kartenzahlung; 8,50 € bei Gasthaus Beispiel")).list.map(e => [e.d, e.a]), [["2026-12-30", 8.5]], "Mitteilung zu schon Gebuchtem zählt nicht, jeder Eintrag deckt nur eine");
+  // eine Mitteilung in der Eingabezeile
+  same(plain(I.single("Kartenzahlung: 23,40 € bei Billa. Verfügbar: 1.204,55 €") || []).map(e => [e.t, e.a, e.c, e.n, e.sure]), [["out", 23.4, "food", "Billa", true]], "Eingabezeile: der Kontostand zählt nicht als Ausgabe");
+  ok(I.single("45 Billa") === null && I.single("Miete 750 jeden Monat am 1.") === null && I.single("gestern 60 Euro getankt und 12 Kaffee") === null, "Eingabezeile: eigene Sätze liest weiter das Haushaltsbuch");
+  ok(!/Billa|Beispiel|23/.test(mem["dtd-notice"]), "gemerkt werden nur Prüfwerte, kein Text und kein Betrag");
+  // Stichwörter: ganze Wörter statt Wortteile
+  for (const [t, want] of [["Überweisung über 40 Euro", null], ["Uber", "mobil"], ["Buchung 123", null], ["Kaffee bei Hofer", "food"], ["Einkauf bei Ikea", "shop"], ["ÖBB Ticket", "mobil"]]) same(B.catOf(t), want, `Kategorie „${t}“`);
 }
 
 // ---------- 3. Erinnerungen ----------
@@ -327,6 +419,21 @@ const near = (a, b, eps = 1e-9) => Number.isFinite(a) && Number.isFinite(b) && M
   same(W.TOPICS.filter(t => W.match(low(t.q)) !== t).map(t => `${t.id} → ${(W.match(low(t.q)) || {}).id}`), [], "Wissen: jedes Suchmuster trifft die eigene Beispielfrage");
   for (const [t, want] of [["Welche Gefahr hat der Dollar für meine Aktien", "waehrung"], ["Soll ich kaufen was schon stark gestiegen ist", "momentum"], ["Was wird in 20 Jahren aus 200 Euro im Monat", "zinseszins"], ["Wie kann ich mehr sparen", "sparen"], ["Wie oft soll ich mein Depot umschichten", "ausgleich"], ["45 Euro bei Billa", undefined]]) same((W.match(low(t)) || {}).id, want, `Wissen „${t}“`);
   for (const [t, want] of [["Was wäre, wenn ich vor 20 Jahren begonnen hätte?", 20], ["Hätte ich vor 1 Jahr angefangen", 1], ["Was wäre, wenn ich vor zehn Jahren investiert hätte", 10], ["Hätte ich vor fünfzehn Jahren begonnen", 15], ["Zeitmaschine", 20], ["Vor 3 Jahren war ich in Wien", null]]) same(R.parseTime(low(t)), want, `Rückblick „${t}“`);
+}
+
+// ---------- 10. Lexikon: Begriffe finden, wie jemand danach fragt ----------
+{
+  const items = { AAPL: { sym: "AAPL", vol60: 24.31, beta: 1.12, d200: -3.4, mdd: 21.5 } }, funds = { AAPL: { pe: 38.04, div: 0.4 }, KEINE: { div: 0 } };
+  const { D } = site(["glossary.js"], { now: "2026-12-14T10:00:00", dtd: { shared: { item: s => items[s] || (s === "KEINE" ? { sym: s } : null), fund: s => funds[s] || null } } }), G = D.terms;
+  const src = read("glossary.js"), keys = [...src.slice(src.indexOf("const TERMS = {"), src.indexOf("const AKA = {")).matchAll(/^ {4}"?([a-z0-9-]+)"?: \{ g:/gm)].map(m => m[1]), low = t => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ß/g, "ss");
+  ok(keys.length >= 50 && keys.every(k => { const T = G.info(k); return T && T.g && T.t && T.what.length > 30 && /[.!?…]$/.test(T.what); }), `Lexikon: ${keys.length} Begriffe vollständig`);
+  ok(keys.filter(k => !k.startsWith("n-")).every(k => !/\b(Sie|Ihr|Ihre[mnrs]?)\b/.test([G.info(k).what, G.info(k).read, G.info(k).tip].filter(Boolean).join(" "))), "Lexikon: ohne direkte Anrede, damit es auch per Du passt");
+  for (const [w, k] of [["ETF", "etf"], ["Aktie", "aktie"], ["KGV", "kgv"], ["Kurs-Gewinn-Verhältnis", "kgv"], ["Dividende", "dividende"], ["Dividendenrendite", "dividende"], ["Stop-Loss", "stop"], ["Stop", "stop"], ["Verkaufslinie", "stop"], ["200-Tage-Schnitt", "d200"], ["50-Tage-Linie", "ma"], ["Beta", "beta"], ["Volatilität", "schwankung"], ["Limit-Order", "order"], ["Limit", "order"],
+    ["Spread", "spread"], ["KESt", "kest"], ["Kapitalertragsteuer", "kest"], ["steuereinfach", "steuereinfach"], ["CFDs", "hebel"], ["Day-Trading", "swing"], ["Swingtrade", "swing"], ["Kaufzone", "kaufzone"], ["DAX", "index"], ["S&P 500", "index"], ["Diversifikation", "streuung"], ["ISIN", "isin"], ["Staatsanleihe", "anleihe"], ["Zinsen", "zinsen"], ["Tagesgeld", "tagesgeld"], ["Börsenwert", "boersenwert"],
+    ["Gesamtnote", "note"], ["Momentum", "momentum"], ["Drawdown", "rueckgang"], ["Quartalszahlen", "zahlen"], ["mein Risiko", ""], ["heute zu tun", ""], ["Bitcoin", ""], ["Billa", ""], ["", ""]]) same(G.find(low(w)), k, `Lexikon: „${w}“`);
+  for (const [t, k] of [["Wie hoch ist das KGV der Apple Aktie?", "kgv"], ["Wie stark schwankt Apple", "schwankung"], ["Welche Dividende zahlt Apple", "dividende"], ["Wann soll ich Apple kaufen?", ""], ["Betabel", ""]]) same(G.find(low(t), "value"), k, `Kennzahl im Satz „${t}“`);
+  same([G.value("kgv", "AAPL"), G.value("dividende", "AAPL"), G.value("dividende", "KEINE"), G.value("schwankung", "AAPL"), G.value("spread", "AAPL"), G.value("kgv", "FEHLT")], ["KGV 38,0", "Dividendenrendite 0,4 %", "zahlt derzeit keine Dividende", "Schwankung 24,3 % pro Jahr", "", ""], "Lexikon: Wert der Aktie");
+  same(G.strip("wie hoch ist das kgv der apple aktie", "kgv").replace(/\s+/g, " "), "wie hoch ist das der apple aktie", "Lexikon: Begriff aus dem Satz genommen");
 }
 
 if (bad.length) { console.log(`\n${bad.length} von ${n} Prüfungen fehlgeschlagen.`); process.exit(1); }

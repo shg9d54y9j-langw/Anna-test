@@ -3,6 +3,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
+const { offline } = require('./helpers');
 // Testdaten: feste Dateien in tests/browser/fixtures, abgeleitete aus make-fixtures.mjs (FIXTURES_TMP)
 const FX = { 'stocks-2053.json': 'stocks.json', 'fund-cty.json': 'fund.json', 'swing-2053.json': 'swing.json', 'fund-earn.json': 'fund-earn.json' };
 const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(process.env.FIXTURES_TMP || '/tmp/rojko-fixtures', n));
@@ -23,12 +24,11 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
   const b = await chromium.launch(), errs = [], fails = [];
   const check = (ok, msg) => { console.log(`${ok ? '✓' : '✗'} ${msg}`); if (!ok) fails.push(msg); };
   async function page(hist, vp = { width: 1280, height: 900 }) {
-    const p = await (await b.newContext({ viewport: vp })).newPage();
+    const ctx = await b.newContext({ viewport: vp });
+    await offline(ctx, { 'stock-data/stocks.json': stocksTxt, 'fund-data/fund.json': fund });
+    const p = await ctx.newPage();
     p.on('pageerror', e => errs.push(e.message));
     await p.addInitScript(h => { if (!localStorage.getItem('seeded')) { localStorage.setItem('seeded', '1'); localStorage.setItem('dtd-portfolio', JSON.stringify([{ id: 'a', sym: 'NVDA', buy: 150, qty: 10 }, { id: 'b', sym: 'KO', buy: 60, qty: 10 }])); if (h) localStorage.setItem('dtd-pf-hist', JSON.stringify({ v: 1, days: h })); } }, hist);
-    await p.route('**/stock-data/stocks.json*', r => r.fulfill({ status: 200, contentType: 'application/json', body: stocksTxt }));
-    await p.route('**/fund-data/fund.json*', r => r.fulfill({ status: 200, contentType: 'application/json', body: fund }));
-    await p.route(/tradingview|finnhub\.io|news-data|note-track|swing\.json|note-recent/, r => r.abort());
     return p;
   }
   const p = await page(days);

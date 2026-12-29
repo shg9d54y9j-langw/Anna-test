@@ -87,6 +87,8 @@ const stocks = fs.readFileSync(path.join(__dirname, 'fixtures', 'stocks.json'), 
   const field = await q.$eval('#pfPushText', e => ({ hidden: e.hidden, v: e.value })).catch(() => ({ hidden: true, v: '' }));
   check(await q.$eval('#pfPushText', e => getComputedStyle(e).display !== 'none'), 'Ersatzfeld sichtbar');
   check(!field.hidden && parseWatch(field.v) && parseWatch(field.v).d.length === 2, 'ohne Zwischenablage: Liste im Feld zum Markieren');
+  await q.evaluate(() => window.dispatchEvent(new CustomEvent('dtd:shared', { detail: 'stocks' }))); await q.waitForTimeout(400);
+  check(await q.evaluate(() => { const a = document.activeElement; return a.id === 'pfPushText' && a.value.length > 10 && a.selectionEnd === a.value.length; }), 'Feld bleibt markiert, auch wenn gerade Daten eintreffen');
 
   check(!requests.some(r => r.includes(topic) || r.includes(topic2) || /"d":\["NVDA"/.test(r)), 'Kanalname und Push-Liste verlassen den Browser nicht');
   check(!errs.length, `Keine Skriptfehler${errs.length ? ': ' + errs.join(' | ') : ''}`);

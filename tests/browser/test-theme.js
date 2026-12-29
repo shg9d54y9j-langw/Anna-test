@@ -5,6 +5,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
+const { tap } = require('./helpers');
 const stocks = fs.readFileSync(path.join(__dirname, 'fixtures', 'stocks.json'), 'utf8');
 const LIGHT = 'rgb(244, 245, 247)', DARK = 'rgb(16, 22, 29)';
 
@@ -22,7 +23,7 @@ const LIGHT = 'rgb(244, 245, 247)', DARK = 'rgb(16, 22, 29)';
     await p.waitForTimeout(500);
     return p;
   }
-  const state = p => p.evaluate(() => ({ theme: document.documentElement.dataset.theme, bg: getComputedStyle(document.body).backgroundColor, meta: document.querySelector('meta[name="theme-color"]').content, pref: window.RojkoTheme.get(), series: PAL.series1, label: document.querySelector('.theme-btn').getAttribute('aria-label'), shown: getComputedStyle(document.querySelector('.theme-btn')).display !== 'none' }));
+  const state = p => p.evaluate(() => ({ theme: document.documentElement.dataset.theme, bg: getComputedStyle(document.body).backgroundColor, meta: document.querySelector('meta[name="theme-color"]').content, pref: window.RojkoTheme.get(), series: PAL.series1, label: (document.querySelector('[data-theme-set][aria-pressed="true"]') || {}).textContent || '', old: !!document.querySelector('.appbar .theme-btn'), hash: location.hash }));
   const isLight = s => s.theme === 'light' && s.bg === LIGHT && s.meta === '#ffffff';
   const isDark = s => s.theme === 'dark' && s.bg === DARK && s.meta === '#171f28';
   const reload = (p, what) => Promise.all([p.waitForNavigation({ waitUntil: 'load' }), what()]).then(() => p.waitForTimeout(300));
@@ -37,37 +38,35 @@ const LIGHT = 'rgb(244, 245, 247)', DARK = 'rgb(16, 22, 29)';
   s = await state(l);
   check(isLight(s) && s.pref === 'light', `Gerät hell: hell (${s.bg})`);
 
-  // Schalter in der Kopfzeile: hell → dunkel → wie das Gerät → hell
-  check(s.shown && /hell/i.test(s.label), `Schalter beschriftet: ${s.label}`);
-  await reload(d, () => d.click('.theme-btn'));
+  // Wahl in den Einstellungen: hell → dunkel → wie das Gerät → hell
+  const choose = async (p, k) => { if (!/einstellungen/.test(await p.evaluate(() => location.hash))) { await p.click('#setBtn'); await p.waitForSelector('[data-theme-set]'); await p.waitForTimeout(400); } await tap(p, `[data-theme-set="${k}"]`); };
+  await d.click('#setBtn'); await d.waitForSelector('[data-theme-set]'); await d.waitForTimeout(400);
   s = await state(d);
-  check(s.pref === 'dark' && isDark(s) && s.series !== lightSeries && /dunkel/i.test(s.label), `1. Tippen: dunkel, Seite neu geladen, Diagrammfarben ziehen mit (${s.bg}, ${s.series})`);
-  await d.click('.theme-btn'); await d.waitForTimeout(400);   // wie das Gerät: auch dunkel, also kein Neuladen nötig
+  check(!s.old && s.label === 'Hell', `kein Schalter mehr in der Kopfzeile, in den Einstellungen ist „${s.label}“ gewählt`);
+  await reload(d, () => choose(d, 'dark'));
   s = await state(d);
-  check(s.pref === 'auto' && isDark(s) && /wie das Gerät/i.test(s.label), `2. Tippen: wie das Gerät (${s.theme})`);
-  await d.reload({ waitUntil: 'load' });
+  check(s.pref === 'dark' && isDark(s) && s.series !== lightSeries && s.label === 'Dunkel' && s.hash === '#einstellungen', `Dunkel: Seite neu geladen und noch offen, Diagrammfarben ziehen mit (${s.bg}, ${s.series})`);
+  await choose(d, 'auto'); await d.waitForTimeout(400);   // wie das Gerät: auch dunkel, also kein Neuladen nötig
+  s = await state(d);
+  check(s.pref === 'auto' && isDark(s) && s.label === 'Wie das Gerät', `Wie das Gerät (${s.theme})`);
+  await d.reload({ waitUntil: 'load' }); await d.waitForTimeout(300);
   s = await state(d);
   check(s.pref === 'auto' && isDark(s), 'Wahl bleibt nach dem Neuladen');
-  await reload(d, () => d.click('.theme-btn'));
+  await reload(d, () => choose(d, 'light'));
   s = await state(d);
-  check(s.pref === 'light' && isLight(s), '3. Tippen: wieder hell');
+  check(s.pref === 'light' && isLight(s), 'wieder hell');
 
-  // Handy: kein Schalter in der Kopfzeile, dafür unter „Seite anpassen“
+  // Handy: gleicher Weg über das Zahnrad
   const m = await page('light', { width: 390 });
+  await reload(m, () => choose(m, 'dark'));
   s = await state(m);
-  check(!s.shown && isLight(s), 'Handy: Kopfzeile ohne Schalter');
-  await m.$eval('#home .home-custom [data-layout-open]', e => e.scrollIntoView({ block: 'center' })); await m.click('#home .home-custom [data-layout-open]');
-  await m.waitForSelector('#layBody [data-theme-set="dark"]');
-  await m.waitForTimeout(400);
-  await reload(m, () => m.click('#layBody [data-theme-set="dark"]'));
-  s = await state(m);
-  check(s.pref === 'dark' && isDark(s), '„Seite anpassen“ stellt auf dunkel');
+  check(s.pref === 'dark' && isDark(s), 'Handy: über das Zahnrad auf dunkel gestellt');
 
   // alte Wahl aus dem früheren Design (ohne Vermerk „papier“): einmalig hell, danach zählt die eigene Wahl wieder
   const o = await page('light', { seed: { 'dtd-theme': 'dark' } });
   s = await state(o);
   check(s.pref === 'light' && isLight(s) && await o.evaluate(() => localStorage.getItem('dtd-look') === '"papier"' && localStorage.getItem('dtd-theme') === null), 'alte Wahl „dunkel“ gilt im neuen Design einmalig nicht');
-  await reload(o, () => o.click('.theme-btn'));
+  await reload(o, () => choose(o, 'dark'));
   await o.reload({ waitUntil: 'load' });
   s = await state(o);
   check(s.pref === 'dark' && isDark(s), 'danach bleibt die eigene Wahl bestehen');

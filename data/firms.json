@@ -1,6 +1,6 @@
 {
  "asOf": "2026-12-28",
- "note": "Firmen-Steckbriefe für die Theorie-Seite: Fakten aus Firmenangaben und Presse, Stand siehe asOf. Rollen: leader = Marktführer, supplier = Zulieferer (verdient, egal wer gewinnt), challenger = Herausforderer, spec = spekulativ. Auch Firmen von Börsen außerhalb von eToro (listing = Börse, tv = TradingView-Symbol für den Kurs-Link). Keine Kaufempfehlung. Alle Kürzel kommen automatisch in die Aktien-Daten (scripts/stock-universe.mjs).",
+ "note": "Firmen-Steckbriefe für die Theorie-Seite: Fakten aus Firmenangaben und Presse, Stand siehe asOf. Rollen: leader = Marktführer, supplier = Zulieferer (verdient, egal wer gewinnt), challenger = Herausforderer, spec = spekulativ. Auch Firmen von Börsen außerhalb von eToro (listing = Börse, tv = TradingView-Symbol für den Kurs-Link). Keine Kaufempfehlung. skip = geprüft und abgelehnt, Kürzel mit kurzem Grund: erscheint nicht mehr als Kaufidee. Alle Kürzel kommen automatisch in die Aktien-Daten (scripts/stock-universe.mjs).",
  "firms": {
   "NVDA": {
    "name": "NVIDIA",
@@ -1642,5 +1642,10 @@
   "BIIB",
   "TRMD-A.CO",
   "BAVA.CO"
- ]
+ ],
+ "skip": {
+  "BATRK": "Sportverein ohne eigene Wachstumsgeschichte (geprüft 28.12.2026)",
+  "MCG.L": "Übernahmeangebot, der Kurs klebt am Angebotspreis (geprüft 28.12.2026)",
+  "PETS.L": "Kurssprung aus einem einmaligen Ereignis (geprüft 28.12.2026)"
+ }
 }

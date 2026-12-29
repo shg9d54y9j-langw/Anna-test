@@ -210,7 +210,7 @@ export async function main() {
   if (!/^[A-Za-z0-9_-]{12,64}$/.test(topic)) { log("::warning::NTFY_TOPIC ungültig: 12 bis 64 Zeichen aus Buchstaben, Ziffern, - und _ – am besten in der Seite erzeugen lassen."); return 0; }
   const cfg = parseWatch(env.PUSH_WATCH);
   const mode = env.NOTIFY_MODE || "events";
-  if (!cfg && mode !== "test" && mode !== "status") { log("::warning::Secret PUSH_WATCH fehlt oder ist ungültig – in der Seite unter Portfolio → Benachrichtigungen „Push-Liste kopieren“ und als Secret eintragen."); return 0; }
+  if (!cfg && mode !== "test" && mode !== "status") { log("::warning::Secret PUSH_WATCH fehlt oder ist ungültig – in der App unter Einstellungen → Benachrichtigungen „Push-Liste kopieren“ und als Secret eintragen."); return 0; }
   let lines = [], title = "RojkoMoney", priority = 3, tags = ["chart_with_upwards_trend"];
   if (mode === "events") {
     const ev = events(cfg, await readJson(env.STOCKS_PREV), await readJson(env.STOCKS_NEW), await readJson(env.NOTE_RECENT));

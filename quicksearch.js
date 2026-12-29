@@ -1,5 +1,5 @@
 // ---------- Schnellsuche in der Kopfzeile: auf jeder Seite eine Aktie suchen (Strg+K oder „/“) ----------
-// Gleiche Vorschläge wie im Aktien-Check (Name oder Kürzel, zuletzt angesehene im leeren Feld); Auswahl öffnet die Aktienübersicht.
+// Gleiche Vorschläge wie auf der Seite „Suchen“ (Name oder Kürzel, zuletzt angesehene im leeren Feld); Auswahl öffnet die Seite der Aktie.
 // Am Handy ein Lupen-Knopf neben der Uhr, der ein Suchfeld oben einblendet.
 (() => {
   const bar = document.querySelector(".appbar");
