@@ -1,23 +1,22 @@
 // Swing-Planer: langfristige Swing-Trades (2–12 Monate) aus Theorie und Kurs. Läuft nach den Aktien-Daten, ohne Schlüssel.
 // Eingaben: stocks.json (Tageskennzahlen), firms.json (Firmen-Steckbriefe der Theorie-Seite) und das bisherige swing.json
-// (Papier-Bilanz). Ausgabe: swing.json – je Firma Zustand, Kauf, Stop Loss, Trailing-Stop und Teilziel; Rückenwind je Theorie;
+// (Papier-Bilanz). Ausgabe: swing.json – je Firma Zustand, Kauf, Stop und Verkaufslinie (200-Tage-Schnitt); Rückenwind je Theorie;
 // starke Aktien ohne Steckbrief („Neu entdeckt“); eine Papier-Bilanz aller Kaufsignale.
 //
-// Feste Regeln, vorab festgelegt und nicht auf gute Ergebnisse getrimmt:
+// Feste Regeln. Die Einstiege wurden vorab festgelegt; der Ausstieg folgt seit Dezember 2026 dem Regel-Test (model-data.mjs):
 //  - Gekauft wird nur im Aufwärtstrend: Kurs über dem 200-Tage-Schnitt, 50er über dem 200er, Momentum (12 bis 1 Monat) positiv.
 //    Momentum hält im Schnitt 3–12 Monate an (Jegadeesh & Titman 1993), besonders nahe am 52-Wochen-Hoch (George & Hwang 2004).
 //  - Kaufzone: 50-Tage-Schnitt − 0,5 bis + 2 Tagesspannen (ATR), am Jahreshoch bis + 3 ATR. Darüber ist der Kurs überhitzt:
 //    Kauf-Order an der Obergrenze der Zone. eToro-Orders kaufen nur unter dem aktuellen Kurs – Käufe über dem Kurs
 //    (Ausbruch über das Jahreshoch, Rückkehr über den 50er) deshalb per Kursalarm.
-//  - Stop 3 ATR unter dem Kauf, Trailing-Stop mit demselben Abstand (so arbeitet eToros Trailing Stop Loss). Ein Stop um 10 %
-//    hat Momentum-Crashs stark gedämpft (Han, Zhou & Zhu, Arbeitspapier, vor Kosten); Stops helfen, wenn Kurse Trends haben
-//    (Kaminski & Lo 2014).
-//  - Die Hälfte mit Gewinnziel bei 2 × Risiko (6 ATR), die andere ohne Ziel nur mit Trailing-Stop: Anleger verkaufen
-//    Gewinner sonst zu früh (Shefrin & Statman 1985).
+//  - Stop 3 ATR unter dem Kauf, und dort bleibt er. Ein Stop um 10 % hat Momentum-Crashs stark gedämpft (Han, Zhou & Zhu,
+//    Arbeitspapier, vor Kosten); Stops helfen, wenn Kurse Trends haben (Kaminski & Lo 2014).
+//  - Verkauft wird, wenn der Kurs unter dem 200-Tage-Schnitt schließt (Verkaufslinie). Kein festes Ziel, kein Teilverkauf, kein
+//    nachgezogener Stop: Diese drei – die Regel bis Dezember 2026 – brachten im Test an über 1.000 Aktien rund halb so viel Rendite,
+//    bei kleineren Rückschlägen. Anleger verkaufen Gewinner ohnehin zu früh (Shefrin & Statman 1985).
 //  - Läge der Stop weiter als 20 % entfernt, ist die Aktie zu unruhig: abwarten (Momentum bricht vor allem in unruhigen Phasen
 //    ein, Barroso & Santa-Clara 2015). Mehr als 3 ATR unter dem 50er ist der Trend beschädigt: nur beobachten.
-//  - Quartalszahlen in den nächsten 10 Tagen: neue Käufe erst danach. Verkauf, wenn der Kurs unter den 200-Tage-Schnitt fällt;
-//    spätestens nach 12 Monaten neu bewerten.
+//  - Quartalszahlen in den nächsten 10 Tagen: neue Käufe erst danach. Spätestens nach 12 Monaten wird neu bewertet.
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { dirname } from "node:path";
@@ -26,13 +25,18 @@ const here = p => fileURLToPath(new URL(p, import.meta.url));
 export const RULES = {
   zoneLow: -0.5, zoneHigh: 2, extended: 3,   // Kaufzone in ATR um den 50-Tage-Schnitt; mehr als 3 ATR darüber: überhitzt
   atHigh: -0.5, nearHigh: -3,                // am Jahreshoch (höchstens 0,5 % darunter) / nahe dran (höchstens 3 %)
-  stopAtr: 3, targetR: 2, maxStopPct: 20,    // Stop 3 ATR unter dem Kauf, Teilziel bei 2 × Risiko; Stop weiter als 20 %: zu schwankungsreich
+  stopAtr: 3, maxStopPct: 20,                // Stop 3 ATR unter dem Kauf; weiter als 20 % entfernt: zu schwankungsreich
+  targetR: 2,                                // nur noch im Regel-Test: Teilziel der alten Verkaufsregel bei 2 × Risiko
   reclaimMax: -3,                            // mehr als 3 ATR unter dem 50er: Trend beschädigt, nur beobachten
   earnDays: 10, maxDays: 365, cost: 0.3,     // Pause vor Quartalszahlen, Höchstdauer, Kosten hin und zurück in %
   maxOpen: 20, cooldownDays: 14, keepClosed: 300,
   scanMinRank: 90, scanMaxBelowHigh: -10, scanMinAtrPct: 1, scanMaxAtrPct: 6, scanMinBuy: 0.55, scanTop: 8, minAnalysts: 5,
 };
 export const ACTIVE = ["buy", "wait", "alert"];
+// Verkaufsregel der Papier-Bilanz: fester Stop, dann Verkaufslinie. Trades ohne Kennung stammen von vorher und laufen nach der alten
+// Regel zu Ende (Hälfte am Ziel verkauft, Rest mit eng nachgezogenem Stop) – ihre Bilanz bleibt getrennt sichtbar.
+export const RULE = "fix";
+const isNew = t => t.rule === RULE;
 const STATE_ORDER = { buy: 0, wait: 1, alert: 2, watch: 3, avoid: 4, nodata: 5 };
 
 const r2 = x => (Number.isFinite(x) ? Math.round(x * 100) / 100 : null);
@@ -79,7 +83,7 @@ export function setupFor(x, today) {
     const risk = RULES.stopAtr * x.atr;
     // bei sehr hoher Schwankung lieber abwarten: Momentum bricht vor allem in unruhigen Phasen ein (Barroso & Santa-Clara 2015)
     if (E !== undefined && !(risk / E * 100 <= RULES.maxStopPct)) { out.state = "watch"; out.why = "volatile"; delete out.entryType; }
-    else if (E !== undefined) Object.assign(out, { entry: px(E), stop: px(E - risk), target: px(E + RULES.targetR * risk), stopPct: r2(-risk / E * 100), targetPct: r2(RULES.targetR * risk / E * 100) });
+    else if (E !== undefined) Object.assign(out, { entry: px(E), stop: px(E - risk), stopPct: r2(-risk / E * 100) });
   }
   out.earnSoon = earnSoon(x, today);
   return out;
@@ -146,9 +150,11 @@ function step(t, x) {
   };
   t.seen = x.asOf;
   if (lo <= t.stop) return exit(Math.min(t.stop, open), t.stop > t.initStop ? "Trailing-Stop" : "Stop Loss");   // Kurslücke darunter: Eröffnungskurs
-  if (!t.half && hi >= t.target) t.half = { price: px(Math.max(t.target, open)), date: x.asOf, why: "Teilziel" };
-  t.peak = r4(Math.max(t.peak, hi));
-  t.stop = px(Math.max(t.stop, t.peak - t.risk));
+  if (!isNew(t)) {
+    if (!t.half && hi >= t.target) t.half = { price: px(Math.max(t.target, open)), date: x.asOf, why: "Teilziel" };
+    t.peak = r4(Math.max(t.peak, hi));
+    t.stop = px(Math.max(t.stop, t.peak - t.risk));
+  }
   if (Number.isFinite(x.d200) && x.d200 < 0) return exit(x.last, "Trend gebrochen");
   if (days(t.opened, x.asOf) >= RULES.maxDays) return exit(x.last, "12 Monate");
 }
@@ -156,7 +162,7 @@ function finish(t) {
   const retA = (t.half.price / t.entry - 1) * 100, retB = (t.exitB.price / t.entry - 1) * 100;
   const ret = (retA + retB) / 2 - RULES.cost, riskPct = t.risk / t.entry * 100;
   return {
-    sym: t.sym, name: t.name, src: t.src, themes: t.themes, opened: t.opened, closed: t.exitB.date, entry: t.entry, initStop: t.initStop, target: t.target,
+    sym: t.sym, name: t.name, src: t.src, themes: t.themes, rule: t.rule, opened: t.opened, closed: t.exitB.date, entry: t.entry, initStop: t.initStop, target: t.target,
     exitA: t.half, exitB: t.exitB, ret: r2(ret), r: r2(ret / riskPct), days: days(t.opened, t.exitB.date),
   };
 }
@@ -169,9 +175,15 @@ function group(list) {
     avgDays: Math.round(mean(list.map(t => t.days))),
   };
 }
+const summary = (open, closed) => ({
+  ...group(closed), theory: group(closed.filter(t => t.src === "theory")), scan: group(closed.filter(t => t.src === "scan")),
+  open: open.length, openRet: open.length ? r2(mean(open.map(t => t.ret))) : null,
+});
 export function updateLedger(prevL, setups, map, today) {
   const L = prevL && Array.isArray(prevL.open) && Array.isArray(prevL.closed)
-    ? JSON.parse(JSON.stringify(prevL)) : { startedAt: today, open: [], closed: [] };
+    ? JSON.parse(JSON.stringify(prevL)) : { startedAt: today, rule: RULE, open: [], closed: [] };
+  // Neue Verkaufsregel: neue Bilanz ab heute, die alte bleibt daneben stehen
+  if (L.rule !== RULE) { L.old = { from: L.startedAt, to: today, open: 1 }; L.startedAt = today; L.rule = RULE; }
   const still = [];
   for (const t of L.open) {
     const x = map.get(t.sym);
@@ -179,23 +191,23 @@ export function updateLedger(prevL, setups, map, today) {
     if (t.exitB) L.closed.unshift(finish(t)); else still.push(t);
   }
   L.open = still;
-  const busy = new Set(L.open.map(t => t.sym));
-  const cooling = sym => L.closed.some(c => c.sym === sym && days(c.closed, today) < RULES.cooldownDays);
+  const busy = new Set(L.open.filter(isNew).map(t => t.sym));
+  const cooling = sym => L.closed.some(c => isNew(c) && c.sym === sym && days(c.closed, today) < RULES.cooldownDays);
   const fresh = setups.filter(s => s.state === "buy" && !s.earnSoon && !busy.has(s.sym) && !cooling(s.sym)).sort((a, b) => b.score - a.score);
   for (const s of fresh) {
-    if (L.open.length >= RULES.maxOpen) break;
+    if (busy.size >= RULES.maxOpen) break;
     const x = map.get(s.sym), risk = RULES.stopAtr * x.atr;
+    busy.add(s.sym);
     L.open.push({
-      sym: s.sym, name: s.name, src: s.src, themes: s.themes, opened: x.asOf, seen: x.asOf, entry: px(x.last), risk: r4(risk),
-      initStop: px(x.last - risk), stop: px(x.last - risk), target: px(x.last + RULES.targetR * risk), peak: r4(x.last), last: px(x.last), half: null,
+      sym: s.sym, name: s.name, src: s.src, themes: s.themes, rule: RULE, opened: x.asOf, seen: x.asOf, entry: px(x.last), risk: r4(risk),
+      initStop: px(x.last - risk), stop: px(x.last - risk), last: px(x.last), half: null,
     });
   }
   for (const t of L.open) { const ret = current(t); t.ret = r2(ret); t.r = r2(ret / (t.risk / t.entry * 100)); }
+  L.stats = summary(L.open.filter(isNew), L.closed.filter(isNew));
+  // die alte Bilanz zählt weiter, bis ihr letzter Trade zu ist, und bleibt dann stehen
+  if (L.old && L.old.open) L.old = { from: L.old.from, to: L.old.to, ...summary(L.open.filter(t => !isNew(t)), L.closed.filter(t => !isNew(t))) };
   L.closed = L.closed.slice(0, RULES.keepClosed);
-  L.stats = {
-    ...group(L.closed), theory: group(L.closed.filter(t => t.src === "theory")), scan: group(L.closed.filter(t => t.src === "scan")),
-    open: L.open.length, openRet: L.open.length ? r2(mean(L.open.map(t => t.ret))) : null,
-  };
   return L;
 }
 
@@ -265,7 +277,8 @@ async function main() {
   const L = out.ledger;
   console.log(`Swing-Planer: ${out.setups.filter(s => s.src === "theory").length} Firmen mit Daten – Kaufzone ${count("buy")}, Order ${count("wait")}, Kursalarm ${count("alert")}, beobachten ${count("watch")}, Finger weg ${count("avoid")}; ohne Daten: ${out.missing.length}`);
   console.log(`Rückenwind: ${out.themes.filter(t => t.status === "tail").map(t => t.key).join(", ") || "keine Theorie"}; neu entdeckt: ${out.needProfile.join(", ") || "keine"}`);
-  console.log(`Papier-Bilanz seit ${L.startedAt}: ${L.open.length} offen, ${L.stats.n} abgeschlossen${L.stats.n ? `, Trefferquote ${L.stats.winRate} %, im Schnitt ${L.stats.avgRet} % je Trade` : ""}`);
+  const sum = s => `${s.open} offen, ${s.n} abgeschlossen${s.n ? `, Trefferquote ${s.winRate} %, im Schnitt ${s.avgRet} % je Trade` : ""}`;
+  console.log(`Papier-Bilanz seit ${L.startedAt}: ${sum(L.stats)}${L.old ? `; alte Verkaufsregel ab ${L.old.from}: ${sum(L.old)}` : ""}`);
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

@@ -62,13 +62,27 @@ const day = (from, i) => new Date(Date.parse(`${from}T12:00:00Z`) + i * 864e5).t
 // ---------- Kursspannen: normalverteilte Renditen mit bekannter Schwankung ----------
 {
   const T = 700, yearOf = t => 2007 + Math.floor(t / 52);
-  const P = Array.from({ length: 60 }, () => { const s = 0.02 + 0.03 * rnd(), r = Float64Array.from({ length: T }, () => 0.004 + s * g()); return { r, v: M.varPaths(r) }; });   // Rendite der Vergangenheit absichtlich hoch (+23 % im Jahr)
-  const mkt = Float64Array.from({ length: T + 1 }, () => 0.035 ** 2), fit = M.fitMix(P, mkt, 13, 26, T), z = M.standardized(P, mkt, 13, fit.mix, 26, T);
+  const P = Array.from({ length: 60 }, () => { const s = 0.02 + 0.03 * rnd(), r = Float64Array.from({ length: T }, () => 0.004 + s * g()); return { r, v: M.varPaths(r), m: new Float64Array(T + 1).fill(0.035 ** 2) }; });   // Rendite der Vergangenheit absichtlich hoch (+23 % im Jahr)
+  const fit = M.fitMix(P, 13, 26, T), z = M.standardized(P, 13, fit.mix, 26, T);
   ok(Math.abs(fit.mix.reduce((a, b) => a + b, 0) - 1) < 1e-9 && fit.mix[1] >= 0.6, `bei gleichbleibender Schwankung zählt vor allem das lange Fenster (${fit.mix})`);
   const S = M.shapeOf(z, 0.035 ** 2 * 13), cov = M.coverage(z, { q: S.q.map(q => q + S.shift) }, yearOf);
   near(S.q[5] - S.q[1], 2 * 1.2816, 0.15, "80-%-Breite wie bei der Normalverteilung"); near(cov.h80, 80, 3, "80 % der Verläufe in der 80-%-Spanne"); near(cov.h50, 50, 3, "50 % in der 50-%-Spanne");
   ok(S.shift > 0.2 && Math.abs(S.q[3]) < 0.1, `hohe Rendite der Vergangenheit fließt nicht in die Mitte ein (Verschiebung ${S.shift.toFixed(2)})`);
   ok(cov.worst[1] <= cov.h80 && cov.best[1] >= cov.h80 && cov.worst[0] >= 2007, "schlechtestes und bestes Jahr");
+}
+
+// ---------- Eigene Höhe: ein ruhiger Wert bleibt ruhig, auch wenn das Marktübliche mitzählt ----------
+{
+  const T = 500, walk = (s, f = () => 1) => Float64Array.from({ length: T }, (_, t) => s * f(t) * g()), wild = t => (t >= 300 ? 2 : 1);   // ab Woche 300 ist der ganze Aktienmarkt doppelt so unruhig
+  const R = [...Array.from({ length: 40 }, (_, i) => walk(0.03 + 0.001 * i, wild)), ...Array.from({ length: 8 }, () => walk(0.018)), walk(0.0015)], kinds = R.map((_, i) => (i < 40 ? "Aktie" : "ETF")), V = R.map(M.varPaths), U = M.usualPaths(kinds, V);
+  const L = R.map((r, i) => M.levelPath(r, U[kinds[i]])), sd = (i, t) => Math.sqrt(L[i][t]);
+  near(sd(48, 290) / 0.0015, 1, 0.45, "Geldmarkt-Wert: marktübliche Unruhe auf eigener Höhe"); ok(Math.sqrt(U.all[290]) / 0.0015 > 20, "ohne eigene Höhe wäre die Vorhersage über 20-mal zu hoch");
+  near(sd(45, 290) / 0.018, 1, 0.2, "ETF auf eigener Höhe"); near(sd(0, 290) / 0.03, 1, 0.2, "ruhige Aktie auf eigener Höhe"); near(sd(39, 290) / 0.069, 1, 0.2, "unruhige Aktie auf eigener Höhe");
+  ok(sd(0, 480) > sd(0, 290) * 1.6 && sd(48, 480) < 0.0024, "steigt mit dem ganzen Aktienmarkt, der Geldmarkt-Wert nicht");
+  near(L[0][27], U.Aktie[27] * (Math.min(R[0][26] ** 2, 25 * U.Aktie[26]) / U.Aktie[26]) ** (1 / 14), 1e-12, "wenig Geschichte: 13 Wochen zählen als typisch");
+  const cut = Float64Array.from(R[0]); for (let t = 200; t < T; t++) cut[t] *= 5; ok([50, 120, 199, 200].every(t => M.levelPath(cut, U.Aktie)[t] === L[0][t]), "eigene Höhe: kein Blick in die Zukunft");
+  const jump = Float64Array.from(R[0]); jump[100] = 3; ok(M.levelPath(jump, U.Aktie)[290] < L[0][290] * 1.3, "eine Fehlkerze verzerrt die eigene Höhe nicht");
+  const few = M.usualPaths(["Aktie", "Aktie", "Aktie", "Aktie", "Aktie", "Aktie", "ETF"], V.slice(0, 7)); ok(few.ETF[200] === few.all[200], "unter fünf Werten einer Art zählen alle");
 }
 
 // ---------- Regel-Test Kerze für Kerze ----------
@@ -119,6 +133,14 @@ const day = (from, i) => new Date(Date.parse(`${from}T12:00:00Z`) + i * 864e5).t
 {
   const c = M.clean([{ d: "2025-01-03", o: 0, h: 11, l: 9, c: 10 }, { d: "2025-01-02", o: 10, h: 10.5, l: 9.8, c: 10.2 }, { d: "2025-01-03", o: 5, h: 5, l: 5, c: 5 }, { d: "kaputt", o: 1, h: 1, l: 1, c: 1 }, { d: "2025-01-06", o: 12, h: 11, l: 10, c: 10 }]);
   ok(c.length === 3 && c[1].o === 10.2 && c[2].h === 12 && c[0].d < c[1].d, `Kerzen geordnet und ergänzt (${JSON.stringify(c)})`);
+  // Fehlkerzen: halb bereinigter Splittag und Ausreißer-Schluss werden geglättet, echte Einbrüche und Sprünge bleiben
+  const K = (d, o, h, l, c) => ({ d, o, h, l, c }), fixed = [], fix = l => { fixed.length = 0; return M.despike(l.map(x => ({ ...x })), d => fixed.push(d)); };
+  const split = fix([K("1", 99, 101, 98, 100), K("2", 25, 101, 24.6, 100.5), K("3", 100, 102, 99, 101)]);
+  ok(split[1].o === 100 && split[1].l === 100 && split[1].h === 101 && split[1].c === 100.5 && fixed.join() === "2", `halb bereinigter Splittag (${JSON.stringify(split[1])})`);
+  const spike = fix([K("1", 99, 101, 98, 100), K("2", 26, 27, 24, 25), K("3", 100, 102, 99, 101)]);
+  ok(spike[1].c === 100 && spike[1].l === 100 && fixed.length === 1, "Schluss springt weg und am nächsten Tag zurück: Fehlkerze");
+  const real = [[K("1", 99, 101, 98, 100), K("2", 30, 35, 28, 32), K("3", 31, 33, 30, 31)], [K("1", 99, 101, 98, 100), K("2", 150, 260, 140, 235), K("3", 200, 210, 120, 132)], [K("1", 99, 101, 98, 100), K("2", 99, 100, 62, 95), K("3", 95, 96, 90, 94)]];
+  ok(real.every(l => JSON.stringify(fix(l)) === JSON.stringify(l) && !fixed.length), "echter Einbruch, echter Kurssprung und tiefes Tagestief bleiben unverändert");
   ok(M.weekOf("2025-06-08") === "2025-06-09" && M.weekOf("2025-06-09") === "2025-06-09" && M.weekOf("2025-06-13") === "2025-06-09", "Woche: Sonntag zählt zur neuen Woche");
   ok(M.currencyOf("AAPL") === "USD" && M.currencyOf("SAP.DE") === "EUR" && M.currencyOf("NOVO-B.CO") === "DKK" && M.currencyOf("X.XX") === null, "Währung je Börse");
   const cal = ["2025-06-02", "2025-06-09", "2025-06-16"], r = M.weeklyReturns([{ d: "2025-06-01", c: 100 }, { d: "2025-06-09", c: 110 }, { d: "2025-06-16", c: 700 }], cal, d => (d === "2025-06-09" ? 1.1 : 1));
@@ -141,6 +163,8 @@ const day = (from, i) => new Date(Date.parse(`${from}T12:00:00Z`) + i * 864e5).t
   ok(out.horizons.every((h, i) => h.w === [4, 13, 26, 52][i] && h.q.every((q, k) => !k || q > h.q[k - 1]) && h.test && h.test.h80 >= 60 && h.test.h80 <= 95), `Spannen und Trefferquoten (${JSON.stringify(out.horizons.map(h => h.test && h.test.h80))})`);
   ok(out.factors.test && Math.abs(Math.log(out.factors.test.med)) < 0.2 && Math.abs(out.factors.test.links[1] - 1) < 0.08, `Korbschwankung an der Zukunft geprüft (${JSON.stringify(out.factors.test && [out.factors.test.med, out.factors.test.links])})`);
   ok(out.rule && Object.keys(out.rule.daily).join() === "trail,half,fix,trend" && out.rule.daily.fix.n >= 20 && out.rule.weekly.fix.n >= out.rule.daily.fix.n && out.rule.stocks === 62, `Regel-Test (${out.rule && out.rule.daily.fix.n} Trades, ${out.rule && out.rule.stocks} Aktien)`);
+  ok(["trail", "half", "fix", "trend"].every(k => out.rule.daily[k].cap <= out.rule.daily[k].year + 0.05) && "etf" in out.rule && Object.keys(out.rule.etf).join() === "trail,half,fix,trend", "Gegenproben: gedeckelte Gewinne und nur ETFs");
+  ok(out.factors.test.month >= 2 && out.factors.test.month <= 9, `schlechter Monat: Grenze „1 von 20“ in ${out.factors.test.month} % der Monate übertroffen`);
   ok(out.trend.up.n > 100 && out.trend.down.n > 50 && out.trend.up.pos <= 100, "Trend-Lage");
   ok(out.asOf === "2026-12-14" || out.asOf < "2026-12-28", `letzte fertige Woche (${out.asOf})`);
   // Mitten in der Woche: die laufende Woche zählt noch nicht

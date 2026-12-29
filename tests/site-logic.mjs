@@ -1,6 +1,8 @@
 // Rechnungen und Sätze der Seite ohne Browser prüfen: Haushaltsbuch (budget.js), Kontoauszug (budget-import.js), Erinnerungen
-// (reminders.js), Einstiegsplan (plan.js – muss Aktie für Aktie dasselbe sagen wie der Swing-Planer im Skript) und Börsen-Feiertage
-// (app.js – müssen zu den Listen des Trend-Bots passen). Alle Beträge, Konten und Auszüge sind erfunden. Aufruf: node tests/site-logic.mjs
+// (reminders.js), Einstiegsplan (plan.js – muss Aktie für Aktie dasselbe sagen wie der Swing-Planer im Skript), Börsen-Feiertage
+// (app.js – müssen zu den Listen des Trend-Bots passen), Rechner (rechner.js), Zeitmaschine (zeitmaschine.js), Depot-Risiko (modell.js)
+// und was Mia davon versteht (mia-rechnen.js). Jede Zahl wird hier auf einem anderen Weg nachgerechnet. Alle Beträge, Konten und
+// Auszüge sind erfunden. Aufruf: node tests/site-logic.mjs
 import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -157,7 +159,7 @@ const plain = x => JSON.parse(JSON.stringify(x));
   for (const x of stocks.items) {
     const a = plain(P.setupFor(x, P.rules(), today)), b = plain(planner.setupFor(x, today));
     if (a.why === "flat") a.why = undefined;
-    for (const k of ["state", "why", "entryType", "entry", "stop", "target", "stopPct", "targetPct", "s50", "s200", "ext", "earnSoon"]) if (JSON.stringify(a[k] ?? null) !== JSON.stringify(b[k] ?? null)) ok(false, `${x.sym}: ${k} im Plan ${a[k]}, im Swing-Planer ${b[k]}`);
+    for (const k of ["state", "why", "entryType", "entry", "stop", "stopPct", "s50", "s200", "ext", "earnSoon"]) if (JSON.stringify(a[k] ?? null) !== JSON.stringify(b[k] ?? null)) ok(false, `${x.sym}: ${k} im Plan ${a[k]}, im Swing-Planer ${b[k]}`);
     states[a.state] = (states[a.state] || 0) + 1; n++;
   }
   ok(["buy", "wait", "alert", "watch", "avoid"].every(k => states[k] > 0), `alle Zustände kommen in den Testdaten vor (${JSON.stringify(states)})`);
@@ -166,7 +168,7 @@ const plain = x => JSON.parse(JSON.stringify(x));
   items.KAUF = buy; items.SPEC = { ...buy, sym: "SPEC" }; items.RUHIG = { ...buy, sym: "RUHIG", atr: 0.4 }; items.KNAPP = { ...buy, sym: "KNAPP", d50: 0.2, d200: 0.5 };
   P.setCfg({ capital: 20000, risk: 1, max: 10 });
   let p = P.get("KAUF");
-  ok(p.state === "buy" && p.stop === 94 && p.target === 112 && p.stopPct === -6 && p.size.eur === 2000 && p.size.capped && p.size.loss === 120 && Math.abs(p.size.qty - 2000 / 80) < 1e-9, `Kauf: 10 % von 20.000 €, Stop −6 %, Stück mit Wechselkurs (${JSON.stringify(p.size)})`);
+  ok(p.state === "buy" && p.stop === 94 && p.s200 === 89.29 && !("target" in p) && /Verkaufslinie schließt \(heute 89,29\)/.test(P.howMuch(p)) && p.stopPct === -6 && p.size.eur === 2000 && p.size.capped && p.size.loss === 120 && Math.abs(p.size.qty - 2000 / 80) < 1e-9, `Kauf: 10 % von 20.000 €, Stop −6 %, Stück mit Wechselkurs (${JSON.stringify(p.size)})`);
   P.setCfg({ risk: 0.5 }); p = P.get("KAUF");
   ok(p.size.eur === 1667 && p.size.loss === 100 && !p.size.capped, `halbes Prozent Risiko: 100 € Verlust am Stop (${p.size.eur}, ${p.size.loss})`);
   P.setCfg({ risk: 1 });
@@ -195,6 +197,136 @@ const plain = x => JSON.parse(JSON.stringify(x));
   same([...m.holidays("Xetra", 2027).off].filter(week).sort(), ["2027-01-01", "2027-03-26", "2027-03-29", "2027-12-24", "2027-12-31"], "Xetra-Feiertage 2027");
   const st = (name, iso) => { const s = m.marketState(m.MARKETS.find(x => x.name === name), new Date(iso)); return `${s.open ? "offen" : "zu"}${s.free ? " Feiertag" : ""}${s.short ? " kurz" : ""}`; };
   for (const [name, iso, want] of [["Xetra", "2026-12-29T10:00:00Z", /^offen$/], ["Xetra", "2026-12-31T10:00:00Z", /^zu/], ["NYSE", "2027-01-01T15:00:00Z", /^zu/], ["NYSE", "2026-11-27T17:30:00Z", /^offen/], ["NYSE", "2026-11-27T18:30:00Z", /^zu/], ["NYSE", "2026-10-26T13:45:00Z", /^offen$/]]) ok(want.test(st(name, iso)), `${name} ${iso}: ${st(name, iso)}`);
+}
+
+// ---------- 6. Rechner ----------
+const parseNum = new Function(`${/^const parseNum = .*$/m.exec(read("app.js"))[0]} return parseNum;`)();
+const near = (a, b, eps = 1e-9) => Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) <= eps * Math.max(1, Math.abs(b));
+{
+  let snap = { rows: [], value: null }, count = 0; const RATE = { USD: 1.25, CHF: 0.9 };
+  const fund = { items: { AAA: { div: 2, cty: "US" }, BBB: { div: 3, cty: "DE" }, CCC: { div: null, cty: "US" } } };
+  const D0 = { shared: { get: k => (k === "fund" ? fund : null), load: () => Promise.resolve(null), item: () => null }, pfSnapshot: () => snap, portfolioCount: () => count, pfRateOn: c => RATE[c] ?? null, sparplanGet: () => ({ ret: 7, infl: 2, ter: 0.2 }) };
+  const { D, mem, at } = site(["budget.js", "rechner.js"], { now: "2026-12-14T10:00:00", dtd: D0, extra: { parseNum } }), R = D.rechner;
+  // Kredit: Die Summe aller abgezinsten Raten ergibt genau den Kredit; Restschuld über die geschlossene Formel
+  for (const [sum, z, y, e] of [[10000, 6, 5, 40], [250000, 3.65, 25, 200], [1500, 11.9, 1, 25], [18000, 0, 3, 100], [7000, 4.5, 7.5, 0]]) {
+    const x = R.loan(sum, z, y, e), i = z / 1200, m = Math.round(y * 12); let pv = 0; for (let k = 1; k <= m; k++) pv += x.pay / (1 + i) ** k;
+    ok(near(pv, sum) && near(x.total, x.pay * m, 1e-6) && near(x.interest, x.pay * m - sum, 1e-6) && x.months === m, `Kredit ${sum}/${z} %/${y} J.: Barwert der Raten = Summe (${pv})`);
+    if (!e) { ok(!x.extra, "ohne Extra-Tilgung keine zweite Rechnung"); continue; }
+    const P = x.pay + e, rest = k => (i ? sum * (1 + i) ** k - P * ((1 + i) ** k - 1) / i : sum - P * k); let k = 0; while (rest(k) > 0.005) k++;
+    ok(x.extra.months === k && x.extra.sooner === m - k && near(x.extra.interest, P * (k - 1) + rest(k - 1) * (1 + i) - sum, 1e-6) && near(x.extra.saved, x.interest - x.extra.interest), `Kredit ${sum}: mit ${e} € extra nach ${k} Monaten fertig (${JSON.stringify(x.extra)})`);
+  }
+  ok(R.loan(0, 5, 5) === null && R.loan(1000, -1, 5) === null && R.loan(1000, 5, 0) === null, "Kredit: unsinnige Eingaben ergeben keine Zahl");
+  // Verkauf: KESt 27,5 % auf den Saldo des Jahres, einmal vor und einmal nach dem Verkauf gerechnet
+  const kest = v => 0.275 * Math.max(0, v);
+  for (const [q, p, a, fee, year] of [[10, 120, 100, 1, null], [10, 80, 100, 1, null], [10, 120, 100, 1, -150], [10, 80, 100, 0.99, 500], [10, 80, 100, 1, 100], [3.5, 41.2, 12.9, 1, 260.4], [10, 150, 100, 1, -900]]) {
+    const s = R.sell(q, p, a, fee, year), gain = q * p - q * a, y = year ?? 0, tax = kest(y + gain) - kest(y);
+    ok(near(s.gain, gain) && near(s.tax, tax) && near(s.net, q * p - fee - tax) && near(s.pct, (p - a) / a * 100), `Verkauf ${q} × ${p} (Kauf ${a}, heuer ${year}): KESt ${s.tax}, bleibt ${s.net}`);
+  }
+  ok(R.sell(10, 80, 100, 1, null).tax === 0 && near(R.sell(10, 80, 100, 1, 500).tax, -55) && near(R.sell(10, 80, 100, 1, 100).tax, -27.5) && R.sell(0, 10, 10) === null, "Verlust: ohne Gewinne keine Steuer, sonst höchstens die gezahlte zurück");
+  const av = R.average(10, 100, 200, 50);
+  ok(near(av.qty, 14) && near(av.avg, 1200 / 14) && near(av.wasZero, 100) && near(50 * (1 + av.toZero / 100), av.avg) && R.average(10, 100, 0, 50) === null, `Nachkauf: 10 zu 100 und 200 € zu 50 ergeben Ø ${av.avg}`);
+  // Dividenden: höchstens 15 % der Quellensteuer rechnet die KESt an
+  for (const [cc, wht] of [["US", 15], ["DE", 26.375], ["CH", 35]]) ok(near(R.divNet(cc), 1 - (wht + 27.5 - Math.min(15, wht)) / 100), `Dividende ${cc}: es bleiben ${R.divNet(cc) * 100} %`);
+  ok(R.divNet("FR") === null, "Quellensteuer unbekannt: keine erfundene Zahl");
+  snap = { value: 3500, rows: [{ sym: "AAA", eur: { value: 1000 }, qty: 1 }, { sym: "BBB", eur: { value: 2000 }, qty: 1 }, { sym: "CCC", eur: { value: 400 }, qty: 1 }, { sym: "DDD.PA", eur: { value: 100 }, qty: 1 }, { sym: "EEE", eur: null }] }; count = 5;
+  let d = R.dividends();
+  ok(near(d.gross, 20 + 60) && near(d.net, 20 * 0.725 + 60 * 0.61125) && d.sure && d.missing === 1 && d.rows.length === 4 && d.rows[0].sym === "BBB", `Dividenden im Jahr: ${d.gross} brutto, ${d.net} netto, ein Wert ohne Angabe`);
+  d = R.dividends({ "DDD.PA": 5, AAA: 0 });
+  ok(near(d.gross, 60 + 5) && !d.sure && d.missing === 0, "eigene Rendite zählt; ohne sichere Quellensteuer kein Netto-Versprechen");
+  // Währung
+  ok(near(R.convert(100, "USD", "EUR"), 80) && near(R.convert(80, "EUR", "USD"), 100) && near(R.convert(100, "USD", "CHF"), 72) && R.convert(1, "USD", "XXX") === null, "Umrechnen über den Euro, unbekannte Währung ergibt keine Zahl");
+  ok(near(R.realReturn().v, 1.07 * 0.998 / 1.02 - 1), "reale Rendite nach Kosten und Inflation");
+  // Nettovermögen: Gruppen, Schulden, Verlauf, Schutz vor Unsinn
+  snap = { rows: [], value: null }; count = 0;
+  ok(R.net().empty && R.net().sum === 0, "leeres Nettovermögen");
+  const giro = R.addItem({ k: "konto", n: "  Erste <b>Bank  ", a: 1200.456 });
+  ok(giro && giro.n === "Erste bBank" && giro.a === 1200.46 && giro.t === "2026-12-14", `Name ohne Klammern, Betrag auf Cent (${JSON.stringify(giro)})`);
+  ok(R.addItem({ k: "yacht", a: 5 }) === null && R.addItem({ k: "konto", a: -5 }) === null && R.addItem({ k: "konto", a: NaN }) === null, "unbekannte Art, Minus und Nicht-Zahlen werden abgelehnt");
+  R.setItem(giro.id, 1200); R.addItem({ k: "kredit", n: "", a: 8000 }); snap = { value: 5000, rows: [{ sym: "AAA", qty: 1, eur: { value: 5000 } }] }; count = 1;
+  let N = R.net();
+  ok(N.sum === 1200 + 5000 - 8000 && N.groups.debt === 8000 && N.groups.cash === 1200 && N.items.some(i => i.n === "Kredit, Schulden"), `Nettovermögen ${N.sum}: Konto + Depot − Kredit`);
+  snap = { rows: [], value: null }; ok(R.net().wait === true, "Depot ohne Kurse: wartet, statt eine falsche Summe zu zeigen"); snap = { value: 5000, rows: [{ sym: "AAA", qty: 1, eur: { value: 5000 } }] };
+  R.setItem(giro.id, 1300); at("2027-01-10T10:00:00");
+  N = R.net(); same(plain(N.hist), [["2026-12", -1700], ["2027-01", -1700]], "Dezember gemerkt, Jänner läuft mit");
+  const etf = R.addItem({ k: "etf", n: "Altes Depot", a: 1000 }, true); same(plain(R.net().hist), [["2026-12", -700], ["2027-01", -700]], "Posten, den es schon gab, zählt auch im Dezember");
+  R.addItem({ k: "sache", n: "Rad", a: 300 }); same(plain(R.net().hist), [["2026-12", -700], ["2027-01", -400]], "neuer Posten zählt erst ab jetzt");
+  ok(R.dropItem(etf.id) && !R.dropItem(etf.id) && R.net().sum === -1400, "Posten gelöscht");
+  mem["dtd-net"] = JSON.stringify({ items: [{ k: "konto", a: "viel" }, null, 7, { k: "spar", a: 50 }], hist: { "2026-12": "x", kaputt: 3, "2026-11": 40 }, spend: -3 });
+  N = R.net(); ok(N.items.length === 1 && N.groups.cash === 50 && !N.hist.some(h => h[0] === "2026-12" || h[0] === "kaputt"), "beschädigter Speicher: nur gültige Posten zählen");
+  // Reserve in Monaten: aus vollen Monaten des Haushaltsbuchs
+  at("2027-03-05T10:00:00"); mem["dtd-net"] = JSON.stringify({ items: [{ k: "spar", a: 6000 }] });
+  for (const m of ["2027-01", "2027-02"]) for (const [i, a] of [[3, 700], [8, 200], [15, 60], [20, m === "2027-01" ? 40 : 240]]) D.budget.add({ t: "out", a, c: "food", d: `${m}-${String(i).padStart(2, "0")}`, n: "Test" });
+  N = R.net(); ok(N.spend.src === "budget" && near(N.spend.v, 1100) && near(N.months, 6000 / 1100), `Reserve: 6.000 € bei 1.100 € im Monat (${N.months})`);
+}
+
+// ---------- 7. Zeitmaschine ----------
+{
+  const H = JSON.parse(read("data/history.json")), { D } = site(["zeitmaschine.js"], { now: "2026-12-14T10:00:00" }), Z = D.zeit, x = H.x;
+  const months = (+H.end.slice(0, 4) - +H.start.slice(0, 4)) * 12 + +H.end.slice(5) - +H.start.slice(5) + 1, steps = x.slice(1).map((v, i) => v / x[i] - 1), year = x[x.length - 1] ** (12 / (x.length - 1)) - 1;
+  ok(x.length === months && x[0] === 1 && x.every(v => v > 0) && Math.min(...steps) > -0.3 && Math.max(...steps) < 0.6 && year > 0.065 && year < 0.075, `Datenreihe: ${x.length} Monate, ${(year * 100).toFixed(2)} % im Jahr nach Inflation, Monate von ${(Math.min(...steps) * 100).toFixed(0)} bis ${(Math.max(...steps) * 100).toFixed(0)} %`);
+  for (const p of [{ start: 1000, rate: 200, years: 20 }, { start: 0, rate: 50, years: 1 }, { start: 5000, rate: 0, years: 40 }]) {
+    const F = Z.runs(x, p), m = p.years * 12, paid = p.start + p.rate * m; let off = 0, below = 0, worst = 0, best = 0;
+    const sim = s => { let v = p.start; for (let k = 0; k < m; k++) v = (v + p.rate) * (x[s + k + 1] / x[s + k]); return v; }, all = F.map((_, s) => sim(s));
+    all.forEach((v, s) => { off = Math.max(off, Math.abs(v / F[s] - 1)); if (v < paid) below++; if (v < all[worst]) worst = s; if (v > all[best]) best = s; });
+    const S = Z.summary(F, paid), w = Z.path(x, p, S.worst); let peak = 0, dd = 0; for (let k = 0; k <= m; k++) { peak = Math.max(peak, x[S.worst + k]); dd = Math.max(dd, (1 - x[S.worst + k] / peak) * 100); }
+    ok(F.length === x.length - m && off < 1e-9, `${p.years} Jahre: ${F.length} Starts, Formel und Monat-für-Monat gleich (${off})`);
+    ok(S.worst === worst && S.best === best && near(S.below, below / F.length * 100) && all.filter(v => v <= all[S.median]).length === Math.floor((all.length - 1) / 2) + 1 && S.late === F.length - 1, `${p.years} Jahre: schlechtester, mittlerer, bester Start, ${S.below.toFixed(1)} % unter der Einzahlung`);
+    ok(near(w.v[m], F[S.worst]) && w.paid[m] === paid && near(w.dd, dd), `${p.years} Jahre: Weg des schlechtesten Starts, Rückgang ${dd.toFixed(0)} %`);
+  }
+}
+
+// ---------- 8. Depot-Risiko ----------
+{
+  const T = 52, model = { drift: 6, asOf: "2026-12-11", horizons: [{ w: 4, q: [-1.6, -1.2, -0.6, 0, 0.65, 1.25, 1.7] }, { w: 52, q: [-1.7, -1.3, -0.7, 0, 0.7, 1.3, 1.75] }],
+    items: { AAA: { v: [28, 24], e: 25, l: [70, 30, 0] }, BBB: { v: [40, 44], e: 42, l: [50, -40, 20] }, CCC: { v: [18, 17], e: 17, l: [-10, 5, 80] }, "IUSQ.DE": { v: [15, 15], e: 15, l: [97, 0, 0] } } };
+  const { D } = site(["modell.js"], { now: "2026-12-14T10:00:00", dtd: { shared: { get: k => (k === "model" ? model : null), item: () => null } } }), M = D.model;
+  // ganze Matrix statt der gemeinsamen Einflüsse
+  const syms = Object.keys(model.items), it = s => model.items[s], rho = (a, b) => (a === b ? 1 : it(a).l.reduce((s, v, k) => s + v * it(b).l[k], 0) / 1e4), cov = (a, b) => rho(a, b) * it(a).e * it(b).e / 1e4;
+  for (const list of [[["AAA", 100]], [["AAA", 500], ["BBB", 300], ["CCC", 200]], [["AAA", 10], ["AAA", 30], ["BBB", 60], ["FEHLT", 100]], [["IUSQ.DE", 800], ["BBB", 200]]]) {
+    const own = new Map(); for (const [s, e] of list) if (it(s)) own.set(s, (own.get(s) || 0) + e);
+    const sum = [...own.values()].reduce((a, b) => a + b, 0), W = [...own].map(([s, e]) => [s, e / sum]), v = W.reduce((a, [s, w]) => a + W.reduce((c, [t, u]) => c + w * u * cov(s, t), 0), 0), b = M.basket(list.map(([sym, eur]) => ({ sym, eur })));
+    ok(near(b.vol, Math.sqrt(v) * 100) && near(b.value, sum), `Depot ${W.map(w => w[0]).join("+")}: Schwankung ${b.vol.toFixed(2)} % wie mit der ganzen Matrix`);
+    ok(b.rows.every(r => { const w = W.find(q => q[0] === r.sym)[1]; return near(r.money, w * 100) && near(r.risk, w * W.reduce((c, [t, u]) => c + u * cov(r.sym, t), 0) / v * 100); }) && near(b.rows.reduce((a, r) => a + r.risk, 0), 100), "Risiko je Position summiert sich auf 100 %");
+    const cy = W.reduce((c, [s, w]) => c + w * cov(s, "IUSQ.DE"), 0);
+    ok(near(M.beta(b, "IUSQ.DE"), cy / cov("IUSQ.DE", "IUSQ.DE")) && near(M.corrTo(b, "IUSQ.DE"), Math.min(1, cy / Math.sqrt(v) / 0.15)), `Empfindlichkeit und Gleichlauf zum Weltmarkt (${M.beta(b, "IUSQ.DE").toFixed(2)})`);
+    const lost = list.filter(([s]) => !it(s)).reduce((a, x) => a + x[1], 0); ok(near(b.left, lost / (sum + lost) * 100, 1e-9), `ohne Daten: ${b.left.toFixed(0)} % des Geldes`);
+  }
+  ok(M.basket([]) === null && M.basket([{ sym: "FEHLT", eur: 5 }]) === null && M.corr("AAA", "FEHLT") === null && M.world() === "IUSQ.DE" && M.corr("AAA", "AAA") === 1, "leeres Depot und fehlende Werte ergeben keine Zahl");
+  const bl = M.blend([{ sym: "AAA", eur: 600 }, { sym: "BBB", eur: 400 }], "IUSQ.DE", 0.25); same(bl.map(p => [p.sym, p.eur]), [["AAA", 450], ["BBB", 300], ["IUSQ.DE", 250]], "Beimischen: Gesamtbetrag bleibt");
+  // vier gleich große unabhängige Werte zählen als vier
+  for (const s of ["U1", "U2", "U3", "U4"]) model.items[s] = { v: [20, 20], e: 20, l: [0, 0, 0] };
+  ok(near(M.basket(["U1", "U2", "U3", "U4"].map(sym => ({ sym, eur: 50 }))).bets, 4), "vier unabhängige gleich große Werte streuen wie vier");
+  // Spanne: geeichte Zeiträume genau, dazwischen gleitend
+  const mu = Math.log(1.06), f = (vol, w, q) => Math.exp(mu * w / T - vol ** 2 * w / T / 2 + q * vol * Math.sqrt(w / T));
+  ok(M.range("BBB", 4).f.every((v, k) => near(v, f(0.40, 4, model.horizons[0].q[k]))) && M.range("BBB", 52).f.every((v, k) => near(v, f(0.44, 52, model.horizons[1].q[k]))), "Kursspanne für 1 und 12 Monate");
+  const mid = M.range("BBB", 13); ok(mid.vol > 40 && mid.vol < 44 && mid.f.every((v, k) => !k || v > mid.f[k - 1]) && mid.f[1] > M.range("BBB", 52).f[1] && mid.f[1] < M.range("BBB", 4).f[1], `Kursspanne für 3 Monate liegt dazwischen (${mid.vol.toFixed(1)} %)`);
+  ok(near(M.low(25), (f(0.25, 4, -1.6) - 1) * 100), `schlechter Monat bei 25 % Schwankung: ${M.low(25).toFixed(1)} %`);
+  // Marke berühren: ohne Drift ist die Wahrscheinlichkeit doppelt so groß wie am Ende darunter zu liegen; mit Drift gegen 40.000 zufällige Verläufe
+  const phi = z => { let s = z, t = z; for (let i = 1; i < 200; i++) { t *= z * z / (2 * i + 1); s += t; } return 0.5 + s * Math.exp(-z * z / 2) / Math.sqrt(2 * Math.PI); };
+  const v0 = 0.44 ** 2; model.drift = (Math.exp(v0 / 2) - 1) * 100;
+  for (const r of [0.6, 0.8, 0.95, 1.1, 1.5]) ok(Math.abs(M.touch("BBB", r, 52) - 2 * phi(-Math.abs(Math.log(r)) / 0.44)) < 1e-6, `Marke bei ${r}: ${(M.touch("BBB", r, 52) * 100).toFixed(1)} % (Spiegelprinzip)`);
+  model.drift = 6; let seed = 11; const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647, gs = () => Math.sqrt(-2 * Math.log(rnd() + 1e-12)) * Math.cos(2 * Math.PI * rnd());
+  { const K = 80, runs = 40000, sg = 0.44 / Math.sqrt(K), m = (mu - v0 / 2) / K, lo = Math.log(0.8) + 0.5826 * sg, hi = Math.log(1.3) - 0.5826 * sg; let a = 0, b = 0;   // 0,5826 σ√dt: Korrektur, weil nur 80-mal hingesehen wird
+    for (let i = 0; i < runs; i++) { let p = 0, L = 0, U = 0; for (let k = 0; k < K; k++) { p += m + sg * gs(); if (p < L) L = p; if (p > U) U = p; } if (L <= lo) a++; if (U >= hi) b++; }
+    ok(Math.abs(a / runs - M.touch("BBB", 0.8, 52)) < 0.012 && Math.abs(b / runs - M.touch("BBB", 1.3, 52)) < 0.012, `Stop und Ziel berühren: ${(M.touch("BBB", 0.8, 52) * 100).toFixed(1)} / ${(M.touch("BBB", 1.3, 52) * 100).toFixed(1)} %, gewürfelt ${(a / runs * 100).toFixed(1)} / ${(b / runs * 100).toFixed(1)} %`); }
+  ok(M.touch("BBB", 1, 52) === 1 && M.touch("BBB", 0, 52) === null && M.touch("FEHLT", 0.9, 52) === null && M.touch("BBB", 0.01, 4) < 1e-6, "Marke: Grenzfälle");
+}
+
+// ---------- 9. Mia rechnet ----------
+{
+  const { D } = site(["budget.js", "mia-rechnen.js"], { now: "2026-12-14T10:00:00", dtd: { shared: {} }, extra: { parseNum } }), R = D.miaRechnen, low = t => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ß/g, "ss"), am = D.budget.amounts;
+  const conv = t => { const c = R.parseConvert(low(t)); return c ? [c.v, c.from.id, c.to.id] : null; }, acc = t => { const a = R.parseAccount(t, low(t), am); return a ? [a.k, a.a] : null; }, loan = t => { const l = R.parseLoan(t, low(t), am); return l ? [l.a, l.z, l.y, l.guess.length] : null; };
+  for (const [t, want] of [["Wie viel sind 100 Dollar in Euro?", [100, "USD", "EUR"]], ["1.250,50 Euro in Franken", [1250.5, "EUR", "CHF"]], ["Was sind 80 kanadische Dollar?", [80, "CAD", "EUR"]], ["Rechne 5000 Yen in Euro um", [5000, "JPY", "EUR"]], ["Wie viel sind 20 €?", [20, "EUR", "USD"]],
+    ["Sag Bescheid, wenn NVIDIA unter 120 Dollar fällt", null], ["45 Euro bei Billa", null], ["100 Euro in Euro", null]]) same(conv(t), want, `Umrechnen „${t}“`);
+  for (const [t, want] of [["Auf dem Girokonto liegen 1.200 Euro", ["konto", 1200]], ["Mein Kontostand ist 830,20 Euro", ["konto", 830.2]], ["Am Sparbuch habe ich 5.000 Euro", ["spar", 5000]], ["Beim Kredit sind noch 8.000 Euro offen", ["kredit", 8000]], ["Meine Wohnung ist 240.000 Euro wert", ["immo", 240000]], ["Das Auto ist noch 6.500 Euro wert", ["sache", 6500]], ["Ich habe 900 Euro in Bitcoin", ["etf", 900]],
+    ["Auto Reparatur 300 Euro", null], ["Ich habe 200 Euro aufs Sparbuch gelegt", null], ["Miete für die Wohnung 750 Euro", null], ["Kreditrate 230 Euro monatlich", null], ["Wie viel ist am Girokonto?", null], ["Vom Girokonto 50 Euro abgehoben", null], ["Ich habe 45 Euro für das Auto ausgegeben", null], ["Ich habe 20 Euro für Schmuck bezahlt", null]]) same(acc(t), want, `Kontostand „${t}“`);
+  for (const [t, want] of [["Kredit 10.000 Euro, 5 Jahre, 6 Prozent", [10000, 6, 5, 0]], ["Was kostet ein Kredit über 15.000 Euro?", [15000, 6, 5, 2]], ["Kredit 8000 Euro auf 48 Monate zu 7,9 %", [8000, 7.9, 4, 0]], ["Kredit über 5.000 Euro auf zwei Jahre mit 5 Prozent", [5000, 5, 2, 0]], ["Kreditkarte 80 Euro", null], ["Beim Kredit sind noch 8.000 Euro offen", null]]) same(loan(t), want, `Kredit „${t}“`);
+  // Jede Beispielfrage findet ihr eigenes Thema: über den genauen Wortlaut und über das Suchmuster
+  const W = site(["mia-wissen.js"], { now: "2026-12-14T10:00:00", dtd: { shared: { get: () => null } } }).D.miaWissen;
+  ok(W.TOPICS.length >= 28 && W.TOPICS.every(t => W.exact(t.q) === t && W.exact(t.q.replace("?", "").toUpperCase()) === t), "Wissen: jede Beispielfrage im Wortlaut gefunden");
+  same(W.TOPICS.filter(t => W.match(low(t.q)) !== t).map(t => `${t.id} → ${(W.match(low(t.q)) || {}).id}`), [], "Wissen: jedes Suchmuster trifft die eigene Beispielfrage");
+  for (const [t, want] of [["Welche Gefahr hat der Dollar für meine Aktien", "waehrung"], ["Soll ich kaufen was schon stark gestiegen ist", "momentum"], ["Was wird in 20 Jahren aus 200 Euro im Monat", "zinseszins"], ["Wie kann ich mehr sparen", "sparen"], ["Wie oft soll ich mein Depot umschichten", "ausgleich"], ["45 Euro bei Billa", undefined]]) same((W.match(low(t)) || {}).id, want, `Wissen „${t}“`);
+  for (const [t, want] of [["Was wäre, wenn ich vor 20 Jahren begonnen hätte?", 20], ["Hätte ich vor 1 Jahr angefangen", 1], ["Was wäre, wenn ich vor zehn Jahren investiert hätte", 10], ["Hätte ich vor fünfzehn Jahren begonnen", 15], ["Zeitmaschine", 20], ["Vor 3 Jahren war ich in Wien", null]]) same(R.parseTime(low(t)), want, `Rückblick „${t}“`);
 }
 
 if (bad.length) { console.log(`\n${bad.length} von ${n} Prüfungen fehlgeschlagen.`); process.exit(1); }

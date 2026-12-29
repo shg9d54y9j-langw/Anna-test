@@ -11,10 +11,18 @@
     praxis: ["Faustregel", "In der Praxis bewährt, aber nicht streng bewiesen."],
     amtlich: ["amtliche Zahlen", "Statistik oder Auswertung einer Behörde."],
     rechnung: ["reine Rechnung", "Ergibt sich aus der Mathematik, braucht keine Studie."],
+    eigen: ["eigener Test", "Von dieser App an alten Kursen nachgerechnet, von niemandem unabhängig geprüft."],
   };
   const D = "2026-12-28", DOI = (id, t) => [t, `https://doi.org/${id}`];
+  // Regel-Test aus model.json (jede Woche neu gerechnet); die Zahlen hier gelten, bis die Datei geladen ist
+  const testNow = () => { const m = S.get("model"); return m && m.rule && m.rule.weekly && m.rule.weekly.fix && m.rule.weekly.trail ? m : null; };
+  function testText() {
+    const m = testNow(), w = m && m.rule.weekly, f = w ? w.fix : { n: 11691, year: 17.6, dd: 29, win: 29 }, t = w ? w.trail : { year: 9, dd: 19 }, from = w ? Math.min(...Object.keys(f.years || { 2009: 1 }).map(Number)) : 2009;
+    return `${fmt(f.n, 0)} Käufe nach den Regeln dieser App, Wochenkurse seit ${from}, nach Kosten: Wer den Stop liegen ließ und erst unter dem 200-Tage-Schnitt verkaufte, kam auf ${fmt(f.year, 1)} % im Jahr. Mit eng nachgezogenem Stop waren es ${fmt(t.year, 1)} %. Der Preis: Zwischendurch ging es um bis zu ${fmt(f.dd, 0)} statt ${fmt(t.dd, 0)} % nach unten, und nur ${fmt(f.win, 0)} % der Käufe endeten mit Gewinn. Einschränkung: Getestet mit Aktien, die es heute noch gibt. Die meisten Pleiten fehlen, die Zahlen sind also zu schön.`;
+  }
   // Eigene Belege: Titel, Stärke, Aussage, Quellen (erste Quelle = Kurzname im Knopf)
   const OWN = {
+    regel: { t: "Stop liegen lassen oder nachziehen?", l: "eigen", n: "Regel-Test", get c() { return testText(); }, get d() { const m = testNow(); return m ? String(m.updated).slice(0, 10) : "2026-12-29"; }, s: [] },
     raten: { t: "Auf einmal oder in Raten?", l: "mittel", c: "Vanguard verglich Einmalanlage und Raten mit historischen und simulierten Kursen: In rund zwei Dritteln der Fälle brachte die Einmalanlage mehr, weil Aktien öfter steigen als fallen. Für sehr verlustscheue Anleger können Raten trotzdem passen. Einschränkung: Studie eines Fondsanbieters.",
       s: [["Finlay & Zorn (2023): Cost averaging – Invest now or temporarily hold your cash? Vanguard Research", "https://corporate.vanguard.com/content/dam/corp/research/pdf/cost_averaging_invest_now_or_temporarily_hold_your_cash.pdf"]] },
     stop: { t: "Wann hilft ein Stop-Loss?", l: "umstritten", c: "Sind Kurse nicht vorhersagbar, senken Stop-Regeln im Schnitt die Rendite. Haben Kurse Trends, können bestimmte Regeln die Rendite sogar erhöhen und die Schwankung deutlich senken.",
@@ -76,7 +84,7 @@
   }
   function evidence(id) {
     const o = OWN[id];
-    if (o) return { id, title: o.t, level: o.l, claim: o.c, sources: o.s.map(([t, url]) => ({ t, url })), short: o.s.length ? shortOf(o.s[0][0]) : "", checked: D };
+    if (o) return { id, title: o.t, level: o.l, claim: o.c, sources: o.s.map(([t, url]) => ({ t, url })), short: o.n || (o.s.length ? shortOf(o.s[0][0]) : ""), checked: o.d || D };
     const w = S.get("wealth"), e = w && w.evidence.find(x => x.id === id), f = FALL[id];
     if (e) { const src = (e.sources || []).filter(x => x && /^https:\/\//.test(x.url)), k = (f && f[3]) || 0; return { id, title: e.title, level: LEVEL[e.level] ? e.level : "mittel", claim: e.claim, sources: src, short: src.length ? shortOf((src[k] || src[0]).t) : "", checked: w.reviewed }; }
     return f ? { id, title: "Beleg", level: f[1], claim: "", sources: [{ t: f[0], url: f[2] }], short: shortOf(f[0]), checked: "" } : null;
@@ -105,7 +113,13 @@
       beats: c => [
         { s: "Ein Stop ist eine Versicherung, kein Gewinnbringer: Er begrenzt den Schaden einer einzelnen Position – und kostet manchmal Rendite, wenn der Kurs danach wieder steigt.", k: "rat" },
         { s: "Die Forschung ist sich nicht einig. Laufen Kurse rein zufällig, senken Stops die Rendite. Laufen sie in Trends, können sie sogar helfen.", ev: ["stop"] },
-        { s: "Darum setze ich sie nicht zu eng: drei Tagesspannen unter dem Kurs, damit normales Zappeln sie nicht auslöst. Für den breiten ETF im Vermögensaufbau zählt Zeit mehr als ein Stop.", k: "rat", m: "wink" },
+        { s: "Darum setze ich ihn nicht zu eng: drei Tagesspannen unter den Kauf, damit normales Zappeln ihn nicht auslöst. Und dort bleibt er. Für den breiten ETF im Vermögensaufbau zählt Zeit mehr als ein Stop.", ev: ["regel"], k: "regel", m: "wink" },
+      ] },
+    { id: "verkaufen", q: "Wann soll ich verkaufen?", re: /(verkaufs?.?linie|verkaufs.?marke|wann (soll|sollte|muss) (ich|man) (eine aktie |aktien )?verkaufen|wann verkauf)/,
+      beats: c => [
+        { s: "Zwei Marken genügen. Die erste ist der Stop vom Kauf: drei Tagesspannen darunter, und dort bleibt er liegen.", ev: ["stop"], k: "regel" },
+        { s: `Die zweite ist die Verkaufslinie, der 200-Tage-Schnitt. Solange der Kurs darüber liegt, halten. Schließt er darunter, verkaufen. Die Linie steigt mit der Aktie mit, nachziehen muss${c.T("en Sie", "t du")} nichts.`, ev: ["regel", "trend"], k: "regel", m: "wink" },
+        { s: "Ehrlich dazu: Nur etwa drei von zehn Käufen enden so mit Gewinn. Wenige große Gewinner tragen das Ergebnis – darum darf man sie nicht zu früh verkaufen.", ev: ["regel", "disposition"], ask: [["Was soll ich tun?", "todo"]] },
       ] },
     { id: "etf", q: "ETF oder Einzelaktien?", strong: true, re: /(\betfs?\b.{0,40}(einzelaktie|einzelne aktie|\baktien\b|besser|oder)|einzelaktien?.{0,30}(etf|sinn|besser|oder)|index.?fonds)/,
       beats: c => [
@@ -131,10 +145,11 @@
         { s: "Und schwache Aktien bleiben im Schnitt noch einige Monate schwach. „Billiger“ heißt also nicht „bald wieder oben“.", ev: ["momentum"], p: c.catchUp() },
         { s: `Stell${c.T("en Sie sich", " dir")} eine Frage: Würde${c.T("n Sie", "st du")} die Aktie heute kaufen, wenn ${c.T("Sie", "du")} den alten Kaufpreis nicht kenn${c.T("en würden", "en würdest")}? Nur dann nachkaufen – und nie über 10 Prozent des Depots.`, k: "rat" },
       ] },
-    { id: "gewinne", q: "Gewinne mitnehmen?", re: /(gewinne? (mitnehm|sicher|realisier|laufen)|wann verkauf|(aktie|position).{0,20}verkaufen\?|teilverkauf)/,
+    { id: "gewinne", q: "Gewinne mitnehmen?", re: /(gewinne? (mitnehm|sicher|realisier|laufen)|(aktie|position).{0,20}verkaufen\?|teilverkauf)/,
       beats: c => [
         { s: "Anleger verkaufen Gewinner meist zu früh – das gute Gefühl drängt. Dabei laufen starke Aktien im Schnitt noch einige Monate weiter.", ev: ["disposition", "momentum"] },
-        { s: "Darum nehme ich nicht einfach Gewinne mit, sondern ziehe den Stop nach: Steigt die Aktie weiter, bleibt sie an Bord; dreht sie, geht sie mit Gewinn von Deck.", k: "rat", m: "wink", ask: [["Was soll ich tun?", "todo"]] },
+        { s: "Darum nehme ich keine Gewinne mit, nur weil sie schön aussehen. Die Aktie bleibt an Bord, bis der Kurs unter dem 200-Tage-Schnitt schließt.", ev: ["regel"], k: "regel", m: "wink" },
+        { s: "Wem das zu wild ist: Die Hälfte zu verkaufen machte die Rückschläge im Test kleiner, kostete aber Rendite. Ruhiger schlafen hat eben seinen Preis.", ev: ["regel"], k: "rat", ask: [["Was soll ich tun?", "todo"], ["Wann verkaufen?", "t:verkaufen"]] },
       ] },
     { id: "dividenden", q: "Lohnen sich Dividenden?", strong: true, re: /(dividenden?(aktien|strategie|rendite|depot)?\b.{0,40}(gut|lohn|sinn|besser|leben|strategie|\?)|lohn.{0,20}dividende|passives einkommen)/,
       beats: c => [
@@ -180,7 +195,7 @@
         { s: "Mit Karte gibt man im Schnitt etwas mehr aus – vor allem bei Dingen, die man herzeigt. Der Effekt ist aber klein und wird schwächer.", ev: ["karte"] },
         { s: `Wichtiger als bar oder Karte ist, dass ${c.T("Sie", "du")} mitschreib${c.T("en", "st")}. Ein Satz an mich genügt: „12 Euro Mittagessen“.`, k: "rat", m: "wink" },
       ] },
-    { id: "sparen", q: "Wie spare ich leichter?", strong: true, re: /(wie.{0,24}(mehr|leichter|besser) spar|automatisch spar|dauerauftrag|sparquote.{0,20}(erhoh|steiger|besser)|spar.?(plan|trick|tipps?))/,
+    { id: "sparen", q: "Wie spare ich leichter?", strong: true, no: /was wird aus|wie ?viel|\bin \d+ jahren/, re: /(wie.{0,24}(mehr|leichter|besser) spar|(leichter|besser|mehr) spar|wie spare ich|automatisch spar|dauerauftrag|sparquote.{0,20}(erhoh|steiger|besser)|spar.?(plan|trick|tipps?))/,
       beats: c => [
         { s: "Der beste Trick ist, nicht jedes Mal zu entscheiden. In einer US-Firma ließen Mitarbeiter einen Teil jeder Gehaltserhöhung automatisch sparen – ihre Sparquote stieg in 40 Monaten von 3,5 auf 13,6 Prozent.", ev: ["autosparen"], m: "happy" },
         { s: `Also: Dauerauftrag am Gehaltstag, und bei der nächsten Erhöhung die Hälfte gleich mitnehmen. Schieb${c.T("en Sie", "")} mal, was daraus wird.`, k: "rat", p: c.props.save({}) },
@@ -211,7 +226,7 @@
         { s: "Kryptokurse folgen vor allem der Zahl der Nutzer, der Aufmerksamkeit und ihrem eigenen Trend. Es gibt keine Gewinne oder Zinsen, an denen sich ein fairer Wert festmachen ließe.", ev: ["krypto"] },
         { s: `Mein Rat: nur Geld, dessen Totalverlust ${c.T("Sie", "du")} verkraft${c.T("en", "est")} – und nur einen kleinen Teil. Wie viel genau richtig ist, kann die Forschung nicht sagen.`, k: "rat", m: "concern" },
       ] },
-    { id: "oft", q: "Wie oft ins Depot schauen?", strong: true, re: /(wie oft.{0,30}(schau|depot|prufen|kontroll)|(standig|jeden tag|taglich).{0,24}(schau|depot|kurse))/,
+    { id: "oft", q: "Wie oft ins Depot schauen?", strong: true, no: /rebalanc|ausgleich|umschicht/, re: /(wie oft.{0,30}(schau|depot|prufen|kontroll)|(standig|jeden tag|taglich).{0,24}(schau|depot|kurse))/,
       beats: c => [
         { s: "Seltener ist oft besser: Wer ständig nachschaut, sieht öfter Verluste – und die wiegen doppelt. Dann wirken Aktien riskanter, als sie auf lange Sicht sind.", ev: ["oft", "verlust"] },
         { s: "Lass mich das tägliche Hinschauen übernehmen. Ich melde mich, wenn ein Kursalarm, ein Stop oder ein Termin ansteht.".replace("Lass", c.T("Lassen Sie", "Lass")), k: "rat", m: "wink", ask: [["Alarme", "alarms"]] },
@@ -219,7 +234,7 @@
     { id: "heimat", q: "Nur österreichische Aktien?", strong: true, re: /(nur.{0,20}(osterreich|\batx\b|deutsch|dax)|heimat|\bhome bias\b)/,
       beats: c => [{ s: "Anleger lieben ihr eigenes Land mehr, als es dessen Größe hergibt – belohnt wird das nicht. Österreich ist nur ein Bruchteil des Weltmarkts.", ev: ["heimat"] },
         { s: "Ein, zwei Lieblinge aus der Heimat sind völlig in Ordnung. Der Kern gehört in die ganze Welt.", k: "rat", m: "wink" }] },
-    { id: "waehrung", q: "Was macht der Dollar mit meinem Depot?", strong: true, re: /(\bwahrung|fremdwahrung|dollar.{0,24}(risiko|schwach|fallt|stark|absicher)|gehedgt|hedged|wechselkurs)/,
+    { id: "waehrung", q: "Was macht der Dollar mit meinem Depot?", strong: true, re: /(\bwahrung|fremdwahrung|dollar.{0,24}(risiko|schwach|fallt|stark|absicher|depot|portfolio|aktien)|gehedgt|hedged|wechselkurs)/,
       beats: c => { const us = c.snap.rows.filter(r => r.cur === "USD" && Number.isFinite(r.weight)).reduce((a, r) => a + r.weight, 0); return [
         us >= 1 ? { s: `Rund ${c.fmt(us, 0)} Prozent ${c.T("Ihres", "deines")} Depots laufen in Dollar. Fällt der Dollar gegen den Euro, sinkt der Euro-Wert mit.`, k: "data" } : null,
         { s: "Bei Aktien lohnt eine Absicherung meist wenig: Der Dollar steigt in Krisen oft und dämpft dann sogar Verluste. Bei Anleihen ist es umgekehrt – die besser in Euro.", ev: ["waehrung"] },
@@ -237,13 +252,16 @@
         { s: "Meistens, aber nicht immer. Weltweit brachten Aktien seit 1900 rund 5 Prozent im Jahr nach Inflation – deutlich mehr als Anleihen oder Tagesgeld.", ev: ["praemie"], m: "happy" },
         { s: "In 39 Industrieländern lag die Wahrscheinlichkeit, nach 30 Jahren real im Minus zu sein, trotzdem bei rund 12 Prozent. Weltweit streuen hilft dagegen am meisten.", ev: ["langfrist"], m: "concern" },
       ] },
-    { id: "momentum", q: "Kaufen, was schon gestiegen ist?", strong: true, re: /(momentum|trendfolge|zu spat.{0,20}(einsteig|kauf)|schon (zu )?(weit|stark) gelaufen|steigt.{0,20}weiter)/,
+    { id: "momentum", q: "Kaufen, was schon gestiegen ist?", strong: true, re: /(momentum|trendfolge|schon.{0,16}gestiegen|zu spat.{0,20}(einsteig|kauf)|schon (zu )?(weit|stark) gelaufen|steigt.{0,20}weiter)/,
       beats: c => [
         { s: "Was drei bis zwölf Monate gut lief, lief im Schnitt noch einige Monate weiter. Das ist eines der am besten belegten Muster der Börse.", ev: ["momentum"] },
         { s: "Aber es bricht manchmal brutal ein. Darum kaufe ich nicht mitten im Höhenflug, sondern nahe am 50-Tage-Schnitt – und immer mit Stop.", k: "rat", ask: [["Watchlist", "watch"]] },
       ] },
   ];
   const match = low => TOPICS.find(t => t.re.test(low) && !(t.no && t.no.test(low))) || null;
+  /** Genau eine der eigenen Beispielfragen getippt oder gesprochen? Dann gilt immer dieses Thema, noch vor allen anderen Deutungen. */
+  const bare = s => String(s || "").toLowerCase().replace(/[^a-zäöüß0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+  const exact = text => { const b = bare(text); return TOPICS.find(t => bare(t.q) === b) || null; };
 
   // ---------- Schätzfragen: erst raten, dann der Beleg ----------
   const QUIZ = [
@@ -273,5 +291,5 @@
     const w = S.get("wealth"), ids = [...Object.keys(OWN), ...(w ? w.evidence.map(e => e.id) : Object.keys(FALL))];
     return ids.map(evidence).filter(e => e && e.claim).map(e => `- [[${e.id}]] (${LEVEL[e.level][0]}${e.short ? `, ${e.short}` : ""}): ${e.claim}`).join("\n");
   }
-  window.DTD.miaWissen = { TOPICS, QUIZ, LEVEL, match, evidence, chip, forAI, quizState, quizNext, quizDone, load: () => S.load("wealth") };
+  window.DTD.miaWissen = { TOPICS, QUIZ, LEVEL, match, exact, evidence, chip, forAI, quizState, quizNext, quizDone, load: () => S.load("wealth") };
 })();

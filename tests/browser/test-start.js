@@ -2,7 +2,7 @@
 // Einfacher Einstieg: Erster Besuch am Handy zeigt die Willkommenskarte mit vier Schritten statt Änderungsliste und leerer
 // Karten; „Eine Aktie prüfen“ öffnet den Aktien-Check mit dem Cursor im Suchfeld; „Ausblenden“ bleibt gemerkt. Schnellstart-
 // Kacheln (am Computer in einer Reihe), Begrüßung nach Uhrzeit (nachts „Guten Abend“). Leiste unten: Start, Depot, Mia, Markt und
-// „Mehr“; das Fenster „Mehr“ führt mit Kacheln zu Vermögen, Haushalt, Aktien-Check, Werkzeugen und Ideen und hebt „Mehr“ hervor
+// „Mehr“; das Fenster „Mehr“ führt mit Kacheln zu Vermögen, Haushalt, Rechner, Aktien-Check, Werkzeugen und Ideen und hebt „Mehr“ hervor
 // (Bots nur, wenn eingeblendet); ein ausgeblendeter Hauptbereich macht seinen Platz frei. Hinweise lassen sich antippen und schließen. node test-start.js <port> <ausgabe>
 const { chromium } = require('playwright');
 const fs = require('fs');
@@ -52,7 +52,7 @@ const stocks = fs.readFileSync(path.join(__dirname, 'fixtures', 'stocks.json'), 
   await m.click('.bottomnav [data-more]'); await m.waitForTimeout(500);
   const sheet = await m.$$eval('.navsheet .navtile', l => l.map(e => e.dataset.go || e.dataset.hash).join());
   const utils = await m.$$eval('[data-more-act]', l => l.map(e => e.dataset.moreAct).join());
-  check(sheet === 'vermoegen,budget,aktie,tools,ideas' && utils === 'mia,layout,account,theme,help', `„Mehr“: Kacheln für weitere Bereiche (ohne Bots) und Einstellungen (${sheet} · ${utils})`);
+  check(sheet === 'vermoegen,budget,rechner,aktie,tools,ideas' && utils === 'mia,layout,account,theme,help', `„Mehr“: Kacheln für weitere Bereiche (ohne Bots) und Einstellungen (${sheet} · ${utils})`);
   try { await m.screenshot({ path: `${out}/start-mehr.png` }); } catch { /* Bildschirmfoto nur zur Ansicht */ }
   await m.click('.navsheet [data-go="tools"]'); await m.waitForTimeout(500);
   const inTools = await m.evaluate(() => ({ hash: location.hash, drawer: document.getElementById('drawer').hidden, more: document.querySelector('.bottomnav [data-more]').classList.contains('on'), anyGo: !!document.querySelector('.bottomnav [data-go].on') }));

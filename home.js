@@ -167,9 +167,10 @@
       // höchstens alle 30 Sekunden neu laden – ohne Netz sonst eine Endlosschleife, die die Seite einfriert
       if (!busy && Date.now() - tried > 30000) {
         busy = true; tried = Date.now();
-        S.all().then(() => window.DTD.scoreReady && window.DTD.scoreReady()).catch(() => null).then(() => { busy = false; if (S.get("stocks")) render(); else if ($("ovSmart")) $("ovSmart").innerHTML = `<article class="card"><p class="muted small">Die Aktien-Daten sind gerade nicht erreichbar – ohne Netz oder bei Störungen. Die Seite versucht es beim nächsten Öffnen erneut.</p></article>`; });
+        S.all().then(() => window.DTD.scoreReady && window.DTD.scoreReady()).catch(() => null).then(() => { busy = false; if (S.get("stocks")) render(); else if ($("ovSmart")) $("ovSmart").classList.remove("wait"), $("ovSmart").innerHTML = `<article class="card"><p class="muted small">Die Aktien-Daten sind gerade nicht erreichbar – ohne Netz oder bei Störungen. Die Seite versucht es beim nächsten Öffnen erneut.</p></article>`; });
       }
-      if (busy) host.innerHTML = `<article class="card">${skel("Lade Ihre Übersicht …", 6)}</article><article class="card">${skel("", 4)}</article>`;
+      // Platzhalter in voller Bildschirmhöhe: Was darunter liegt, springt nicht, wenn der Inhalt kommt
+      if (busy && !host.classList.contains("wait")) { host.classList.add("wait"); host.innerHTML = `<article class="card">${skel("Lade Ihre Übersicht …", 6)}</article><article class="card">${skel("", 4)}</article><article class="card">${skel("", 5)}</article>`; }
       return;
     }
     // eigene Karten in der Reihenfolge aus „Seite anpassen“ (layout.js); ausgeblendete fehlen
@@ -187,6 +188,7 @@
     // erster Besuch: Willkommen oben; die leeren Karten zu Depot, Watchlist und Hinweisen erklärt sie mit
     const welcome = welcomeOn();
     if (welcome) ["alerts", "depot", "neu", "since"].forEach(k => hidden.add(k));
+    host.classList.remove("wait");
     host.innerHTML = (welcome ? `<div data-home="welcome">${welcomeCard()}</div>` : "") + order.filter(k => parts[k] && !hidden.has(k)).map(k => { const h = parts[k](); return h ? `<div data-home="${k}">${h}</div>` : ""; }).join("");
     if (window.DTD.smartBadge) window.DTD.smartBadge();
     if (window.DTD.fillWhy) window.DTD.fillWhy(host);

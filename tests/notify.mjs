@@ -48,7 +48,7 @@ const t = texts(ev);
 check(/▼ NVDA \(Depot\): Ihr Stop 100,00 wurde erreicht – zuletzt 102,00/.test(t), "Stop erreicht (Depot)");
 check(/▲ AAPL \(Watchlist\): Kursalarm über 200,00 erreicht/.test(t), "Kursalarm nach oben");
 check(/▼ TSLA \(Kursalarm\): Kursalarm unter 150,00 erreicht/.test(t) && !/TSLA.*200-Tage/.test(t), "Kursalarm für eine Aktie außerhalb von Depot und Watchlist – sonst nichts zu ihr");
-check(/▼ KO \(Depot\): fiel unter den 200-Tage-Schnitt \(−0,3 %\).*Halten prüfen/.test(t), "200-Tage-Schnitt gebrochen (Depot)");
+check(/▼ KO \(Depot\): fiel unter den 200-Tage-Schnitt \(−0,3 %\).*mehr als 1 % darunter heißt verkaufen/.test(t) && !/Verkauf prüfen/.test(t), "200-Tage-Schnitt gebrochen (Depot), noch keine 1 % darunter");
 check(/▼ AMD \(Depot\): −7,2 % am Handelstag Di\., 10\.11\./.test(t), "große Tagesbewegung");
 check(/▲ MSFT \(Watchlist\): Analysten optimistischer: \+15 Punkte bei den Kaufempfehlungen \(jetzt 65 %\)/.test(t), `Analysten-Umschwung: ${t.split("\n").find(l => /MSFT/.test(l))}`);
 check(/• AAPL \(Watchlist\): meldet morgen Quartalszahlen \(nach Börsenschluss\)/.test(t), "Zahlen morgen (erster Lauf des Tages)");
@@ -91,13 +91,13 @@ check(!/AMD/.test(nt), "ohne bisherigen Stand (erster Lauf): kein Vergleich, kei
 check(nv.length === 3 && nv.filter(e => e.depot && e.level === "down").length === 1, `3 neue Nachrichten, 1 Warnung fürs Depot (${nv.length})`);
 
 // 5) Wochenbericht
-const wk = weekly(cfg, { items: [base("NVDA", { ret1w: 4.26, d200: -1, earn: { date: "2026-11-17" } }), base("KO", { ret1w: -1.04 }), base("AMD", { ret1w: null }), base("AAPL", { ret1w: 2.5 }), base("SPY", { ret1w: 1.01 }), base("MSFT", { ret1w: 0, earn: { date: "2026-11-30" } })] },
+const wk = weekly(cfg, { items: [base("NVDA", { ret1w: 4.26, d200: -1.4, earn: { date: "2026-11-17" } }), base("KO", { ret1w: -1.04, d200: -0.8 }), base("AMD", { ret1w: null, d200: -9, type: "ETF" }), base("AAPL", { ret1w: 2.5 }), base("SPY", { ret1w: 1.01 }), base("MSFT", { ret1w: 0, earn: { date: "2026-11-30" } })] },
   { n: { NVDA: [72, 70, 65], KO: [55, 55, 55] } }, now).join("\n");
 check(/^Ihr Depot, letzte 5 Handelstage: Ø \+1,6 % \(S&P 500 \+1,0 %\)/.test(wk), `Depot im Schnitt gegen den S&P 500: ${wk.split("\n")[0]}`);
 check(/• NVDA \+4,3 % · Note 72 \(▲7\)\n• KO −1,0 % · Note 55\n• AMD –/.test(wk), "Depot sortiert, mit Note und Wochenänderung");
 check(/Watchlist:\n• AAPL \+2,5 %\n• MSFT ±0,0 %/.test(wk), "Watchlist");
 check(/Zahlen in den nächsten 7 Tagen: NVDA Di\., 17\.11\.$/m.test(wk) && !/MSFT Mo/.test(wk), "Termine der nächsten 7 Tage");
-check(/Unter dem 200-Tage-Schnitt: NVDA – Halten prüfen\./.test(wk), "Depot-Aktien unter dem 200-Tage-Schnitt");
+check(/Unter der Verkaufslinie \(200-Tage-Schnitt\): NVDA – Verkauf prüfen\./.test(wk), "Depot-Aktien mehr als 1 % unter der Verkaufslinie, ohne ETFs");
 
 // 5b) Morgen-Briefing: Stop erreicht oder nah, Kursalarm in Reichweite, Zahlen heute, Marktlage
 check(parseWatch('{"d":["A1"],"b":1}').b === true && parseWatch('{"d":["A1"]}').b === false, "Briefing nur mit \"b\":1 eingeschaltet");

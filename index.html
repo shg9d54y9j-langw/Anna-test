@@ -208,11 +208,20 @@
       <div id="budgetBody" class="stack"><article class="card"><div class="skel" role="status"><span class="sr-only">Lade …</span><i></i><i></i><i></i><i></i></div></article></div>
     </section>
 
+    <!-- RECHNER · Nettovermögen und kleine Rechner, bleibt nur in diesem Browser -->
+    <section id="rechner" class="view" role="tabpanel" aria-labelledby="tab-vermoegen" hidden>
+      <div class="view-head">
+        <div><p class="eyebrow">Rechner · bleibt nur in diesem Browser</p><h1>Kurz nachgerechnet</h1></div>
+        <p class="lead">Ihr Vermögen auf einen Blick, dazu Verkauf, Nachkauf, Kredit und Währung.</p>
+      </div>
+      <div id="rechnerBody" class="stack"><article class="card"><div class="skel" role="status"><span class="sr-only">Lade …</span><i></i><i></i><i></i><i></i></div></article></div>
+    </section>
+
     <!-- AKTIEN-CHECK -->
     <section id="aktie" class="view" role="tabpanel" aria-labelledby="vs-aktie" hidden>
       <div class="view-head">
         <div><p class="eyebrow">Aktien-Check · Aktie oder ETF</p><h1>Wert prüfen</h1></div>
-        <p class="lead">Note, Trend, Stimmen der Analysten und ein Plan mit Kauf, Stop und Ziel.</p>
+        <p class="lead">Note, Trend, Stimmen der Analysten und ein Plan: wann kaufen, wann verkaufen.</p>
       </div>
       <form id="stockForm" class="stock-search" role="search">
         <input id="stockInput" placeholder="Name oder Kürzel" autocomplete="off" spellcheck="false" aria-label="Aktie oder ETF suchen – Name oder Kürzel">
@@ -451,7 +460,7 @@
     <section id="swing" class="view" role="tabpanel" aria-labelledby="vs-swing" hidden>
       <div class="view-head">
         <div><p class="eyebrow">Swing-Planer · Theorie + Kurstrend · 2–12 Monate</p><h1>Welche Aktie, warum und wie viel</h1></div>
-        <p class="lead">Gute Geschichte und steigender Kurs: mit Kauf, Stop, Ziel und passendem Betrag.</p>
+        <p class="lead">Gute Geschichte und steigender Kurs: wann kaufen, wann verkaufen und mit wie viel.</p>
       </div>
       <div id="swingBody" class="stack"></div>
     </section>
@@ -503,6 +512,7 @@
   <script src="score.js"></script>
   <script src="bilanz.js"></script>
   <script src="plan.js"></script>
+  <script src="modell.js"></script>
   <script src="watch.js"></script>
   <script src="peers.js"></script>
   <script src="vergleich.js"></script>
@@ -533,16 +543,19 @@
   <script src="journal-stats.js"></script>
   <script src="tools.js"></script>
   <script src="sparplan.js"></script>
+  <script src="zeitmaschine.js"></script>
   <script src="wealth.js"></script>
   <script src="budget.js"></script>
   <script src="budget-page.js"></script>
   <script src="budget-import.js"></script>
   <script src="reminders.js"></script>
+  <script src="rechner.js"></script>
   <script src="bot.js"></script>
   <script src="live.js"></script>
   <script src="mia-face.js"></script>
   <script src="mia-wissen.js"></script>
   <script src="mia-stage.js"></script>
+  <script src="mia-rechnen.js"></script>
   <script src="assistant.js"></script>
   <script src="status.js"></script>
   <script src="quicksearch.js"></script>

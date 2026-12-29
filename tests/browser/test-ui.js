@@ -59,7 +59,7 @@ const SEED = { 'dtd-welcome': '1', 'dtd-swipe-hint': 'true', 'dtd-portfolio': [{
     check(bar.names.join() === 'Start,Depot,Markt,Mehr' && bar.mid && bar.h >= 44, `Leiste: ${bar.names.join(', ')}, Mia in der Mitte, Knöpfe ${Math.round(bar.h)} px hoch`);
     await p.tap('.bottomnav [data-more]'); await p.waitForTimeout(500);
     const tiles = await p.$$eval('.navtiles .navtile b', l => l.map(e => e.textContent));
-    check(tiles.join() === 'Vermögen,Haushalt,Aktien-Check,Werkzeuge,Ideen', `„Mehr“: ${tiles.join(', ')}`);
+    check(tiles.join() === 'Vermögen,Haushalt,Rechner,Aktien-Check,Werkzeuge,Ideen', `„Mehr“: ${tiles.join(', ')}`);
     await p.tap('.navtile[data-hash="budget"]'); await p.waitForTimeout(700);
     check(await p.evaluate(() => location.hash === '#budget' && !document.getElementById('budget').hidden && document.getElementById('drawer').hidden), 'Kachel „Haushalt“ öffnet das Haushaltsbuch');
     // Ziehen zum Schließen

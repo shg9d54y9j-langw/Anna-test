@@ -31,7 +31,11 @@
       const avg = avgOf(x, d);
       if (prev === null || avg === null) continue;
       if (prev < avg && x.last >= avg) add(type, "good", `steigt über den ${label}-Tage-Schnitt (${fmt(avg, 2)})${label === "200" ? " – der langfristige Trend dreht nach oben" : ""}.`);
-      if (prev > avg && x.last <= avg) add(type, label === "200" ? "high" : "warn", `fällt unter den ${label}-Tage-Schnitt (${fmt(avg, 2)})${label === "200" ? " – der langfristige Trend ist gebrochen, Verkauf prüfen" : ""}.`);
+      if (prev > avg && x.last <= avg) {
+        // Verkaufslinie wie im Portfolio: erst mehr als 1 % darunter verkaufen; breite ETFs hält man trotzdem
+        const far = d < -1, mine = where === "Depot" && x.type !== "ETF", what = !mine ? "der langfristige Trend ist gebrochen" : far ? "unter der Verkaufslinie, Verkauf prüfen" : "das ist die Verkaufslinie: mehr als 1 % darunter heißt verkaufen";
+        add(type, label === "200" && mine && far ? "high" : "warn", `fällt unter den ${label}-Tage-Schnitt (${fmt(avg, 2)})${label === "200" ? ` – ${what}` : ""}.`);
+      }
     }
     const days = x.earn && x.earn.date ? Math.round((Date.parse(`${x.earn.date}T12:00:00Z`) - Date.now()) / 864e5) : null;
     if (days !== null && days >= 0 && days <= 3) add("earn", "info", `meldet ${days === 0 ? "heute" : days === 1 ? "morgen" : `am ${dDate(x.earn.date)}`} Quartalszahlen${x.earn.hour === "bmo" ? " (vor Börsenbeginn)" : x.earn.hour === "amc" ? " (nach Börsenschluss)" : ""} – der Kurs kann stark springen.`);
@@ -40,7 +44,7 @@
     if (b !== null && bp !== null && b - bp <= -0.08) add("rating", "warn", `Analysten sind skeptischer: nur noch ${fmt(b * 100, 0)} % sagen Kauf, vor einem Monat waren es ${fmt(bp * 100, 0)} %.`);
     if (f.ins && f.ins.buyers >= 2 && !(f.cty && f.cty !== "US") && f.ins.lastBuy && (Date.now() - Date.parse(`${f.ins.lastBuy}T12:00:00Z`)) / 864e5 <= 21) add("insider", "good", `${f.ins.buyers} Insider kauften in den letzten 90 Tagen eigene Aktien, zuletzt am ${dDate(f.ins.lastBuy)}.`);
     const st = S.get("swing");
-    if (plan && plan.state === "buy" && st && plan.since && plan.since === String(st.dataUpdated || st.updated || "").slice(0, 10)) add("swing", "good", "ist neu in der Kaufzone – Kauf, Stop und Ziel stehen im Swing-Planer.");
+    if (plan && plan.state === "buy" && st && plan.since && plan.since === String(st.dataUpdated || st.updated || "").slice(0, 10)) add("swing", "good", "ist neu in der Kaufzone – Kauf, Stop und Betrag stehen im Swing-Planer.");
     if (fin(x.chg1d) && Math.abs(x.chg1d) >= 5) add("move", x.chg1d < 0 ? "warn" : "info", `bewegte sich am letzten Handelstag um ${sign(x.chg1d)} % – Nachrichten prüfen.`);
     // Notenwechsel zwischen den letzten zwei täglichen Momentaufnahmen des Servers (note-recent.json)
     const nh = window.DTD.noteHistory && window.DTD.noteHistory(sym);

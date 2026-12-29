@@ -3,7 +3,8 @@
 // Der Bestand bleibt nur in diesem Browser (localStorage, Schlüssel dtd-portfolio) – er wird nirgends hochgeladen, auch nicht ins
 // öffentliche Repository. Kennzahlen: stocks.json (eToro-Kurse, Trend, Schwankung, Analysten, Quartalszahlen; 2× pro Börsentag),
 // swing.json (Zustand im Swing-Planer), data/firms.json (Theorie-Steckbriefe). Nachrichten: TradingView je Kürzel.
-// Regeln wie im Swing-Planer: Aufwärtstrend = über dem 200-Tage-Schnitt, 50er darüber, Momentum positiv; Stop 3 Tagesspannen (ATR).
+// Regeln wie im Swing-Planer: Aufwärtstrend = über dem 200-Tage-Schnitt, 50er darüber, Momentum positiv; Stop 3 Tagesspannen (ATR)
+// unter dem Kauf, verkauft wird unter der Verkaufslinie (200-Tage-Schnitt).
 (() => {
   const KEY = "dtd-portfolio", SEEN = "dtd-portfolio-seen";
   const sign = (x, d = 1) => (Number.isFinite(x) ? (x > 0 ? "+" : "") + fmt(x, d) : "–");
@@ -127,25 +128,39 @@
     ].filter(Boolean);
     return { label, cls, plain, why, p };
   }
+  // Wann verkaufen – wie im Swing-Planer: Der Stop vom Kauf (der eigene, sonst 3 Tagesspannen unter dem Kaufpreis) bleibt liegen, und
+  // verkauft wird, wenn der Kurs unter der Verkaufslinie schließt. Was höher liegt, kommt zuerst: „stop“, dazu „via“, welche Marke es ist.
+  // Breite ETFs ohne eigenen Stop sind zum Halten da: kein Verkauf wegen des Trends (Vermögen → Forschung).
   function verdict(h, x) {
     const t = trend(x);
     if (t.kind === "nodata") return null;
-    // Stop: 3 Tagesspannen unter dem Kurs – liegt der 200-Tage-Schnitt näher (darunter wird ohnehin verkauft), knapp darunter
-    const at200 = t.s200 - 0.5 * x.atr, base = x.last - 3 * x.atr;
-    const pl = (x.last / h.buy - 1) * 100, ext = (x.last - t.s50) / x.atr, stop = px(at200 < x.last ? Math.max(base, at200) : base);
-    if (t.kind === "down") return { key: "sell", label: "Verkauf prüfen", cls: "red", stop, s200: t.s200, text: `Der Kurs liegt unter dem 200-Tage-Schnitt (${price(t.s200)}${cs(h.sym)}) und der Trend fällt. Nach den Regeln der Seite ist das ein Ausstieg – auch der Swing-Planer verkauft hier.` };
-    if (t.kind === "up" && ext > 3 && pl >= 20) return { key: "secure", label: "Halten, Gewinne sichern", cls: "green", stop, s200: t.s200, text: `Starker Aufwärtstrend, aber überhitzt (${fmt(ext, 1)} Tagesspannen über dem 50-Tage-Schnitt). Stop nachziehen; wer will, verkauft ein Drittel und lässt den Rest laufen.` };
-    if (t.kind === "up") return { key: "hold", label: "Halten", cls: "green", stop, s200: t.s200, text: "Aufwärtstrend intakt: über dem 200-Tage-Schnitt, der 50er darüber, Momentum positiv. Halten und den Stop mitziehen." };
-    return { key: "holdstop", label: "Halten mit Stop", cls: "yellow", stop, s200: t.s200, text: `Trend unklar. Halten, aber mit Stop – fällt der Kurs unter den 200-Tage-Schnitt (${price(t.s200)}${cs(h.sym)}) und dreht das Momentum, verkaufen.` };
+    const line = px(t.s200), c = cs(h.sym), at = `200-Tage-Schnitt, ${price(line)}${c}`, under = x.d200 < 0;
+    if (x.type === "ETF" && !h.stop) return under
+      ? { key: "etf", label: "Abwärtstrend", cls: "yellow", line, stop: null, via: null, text: `Der Kurs liegt unter dem 200-Tage-Schnitt (${price(line)}${c}). Bei einem breiten ETF, den Sie über Jahre halten, ist das kein Grund zu verkaufen. War er als kurzer Trade gedacht, ist hier der Ausstieg.` }
+      : { key: "hold", label: "Halten", cls: "green", line, stop: null, via: null, text: "Einen breiten ETF halten Sie einfach weiter – Monat für Monat, auch durch Rückschläge." };
+    if (under) {
+      const out = { line, stop: h.stop && h.stop < x.last ? h.stop : px(x.last - 3 * x.atr), via: "late" };   // nur für den, der trotzdem hält
+      return x.d200 >= -1
+        ? { ...out, key: "edge", label: "An der Verkaufslinie", cls: "yellow", text: `Der Kurs liegt hauchdünn unter der Verkaufslinie (${at}). Rutscht er mehr als 1 % darunter, verkaufen.` }
+        : { ...out, key: "sell", label: "Verkauf prüfen", cls: "red", text: `Der Kurs liegt ${fmt(-x.d200, x.d200 > -10 ? 1 : 0)} % unter der Verkaufslinie (${at}). Nach den Regeln der App ist das der Ausstieg.` };
+    }
+    const first = h.stop || px(h.buy - 3 * x.atr), early = first > line && first < x.last, via = !early ? "line" : h.stop ? "own" : "first";
+    const until = { line: `bis der Kurs unter der Verkaufslinie schließt (${at})`, own: `bis Ihr Stop bei ${price(first)}${c} greift`, first: `bis der Stop vom Kauf greift (${price(first)}${c}, drei Tagesspannen unter dem Kaufpreis)` }[via];
+    const out = { line, stop: early ? first : line, via, cls: "green" }, ext = (x.last - t.s50) / x.atr;
+    if (t.kind === "up" && ext > 3 && x.last >= h.buy * 1.2) return { ...out, key: "run", label: "Laufen lassen", text: `Starker Lauf, gerade überhitzt. Nicht nachkaufen, aber halten, ${until}. Ist Ihnen der Weg dorthin zu weit, verkaufen Sie die Hälfte: Das machte die Rückschläge im Test kleiner, kostete aber Rendite.` };
+    if (t.kind === "up") return { ...out, key: "hold", label: "Halten", text: `Der Aufwärtstrend ist intakt. Halten, ${until}.` };
+    return { ...out, key: "holdstop", label: "Halten, beobachten", cls: "yellow", text: `Der Trend ist unklar, der Kurs liegt aber noch über der Verkaufslinie. Nicht nachkaufen und halten, ${until}.` };
   }
+  const MARK = { line: "Verkaufslinie", own: "Ihr Stop", first: "Stop vom Kauf", late: "Stop, falls Sie halten" };
   // Hinweise: Ereignisse (mit Datum, einmal je Tag) und Zustände (melden sich einmal, bis sie vorbei sind)
   function alerts(h, x) {
     if (!x) return [];
     const out = [], add = (key, level, text) => out.push({ key: `${h.sym}:${key}`, level, text });
-    const t = trend(x), eu = euro(h, x), pl = eu ? eu.pct : (x.last / h.buy - 1) * 100;
+    const v = verdict(h, x), eu = euro(h, x), pl = eu ? eu.pct : (x.last / h.buy - 1) * 100;
     if (x.chg1d <= -5) add(`drop:${x.asOf}`, "high", `Kurs ${sign(x.chg1d)} % am letzten Handelstag – Nachrichten prüfen.`);
     else if (x.chg1d >= 7) add(`jump:${x.asOf}`, "info", `Kurssprung ${sign(x.chg1d)} % am letzten Handelstag – Nachrichten prüfen.`);
-    if (t.kind === "down") add("trend", "high", "Trend gebrochen: unter dem 200-Tage-Schnitt – Verkauf prüfen.");
+    if (v && v.key === "sell") add("trend", "high", "Unter der Verkaufslinie (200-Tage-Schnitt) – Verkauf prüfen.");
+    else if (v && v.key === "edge") add("edge", "warn", "Genau an der Verkaufslinie (200-Tage-Schnitt) – in den nächsten Tagen im Blick behalten.");
     if (h.stop && x.last <= h.stop) add(`stop:${h.stop}`, "high", `Kurs ${price(x.last)}${cs(h.sym)} liegt unter Ihrem Stop ${price(h.stop)}${cs(h.sym)}. Prüfen Sie beim Broker, ob die Position noch offen ist.`);
     else if (h.stop && x.last <= h.stop * 1.03) add(`nearstop:${h.stop}`, "warn", `Kurs nur ${fmt((x.last / h.stop - 1) * 100, 1)} % über Ihrem Stop ${price(h.stop)}.`);
     const earnIn = x.earn && x.earn.date ? Math.round((Date.parse(`${x.earn.date}T12:00:00Z`) - Date.now()) / 864e5) : null;
@@ -153,8 +168,8 @@
     const total = r => (r ? r.sb + r.b + r.h + r.s + r.ss : 0), buy = r => (total(r) ? (r.sb + r.b) / total(r) : null);
     if (x.rec && x.recPrev && total(x.rec) >= 5 && total(x.recPrev) >= 5 && buy(x.rec) - buy(x.recPrev) <= -0.1) add(`down:${x.rec.period}`, "warn", `Analysten skeptischer: ${fmt((buy(x.rec) - buy(x.recPrev)) * 100, 0)} Punkte weniger Kaufempfehlungen als im Vormonat.`);
     if (pl <= -20) add("loss20", "warn", `Minus ${fmt(-pl, 0)} % seit dem Kauf – Plan prüfen: Gilt die Theorie noch?`);
-    if (pl >= 50) add("gain50", "info", `Plus ${fmt(pl, 0)} % seit dem Kauf – Stop nachziehen, Gewinne sichern?`);
-    if (x.dHi52 >= -0.5) add(`high:${x.asOf}`, "info", "Neues Jahreshoch – Stop nachziehen.");
+    if (pl >= 50 && !(x.d200 < 0)) add("gain50", "info", `Plus ${fmt(pl, 0)} % seit dem Kauf – laufen lassen, solange der Kurs über dem 200-Tage-Schnitt liegt.`);
+    if (x.dHi52 >= -0.5) add(`high:${x.asOf}`, "info", "Neues Jahreshoch – für sich allein kein Grund zu verkaufen.");
     return out;
   }
   // Wer die KESt abführt (Stand Dezember 2026, Quellen im Broker-Vergleich, bot.js)
@@ -182,10 +197,9 @@
     const ladder = x && window.DTD.levelLadder ? window.DTD.levelLadder([
       { label: "Kurs jetzt", v: x.last, kind: "now", from: h.buy },
       { label: "Ihr Kauf", v: h.buy, kind: "buy" },
-      v ? { label: v.key === "sell" ? "Stop, wer hält" : "Stop-Vorschlag", v: v.stop, kind: "stop" } : null,
-      h.stop ? { label: "Ihr Stop", v: h.stop, kind: "stop" } : null,
+      h.stop ? { label: "Ihr Stop", v: h.stop, kind: "stop" } : v && (v.via === "first" || v.via === "late") ? { label: v.via === "first" ? "Stop vom Kauf" : "Stop, wer hält", v: v.stop, kind: "stop" } : null,
       { label: "50-Tage-Schnitt", v: t.s50, kind: "avg" },
-      { label: "200-Tage-Schnitt", v: t.s200, kind: "avg" },
+      v && v.via ? { label: "Verkaufslinie (Ø 200)", v: t.s200, kind: "stop" } : { label: "200-Tage-Schnitt", v: t.s200, kind: "avg" },
       { label: "52-Wochen-Hoch", v: x.hi52, kind: "range" },
       { label: "52-Wochen-Tief", v: x.lo52, kind: "range" },
     ], `Wo der Kurs steht · Schlusskurs vom ${dDate(x.asOf)}`) : "";
@@ -207,6 +221,7 @@
       s ? `Swing-Planer: ${{ buy: "Kaufzone", wait: "Rücksetzer abwarten", alert: "Kursalarm", watch: "beobachten", avoid: "Finger weg" }[s.state] || s.state}` : null,
       f ? `Theorie-Seite: ${{ leader: "Marktführer", supplier: "Zulieferer", challenger: "Herausforderer", spec: "spekulativ" }[f.role] || ""}` : null,
     ].filter(Boolean) : [];
+    const shown = A.filter(a => !/:(trend|edge)$/.test(a.key));   // steht schon in der Einschätzung
     const e = euro(h, x), n = A.filter(a => a.level !== "info").length, qty = h.qty ? `${fmt(h.qty, h.qty % 1 ? 2 : 0)} Stück` : "";
     // Zeile: Name, Einschätzung und heutige Bewegung links, Wert und Ergebnis rechts – alles Weitere erst beim Antippen
     return `<details class="pf-card" data-id="${esc(h.id)}" data-keep="pos-${esc(h.id)}">
@@ -224,10 +239,11 @@
         ${x && Number.isFinite(x.chg1d) ? `<div><span>${dayCap(dayWord(x.asOf, true))}</span> <span>${pc(x.chg1d)}${e ? ` <span class="num">(${eur(e.value - e.value * 100 / (100 + x.chg1d), true)})</span>` : ""}</span></div>` : ""}
         <div><span>Ergebnis</span> <span>${e ? `<b class="num ${e.gain < 0 ? "down" : "up"}">${eur(e.gain, true)}</b> <span class="num">(${pc(e.pct)})</span>` : `<b class="num">${x ? pc(pl) : "–"}</b>${amt !== null ? ` <span class="num">${money(amt, h.sym)}</span>` : ""}`}</span></div>
         ${e && e.cur !== "EUR" && e.dated ? `<div class="pf-eur"><span>Davon</span> <span>Kurs <span class="num">${eur(e.stock, true)}</span>, Währung <span class="num">${eur(e.fx, true)}</span></span></div>` : ""}
+        ${v && v.stop ? `<div><span>${MARK[v.via]}</span> <span>${both(v.stop, h.sym)} <span class="num">(${pc((v.stop / x.last - 1) * 100)})</span></span></div>` : ""}
         ${r ? `<div><span>Risiko</span> <span class="light ${r.cls}">${r.label}</span></div>` : ""}
       </div>
-      ${A.length ? `<ul class="pf-alerts">${A.map(a => `<li class="${a.level}">${a.text}</li>`).join("")}</ul>` : ""}
-      ${v ? `<p class="small"><b>Einschätzung:</b> ${v.text} ${v.key === "sell" ? "Wer trotzdem hält: Stop" : "Stop-Vorschlag:"} ${both(v.stop, h.sym)} (${pc((v.stop / x.last - 1) * 100)})${v.stop > h.buy ? " – sichert schon Gewinn" : ""}. Steigt der Kurs, ziehen Sie ihn nach.</p>` : `<p class="small muted">Für ${esc(nameOf(h.sym, name))} liegen keine täglichen Kennzahlen vor. Nachrichten und Diagramm gibt es trotzdem.</p>`}
+      ${shown.length ? `<ul class="pf-alerts">${shown.map(a => `<li class="${a.level}">${a.text}</li>`).join("")}</ul>` : ""}
+      ${v ? `<p class="small"><b>Einschätzung:</b> ${v.text}</p>` : `<p class="small muted">Für ${esc(nameOf(h.sym, name))} liegen keine täglichen Kennzahlen vor. Nachrichten und Diagramm gibt es trotzdem.</p>`}
       ${r || f ? `<details class="pf-why" data-keep="why-${esc(h.id)}"><summary>Warum? ${r ? "Risiko, Analysten" : ""}${r && f ? " und " : ""}${f ? "Theorie" : ""}</summary>
         ${r ? `<p class="small"><b>Wie die Aktie gesehen wird:</b> ${r.label} – ${r.plain}: ${r.why.join(", ")}.${view.length ? ` ${view.join(" · ")}.` : ""}</p>` : ""}
         ${f ? `<p class="small muted"><b>Theorie:</b> ${esc(f.why)}</p>` : ""}</details>` : ""}
@@ -314,7 +330,7 @@
   }
   document.addEventListener("input", e => { if (e.target.id === "pfSym") syncCur(); else if (e.target.id === "alSym") syncCur("alSym", "alCur"); });
   // auch für das Feld der Kursalarme (tools.js) und Mia (assistant.js)
-  window.DTD.pfCur = { last: lastCur, select: curSelect, sync: syncCur, read: readPrice, needFx, save: c => store.set(CUR_KEY, c) };
+  window.DTD.pfCur = { last: lastCur, select: curSelect, sync: syncCur, wish: c => wishCur(c), read: readPrice, needFx, save: c => store.set(CUR_KEY, c) };
   function formCard() {
     const h = editId ? list.find(x => x.id === editId) : null;
     const eb = h ? (h.lots && h.lots.length === 1 ? h.lots[0].e : h.eb) || null : null, fc = h ? (eb ? "EUR" : "own") : lastCur();
@@ -375,55 +391,59 @@
     const now = l.reduce((a, o) => a + o.e.value, 0), before = l.reduce((a, o) => a + o.e.value * 100 / (100 + o.d), 0);
     return { eur: now - before, pct: (now / before - 1) * 100, word: l.every(o => o.w === l[0].w) ? l[0].w : null };
   }
-  // Depot-Analyse: Aufteilung nach Branche, Region, Währung und Risiko, Klumpenrisiko, Depot-Note und Beta
+  // Aufteilung nach Branche, Region, Währung und Risiko, Klumpen und Depot-Note – gewichtet mit dem Wert in Euro
   const REGION = sym => { const m = /\.([A-Z]+)$/.exec(sym); if (!m) return "USA"; return ["HK", "T", "KS", "KQ", "SS", "SZ", "TW", "SI", "AX"].includes(m[1]) ? "Asien-Pazifik" : m[1] === "L" ? "Großbritannien" : "Europa"; };
+  /** Anteile der Positionen: nach Wert in Euro, sonst nach Wert in einer gemeinsamen Währung, sonst zählt jede Aktie gleich. */
+  function weigh(rows) {
+    const R = rows.filter(r => r.x), E = R.map(r => euro(r.h, r.x)), cur = new Set(R.map(r => currency(r.h.sym) || "?"));
+    const how = E.every(e => e && e.value > 0) ? "eur" : cur.size === 1 && R.every(r => r.h.qty > 0) ? "own" : "count";
+    const w = new Map(R.map((r, i) => [r.h, how === "eur" ? E[i].value : how === "own" ? r.h.qty * r.x.last : 1])), tot = [...w.values()].reduce((a, v) => a + v, 0);
+    return { R, how, tot, share: r => w.get(r.h) / tot * 100, avg(get) { let s = 0, n = 0; for (const r of R) { const v = get(r); if (Number.isFinite(v)) { s += v * w.get(r.h); n += w.get(r.h); } } return n ? s / n : null; } };
+  }
   function mixCard(rows) {
-    const withData = rows.filter(r => r.x);
-    if (withData.length < 2) return "";
-    const cur = new Set(withData.map(r => currency(r.h.sym) || "?"));
-    const byValue = cur.size === 1 && withData.every(r => r.h.qty > 0);
-    const w = r => (byValue ? r.h.qty * r.x.last : 1);
-    const tot = withData.reduce((s, r) => s + w(r), 0);
-    const share = r => w(r) / tot * 100;
+    const { R, how, share, avg } = weigh(rows);
+    if (R.length < 2) return "";
     const F = sym => (window.DTD.shared && window.DTD.shared.fund(sym)) || {};
-    const groupBy = key => { const m = new Map(); for (const r of withData) { const k = key(r); m.set(k, (m.get(k) || 0) + share(r)); } return [...m.entries()].sort((a, b) => b[1] - a[1]); };
+    const groupBy = key => { const m = new Map(); for (const r of R) { const k = key(r); m.set(k, (m.get(k) || 0) + share(r)); } return [...m.entries()].sort((a, b) => b[1] - a[1]); };
     const dims = [
       ["Branche", groupBy(r => (F(r.h.sym).ind && indName(F(r.h.sym).ind)) || (r.h.sym.includes(".") ? "außerhalb USA (keine Branchendaten)" : "unbekannt"))],
       ["Region", groupBy(r => REGION(r.h.sym))],
       ["Währung", groupBy(r => currency(r.h.sym) || "Pence/Dollar (London)")],
       ["Risiko", groupBy(r => risk(r.x, profile(r.h.sym)).label)],
     ];
-    const big = [...withData].sort((a, b) => share(b) - share(a))[0];
+    const big = [...R].sort((a, b) => share(b) - share(a))[0];
     const warn = [];
     if (share(big) > 25) warn.push(`Größte Position: <b>${esc(nameOf(big.h.sym, big.x.name))}</b> mit ${fmt(share(big), 0)} % – über 25 % in einer Aktie ist ein Klumpenrisiko.`);
-    if (dims[0][1][0] && dims[0][1][0][1] > 40 && withData.length >= 3) warn.push(`${fmt(dims[0][1][0][1], 0)} % in einer Branche (${esc(dims[0][1][0][0])}) – ein Rückschlag dort trifft das ganze Depot.`);
+    if (dims[0][1][0] && dims[0][1][0][1] > 40 && R.length >= 3) warn.push(`${fmt(dims[0][1][0][1], 0)} % in einer Branche (${esc(dims[0][1][0][0])}) – ein Rückschlag dort trifft das ganze Depot.`);
     const risky = (dims[3][1].find(([k]) => k === "Riskant") || [0, 0])[1];
     if (risky > 50) warn.push(`${fmt(risky, 0)} % riskante Aktien – mehr als die Hälfte schwankt stark.`);
-    const weak = withData.filter(r => { const fsd = window.DTD.finStrength && window.DTD.finStrength(r.h.sym); return fsd && fsd.light === "red"; }).map(r => nameOf(r.h.sym, r.x.name));
+    const weak = R.filter(r => { const fsd = window.DTD.finStrength && window.DTD.finStrength(r.h.sym); return fsd && fsd.light === "red"; }).map(r => nameOf(r.h.sym, r.x.name));
     if (weak.length) warn.push(`Schwache Finanzkraft (rote Ampel): <b>${weak.map(esc).join(", ")}</b> – Bilanz im Aktien-Check prüfen.`);
-    if ((dims[1][1][0] || [])[1] === 100 && dims[1][1][0][0] === "USA") warn.push("Alles in US-Aktien: Fällt der Dollar gegen den Euro, sinkt der Wert in Euro – auch wenn die Kurse gleich bleiben.");
-    const avgW = get => { let s = 0, n = 0; for (const r of withData) { const v = get(r); if (Number.isFinite(v)) { s += v * share(r); n += share(r); } } return n ? s / n : null; };
-    const note = avgW(r => { const sc = window.DTD.score && window.DTD.score(r.h.sym); return sc ? sc.note : null; }), beta = avgW(r => r.x.beta);
+    if ((dims[1][1][0] || [])[1] > 99.9 && dims[1][1][0][0] === "USA") warn.push("Alles in US-Aktien: Fällt der Dollar gegen den Euro, sinkt der Wert in Euro – auch wenn die Kurse gleich bleiben.");
+    const note = avg(r => { const sc = window.DTD.score && window.DTD.score(r.h.sym); return sc ? sc.note : null; });
     const row = ([k, v]) => `<div class="mix-row"><span class="mix-k">${esc(k)}</span><span class="mix-bar"><i style="width:${Math.max(2, v).toFixed(1)}%"></i></span><b class="num">${fmt(v, 0)} %</b></div>`;
-    // Stresstest: Wie viel verliert das Depot ungefähr, wenn der Markt (S&P 500) fällt? Je Aktie Beta × Marktbewegung;
-    // ohne Beta zählt 1, Beta auf 0 bis 3 begrenzt. Dazu der größte Rückgang jeder Aktie im letzten Jahr als zweiter Anhalt.
-    const betaOf = r => (Number.isFinite(r.x.beta) ? Math.max(0, Math.min(3, r.x.beta)) : 1);
-    const depBeta = withData.reduce((s, r) => s + share(r) / 100 * betaOf(r), 0);
-    const curName = byValue ? currency(withData[0].h.sym) : "";
-    const stressRow = m => { const d = depBeta * m; return `<tr><td>Markt ${fmt(m, 0)} %</td><td class="num"><b class="down">${fmt(d, 1)} %</b></td>${byValue ? `<td class="num">≈ −${fmt(Math.abs(tot * d / 100), 0)}${curName ? ` ${curName}` : ""}</td>` : ""}</tr>`; };
-    const hit = [...withData].map(r => ({ r, c: share(r) / 100 * betaOf(r) * 20 })).filter(o => o.c >= 0.05).sort((a, b) => b.c - a.c).slice(0, 3);
-    const mddW = avgW(r => r.x.mdd);
-    const stress = `<h3 class="swing-h3" style="margin-top:18px">Stresstest: Wenn der Markt fällt</h3>
-      <div class="table-wrap"><table class="scr stress"><thead><tr><th>S&amp;P 500</th><th class="num">Ihr Depot etwa</th>${byValue ? `<th class="num">in ${curName || "Währung"}</th>` : ""}</tr></thead><tbody>${[-10, -20, -30].map(stressRow).join("")}</tbody></table></div>
-      <p class="small" style="margin-top:8px">${hit.length ? `Am stärksten trifft es bei −20 %: ${hit.map(o => `${esc(nameOf(o.r.h.sym, o.r.x.name))} <span class="down">−${fmt(o.c, 1)} Punkte</span> <span class="muted">(Beta ${Number.isFinite(o.r.x.beta) ? fmt(o.r.x.beta, 2) : "unbekannt, 1 angenommen"}, ${fmt(share(o.r), 0)} % Anteil)</span>`).join(" · ")}.` : ""}${Number.isFinite(mddW) ? ` Im letzten Jahr fielen Ihre Aktien zeitweise um durchschnittlich ${fmt(mddW, 0)} % (gewichtet).` : ""}</p>
-      <p class="hint">Grobe Schätzung aus dem Beta der letzten 12 Monate. In echten Krisen laufen Aktien stärker im Gleichschritt – rechnen Sie mit mehr. Währungen bleiben außen vor.</p>`;
     return `<article class="card" id="pfMix" data-section="Aufteilung" data-fold="pfMix">
-      <div class="card-head"><h2 class="card-title">Depot-Analyse</h2><span class="muted small">${[Number.isFinite(note) ? `Note ${fmt(note, 0)}` : "", warn.length ? `<span class="warn-t">${warn.length} ${warn.length === 1 ? "Hinweis" : "Hinweise"}</span>` : ""].filter(Boolean).join(", ") || `größte Position ${fmt(share(big), 0)}\u00a0%`}</span></div>
-      <div class="stats">${kpi("Depot-Note", Number.isFinite(note) ? `<span class="${window.DTD.scoreTone(note)}">${fmt(note, 0)}</span>` : "–")}${kpi("Ø Beta", Number.isFinite(beta) ? fmt(beta, 2) : "–")}${kpi("Branchen", dims[0][1].length)}${kpi("Größte Position", `${fmt(share(big), 0)} %`)}</div>
+      <div class="card-head"><h2 class="card-title">Aufteilung</h2><span class="muted small">${[Number.isFinite(note) ? `Note ${fmt(note, 0)}` : "", warn.length ? `<span class="warn-t">${warn.length} ${warn.length === 1 ? "Hinweis" : "Hinweise"}</span>` : ""].filter(Boolean).join(", ") || `größte Position ${fmt(share(big), 0)}\u00a0%`}</span></div>
+      <div class="stats">${kpi("Depot-Note", Number.isFinite(note) ? `<span class="${window.DTD.scoreTone(note)}">${fmt(note, 0)}</span>` : "–")}${kpi("Branchen", dims[0][1].length)}${kpi("Größte Position", `${fmt(share(big), 0)} %`)}</div>
       ${warn.length ? `<ul class="checklist mix-warn">${warn.map(t => `<li>${t}</li>`).join("")}</ul>` : `<p class="small up" style="margin-top:10px">Gut gestreut: keine Aktie über 25 %, keine Branche über 40 %.</p>`}
       <div class="mix-grid">${dims.map(([t, l]) => `<div><h3 class="swing-h3">${t}</h3>${l.slice(0, 6).map(row).join("")}${l.length > 6 ? `<p class="muted small">+ ${l.length - 6} weitere</p>` : ""}</div>`).join("")}</div>
-      ${stress}
-      <p class="hint">Anteile ${byValue ? "nach aktuellem Wert" : cur.size > 1 ? "nach Anzahl der Aktien (Währungen gemischt)" : "nach Anzahl der Aktien (Stückzahlen fehlen)"}. Depot-Note = Gesamtnote der Aktien, gewichtet. Ø Beta: 1 = schwankt wie der S&P 500, 1,5 = anderthalbmal so stark. Faustregeln für Privatanleger: keine Einzelaktie über 20–25 %, mindestens 5 Branchen.</p>
+      <p class="hint">Anteile ${how === "eur" ? "nach aktuellem Wert in Euro" : how === "own" ? "nach aktuellem Wert" : "nach Anzahl der Aktien (Stückzahlen fehlen)"}. Depot-Note = Gesamtnote der Aktien, gewichtet. Faustregeln für Privatanleger: keine Einzelaktie über 20–25 %, mindestens 5 Branchen.</p>
+    </article>`;
+  }
+  // Depot-Risiko mit dem Rechenmodell (modell.js). Fehlt es, bleibt die grobe Schätzung aus dem Beta der letzten 12 Monate:
+  // ohne Beta zählt 1, begrenzt auf 0 bis 3.
+  function volCard(rows) {
+    const M = window.DTD.model, card = M ? M.depotCard() : "";
+    if (card) return card;
+    const { R, how, tot, share } = weigh(rows);
+    if (!R.length) return "";
+    const betaOf = r => (Number.isFinite(r.x.beta) ? Math.max(0, Math.min(3, r.x.beta)) : 1), b = R.reduce((s, r) => s + share(r) / 100 * betaOf(r), 0);
+    const hit = R.map(r => ({ r, c: share(r) / 100 * betaOf(r) * 20 })).sort((x, y) => y.c - x.c)[0];
+    return `<article class="card" id="pfVol" data-section="Depot-Risiko" data-fold="pfVol">
+      <div class="card-head"><h2 class="card-title">Depot-Risiko</h2><span class="muted small">Beta ${fmt(b, 1)}</span></div>
+      <div class="pf-total"><span>Wenn der Markt um 20\u00a0% fällt</span><b class="num down">${fmt(b * -20, 0)}\u00a0%</b>
+        <p>${how === "eur" ? `Das wären etwa ${eur(tot * b * -0.2, true)}. ` : ""}Am stärksten trifft es ${esc(nameOf(hit.r.h.sym, hit.r.x.name))} mit ${fmt(hit.c, 1)} Punkten.</p></div>
+      <p class="hint">Grobe Schätzung aus dem Beta der letzten 12 Monate zum S&amp;P 500. In echten Krisen laufen Aktien stärker im Gleichschritt – rechnen Sie mit mehr. Die genaue Rechnung mit allen Zusammenhängen kommt, sobald ihre Daten geladen sind.</p>
     </article>`;
   }
   // ---------- Meldungen aufs Handy über ntfy ----------
@@ -444,52 +464,56 @@
   const newTopic = () => { const abc = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"; return `rojko-${[...crypto.getRandomValues(new Uint8Array(22))].map(b => abc[b % 64]).join("")}`; };
   let pushOpen = false;
   document.addEventListener("toggle", e => { if (e.target && e.target.id === "pfPushSetup") pushOpen = e.target.open; }, true);
-  // ---------- Risiko-Check: was passiert, wenn alle Stops greifen? ----------
-  // Verlust je Position bis zum Stop (Stück × Abstand, in Euro zum aktuellen EZB-Kurs), Summe in % des Depotwerts, Positionen
-  // ohne Stop, und je Aktie ein Vorschlag nach dem Risikobudget: höchstens so viele Stück, dass ein Stop-Treffer nicht mehr
-  // als das Budget kostet – oder wo der Stop dafür liegen müsste.
+  // ---------- Verlust bis zum Ausstieg: was passiert, wenn alle Marken greifen? ----------
+  // Je Position zählt der eigene Stop, sonst die Marke der Regeln (Verkaufslinie oder Stop vom Kauf, siehe verdict). Verlust = Stück ×
+  // Abstand, in Euro zum aktuellen EZB-Kurs, Summe in % des Depotwerts. Je Aktie ein Vorschlag nach dem Risikobudget: höchstens so
+  // viele Stück, dass die Marke nicht mehr als das Budget kostet – oder wo der Stop dafür liegen müsste.
   const BUDGETS = [0.5, 1, 2, 3];
   const budget = () => { const b = store.get("dtd-risk-budget", 1); return BUDGETS.includes(b) ? b : 1; };
-  function riskCard(rows) {
+  function toExit(rows) {
     const R = rows.filter(r => r.x && Number.isFinite(r.x.last)).map(r => {
-      const e = euro(r.h, r.x), cur = currency(r.h.sym), now = cur ? rateOn(cur, null) : null;
-      const stop = r.h.stop, v = verdict(r.h, r.x);
-      const dist = stop ? (stop / r.x.last - 1) * 100 : null;
-      const loss = e && stop && now && stop < r.x.last ? r.h.qty * (stop - r.x.last) / now : null;   // negativ = Verlust in Euro
-      return { ...r, e, now, stop, dist, loss, suggest: v ? v.stop : null };
+      const e = euro(r.h, r.x), cur = currency(r.h.sym), now = cur ? rateOn(cur, null) : null, v = verdict(r.h, r.x), own = r.h.stop || null;
+      const out = own || (v && v.via !== "late" ? v.stop : null);   // schon unter der Verkaufslinie: dort ist jetzt der Ausstieg
+      const loss = e && out && now && out < r.x.last ? r.h.qty * (out - r.x.last) / now : null;   // negativ = Verlust in Euro
+      return { ...r, e, now, v, own, out, via: own ? "own" : v && v.via, dist: out ? (out / r.x.last - 1) * 100 : null, loss };
     });
+    const total = R.reduce((a, r) => a + (r.e ? r.e.value : 0), 0), hit = R.filter(r => Number.isFinite(r.loss)).sort((a, c) => a.loss - c.loss);
+    const sum = hit.length ? hit.reduce((a, r) => a + r.loss, 0) : null;
+    return { R, total, sum, pct: total > 0 && sum !== null ? -sum / total * 100 : null, n: hit.length, worst: hit[0] || null };
+  }
+  function riskCard(rows) {
+    const { R, total, sum, pct, worst } = toExit(rows);
     if (!R.length) return "";
-    const total = R.reduce((a, r) => a + (r.e ? r.e.value : 0), 0);
     const b = budget(), limit = total * b / 100;
-    const withStop = R.filter(r => r.stop), without = R.filter(r => !r.stop);
-    const lossSum = withStop.reduce((a, r) => a + (Number.isFinite(r.loss) ? Math.min(0, r.loss) : 0), 0);
     const share = v => (total > 0 && Number.isFinite(v) ? -v / total * 100 : null);
-    const worst = withStop.filter(r => Number.isFinite(r.loss)).sort((a, c) => a.loss - c.loss)[0];
+    const tooBig = r => Number.isFinite(r.loss) && total > 0 && -r.loss > limit * 1.0001, big = R.filter(tooBig).length;
     const advice = r => {
-      if (!r.stop) return `<span class="warn-t">Kein Stop</span>${r.suggest ? ` – Vorschlag nach den Regeln: ${both(r.suggest, r.h.sym)} (${pc((r.suggest / r.x.last - 1) * 100)})` : ""}`;
-      if (r.stop >= r.x.last) return `<span class="warn-t">Stop über dem Kurs</span> – beim Broker prüfen, ob die Position noch offen ist`;
+      if (r.own && r.own >= r.x.last) return `<span class="warn-t">Stop über dem Kurs</span> – beim Broker prüfen, ob die Position noch offen ist`;
+      if (!r.own && r.v && r.v.via === "late") return `<span class="warn-t">${r.v.key === "sell" ? "Unter" : "An"} der Verkaufslinie</span>${r.v.key === "sell" ? " – Verkauf prüfen" : ""}`;
+      if (!r.out) return `<span class="muted">${r.x.type === "ETF" ? "Breiter ETF – langfristig halten" : "Zu wenig Kursdaten"}</span>`;
       if (!Number.isFinite(r.loss) || !(total > 0)) return `<span class="muted">Stück und Euro-Kurs nötig</span>`;
-      if (-r.loss <= limit * 1.0001) return `<span class="up">passt</span> zum Budget`;
-      const perShare = (r.x.last - r.stop) / r.now, maxQty = Math.floor(limit / perShare * 100) / 100;
+      if (!tooBig(r)) return `<span class="up">passt</span> zum Budget`;
+      const perShare = (r.x.last - r.out) / r.now, maxQty = Math.floor(limit / perShare * 100) / 100;
       const fitStop = r.x.last - limit * r.now / r.h.qty;
       return `<span class="warn-t">zu groß</span> – höchstens <b class="num">${fmt(maxQty, maxQty % 1 ? 2 : 0)}</b> Stück${fitStop > 0 ? ` oder Stop bei ${both(fitStop, r.h.sym)}` : ""}`;
     };
+    const nil = '<td class="num nil">–</td>', known = r => Number.isFinite(r.loss);
     const rowsHtml = R.map(r => `<tr><td>${whoBtn(r.h.sym)}</td>
-      <td class="num">${r.stop ? `${price(r.stop)}${cs(r.h.sym)} <span class="muted">(${pc(r.dist)})</span>` : "–"}</td>
-      <td class="num">${Number.isFinite(r.loss) ? `<span class="down">${eur(r.loss, true)}</span>` : "–"}</td>
-      <td class="num opt">${Number.isFinite(r.loss) && share(r.loss) !== null ? `${fmt(share(r.loss), 1)} %` : "–"}</td>
+      ${r.out ? `<td class="num">${price(r.out)}${cs(r.h.sym)} <span class="muted">(${pc(r.dist)})</span><div class="muted small">${MARK[r.via]}</div></td>` : nil}
+      ${known(r) ? `<td class="num"><span class="down">${eur(r.loss, true)}</span>${share(r.loss) !== null ? `<div class="muted small">${fmt(share(r.loss), 1)} % vom Depot</div>` : ""}</td>` : nil}
       <td class="wrap">${advice(r)}</td></tr>`).join("");
     return `<article class="card" id="pfRisk" data-section="Risiko" data-fold="pfRisk">
-      <div class="card-head"><h2 class="card-title">Risiko-Check</h2><span class="muted small">${without.length ? `<span class="warn-t">${without.length} ohne Stop</span>` : "alle mit Stop"}</span>
-        <div class="seg" role="group" aria-label="Risikobudget je Aktie">${BUDGETS.map(x => `<button type="button" data-risk-budget="${x}" aria-pressed="${x === b}">${fmt(x, x % 1 ? 1 : 0)} %</button>`).join("")}</div></div>
+      <div class="card-head"><h2 class="card-title">Verlust bis zum Ausstieg</h2><span class="muted small">${pct !== null ? `−${fmt(pct, pct < 10 ? 1 : 0)} %` : ""}</span></div>
       <div class="stats">
-        ${kpi("Verlust, wenn alle Stops greifen", total > 0 && withStop.length ? `<span class="down">${eur(lossSum, true)}</span>` : "–")}
-        ${kpi("Anteil am Depot", total > 0 && withStop.length ? `${fmt(share(lossSum) || 0, 1)} %` : "–")}
-        ${kpi("Ohne Stop", `<span class="${without.length ? "warn-t" : "up"}">${without.length}</span>`)}
-        ${kpi("Größtes Einzelrisiko", worst ? `${esc(worst.h.sym)} ${fmt(share(worst.loss) || 0, 1)} %` : "–")}
+        ${kpi("Verlust, wenn alle greifen", sum !== null ? `<span class="down">${eur(sum, true)}</span>` : "–")}
+        ${kpi("Anteil am Depot", pct !== null ? `${fmt(pct, 1)} %` : "–")}
+        ${kpi("Zu groß fürs Budget", `<span class="${big ? "warn-t" : "up"}">${big}</span>`)}
+        ${kpi(worst ? `Am meisten: ${esc(nameOf(worst.h.sym))}` : "Am meisten", worst ? `${fmt(share(worst.loss) || 0, 1)} %` : "–")}
       </div>
-      <div class="table-wrap" style="margin-top:14px"><table class="scr risk-t"><thead><tr><th>Aktie</th><th class="num">Stop</th><th class="num">Verlust bis Stop</th><th class="num opt">vom Depot</th><th>Vorschlag (Budget ${fmt(b, b % 1 ? 1 : 0)} % = ${total > 0 ? eur(limit) : "–"})</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>
-      <p class="hint">Risikobudget = höchstens so viel verlieren, wenn der Stop einer Aktie greift (Profis: 0,5–2 % des Depots je Position). Gerechnet in Euro zum aktuellen EZB-Kurs; Kurslücken (z. B. nach Quartalszahlen) können den Verlust über den Stop hinaus vergrößern. ${without.length ? "Positionen ohne Stop haben kein begrenztes Risiko – den Stop tragen Sie beim Bearbeiten der Aktie ein." : ""}</p>
+      <div class="risk-b"><span>Höchstens je Aktie verlieren${total > 0 ? `: <b class="num">${eur(limit)}</b>` : ""}</span>
+        <div class="seg" role="group" aria-label="Risikobudget je Aktie">${BUDGETS.map(x => `<button type="button" data-risk-budget="${x}" aria-pressed="${x === b}">${fmt(x, x % 1 ? 1 : 0)} %</button>`).join("")}</div></div>
+      <div class="table-wrap"><table class="scr risk-t"><thead><tr><th>Aktie</th><th class="num">Ausstieg</th><th class="num">Verlust bis dahin</th><th>Vorschlag</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>
+      <p class="hint">Ihr eigener Stop zählt, wenn er eingetragen ist. Sonst gilt die Verkaufslinie (200-Tage-Schnitt) oder bei jungen Käufen der Stop vom Kauf. Üblich sind höchstens 0,5–2 % des Depots je Aktie. Springt der Kurs über Nacht, etwa nach Quartalszahlen, kann der Verlust größer werden.</p>
     </article>`;
   }
   document.addEventListener("click", e => {
@@ -570,6 +594,7 @@
       [n("dtd-cmp"), "Aktie im Vergleich", "Aktien im Vergleich"],
       [n("dtd-budget"), "Buchung im Haushaltsbuch", "Buchungen im Haushaltsbuch"],
       [n("dtd-reminders"), "Erinnerung", "Erinnerungen"],
+      [n("dtd-net"), "Posten im Nettovermögen", "Posten im Nettovermögen"],
     ].filter(([c]) => c > 0).map(([c, one, many]) => `${fmt(c, 0)} ${c === 1 ? one : many}`);
   }
   const backupAge = () => { const at = store.get(BK_AT, null), t = at ? new Date(at).getTime() : NaN; return Number.isFinite(t) ? Math.max(0, Math.floor((Date.now() - t) / 864e5)) : null; };
@@ -681,13 +706,12 @@
   window.DTD.backupDue = backupDue;
   window.DTD.backupAge = backupAge;
   // Steuer-Schätzer (Österreich): abgeschlossene Trades aus dem Journal je Kalenderjahr, Verluste im Depot vor dem 31.12.
-  function taxCard() {
+  // Gewinne und Verluste der abgeschlossenen Trades je Kalenderjahr
+  function taxYears() {
     const j = store.get("daytrade-journal-v1", []);
     const trades = (Array.isArray(j) ? j : []).filter(t => t && Number.isFinite(t.in) && Number.isFinite(t.out) && Number.isFinite(t.qty));
     // in Euro zum EZB-Kurs am Verkaufstag, wenn für alle Trades Währung und Kurs bekannt sind – sonst wie bisher in Kontowährung
     const inEur = trades.length > 0 && trades.every(t => currency(t.sym) && rateOn(currency(t.sym), String(t.ts || "").slice(0, 10)));
-    const cur = inEur ? "€" : ($("cCur") && $("cCur").value) || "$";
-    const amount = v => `${v < 0 ? "−" : ""}${fmt(Math.abs(v), 2)} ${cur}`;
     const years = new Map();
     for (const t of trades) {
       const raw = (t.out - t.in) * t.qty * (t.dir === "Short" ? -1 : 1);
@@ -695,6 +719,13 @@
       if (!years.has(y)) years.set(y, { gain: 0, loss: 0, n: 0 });
       const Y = years.get(y); Y.n++; if (pl >= 0) Y.gain += pl; else Y.loss += pl;
     }
+    return { years, inEur };
+  }
+  // Saldo des laufenden Jahres in Euro (null, wenn nichts abgeschlossen wurde oder die Währung unklar ist) – für den Verkaufs-Rechner
+  window.DTD.pfYear = () => { const { years, inEur } = taxYears(), Y = inEur ? years.get(String(new Date().getFullYear())) : null; return Y ? { ...Y, net: Y.gain + Y.loss } : null; };
+  function taxCard() {
+    const { years, inEur } = taxYears(), cur = inEur ? "€" : ($("cCur") && $("cCur").value) || "$";
+    const amount = v => `${v < 0 ? "−" : ""}${fmt(Math.abs(v), 2)} ${cur}`;
     const thisYear = String(new Date().getFullYear());
     const rows = [...years.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1)).slice(0, 4).map(([y, Y]) => {
       const net = Y.gain + Y.loss, tax = Math.max(0, net) * 0.275;
@@ -715,7 +746,8 @@
     return `<article class="card" data-section="Regeln" data-fold="pfRules">
       <div class="card-head"><h2 class="card-title">Wie die Einschätzung entsteht</h2></div>
       <ul class="checklist">
-        <li><b>Halten oder raus</b> nach denselben Regeln wie der Swing-Planer: Aufwärtstrend heißt Kurs über dem 200-Tage-Schnitt, 50er darüber, Momentum (12 bis 1 Monat) positiv – dann halten. Unter dem 200-Tage-Schnitt mit fallendem Trend: Verkauf prüfen. Der Stop-Vorschlag liegt 3 Tagesspannen (ATR) unter dem Kurs – oder knapp unter dem 200-Tage-Schnitt, wenn der näher liegt – und wandert mit steigendem Kurs nach oben.</li>
+        <li><b>Halten oder raus</b> nach denselben Regeln wie der Swing-Planer: Aufwärtstrend heißt Kurs über dem 200-Tage-Schnitt, 50er darüber, Momentum (12 bis 1 Monat) positiv – dann halten. Schließt der Kurs unter dem 200-Tage-Schnitt, der Verkaufslinie: Verkauf prüfen. Sie steigt mit dem Kurs von selbst mit. Davor schützt bei jungen Käufen der Stop: 3 Tagesspannen (ATR) unter dem Kaufpreis, und dort bleibt er.</li>
+        <li><b>Warum kein enger Stop, der mitwandert?</b> Er warf im Test an über 1.000 Aktien die großen Gewinner zu früh hinaus. Wie es bei Ihrer Aktie war, steht im Aktien-Check unter „Hat die Regel bisher funktioniert?“.</li>
         <li><b>Riskant oder solide</b> aus drei Messungen: wie stark die Aktie im Jahr schwankt, wie tief sie in 12 Monaten gefallen ist und wie stark sie mit dem Gesamtmarkt mitgeht (Beta); spekulative Firmen der Theorie-Seite zählen riskanter.</li>
         <li><b>Hinweise</b> entstehen zweimal pro Börsentag mit den Aktien-Daten (eToro, Finnhub für Analysten und Quartalszahlen). Die Nachrichten je Aktie kommen live von TradingView – dafür lädt die Seite TradingView mit dem jeweiligen Kürzel.</li>
       </ul>
@@ -726,13 +758,15 @@
   // Eingaben überstehen ein Neuzeichnen (neue Kurse im Hintergrund), außer nach dem Speichern oder beim Wechsel zum Bearbeiten
   const FIELDS = ["pfSym", "pfBuy", "pfCur", "pfQty", "pfDate", "pfStop", "pfNote", "pfText"];
   let clearForm = false;
-  const keepForm = () => ($("pfForm") ? { key: $("pfForm").dataset.key, vals: Object.fromEntries(FIELDS.map(i => [i, $(i) ? $(i).value : ""])), focus: document.activeElement && document.activeElement.id } : null);
+  // Bei einer Euro-Aktie steht „€“ fest im Feld; gemerkt wird dann die eigene Wahl, nicht dieser Zwang
+  const wishCur = c => (c.disabled ? c.dataset.want : c.value);
+  const keepForm = () => ($("pfForm") ? { key: $("pfForm").dataset.key, vals: Object.fromEntries(FIELDS.map(i => [i, !$(i) ? "" : i === "pfCur" ? wishCur($(i)) : $(i).value])), focus: document.activeElement && document.activeElement.id } : null);
   function restoreForm(st) {
     if (!st) { clearForm = false; return; }
     const same = !clearForm && st.key === (editId || "neu");
     clearForm = false;
     for (const [i, v] of Object.entries(st.vals)) if ($(i) && (i === "pfText" || same)) $(i).value = v;
-    if (same && $("pfCur")) $("pfCur").dataset.want = st.vals.pfCur;
+    if (same && $("pfCur")) { $("pfCur").dataset.want = st.vals.pfCur; syncCur(); }
     if (st.focus && FIELDS.includes(st.focus) && $(st.focus)) $(st.focus).focus();
   }
   function render() {
@@ -743,12 +777,12 @@
     const tKeep = tf ? { id: tf.dataset.id, kind: tf.dataset.kind, v: ["q", "p", "d", "c"].map(n => tf.elements[n].value), focus: tf.contains(document.activeElement) ? document.activeElement.name : null } : null;
     const rows = list.map(h => ({ h, x: item(h.sym) }));
     const keepOpen = new Set([...host.querySelectorAll("details[open][data-keep]")].map(d => d.dataset.keep));   // aufgeklappte „Warum?“ bleiben offen
-    const order = r => (!r.x ? 3 : { sell: 0, holdstop: 1, secure: 2, hold: 2 }[(verdict(r.h, r.x) || {}).key] ?? 3);
+    const order = r => (!r.x ? 4 : { sell: 0, edge: 1, holdstop: 2, etf: 3, run: 3, hold: 3 }[(verdict(r.h, r.x) || {}).key] ?? 4);
     rows.sort((a, b) => order(a) - order(b) || alerts(b.h, b.x).length - alerts(a.h, a.x).length || a.h.sym.localeCompare(b.h.sym));
     // Reihenfolge: zuerst Überblick und „halten oder raus?“ je Aktie, danach Verlauf und die tieferen Auswertungen
     host.innerHTML = (list.length ? summaryCard(rows)
         + `<article class="card" data-section="Aktien"><div class="card-head"><h2 class="card-title">Ihre Aktien</h2>${loading && !stocks ? `<span class="muted small">Lade Kennzahlen …</span>` : `<button type="button" class="link-btn" data-act="add">Eintragen</button>`}</div><div class="pf-list">${rows.map(r => card(r.h)).join("")}</div></article>`
-        + (window.DTD.depotHistoryCard ? window.DTD.depotHistoryCard() : "") + mixCard(rows) + riskCard(rows)
+        + (window.DTD.depotHistoryCard ? window.DTD.depotHistoryCard() : "") + volCard(rows) + riskCard(rows) + mixCard(rows)
       : `<article class="card"><h2 class="card-title">Noch keine Aktien eingetragen</h2><p class="small">Tragen Sie unten Ihre erste Aktie mit Kaufpreis ein – die Seite zeigt dann Ergebnis, Risiko, ob Halten oder Raus und Nachrichten.</p></article>`)
       + formCard() + notifyCard();
     const extra = $("portfolioExtra");
@@ -936,7 +970,9 @@
     if (f && f.firms) firms = f;
     loading = false;
     render();
-    // Branchen und Gesamtnote für die Depot-Analyse
+    // Rechenmodell für das Depot-Risiko: nur diese Karte neu zeichnen
+    if (list.length && !S.get("model")) S.load("model").then(d => { const el = $("pfVol"); if (d && el) el.outerHTML = volCard(list.map(h => ({ h, x: item(h.sym) }))); });
+    // Branchen und Gesamtnote für die Aufteilung
     if (window.DTD.scoreReady && !(window.DTD.scoreAll && window.DTD.scoreAll() && window.DTD.shared.get("fund"))) window.DTD.scoreReady().then(() => render());
   }
   // Für den Trade-Republic-Import (trimport.js): Währung der Kursdaten, EZB-Kurs am Tag und das Übernehmen fertiger Positionen.
@@ -991,13 +1027,14 @@
       const x = S ? S.item(h.sym) : null, e = x ? euro(h, x) : null, v = x ? verdict(h, x) : null, r = x ? risk(x, profile(h.sym)) : null;
       return { sym: h.sym, name: (x && x.name) || h.sym, cur: currency(h.sym), qty: h.qty, buy: h.buy, stop: h.stop, x, eur: e,
         pl: e ? e.pct : x && Number.isFinite(x.last) ? (x.last / h.buy - 1) * 100 : null,   // in Euro, wenn bekannt
-        verdict: v ? { key: v.key, label: v.label, text: v.text, stop: v.stop } : null, risk: r ? { label: r.label, plain: r.plain } : null,
+        verdict: v ? { key: v.key, label: v.label, text: v.text, stop: v.stop, via: v.via, line: v.line } : null, risk: r ? { label: r.label, plain: r.plain } : null,
         alerts: alerts(h, x).map(a => ({ level: a.level, text: a.text })), depots: [...new Set((h.lots || []).map(l => DEPOT[l.s]).filter(Boolean))] };
     });
     const E = rows.filter(r => r.eur), value = E.reduce((a, r) => a + r.eur.value, 0), cost = E.reduce((a, r) => a + r.eur.cost, 0);
+    const out = S ? toExit(list.map(h => ({ h, x: S.item(h.sym) }))) : null;
     for (const r of rows) r.weight = r.eur && value > 0 ? r.eur.value / value * 100 : null;
     return { rows, value: E.length ? value : null, cost: E.length ? cost : null, gain: E.length ? value - cost : null, pct: E.length && cost > 0 ? (value / cost - 1) * 100 : null,
-      missing: rows.length - E.length, fx: fxData() ? fxData().last : null };
+      exit: out && out.pct !== null ? { loss: out.sum, pct: out.pct, n: out.n } : null, missing: rows.length - E.length, fx: fxData() ? fxData().last : null };
   };
   window.DTD.pfTotal = () => { const S = window.DTD.shared, rows = list.map(h => ({ h, x: S.item(h.sym) })).filter(r => r.x); return rows.length ? totalHead(rows) : ""; };
   window.DTD.startPortfolio = () => load(false);

@@ -57,6 +57,8 @@ export function crossed(o, x, level, dir) {
 const total = r => (r ? (r.sb || 0) + (r.b || 0) + (r.h || 0) + (r.s || 0) + (r.ss || 0) : 0);
 const buyShare = r => (total(r) >= 5 ? ((r.sb || 0) + (r.b || 0)) / total(r) : null);
 
+// Depot-Aktien wie im Portfolio: unter der Verkaufslinie (200-Tage-Schnitt) Verkauf prüfen, bis 1 % darunter abwarten; ETFs hält man
+const sellHint = x => (x.type === "ETF" ? "" : x.d200 < -1 ? ", Verkauf prüfen" : ", mehr als 1 % darunter heißt verkaufen");
 // Ereignisse aus bisherigem und neuem Stand der Aktien-Daten (und dem Notenverlauf note-recent.json)
 export function events(cfg, prev, next, recent, now = new Date()) {
   const P = bySym(prev), N = bySym(next);
@@ -69,7 +71,7 @@ export function events(cfg, prev, next, recent, now = new Date()) {
     const x = N.get(sym), o = P.get(sym);
     if (!x || !fin(x.last)) continue;
     const stop = cfg.s[sym], live = env.SKIP_PRICE_ALARMS === "1";   // meldet schon der 15-Minuten-Wächter (price-alarms.mjs)
-    if (!live && fin(stop) && crossed(o, x, stop, "down")) add(sym, "down", `Ihr Stop ${price(stop)} wurde erreicht – zuletzt ${price(x.last)}. In eToro prüfen, ob die Position geschlossen wurde.`);
+    if (!live && fin(stop) && crossed(o, x, stop, "down")) add(sym, "down", `Ihr Stop ${price(stop)} wurde erreicht – zuletzt ${price(x.last)}. Beim Broker prüfen, ob verkauft wurde.`);
     for (const al of live ? [] : cfg.a) {
       if (al.sym !== sym) continue;
       const dir = al.dir === ">" ? "up" : "down";
@@ -79,7 +81,7 @@ export function events(cfg, prev, next, recent, now = new Date()) {
     if (o) {
       const fresh = o.asOf !== x.asOf;   // neue Tageskerze seit dem letzten Lauf
       if (fresh && fin(o.d200) && fin(x.d200)) {
-        if (o.d200 >= 0 && x.d200 < 0) add(sym, "down", `fiel unter den 200-Tage-Schnitt (${pc(x.d200)}) – der langfristige Trend ist gebrochen${cfg.d.includes(sym) ? ", Halten prüfen" : ""}.`);
+        if (o.d200 >= 0 && x.d200 < 0) add(sym, "down", `fiel unter den 200-Tage-Schnitt (${pc(x.d200)}) – der langfristige Trend ist gebrochen${cfg.d.includes(sym) ? sellHint(x) : ""}.`);
         if (o.d200 < 0 && x.d200 >= 0) add(sym, "up", `stieg über den 200-Tage-Schnitt (${pc(x.d200)}) – der langfristige Trend dreht nach oben.`);
       }
       const big = v => fin(v) && Math.abs(v) >= 5;
@@ -146,8 +148,8 @@ export function weekly(cfg, stocks, recent, now = new Date()) {
   const today = viennaDay(now), until = addDays(today, 7);
   const dates = [...dep, ...wat].filter(r => r.x.earn && r.x.earn.date > today && r.x.earn.date <= until).sort((a, b) => (a.x.earn.date < b.x.earn.date ? -1 : 1));
   if (dates.length) lines.push(`Zahlen in den nächsten 7 Tagen: ${dates.map(r => `${r.sym} ${dayLabel(r.x.earn.date)}`).join(", ")}`);
-  const below = dep.filter(r => fin(r.x.d200) && r.x.d200 < 0).map(r => r.sym);
-  if (below.length) lines.push(`Unter dem 200-Tage-Schnitt: ${below.join(", ")} – Halten prüfen.`);
+  const below = dep.filter(r => fin(r.x.d200) && r.x.d200 < -1 && r.x.type !== "ETF").map(r => r.sym);
+  if (below.length) lines.push(`Unter der Verkaufslinie (200-Tage-Schnitt): ${below.join(", ")} – Verkauf prüfen.`);
   return lines;
 }
 
@@ -159,7 +161,7 @@ export function briefing(cfg, stocks, market, now = new Date()) {
     const x = N.get(sym), stop = cfg.s[sym];
     if (!x || !fin(x.last) || !fin(stop)) continue;
     const dist = (x.last / stop - 1) * 100;
-    if (x.last <= stop || (fin(x.lo1d) && x.lo1d <= stop)) lines.push(`▼ ${sym}: Stop ${price(stop)} erreicht (zuletzt ${price(x.last)}) – in eToro prüfen, ob verkauft wurde.`);
+    if (x.last <= stop || (fin(x.lo1d) && x.lo1d <= stop)) lines.push(`▼ ${sym}: Stop ${price(stop)} erreicht (zuletzt ${price(x.last)}) – beim Broker prüfen, ob verkauft wurde.`);
     else if (dist <= 3) lines.push(`! ${sym}: nur ${de(dist, 1)} % über Ihrem Stop ${price(stop)}.`);
   }
   for (const a of cfg.a) {

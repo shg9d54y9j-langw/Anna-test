@@ -1,13 +1,13 @@
 // ---------- Einstiegsplan: wann und mit wie viel einsteigen (Watchlist, Mia) ----------
 // Regeln wie im Swing-Planer (scripts/swing-planner.mjs, Werte aus data/swing.json): Kauf nur im Aufwärtstrend, Einstieg nahe
-// dem 50-Tage-Schnitt, Stop 3 Schwankungsbreiten (ATR) darunter, Ziel das Doppelte des Risikos. Betrag: Greift der Stop, verlieren
-// Sie höchstens 1 % des Depots (einstellbar 0,5 / 1 / 2 %), und höchstens 10 % des Depots stecken in einer Aktie – spekulative
-// Theorie-Firmen mit halb so viel. Grundlage ist der Depotwert in Euro oder ein selbst eingetragenes Kapital. Alles wird nur in
-// diesem Browser gerechnet; Einstellungen liegen unter dtd-plan (ohne Beträge des Depots).
+// dem 50-Tage-Schnitt, Stop 3 Schwankungsbreiten (ATR) unter dem Kauf, Verkauf unter der Verkaufslinie (200-Tage-Schnitt). Betrag:
+// Greift der Stop, verlieren Sie höchstens 1 % des Depots (einstellbar 0,5 / 1 / 2 %), und höchstens 10 % des Depots stecken in einer
+// Aktie – spekulative Theorie-Firmen mit halb so viel. Grundlage ist der Depotwert in Euro oder ein selbst eingetragenes Kapital.
+// Alles wird nur in diesem Browser gerechnet; Einstellungen liegen unter dtd-plan (ohne Beträge des Depots).
 (() => {
   const S = window.DTD.shared;
   const KEY = "dtd-plan";
-  const R0 = { zoneLow: -0.5, zoneHigh: 2, extended: 3, atHigh: -0.5, nearHigh: -3, stopAtr: 3, targetR: 2, maxStopPct: 20, reclaimMax: -3, earnDays: 10 };
+  const R0 = { zoneLow: -0.5, zoneHigh: 2, extended: 3, atHigh: -0.5, nearHigh: -3, stopAtr: 3, maxStopPct: 20, reclaimMax: -3, earnDays: 10 };
   const RISKS = [0.5, 1, 2], MAXES = [5, 10, 15, 20];
 
   function cfg() {
@@ -61,7 +61,7 @@
       else { out.state = "wait"; out.entryType = "limit"; E = t.s50 + R.zoneHigh * x.atr; }
       const risk = R.stopAtr * x.atr;
       if (E !== undefined && !(risk / E * 100 <= R.maxStopPct)) { out.state = "watch"; out.why = "volatile"; delete out.entryType; }
-      else if (E !== undefined) Object.assign(out, { entry: px(E), stop: px(E - risk), target: px(E + R.targetR * risk), stopPct: r2(-risk / E * 100), targetPct: r2(R.targetR * risk / E * 100) });
+      else if (E !== undefined) Object.assign(out, { entry: px(E), stop: px(E - risk), stopPct: r2(-risk / E * 100) });
     }
     const d = x.earn && x.earn.date ? days(today, x.earn.date) : null;
     out.earnSoon = d !== null && d >= 0 && d <= R.earnDays ? x.earn.date : null;
@@ -153,7 +153,7 @@
     if (z.need) return "Für den Betrag fehlt der Depotwert – tragen Sie Ihr Depot ein oder geben Sie bei Mia unter Einstellungen Ihr Kapital an.";
     if (z.full) return `Davon haben Sie genug: ${fmt(z.part, 0)} % des ${z.src === "manual" ? "Kapitals" : "Depots"}. Mehr als ${z.spec ? fmt(z.max / 2, 1) : z.max} % sollen nicht in einer Aktie stecken.`;
     const qty = Number.isFinite(z.qty) ? ` (≈ ${fmt(z.qty, z.qty >= 10 ? 0 : z.qty >= 1 ? 1 : 2)} Stück)` : "";
-    return `Betrag: ca. ${eur(z.eur)}${qty}. Stop bei ${price(p.stop)} (${fmt(p.stopPct, 1)} %) – greift er, verlieren Sie rund ${eur(z.loss)}${z.capped ? `, gedeckelt auf ${z.spec ? fmt(z.max / 2, 1) : z.max} % des ${z.src === "manual" ? "Kapitals" : "Depots"}` : ` = ${fmt(z.spec ? z.risk / 2 : z.risk, 1)} % des ${z.src === "manual" ? "Kapitals" : "Depots"}`}${z.spec ? " (spekulativ: halbes Risiko)" : ""}. Ziel ${price(p.target)} (+${fmt(p.targetPct, 1)} %).`;
+    return `Betrag: ca. ${eur(z.eur)}${qty}. Stop bei ${price(p.stop)} (${fmt(p.stopPct, 1)} %) – greift er, verlieren Sie rund ${eur(z.loss)}${z.capped ? `, gedeckelt auf ${z.spec ? fmt(z.max / 2, 1) : z.max} % des ${z.src === "manual" ? "Kapitals" : "Depots"}` : ` = ${fmt(z.spec ? z.risk / 2 : z.risk, 1)} % des ${z.src === "manual" ? "Kapitals" : "Depots"}`}${z.spec ? " (spekulativ: halbes Risiko)" : ""}. Verkaufen, wenn der Kurs unter der Verkaufslinie schließt (heute ${price(p.s200)}).`;
   }
   // Kursalarm aus dem Plan anlegen (Werkzeuge → Kursalarme)
   function setAlarm(sym) {

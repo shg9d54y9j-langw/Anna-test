@@ -3,7 +3,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
-const { allOpen, openRows } = require('./helpers');
+const { allOpen, openRows, tap } = require('./helpers');
 // Testdaten: feste Dateien in tests/browser/fixtures, abgeleitete aus make-fixtures.mjs (FIXTURES_TMP)
 const FX = { 'stocks-2053.json': 'stocks.json', 'fund-cty.json': 'fund.json', 'swing-2053.json': 'swing.json', 'fund-earn.json': 'fund-earn.json' };
 const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(process.env.FIXTURES_TMP || '/tmp/rojko-fixtures', n));
@@ -35,9 +35,8 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
   const targets = [...new Set(await p.$$eval('#ovSmart .whatsnew a[href^="#"]', l => l.map(a => a.getAttribute('href'))))];
   for (const href of targets) {
     await p.goto(`http://localhost:${port}/#home`); await p.waitForSelector('#ovSmart .whatsnew', { timeout: 10000 }); await openRows(p, '#ovSmart .whatsnew');
-    const link = await p.$(`#ovSmart .whatsnew a[href="${href}"]`);
-    if (!link) { check(false, `${href}: Link fehlt (unter „Früher neu“?)`); continue; }
-    await link.evaluate(a => a.scrollIntoView({ block: 'center' })); await link.click();
+    if (!(await p.$(`#ovSmart .whatsnew a[href="${href}"]`))) { check(false, `${href}: Link fehlt (unter „Früher neu“?)`); continue; }
+    await tap(p, `#ovSmart .whatsnew a[href="${href}"]`);
     await p.waitForTimeout(1500);
     const id = href.slice(1);
     const st = await p.evaluate(id => { const el = document.getElementById(id); const v = [...document.querySelectorAll('.view')].find(x => !x.hidden); return { ok: !!el && !!v && (el === v || v.contains(el)), view: v && v.id, top: el ? Math.round(el.getBoundingClientRect().top) : null }; }, id);
@@ -46,15 +45,15 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
   // Schnellsuche öffnet sich
   await p.goto(`http://localhost:${port}/#home`); await p.waitForSelector('#ovSmart .whatsnew', { timeout: 10000 });
   await openRows(p, '#ovSmart .whatsnew');
-  await p.$eval('#ovSmart .whatsnew [data-wn-act="search"]', a => a.scrollIntoView({ block: 'center' })); await p.click('#ovSmart .whatsnew [data-wn-act="search"]'); await p.waitForTimeout(200);
+  await tap(p, '#ovSmart .whatsnew [data-wn-act="search"]'); await p.waitForTimeout(200);
   check(await p.evaluate(() => document.activeElement && document.activeElement.id === 'qsInput'), 'Schnellsuche öffnet sich mit Fokus');
   await p.keyboard.press('Escape');
   // „Mia spricht mit Ihnen“ öffnet Mia
-  await p.$eval('#ovSmart .whatsnew [data-wn-act="mia"]', a => a.scrollIntoView({ block: 'center' })); await p.click('#ovSmart .whatsnew [data-wn-act="mia"]'); await p.waitForTimeout(700);
+  await tap(p, '#ovSmart .whatsnew [data-wn-act="mia"]'); await p.waitForTimeout(700);
   check(await p.evaluate(() => { const m = document.getElementById('mia'); return !!m && !m.hidden; }), 'Eintrag zu Mia öffnet das Gespräch');
   await p.keyboard.press('Escape'); await p.waitForTimeout(500);
   // Gelesen: weg und bleibt weg
-  await p.click('#ovSmart .whatsnew [data-wn-done]'); await p.waitForTimeout(300);
+  await tap(p, '#ovSmart .whatsnew [data-wn-done]'); await p.waitForTimeout(300);
   check(!(await p.$('#ovSmart .whatsnew')), 'Nach „Gelesen“ ausgeblendet');
   await p.reload(); await p.waitForSelector('#ovSmart .card', { timeout: 15000 }); await p.waitForTimeout(500);
   check(!(await p.$('#ovSmart .whatsnew')), 'Bleibt nach dem Neuladen ausgeblendet');
