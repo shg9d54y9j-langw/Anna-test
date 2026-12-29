@@ -54,8 +54,14 @@ const foldRow = ({ key, name, sub = "", tag = "", state = "", mid = "", val = "�
     <summary class="pf-row"><span class="pf-who"><b>${esc(name)}</b>${tag}${sub ? `<small>${esc(sub)}</small>` : ""}</span><span class="pf-state">${state}</span>${mid ? `<span class="pf-mid">${mid}</span>` : ""}<span class="pf-worth"><b class="num">${val}</b><small class="num">${small}</small></span></summary>
     <div class="pf-body">${body}</div></details>`;
 // Firmenname ohne Rechtsform und Börsenzusatz: „NVIDIA Corporation“ → „NVIDIA“
-const KNOWN = { "Advanced Micro Devices": "AMD", "Taiwan Semiconductor Manufacturing": "TSMC", "International Business Machines": "IBM", "Deutsche Boerse": "Deutsche Börse", "Hims & Hers Health": "Hims & Hers" };
-const shortName = n => { const t = String(n || "").replace(/\s*\((?:The|ADR|NEW|Class [A-C])\)|\s+-?\s*ADR$|\s+Ser\.?\s?[A-C]$|\s+in München$/gi, "").replace(/,?\s+(?:Inc|Incorporated|Corp|Corporation|PLC|Ltd|Limited|AG|SE|N\.?V|S\.?A|S\.?p\.?A|SpA|AB|ASA|A\/S|Co|Company|Holdings?|Group|KGaA|GmbH|Aktiengesellschaft)\b\.?(?=\s|,|$)/gi, "").replace(/\s+(?:&|and)$/i, "").replace(/[,.\s]+$/, "").trim(); return KNOWN[t] || (t.length >= 2 ? t : String(n || "")); };
+const KNOWN = { "Advanced Micro Devices": "AMD", "Taiwan Semiconductor Manufacturing": "TSMC", "International Business Machines": "IBM", "Deutsche Boerse": "Deutsche Börse", "Hims & Hers Health": "Hims & Hers", "Tesla Motors": "Tesla", "Amazon.com": "Amazon", "GlaxoSmithKline": "GSK", "BlackStone": "Blackstone", "The Swatch": "Swatch", "Soundhound Ai": "SoundHound AI", "Amadeus IT Hold -A": "Amadeus", "Petroleo Brasileiro Petrobras": "Petrobras" };
+const shortName = n => {
+  let t = String(n || "").trim();
+  // Zusätze am Ende können gehäuft sein: „Alphabet Inc Class A“, „Sandisk Corp/DE“, „Sea Ltd-ADR“, „The Swatch Group SA - B Shares“
+  for (let i = 0; i < 3; i++) t = t.replace(/\s*\((?:The|ADR|NEW|DE|Class [A-C])\)|(?:\s*-\s*|\s+)(?:ADR|GDR|ADS|Class [A-C]|[A-C] Shares?)$|\s+Ser\.?\s?[A-C]$|\s+in München$|\/(?:[A-Z]{2}|NEW)$/gi, "").replace(/(\b(?:Inc|Corp|Co|Ltd)\.?)(?:-|\s+)[A-C]$/i, "$1").trim();
+  t = t.replace(/,?\s+(?:Inc|Incorporated|Corp|Corporation|PLC|Ltd|Limited|AG|SE|N\.?V|S\.?A|S\.?p\.?A|SpA|AB|ASA|A\/S|Co|Company|Holdings?|Group|KGaA|GmbH|Aktiengesellschaft|L\.?P|Oyj|OAO|OJSC)\b\.?(?=\s|,|$)/gi, "").replace(/\s+(?:&|and)$/i, "").replace(/[,.\s-]+$/, "").trim();
+  return KNOWN[t] || (t.length >= 2 ? t : String(n || ""));
+};
 // Prozent mit Vorzeichen und Farbe: was gerundet null ist, bleibt neutral; Zahl und Zeichen bleiben in einer Zeile (.pc)
 const pcHtml = (x, d = 1) => { if (!Number.isFinite(x)) return "–"; const r = Number(x.toFixed(d)); return `<span class="pc${r < 0 ? " down" : r > 0 ? " up" : ""}">${r > 0 ? "+" : ""}${fmt(x, d)} %</span>`; };
 // Branchen von Finnhub auf Deutsch
@@ -714,6 +720,10 @@ const STYLES = {
 };
 
 const broker = () => (store.get("dtd-broker", "eu") === "etoro" ? "etoro" : "eu");
+// Kontowährung: die gemerkte Wahl, sonst die des Brokers (eToro rechnet in Dollar)
+const calcCur = () => { const c = store.get("dtd-calc-cur", null); return c === "$" || c === "€" ? c : broker() === "etoro" ? "$" : "€"; };
+$("cCur").value = calcCur();
+$("jMoney").value = store.get("dtd-journal-cur", "EUR") === "USD" ? "USD" : "EUR";
 function calc() {
   document.querySelectorAll("[data-broker]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.broker === broker())));
   const account = +$("cAccount").value, riskPct = +$("cRisk").value;
@@ -806,6 +816,7 @@ document.addEventListener("click", e => {
   const b = e.target.closest("[data-broker]");
   if (!b) return;
   store.set("dtd-broker", b.dataset.broker);
+  $("cCur").value = calcCur();
   calc();
 });
 symIn.addEventListener("input", calc);
@@ -847,8 +858,18 @@ copyCalc();
 // ---------- Trade-Journal (nur lokal im Browser) ----------
 const J_KEY = "daytrade-journal-v1";
 const DAY_LIMIT_PCT = 3, DAY_LIMIT_LOSSES = 3;   // Tagesregeln: −3 % des Kontos oder 3 Verlusttrades
-const jCur = () => $("cCur").value || "$";
-const pl = t => (t.out - t.in) * t.qty * (t.dir === "Short" ? -1 : 1);
+// Ergebnis eines Trades: in Euro, sobald für jeden Trade der Wechselkurs bekannt ist (tradeEur in portfolio.js) – sonst ließen sich
+// Dollar- und Euro-Aktien nicht zusammenzählen. Bis dahin in der Währung der Trades, bei gemischten in der Kontowährung.
+const jUnit = { eur: false, cur: "€", mixed: false };
+const pl = t => (jUnit.eur ? window.DTD.tradeEur(t) : (t.out - t.in) * t.qty * (t.dir === "Short" ? -1 : 1));
+const jCur = () => jUnit.cur;
+function setUnit() {
+  const D = window.DTD, all = D.tradeCur ? [...new Set(journal.map(D.tradeCur))] : [];
+  jUnit.eur = !!D.tradeEur && journal.every(t => Number.isFinite(D.tradeEur(t)));
+  jUnit.mixed = !jUnit.eur && all.length > 1;
+  jUnit.cur = jUnit.eur || !journal.length ? "€" : (all.length === 1 && { EUR: "€", USD: "$", GBP: "£" }[all[0]]) || $("cCur").value;
+}
+window.DTD.journalCur = jCur;
 const dayKey = d => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
 function parseOldDate(s) {   // ältere Einträge: „04.11.26, 19:05“
   const m = /^(\d{1,2})\.(\d{1,2})\.(\d{2,4}),?\s*(\d{1,2}):(\d{2})/.exec(s || "");
@@ -875,11 +896,13 @@ const J_COLS = [
 const account = () => { const x = parseFloat($("cAccount").value); return Number.isFinite(x) && x > 0 ? x : null; };
 
 function journalSummary() {
+  setUnit();
   const today = dayKey(new Date());
   const todays = journal.filter(t => dayKey(new Date(t.ts)) === today);
   const todayPl = todays.reduce((s, t) => s + pl(t), 0);
   const losses = todays.filter(t => pl(t) < 0).length;
-  const acc = account();
+  // Kontostand in derselben Währung wie die Ergebnisse
+  const usd = jUnit.eur && $("cCur").value === "$" ? window.DTD.pfRateOn("USD", null) : 1, acc = account() && usd ? account() / usd : null;
   const lossPct = acc && todayPl < 0 ? -todayPl / acc * 100 : 0;
   const usage = Math.max(lossPct / DAY_LIMIT_PCT, losses / DAY_LIMIT_LOSSES);
   const pls = journal.map(pl);
@@ -922,7 +945,7 @@ function renderJ() {
     const p = pl(t);
     const when = new Date(t.ts).getTime() ? new Date(t.ts).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" }) : esc(t.date || "–");
     return `<tr><td>${when}</td><td>${/^[A-Z0-9][A-Z0-9.\-_:]{0,24}$/.test(String(t.sym || "")) ? `<button type="button" class="name-link" data-open="${esc(t.sym)}">${esc(t.sym)}</button>` : esc(t.sym)}</td><td>${t.dir === "Short" ? "Short" : "Long"}</td><td class="num">${fmt(t.in)}</td><td class="num">${fmt(t.out)}</td>
-      <td class="num">${fmt(t.qty, 0)}</td><td class="num ${p >= 0 ? "up" : "down"}">${fmt(p)} ${cur}</td><td>${esc(t.note || "")}</td>
+      <td class="num">${fmt(t.qty, t.qty % 1 ? 2 : 0)}</td><td class="num ${p >= 0 ? "up" : "down"}">${fmt(p)} ${cur}</td><td>${esc(t.note || "")}</td>
       <td class="actions"><button type="button" data-del="${esc(t.id)}" title="Löschen" aria-label="Trade löschen">✕</button></td></tr>`;
   }).join("") || `<tr><td colspan="9" class="muted">Noch keine Trades eingetragen.</td></tr>`;
 
@@ -930,6 +953,7 @@ function renderJ() {
   const wins = pls.filter(p => p > 0), losses = pls.filter(p => p < 0);
   const sum = a => a.reduce((x, y) => x + y, 0);
   const pf = losses.length ? sum(wins) / Math.abs(sum(losses)) : null;
+  $("jFx").hidden = !jUnit.mixed;
   $("jStats").innerHTML =
     kpi("Trades gesamt", journal.length) +
     kpi("Trefferquote", journal.length ? `${fmt(wins.length / journal.length * 100, 0)} %` : "–") +
@@ -980,9 +1004,11 @@ $("jForm").addEventListener("submit", e => {
     id: `j${now.getTime().toString(36)}`, ts: now.toISOString(),
     date: now.toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" }),
     sym: $("jSym").value.trim().toUpperCase(), dir: $("jDir").value,
-    in: +$("jIn").value, out: +$("jOut").value, qty: +$("jQty").value, note: $("jNote").value.trim(),
+    in: +$("jIn").value, out: +$("jOut").value, qty: +$("jQty").value, note: $("jNote").value.trim(), cur: $("jMoney").value,
   });
-  saveJ(); renderJ(); e.target.reset();
+  const cur = $("jMoney").value;
+  store.set("dtd-journal-cur", cur);
+  saveJ(); renderJ(); e.target.reset(); $("jMoney").value = cur;
   const s = journalSummary();
   if (s.stop) toast("Tageslimit erreicht", " Für heute nicht mehr handeln – so steht es in Ihren Tagesregeln.");
 });
@@ -1004,7 +1030,7 @@ $("jTable").querySelector("tbody").addEventListener("click", e => {
 $("jExport").addEventListener("click", () => {
   const n = x => (Number.isFinite(x) ? String(x).replace(".", ",") : "");
   const q = s => `"${String(s ?? "").replace(/"/g, '""')}"`;
-  const rows = [["Datum", "Symbol", "Richtung", "Einstieg", "Ausstieg", "Stück", "Gewinn/Verlust", "Notiz"]]
+  const rows = [["Datum", "Symbol", "Richtung", "Einstieg", "Ausstieg", "Stück", `Gewinn/Verlust in ${jCur()}`, "Notiz"]]
     .concat([...journal].sort((a, b) => a.ts.localeCompare(b.ts)).map(t => [new Date(t.ts).toLocaleString("de-DE"), t.sym, t.dir, n(t.in), n(t.out), n(t.qty), n(Math.round(pl(t) * 100) / 100), t.note]));
   const csv = "﻿" + rows.map(r => r.map(q).join(";")).join("\r\n");
   const a = document.createElement("a");
@@ -1013,7 +1039,15 @@ $("jExport").addEventListener("click", () => {
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 });
-$("cCur").addEventListener("change", renderJ);
+$("cCur").addEventListener("change", () => { store.set("dtd-calc-cur", $("cCur").value); renderJ(); });
+// Wechselkurse erst holen, wenn das Journal sie braucht
+window.addEventListener("dtd:view", e => {
+  if (e.detail !== "journal" && e.detail !== "setup") return;
+  renderJ();
+  const S = window.DTD.shared;
+  if (!jUnit.eur && journal.length && S && !S.get("fx")) S.load("fx").then(d => { if (d) renderJ(); }).catch(() => null);
+});
+window.addEventListener("dtd:shared", e => { if (e.detail === "fx" && journal.length) renderJ(); });
 $("cAccount").addEventListener("input", renderJ);
 renderJ();
 

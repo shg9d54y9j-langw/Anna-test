@@ -95,7 +95,7 @@
     const host = $("stockQuick");
     if (!host || $("suchen").hidden) return;
     const seen = data ? recent().map(v => pool().find(y => y.sym === v)).filter(Boolean).slice(0, 6) : [];
-    const top = data ? data.items.filter(x => x.type === "Aktie" && !seen.includes(x)).slice(0, seen.length ? 5 : 8).concat(data.items.filter(x => x.type === "ETF" && !seen.includes(x)).slice(0, 3)) : [];
+    const top = data ? data.items.filter(x => x.type === "Aktie" && !seen.includes(x)).slice(0, seen.length ? 4 : 6).concat(data.items.filter(x => x.type === "ETF" && !seen.includes(x)).slice(0, 2)) : [];
     const row = (label, list) => (list.length ? `<p class="quick-row"><span class="muted small">${label}</span> ${list.map(x => nameChip(x.sym, x.name)).join(" ")}</p>` : "");
     host.innerHTML = row("Zuletzt", seen) + row("Beliebt", top);
   }
@@ -143,12 +143,29 @@
   const num = (l, v) => `<div><span>${l}</span> <span class="num">${v}</span></div>`;
   const pcs = q => `≈ ${fmt(q, q >= 10 ? 0 : q >= 1 ? 1 : 2)} Stück`;
   const planOf = x => (x && window.DTD.plan ? window.DTD.plan.get(x.sym) : null);
+  const ownOf = x => (window.DTD.pfSnapshot ? (window.DTD.pfSnapshot().rows || []).find(r => r.sym === x.sym) || null : null);
+  // Das Wichtigste gleich unter dem Kurs: was mit der eigenen Position, kaufen oder nicht, welche Note. Ein Tipp führt zur Begründung.
+  let noted = "";   // für diesen Wert ist die Note gerechnet
+  function answerHtml(x) {
+    const D = window.DTD, p = planOf(x), own = ownOf(x), cur = curOf(x.sym) ? `\u00a0${curOf(x.sym)}` : "", sc = D.score ? D.score(x.sym) : null;
+    const cell = (to, name, val, cls) => `<button type="button" class="sk-a" data-to="${to}"><span>${name}</span><b class="light ${cls}">${val}</b></button>`;
+    const buy = () => {
+      if (p.size && p.size.full) return ["Genug davon", "yellow"];
+      const [lab, cls] = D.plan.label(p);
+      return [p.state === "buy" ? "In der Kaufzone" : p.state === "wait" ? `Mit Limit bei ${price(p.entry)}${cur}` : p.state === "alert" ? `Erst über ${price(p.entry)}${cur}` : p.state === "watch" ? "Noch abwarten" : lab, cls];
+    };
+    return [
+      own && own.verdict ? cell("skPlan", "Ihre Position", esc(own.verdict.label), own.verdict.cls) : "",
+      p && p.state !== "nodata" ? cell("skPlan", own ? "Nachkaufen?" : "Kaufen?", ...buy()) : "",
+      sc && Number.isFinite(sc.note) ? cell("skNote", "Gesamtnote", `${sc.note} · ${D.scoreLabel(sc.note)}`, ({ up: "green", down: "red" })[D.scoreTone(sc.note)] || "") : noted === x.sym || x.type === "ETF" ? "" : cell("skNote", "Gesamtnote", "…", ""),
+    ].join("");
+  }
   function planHtml(x) {
     const P = window.DTD.plan, p = planOf(x);
     if (!p || p.state === "nodata") return `<p class="muted">Für diesen Wert gibt es zu wenig Kursdaten. Im <a href="#setup">Day-Trade-Planer</a> können Sie Kurs und Schwankung selbst eintragen.</p>`;
     const [lab, cls] = P.label(p), c = curOf(x.sym), cur = c ? `\u00a0${c}` : "", z = p.size, c0 = P.cfg(), has = p.entry > 0 && !(z && z.full);
     const whole = z && z.src === "manual" ? "Kapitals" : "Depots", mk = window.DTD.market && window.DTD.market.overall;
-    const own = window.DTD.pfSnapshot ? (window.DTD.pfSnapshot().rows || []).find(r => r.sym === x.sym) : null;
+    const own = ownOf(x);
     const full = !!(z && z.full), act = !full && (p.state === "buy" || p.state === "wait" || p.state === "alert");
     const sc = window.DTD.score ? window.DTD.score(x.sym) : null, note = sc && Number.isFinite(sc.note) ? sc.note : null;
     const clash = note === null ? "" : note >= 60 && !act && !full ? `Die Note ist gut (${note}), der Kurs macht aber noch nicht mit. Darum heißt es warten.` : note < 40 && act ? `Der Kurs passt, die Note ist aber schwach (${note}). Wenn überhaupt, dann klein.` : "";
@@ -183,8 +200,9 @@
       `<button type="button" class="btn ghost" data-mia-open="stock:${esc(x.sym)}">Mia fragen</button>`,
     ].join("");
     return `<div class="sk-plan">
-        <p class="sk-state"><span class="light ${cls}">${lab}</span>${own ? `<span class="muted small">In Ihrem Depot: ${esc(own.verdict ? own.verdict.label : `${fmt(own.qty, 2)} Stück`)}</span>` : ""}</p>
-        <p>${esc(P.when(p))}${own && own.verdict ? ` <a href="#portfolio">Zu Ihrer Position</a>` : ""}</p>
+        ${own && own.verdict ? `<p><b>Ihre Position:</b> ${esc(own.verdict.text)} <a href="#portfolio">Zum Depot</a></p>` : ""}
+        <p class="sk-state">${own ? `<span class="muted">Nachkaufen?</span>` : ""}<span class="light ${cls}">${lab}</span></p>
+        <p>${esc(P.when(p))}</p>
         ${clash ? `<p class="small muted">${clash}</p>` : ""}
         ${rows ? `<div class="pf-nums">${rows}</div>` : ""}
         ${full && p.entry > 0 ? `<p><b>${esc(P.howMuch(p))}</b></p>` : ""}
@@ -330,12 +348,13 @@
           </div>
           <div class="btn-row">${x && window.DTD.watch ? window.DTD.watch.button(x.sym) : ""}${x && window.DTD.compare ? window.DTD.compare.button(x.sym) : ""}${x ? "" : `<a class="btn ghost" href="https://www.tradingview.com/symbols/${encodeURIComponent(tv.replace(":", "-"))}/" target="_blank" rel="noopener noreferrer">Bei TradingView öffnen ↗</a>`}</div>
         </div>
+        ${x ? `<div class="sk-answer" id="skAnswer">${answerHtml(x)}</div>` : ""}
+        <div class="widget big-chart" id="skChart"></div>
         ${x ? `<div class="stats-grid sk-perf">
           ${kpi(T("rendite", "1 Monat"), sign(x.ret1m) + " %", x.ret1m < 0 ? "down" : "up")}
           ${kpi(T("rendite", "3 Monate"), sign(x.ret3m) + " %", x.ret3m < 0 ? "down" : "up")}
           ${kpi(T("rendite", "12 Monate"), sign(x.ret12m) + " %", x.ret12m < 0 ? "down" : "up")}
         </div>` : ""}
-        <div class="widget big-chart" id="skChart"></div>
         <details class="scr-more" data-keep="skTools"><summary>Diagramm einstellen</summary><div>
           <div class="chart-tools" id="skTools">
             <div class="seg chart-seg" role="group" aria-label="Diagramm-Art">
@@ -347,13 +366,13 @@
           <div id="skChartInfo" class="chart-info"></div></div></details>
       </section>
 
-      ${x ? `<section class="block" data-section="Note">
-        <h2 class="card-title">${window.DTD.term ? window.DTD.term("note", "Gesamtnote", x.sym) : "Gesamtnote"}</h2>
-        <div id="skNote"><p class="muted small">Rechne die Note …</p></div>
-      </section>
-      <section class="block" data-section="Plan">
+      ${x ? `<section class="block" data-section="Plan">
         <h2 class="card-title">Kaufen: wann und mit wie viel</h2>
         <div id="skPlan">${planHtml(x)}</div>
+      </section>
+      <section class="block" data-section="Note">
+        <h2 class="card-title">${window.DTD.term ? window.DTD.term("note", "Gesamtnote", x.sym) : "Gesamtnote"}</h2>
+        <div id="skNote"><p class="muted small">Rechne die Note …</p></div>
       </section>` : ""}
 
       ${share ? foldCard("skKraft", "Finanzkraft", "Finanzkraft", "", `<div id="skFin"><p class="muted small">Prüfe die Bilanz …</p></div>`)
@@ -435,6 +454,7 @@
       hintTo("skKraft", fs ? `${fs.label}, ${fs.p} von ${fs.n}` : "keine Jahreswerte");
       hintTo("skRivalen", pr ? `Platz ${pr.rank} von ${pr.of}` : "");
       hintTo("skAehnlich", window.DTD.similar ? window.DTD.similar(x.sym, 3).map(r => nameOf(r.sym, r.y.name)).filter(n => n.length <= 18).slice(0, 1).map(n => `z. B. ${n}`).join("") : "");
+      noted = x.sym;
       drawPlan();                                 // Rolle (spekulativ) und Depotwert sind jetzt da
     });
   }
@@ -452,8 +472,14 @@
   }
   function drawPlan() {
     const el = $("skPlan"), x = current && data ? find(current.query) : null;
-    if (el && x && isOpen(x)) redraw(el, planHtml(x));
+    if (!el || !x || !isOpen(x)) return;
+    redraw(el, planHtml(x));
+    if ($("skAnswer")) redraw($("skAnswer"), answerHtml(x));
   }
+  document.addEventListener("click", e => {
+    const b = e.target.closest(".sk-a[data-to]"), to = b && $(b.dataset.to);
+    if (to) jumpTo(to.closest(".block") || to);
+  });
   for (const ev of ["dtd:plan", "dtd:portfolio", "dtd:market"]) window.addEventListener(ev, () => { if (!$("aktie").hidden) drawPlan(); });
 
   // Eingabe → Wert: genaues Kürzel oder genauer Name, sonst der beste Vorschlag (z. B. „apple“ → AAPL). Werte, die eToro nicht führt

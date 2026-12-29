@@ -32,12 +32,13 @@
   const cleanTrades = a => (Array.isArray(a) ? a.filter(okTrade).map(l => ({ q: l.q, p: l.p, d: DAY_RE.test(l.d || "") ? l.d : null, t: Number.isFinite(l.t) ? l.t : 0,
     ...(/^[a-z]{2}$/.test(l.s || "") ? { s: l.s } : {}), ...(Number.isFinite(l.e) && l.e > 0 ? { e: l.e } : {}) })) : []);
   const DEPOT = { tr: "Trade Republic", sc: "Scalable Capital", ot: "anderes Depot" };
+  // Käufe und Verkäufe in der richtigen Reihenfolge, auf Wunsch nur bis zu einem Tag
+  const events = (lots, sells, until = null) => [...lots.map((l, i) => ({ ...l, k: "b", i })), ...(sells || []).map((s, i) => ({ ...s, k: "s", i: 1e4 + i }))]
+    .filter(e => !until || !e.d || e.d <= until)
+    .sort((a, b) => ((a.d || "") < (b.d || "") ? -1 : (a.d || "") > (b.d || "") ? 1 : (a.t || 0) - (b.t || 0) || a.i - b.i));
   function avgAt(h, until = null) {
-    const ev = [...h.lots.map((l, i) => ({ ...l, k: "b", i })), ...(h.sells || []).map((s, i) => ({ ...s, k: "s", i: 1e4 + i }))]
-      .filter(e => !until || !e.d || e.d <= until)
-      .sort((a, b) => ((a.d || "") < (b.d || "") ? -1 : (a.d || "") > (b.d || "") ? 1 : (a.t || 0) - (b.t || 0) || a.i - b.i));
     let held = 0, avg = 0;
-    for (const e of ev) { if (e.k === "b") { avg = (held * avg + e.q * e.p) / (held + e.q); held += e.q; } else held = Math.max(0, held - e.q); }
+    for (const e of events(h.lots, h.sells, until)) { if (e.k === "b") { avg = (held * avg + e.q * e.p) / (held + e.q); held += e.q; } else held = Math.max(0, held - e.q); }
     return { held: Math.round(held * 1e6) / 1e6, avg };
   }
   function derive(h) {
@@ -68,9 +69,7 @@
     if (!now) return null;
     let costEur = 0, held = 0, dated = true;
     const lots = h.lots && h.lots.length ? h.lots : [{ q: h.qty, p: h.buy, d: h.date, e: h.eb }];
-    const ev = [...lots.map((l, i) => ({ ...l, k: "b", i })), ...(h.sells || []).map((v, i) => ({ ...v, k: "s", i: 1e4 + i }))]
-      .sort((a, b) => ((a.d || "") < (b.d || "") ? -1 : (a.d || "") > (b.d || "") ? 1 : (a.t || 0) - (b.t || 0) || a.i - b.i));
-    for (const e of ev) {
+    for (const e of events(lots, h.sells)) {
       if (e.k === "b") { const r = rateOn(cur, e.d) || now; if (!e.d && cur !== "EUR") dated = false; costEur += e.q * (cur !== "EUR" && e.e > 0 ? e.e : e.p / r); held += e.q; }
       else if (held > 0) { const q = Math.min(e.q, held); costEur *= (held - q) / held; held -= q; }
     }
@@ -79,6 +78,29 @@
     const gain = value - costEur, fxEffect = cur === "EUR" || !dated ? 0 : h.qty * x.last * (1 / now - 1 / buyRate);
     return { cur, value, cost: costEur, gain, stock: gain - fxEffect, fx: fxEffect, dated, pct: (value / costEur - 1) * 100 };
   }
+  // Durchschnittlicher Kaufpreis je Stück in Euro an einem Tag, jeder Kauf zum Kurs seines Tages; null, wenn dafür ein Kurs oder Datum fehlt
+  function avgEurAt(h, until) {
+    const cur = currency(h.sym);
+    let held = 0, cost = 0;
+    for (const e of cur ? events(h.lots, h.sells, until) : []) {
+      if (e.k === "b") {
+        const r = cur !== "EUR" && !(e.e > 0) ? (e.d ? rateOn(cur, e.d) : null) : 1;
+        if (!r) return null;
+        cost += e.q * (cur !== "EUR" && e.e > 0 ? e.e : e.p / r); held += e.q;
+      } else if (held > 0) { const q = Math.min(e.q, held); cost *= (held - q) / held; held -= q; }
+    }
+    return held > 0 ? cost / held : null;
+  }
+  // Abgeschlossener Trade aus dem Journal in Euro. Verkäufe aus dem Depot tragen ihr Ergebnis schon mit (ge: Kauf und Verkauf zum Kurs
+  // ihres Tages, so zählt es auch bei der KESt), alle anderen werden zum EZB-Kurs am Verkaufstag umgerechnet. null = Kurs unbekannt.
+  const tradeCur = t => (t.cur === "EUR" || t.cur === "USD" ? t.cur : currency(String(t.sym || "")));
+  function tradeEur(t) {
+    if (Number.isFinite(t.ge)) return t.ge;
+    const c = tradeCur(t), r = c ? rateOn(c, String(t.ts || "").slice(0, 10)) : null;
+    return r ? (t.out - t.in) * t.qty * (t.dir === "Short" ? -1 : 1) / r : null;
+  }
+  window.DTD.tradeCur = tradeCur;
+  window.DTD.tradeEur = tradeEur;
   // Kurs in der Währung der Börse, dahinter der Euro-Kurs, wie ihn Trade Republic und Scalable anzeigen
   const inE = (v, sym) => { const c = currency(sym), r = c && c !== "EUR" ? rateOn(c, null) : null; return r && Number.isFinite(v) ? v / r : null; };
   const both = (v, sym) => { const e = inE(v, sym); return `<b class="num">${price(v)}${cs(sym)}</b>${e !== null ? ` <span class="muted num">≈\u00a0${price(e)}\u00a0€</span>` : ""}`; };
@@ -258,8 +280,8 @@
         <button type="button" class="btn ghost" data-act="news" aria-expanded="${open.news.has(h.id)}">Nachrichten</button>
         <button type="button" class="btn ghost pf-more-btn" data-act="more" aria-expanded="${more}">${more ? "Weniger" : "Mehr …"}</button>
       </div>${more ? `<div class="btn-row pf-actions pf-more">
-        <button type="button" class="btn ghost" data-act="lotbuy" aria-expanded="${!!(trade && trade.id === h.id && trade.kind === "buy")}">Nachkauf</button>
-        <button type="button" class="btn ghost" data-act="lotsell" aria-expanded="${!!(trade && trade.id === h.id && trade.kind === "sell")}">Teilverkauf</button>
+        <button type="button" class="btn ghost" data-act="lotbuy" aria-expanded="${!!(trade && trade.id === h.id && trade.kind === "buy")}">Nachkauf eintragen</button>
+        <button type="button" class="btn ghost" data-act="lotsell" aria-expanded="${!!(trade && trade.id === h.id && trade.kind === "sell")}">Verkauf eintragen</button>
         <button type="button" class="btn ghost" data-act="edit">Bearbeiten</button>
         <a class="btn ghost" href="https://www.tradingview.com/symbols/${encodeURIComponent(tv.replace(":", "-"))}/" target="_blank" rel="noopener noreferrer">Kurs live ↗</a>
         <button type="button" class="btn ghost" data-act="del">Entfernen</button>
@@ -276,7 +298,7 @@
   }
   function tradeForm(h, x) {
     const sell = trade.kind === "sell", today = new Date().toISOString().slice(0, 10);
-    if (!(h.qty > 0)) return `<p class="small pf-trade-note">Für ${sell ? "einen Teilverkauf" : "einen Nachkauf"} braucht die Position eine Stückzahl – bitte zuerst über „Bearbeiten“ eintragen.</p>`;
+    if (!(h.qty > 0)) return `<p class="small pf-trade-note">Für ${sell ? "einen Verkauf" : "einen Nachkauf"} braucht die Position eine Stückzahl – bitte zuerst über „Bearbeiten“ eintragen.</p>`;
     return `<form class="pf-trade calc" data-id="${esc(h.id)}" data-kind="${trade.kind}" autocomplete="off">
       <label>${sell ? "Verkaufte Stück" : "Gekaufte Stück"}<input name="q" inputmode="decimal" required placeholder="${sell ? `höchstens ${fmt(h.qty, h.qty % 1 ? 2 : 0)}` : "z. B. 5"}"></label>
       <label>${sell ? "Verkaufspreis" : "Kaufpreis"} je Stück<span class="with-cur"><input name="p" inputmode="decimal" required ${preset(h.sym, lastCur(), x ? px(x.last) : null)}>${curSelect('name="c"', h.sym, lastCur())}</span></label>
@@ -341,7 +363,7 @@
         <label>Name oder Kürzel<input id="pfSym" required placeholder="z. B. Nvidia" value="${h ? esc(h.sym) : ""}" style="text-transform:uppercase"></label>
         <label>Kaufpreis je Stück<span class="with-cur"><input id="pfBuy" inputmode="decimal" required placeholder="wie beim Broker" ${h ? preset(h.sym, fc, h.buy, eb, h.date || "") : ""}${h && h.lots && h.lots.length > 1 ? " readonly" : ""}>${curSelect('id="pfCur"', h ? h.sym : "", fc)}</span></label>
         <label>Stück (freiwillig)<input id="pfQty" inputmode="decimal" placeholder="für Gewinn in Geld" value="${v("qty")}"${h && h.lots && h.lots.length > 1 ? " readonly" : ""}></label>
-        ${h && h.lots && h.lots.length > 1 ? `<p class="small muted wide">Kaufpreis und Stück ergeben sich aus ${h.lots.length} Käufen – ändern über „Nachkauf“ und „Teilverkauf“.</p>` : ""}
+        ${h && h.lots && h.lots.length > 1 ? `<p class="small muted wide">Kaufpreis und Stück ergeben sich aus ${h.lots.length} Käufen – ändern über „Nachkauf eintragen“ und „Verkauf eintragen“.</p>` : ""}
         <label>Kaufdatum (freiwillig)<input id="pfDate" type="date" value="${h && h.date ? h.date : ""}"></label>
         <label>Stop beim Broker (freiwillig)<input id="pfStop" inputmode="decimal" placeholder="dann warnt die App" ${h && h.stop ? preset(h.sym, fc, h.stop) : ""}></label>
         <label>Notiz (freiwillig)<input id="pfNote" maxlength="200" placeholder="z. B. warum gekauft" value="${h ? esc(h.note) : ""}"></label>
@@ -356,7 +378,7 @@
     const avg = pls.length ? pls.reduce((s, v) => s + v, 0) / pls.length : null;
     const count = cls => withData.filter(r => risk(r.x, profile(r.h.sym)).label === cls).length;
     const sells = withData.filter(r => (verdict(r.h, r.x) || {}).key === "sell").length;
-    const high = rows.flatMap(r => alerts(r.h, r.x)).filter(a => a.level === "high").length;
+    const hints = rows.flatMap(r => alerts(r.h, r.x)).filter(a => a.level !== "info").length;   // gleiche Zahl wie im Menü
     const kpi = (lbl, val) => `<div class="kpi"><div class="lbl">${lbl}</div><div class="val">${val}</div></div>`;
     const t = stocks ? new Date(stocks.updated).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" }) : null;
     const E = withData.map(r => euro(r.h, r.x)).filter(Boolean);   // in Euro: nur Positionen mit Stückzahl und bekannter Währung
@@ -365,9 +387,9 @@
     const missing = withData.length - E.length;
     const fxLine = E.length ? `<p class="small">Ergebnis ${eur(sum("gain"), true)} = Kurs ${eur(sum("stock"), true)} + Währung ${eur(sum("fx"), true)}${missing ? ` · ${missing} ${missing === 1 ? "Position" : "Positionen"} ohne Stückzahl oder Währung nicht enthalten` : ""}${E.some(e => !e.dated) ? " · ohne Kaufdatum kein Währungseffekt" : ""}. <span class="muted">EZB-Referenzkurse${fxData() ? ` vom ${dDate(fxData().last)}` : ""}.</span></p>` : needFx && !fxData() ? `<p class="muted small">Euro-Werte erscheinen, sobald die EZB-Kurse geladen sind.</p>` : "";
     return `<article class="card brief" data-section="Überblick">
-      <div class="card-head"><h2 class="card-title">Ihr Depot</h2><span class="muted small">${t ? `Kurse vom ${t} Uhr` : "Kurse werden geladen …"}</span></div>
+      <div class="card-head"><h2 class="card-title">Überblick</h2><span class="muted small">${t ? `Kurse vom ${t} Uhr` : "Kurse werden geladen …"}</span></div>
       ${totalHead(withData)}
-      <div class="stats">${kpi("Aktien", rows.length)}${kpi("Verkauf prüfen", `<span class="${sells ? "down" : ""}">${sells}</span>`)}${kpi("Hinweise", high)}</div>
+      <div class="stats">${kpi("Aktien", rows.length)}${kpi("Verkauf prüfen", `<span class="${sells ? "down" : ""}">${sells}</span>`)}${kpi("Hinweise", hints)}</div>
       <details class="more" data-keep="pf-sum"><summary>Kurs, Währung und Risiko-Mischung</summary>
         ${fxLine}
         <p class="small">Risiko-Mischung: <b>${count("Solide")}</b> solide, <b>${count("Mittel")}</b> mittel, <b>${count("Riskant")}</b> riskant${withData.length < rows.length ? ` · ${rows.length - withData.length} ohne Kennzahlen` : ""}.${E.length ? ` Ø Ergebnis je Aktie ${pc(avg)}.` : ""} ${count("Riskant") > withData.length / 2 && withData.length >= 2 ? "Mehr als die Hälfte ist riskant – ein Rückschlag trifft dann das ganze Depot." : ""}</p>
@@ -694,7 +716,7 @@
   // Aktien aus dem Broker oder von einem anderen Gerät übernehmen (Seite „Depot“)
   function importCard() {
     return `<article class="card" id="pfImport" data-section="Übernehmen" data-fold="pfImport">
-      <div class="card-head"><h2 class="card-title">Vom Broker übernehmen</h2><span class="muted small">Datei, Link, Text</span></div>
+      <div class="card-head"><h2 class="card-title">Vom Broker übernehmen</h2><span class="muted small">CSV, Link</span></div>
       <h3 class="swing-h3">Trade Republic und Scalable</h3>
       <p class="small"><b>Trade Republic:</b> in der App unter Profil → Kontoauszüge → Transaktionsexport die CSV-Datei sichern. <b>Scalable Capital:</b> im Web-Broker am Computer unter Transaktionen als CSV exportieren (laut Scalable für PRIME und PRIME+). Dann hier wählen – je Depot eine Datei; Werte in beiden Depots werden zusammengeführt.</p>
       <p class="small muted">Die Seite liest die Datei nur in diesem Browser, zeigt Stück und Ø Kaufkurs je Wert und übernimmt erst nach Ihrer Bestätigung.</p>
@@ -715,12 +737,12 @@
   function taxYears() {
     const j = store.get("daytrade-journal-v1", []);
     const trades = (Array.isArray(j) ? j : []).filter(t => t && Number.isFinite(t.in) && Number.isFinite(t.out) && Number.isFinite(t.qty));
-    // in Euro zum EZB-Kurs am Verkaufstag, wenn für alle Trades Währung und Kurs bekannt sind – sonst wie bisher in Kontowährung
-    const inEur = trades.length > 0 && trades.every(t => currency(t.sym) && rateOn(currency(t.sym), String(t.ts || "").slice(0, 10)));
+    // in Euro, wenn für alle Trades Währung und Kurs bekannt sind – sonst wie bisher in Kontowährung
+    const inEur = trades.length > 0 && trades.every(t => tradeEur(t) !== null);
     const years = new Map();
     for (const t of trades) {
       const raw = (t.out - t.in) * t.qty * (t.dir === "Short" ? -1 : 1);
-      const y = String(t.ts || "").slice(0, 4) || "unbekannt", pl = inEur ? raw / rateOn(currency(t.sym), String(t.ts || "").slice(0, 10)) : raw;
+      const y = String(t.ts || "").slice(0, 4) || "unbekannt", pl = inEur ? tradeEur(t) : raw;
       if (!years.has(y)) years.set(y, { gain: 0, loss: 0, n: 0 });
       const Y = years.get(y); Y.n++; if (pl >= 0) Y.gain += pl; else Y.loss += pl;
     }
@@ -729,7 +751,7 @@
   // Saldo des laufenden Jahres in Euro (null, wenn nichts abgeschlossen wurde oder die Währung unklar ist) – für den Verkaufs-Rechner
   window.DTD.pfYear = () => { const { years, inEur } = taxYears(), Y = inEur ? years.get(String(new Date().getFullYear())) : null; return Y ? { ...Y, net: Y.gain + Y.loss } : null; };
   function taxCard() {
-    const { years, inEur } = taxYears(), cur = inEur ? "€" : ($("cCur") && $("cCur").value) || "$";
+    const { years, inEur } = taxYears(), cur = inEur ? "€" : window.DTD.journalCur ? window.DTD.journalCur() : "$";
     const amount = v => `${v < 0 ? "−" : ""}${fmt(Math.abs(v), 2)} ${cur}`;
     const thisYear = String(new Date().getFullYear());
     const rows = [...years.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1)).slice(0, 4).map(([y, Y]) => {
@@ -740,11 +762,11 @@
     const losers = stocks ? list.map(h => { const x = item(h.sym), e = x ? euro(h, x) : null; return { name: nameOf(h.sym, x && x.name), loss: e ? e.gain : null }; }).filter(r => r.loss < 0).sort((a, b) => a.loss - b.loss) : [];
     return `<article class="card" id="pfTax" data-section="Steuer" data-fold="pfTax">
       <div class="card-head"><h2 class="card-title">Steuer-Schätzer</h2><span class="muted small">27,5\u00a0% KESt</span></div>
-      ${inEur ? `<p class="small" style="margin:-6px 0 10px"><span class="light green">in Euro</span> umgerechnet zum EZB-Referenzkurs am Verkaufstag.</p>` : ""}
+      ${inEur ? `<p class="small" style="margin:-6px 0 10px"><span class="light green">in Euro</span> umgerechnet zum EZB-Referenzkurs, bei Verkäufen aus dem Depot mit dem Wechselkurs von Kauf und Verkauf.</p>` : ""}
       <p class="muted small" style="margin:-6px 0 12px">Aus den abgeschlossenen Trades im Journal oben: Gewinne und Verluste je Kalenderjahr und die geschätzte Kapitalertragsteuer. ${KEST}</p>
       ${rows ? `<div class="table-wrap"><table class="scr"><thead><tr><th>Jahr</th><th class="num opt">Gewinne</th><th class="num opt">Verluste</th><th class="num">Saldo</th><th class="num">KESt ca.</th></tr></thead><tbody>${rows}</tbody></table></div>` : `<p class="muted">Noch keine abgeschlossenen Trades im <a href="#journal">Journal</a>.</p>`}
       ${netNow > 0 && losers.length ? `<p class="small" style="margin-top:12px"><b>Vor dem 31.12. prüfen:</b> Ihr Depot hat Positionen im Minus (${losers.map(l => `${esc(l.name)} ${eur(l.loss)}`).join(", ")}). Ein Verkauf noch in diesem Jahr würde den Gewinn des Jahres mindern – Verluste lassen sich nur im selben Kalenderjahr verrechnen. Nur verkaufen, wenn die Aktie ohnehin nicht mehr überzeugt.</p>` : ""}
-      <p class="hint">Grobe Schätzung: Dividenden, ausländische Quellensteuer, Währungsgewinne zwischen Kauf und Verkauf, Ausschüttungen von ETFs (auch ausschüttungsgleiche Erträge) und Nicht-Meldefonds sind nicht enthalten. Bankzinsen werden mit 25 % besteuert. Für eToro gibt es einen <a href="https://etoro.com/about/tax-report-faq-for-austrian-residents" target="_blank" rel="noopener noreferrer">Jahres-Steuerbericht für Österreich</a>. Keine Steuerberatung.</p>
+      <p class="hint">Grobe Schätzung: Dividenden, ausländische Quellensteuer, Währungsgewinne bei von Hand eingetragenen Trades, Ausschüttungen von ETFs (auch ausschüttungsgleiche Erträge) und Nicht-Meldefonds sind nicht enthalten. Bankzinsen werden mit 25 % besteuert. Für eToro gibt es einen <a href="https://etoro.com/about/tax-report-faq-for-austrian-residents" target="_blank" rel="noopener noreferrer">Jahres-Steuerbericht für Österreich</a>. Keine Steuerberatung.</p>
     </article>`;
   }
   function methodCard() {
@@ -876,11 +898,13 @@
     const at = avgAt(h, t.d);
     if (t.q > at.held + 1e-9) return { err: `am ${dDate(t.d)} waren es nur ${pcs(at.held)} Stück` };
     const avg = px(at.avg), gain = (t.p - at.avg) * t.q;
+    const own = currency(h.sym), r = own ? rateOn(own, t.d) : null, outE = own !== "EUR" && t.e > 0 ? t.e : r ? t.p / r : null, inE0 = outE ? avgEurAt(h, t.d) : null;
+    const ge = inE0 ? Math.round((outE - inE0) * t.q * 100) / 100 : null;
     h = derive({ ...h, sells: [...(h.sells || []), { q: t.q, p: t.p, d: t.d, t: lot.t }] });
-    const j = window.DTD.addJournal && window.DTD.addJournal({ ts: `${t.d}T12:00:00.000Z`, date: new Date(`${t.d}T12:00:00Z`).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" }), sym: h.sym, dir: "Long", in: avg, out: t.p, qty: t.q, note: `Teilverkauf aus dem Depot (Durchschnittspreis ${price(avg)})` });
+    const j = window.DTD.addJournal && window.DTD.addJournal({ ts: `${t.d}T12:00:00.000Z`, date: new Date(`${t.d}T12:00:00Z`).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" }), sym: h.sym, dir: "Long", in: avg, out: t.p, qty: t.q, note: `${h.qty > 0 ? "Teilverkauf" : "Verkauf"} aus dem Depot (Durchschnittspreis ${price(avg)})`, ...(ge === null ? {} : { ge }) });
     if (!(h.qty > 0)) { list = list.filter(x => x.id !== h.id); open.exit.delete(h.id); open.news.delete(h.id); open.chart.delete(h.id); }
     else list = list.map(x => (x.id === h.id ? h : x));
-    return { h, gain, j };
+    return { h, gain, ge, j };
   }
   document.addEventListener("submit", async e => {
     const f = e.target.closest && e.target.closest("form.pf-trade");
@@ -891,15 +915,16 @@
     const q = num(f.elements.q.value), cur = f.elements.c.value, today = new Date().toISOString().slice(0, 10);
     const d = DAY_RE.test(f.elements.d.value) && f.elements.d.value <= today ? f.elements.d.value : today;
     if (needFx(h0.sym, cur)) await window.DTD.shared.load("fx").catch(() => null);
+    else if (currency(h0.sym) !== "EUR") await Promise.race([window.DTD.shared.load("fx"), new Promise(ok => setTimeout(ok, 3000))]).catch(() => null);   // für den Gewinn in Euro
     const P = readPrice(f.elements.p, h0.sym, cur, d), p = P && P.p;
     if (!(q > 0) || !(p > 0)) return note(P && P.err ? P.err : "Bitte Stück und Preis eintragen.");
     if (currency(h0.sym) !== "EUR") store.set(CUR_KEY, cur);
     const r = book(h0, { side: f.dataset.kind, q, p, d, e: P.e });
     if (r.err) return note(`${h0.sym}: ${r.err}.`);
-    const { h, gain } = r;
+    const { h, gain, ge } = r, res = Number.isFinite(ge) ? ge : gain;
     trade = null; save(); render();
     if (f.dataset.kind === "buy") return note(`${h.sym}: Nachkauf von ${fmt(q, q % 1 ? 2 : 0)} Stück gespeichert – Durchschnittspreis jetzt ${price(h.buy)}${cs(h.sym)}.`);
-    note(`${h.sym}: ${fmt(q, q % 1 ? 2 : 0)} Stück verkauft – ${gain >= 0 ? "Gewinn" : "Verlust"} ${money(gain, h.sym)} zum Durchschnittspreis, im Trade-Journal eingetragen${h.qty > 0 ? "" : "; die Position ist damit geschlossen"}.`);
+    note(`${h.sym}: ${fmt(q, q % 1 ? 2 : 0)} Stück verkauft – ${res >= 0 ? "Gewinn" : "Verlust"} ${Number.isFinite(ge) ? eur(ge, true) : money(gain, h.sym)} zum Durchschnittspreis, im Trade-Journal eingetragen${h.qty > 0 ? "" : "; die Position ist damit geschlossen"}.`);
   });
   document.addEventListener("click", e => {
     const b = e.target.closest("[data-act]");
@@ -1056,7 +1081,7 @@
       const x = S ? S.item(h.sym) : null, e = x ? euro(h, x) : null, v = x ? verdict(h, x) : null, r = x ? risk(x, profile(h.sym)) : null;
       return { sym: h.sym, name: (x && x.name) || h.sym, cur: currency(h.sym), qty: h.qty, buy: h.buy, stop: h.stop, x, eur: e,
         pl: e ? e.pct : x && Number.isFinite(x.last) ? (x.last / h.buy - 1) * 100 : null,   // in Euro, wenn bekannt
-        verdict: v ? { key: v.key, label: v.label, text: v.text, stop: v.stop, via: v.via, line: v.line } : null, risk: r ? { label: r.label, plain: r.plain } : null,
+        verdict: v ? { key: v.key, label: v.label, cls: v.cls, text: v.text, stop: v.stop, via: v.via, line: v.line } : null, risk: r ? { label: r.label, plain: r.plain } : null,
         alerts: alerts(h, x).map(a => ({ level: a.level, text: a.text })), depots: [...new Set((h.lots || []).map(l => DEPOT[l.s]).filter(Boolean))] };
     });
     const E = rows.filter(r => r.eur), value = E.reduce((a, r) => a + r.eur.value, 0), cost = E.reduce((a, r) => a + r.eur.cost, 0);

@@ -64,7 +64,7 @@
   }
 
   function renderJournal() {
-    const s = window.DTD.journalSummary(), cur = $("cCur").value || "$";
+    const s = window.DTD.journalSummary(), cur = jCur();
     setText("ovJourSum", s.stop ? "Tageslimit erreicht" : s.trades ? `${s.trades} ${s.trades === 1 ? "Trade" : "Trades"} heute` : "heute kein Trade");
     const pctUse = Math.min(100, Math.round(s.usage * 100));
     $("ovJournal").innerHTML = `

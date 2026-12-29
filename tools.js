@@ -15,7 +15,7 @@
   const big = v => (!Number.isFinite(v) ? "–" : v >= 1e9 ? `${fmt(v / 1e9, 1)} Mrd. $` : v >= 1e6 ? `${fmt(v / 1e6, 1)} Mio. $` : v >= 1e3 ? `${fmt(v / 1e3, 0)} Tsd. $` : `${fmt(v, 0)} $`);
   const SYM = /^[A-Z0-9][A-Z0-9.\-_]{0,19}$/;
   let stocks = null, fund = null, swing = null, firms = null, loading = false;
-  const ui = Object.assign({ preset: "momentum", sort: "momRank", dir: -1, cal: "alle" }, store.get("dtd-tools", {}) || {});
+  const ui = Object.assign({ preset: "best", sort: "note", dir: -1, cal: "alle" }, store.get("dtd-tools", {}) || {});
   const saveUi = () => store.set("dtd-tools", { preset: ui.preset, sort: ui.sort, dir: ui.dir, cal: ui.cal });
 
   // ---------- Hilfen ----------
@@ -52,7 +52,7 @@
 
   // ---------- Screener ----------
   const PRESETS = {
-    best: { label: "Beste Gesamtnote", note: "Gesamtnote ab 85 (besser als 85 % aller Werte) aus Trend, Qualität, Bewertung, Wachstum, Experten und Sicherheit – nur Aktien mit Bilanzdaten (USA). Erklärt auf der Seite der Aktie und im Lexikon.", f: { minNote: 85, type: "Aktie" }, sort: "note" },
+    best: { label: "Beste Gesamtnote", note: "Gesamtnote ab 85, also besser als 85 % aller Werte. Nur US-Aktien, denn nur für sie gibt es alle Bilanzdaten.", f: { minNote: 85, type: "Aktie" }, sort: "note" },
     quality: { label: "Qualität zum fairen Preis", note: "Teilnote Qualität ab 70 (profitabel, solide finanziert) und Bewertung ab 50 (nicht teurer als der Durchschnitt der Branche) – der Ansatz „Quality at a reasonable price“ (Asness, Frazzini & Pedersen 2019).", f: { parts: { quality: 70, value: 50 }, type: "Aktie" }, sort: "note" },
     growthTrend: { label: "Wachstum mit Rückenwind", note: "Teilnote Wachstum ab 75 und Trend ab 60: stark wachsende Firmen, deren Kurs das schon bestätigt.", f: { parts: { growth: 75, trend: 60 }, type: "Aktie" }, sort: "note" },
     calm: { label: "Ruhige Dividendenwerte", note: "Dividendenrendite ab 2,5 % und Teilnote Sicherheit ab 65 (wenig Schwankung, kleine Rückgänge) – für den ruhigeren Teil des Depots.", f: { minDiv: 2.5, parts: { risk: 65 }, type: "Aktie" }, sort: "note" },
@@ -289,7 +289,7 @@
     if (b.dataset.act === "insAll" || b.dataset.act === "insLess") { insAll = b.dataset.act === "insAll"; render(); if (!insAll && $("insider")) $("insider").scrollIntoView({ block: "start" }); return; }
     if (b.dataset.act === "calAll" || b.dataset.act === "calLess") { calAll = b.dataset.act === "calAll"; render(); if (!calAll && $("kalender")) $("kalender").scrollIntoView({ block: "start" }); return; }
     if (b.dataset.act === "scApply") { ui.custom = readFilters(); ui.preset = "all"; return render(); }
-    if (b.dataset.act === "scReset") { ui.custom = null; ui.preset = "momentum"; saveUi(); return render(); }
+    if (b.dataset.act === "scReset") { ui.custom = null; ui.preset = "best"; ui.sort = "note"; ui.dir = -1; saveUi(); return render(); }
   });
   async function load(force = false) {
     if (loading || (stocks && !force)) { if (stocks) render(); return; }

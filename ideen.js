@@ -69,7 +69,7 @@
     const { s, p, keys, note } = o;
     return foldRow({
       key: `idee-${s.sym}`, name: shortName(p.name || s.name || s.sym), sub: s.sym, cls: "idea", attrs: ` data-sym="${esc(s.sym)}"`, tag: o.fresh ? `<i class="pf-n">neu</i>` : "",
-      state: `<span class="idea-tags">${keys.slice(0, 3).map(k => REASON[k]).join(" · ")}</span>`, mid: D.plan.amount(p),
+      state: `<span class="idea-tags">${keys.slice(0, 3).map((k, i) => `<span>${i ? " · " : ""}${REASON[k]}</span>`).join("")}</span>`, mid: D.plan.amount(p),
       val: note === null ? "–" : `<span class="w-note ${D.scoreTone(note)}">${note}</span>`, small: "Note",
       body: `${move(p.x)}${reasonList(s, keys)}${p.edge ? `<p class="small">Der Kurs liegt nur hauchdünn über der Verkaufslinie. Ein paar Tage abwarten oder klein anfangen.</p>` : ""}${numbers(p)}${more(o, "ideeF")}${actions(s.sym)}`,
     });
@@ -104,15 +104,15 @@
   const open = new Set(), TOP = 10, TOP_SOON = 8;
   const moreBtn = (key, n, top) => (n > top ? `<button type="button" class="btn ghost more-btn" data-idea-more="${key}" aria-expanded="${open.has(key)}">${open.has(key) ? "Weniger zeigen" : `Alle ${n} zeigen`}</button>` : "");
 
-  function buyCard(L) {
+  function buyCard(L, t) {
     const list = L.now.filter(FILTER[filter][1]), shown = open.has("now") ? list : list.slice(0, TOP), c = D.plan.cfg(), b = D.plan.base();
     const pct = v => `${fmt(v, v % 1 ? 1 : 0)}\u00a0%`;
     return `<article class="card" id="ideenListe" data-section="Jetzt kaufbar">
       <div class="card-head"><h2 class="card-title">Jetzt kaufbar</h2><span class="muted small">${count(L.now.length)}</span></div>
-      <p class="muted small idea-lead">Im Aufwärtstrend, nicht überhitzt, mit mindestens einem guten Grund. Die beste Gesamtnote steht oben.</p>
       ${L.now.length > 3 ? `<div class="seg wrap-seg idea-filter" role="group" aria-label="Nach Grund filtern">${Object.entries(FILTER).map(([k, [l, f]]) => `<button type="button" data-idea-filter="${k}" aria-pressed="${k === filter}">${l}\u00a0${L.now.filter(f).length}</button>`).join("")}</div>` : ""}
       ${list.length ? `<div class="pf-list">${shown.map(buyRow).join("")}</div>${moreBtn("now", list.length, TOP)}` : `<p class="muted">${L.now.length ? "Aus diesem Grund ist heute keine Aktie dabei." : "Heute erfüllt keine Aktie alle Bedingungen. Abwarten ist dann die bessere Entscheidung."}</p>`}
       <p class="hint">${b.value ? `Beträge für ${b.src === "manual" ? "Ihr Kapital" : "Ihr Depot"}: höchstens ${pct(c.risk)} Verlust am Stop, höchstens ${pct(c.max)} in einer Aktie.` : "Mit Ihrem Depotwert steht hier auch, wie viel Geld zu jeder Aktie passt."} <button type="button" class="link-btn" data-mia-open="set:miaPlan">Ändern</button></p>
+      <p class="muted small">Geprüft wurden ${fmt(S.get("stocks").items.length, 0)} Aktien und ETFs, Kurse vom ${t} Uhr. Die beste Gesamtnote steht oben.</p>
     </article>`;
   }
   function soonCard(L) {
@@ -212,7 +212,7 @@
   function methodCard() {
     const R = data().rules;
     return `<article class="card" id="auswahl" data-section="Regeln" data-fold="swRegeln">
-      <div class="card-head"><h2 class="card-title">So wird ausgewählt</h2><span class="muted small">Regeln und Belege</span></div>
+      <div class="card-head"><h2 class="card-title">So wird ausgewählt</h2><span class="muted small">Regeln</span></div>
       <ul class="checklist">
         <li><b>Erst der Grund:</b> Zukunftsfirma mit Steckbrief und Quellen, mindestens 65\u00a0% Kaufempfehlungen (oder deutlich hochgestuft) oder ein Kurs, der stärker stieg als 90\u00a0% aller Aktien.</li>
         <li><b>Dann der Trend:</b> Der Kurs liegt über dem 200-Tage-Schnitt, der 50er auch, und das Jahr war im Plus. Solche Aktien laufen im Schnitt 3 bis 12 Monate weiter (${DOI("10.1111/j.1540-6261.1993.tb04702.x", "Jegadeesh &amp; Titman 1993")}), besonders nahe am Jahreshoch (${DOI("10.1111/j.1540-6261.2004.00695.x", "George &amp; Hwang 2004")}).</li>
@@ -241,8 +241,7 @@
     const d = data();
     if (!d || !S.get("stocks")) { host.innerHTML = `<article class="card"><div class="muted">${ready ? "Noch keine Kaufideen vorhanden. Sie entstehen beim nächsten Datenlauf (Mo–Fr gegen 6 und 14:35 Uhr)." : skel("Lade die Kaufideen …", 6)}</div></article>`; return; }
     const L = lists(), t = new Date(d.dataUpdated || d.updated).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" });
-    redraw(host, `<p class="stand-line muted small">Kurse vom ${t} Uhr · ${fmt(S.get("stocks").items.length, 0)} Aktien und ETFs geprüft</p>`
-      + buyCard(L) + soonCard(L) + newsCard() + restCard(L) + themeCard() + ledgerCard() + methodCard());
+    redraw(host, buyCard(L, t) + soonCard(L) + newsCard() + restCard(L) + themeCard() + ledgerCard() + methodCard());
     fillTest();
     if (D.fillWhy) D.fillWhy(host);
     window.dispatchEvent(new Event("dtd:sections"));

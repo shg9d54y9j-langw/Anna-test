@@ -5,8 +5,7 @@
 (() => {
   const KEY = "daytrade-journal-v1", MIN = 5, MIN_GROUP = 3;
   const fin = Number.isFinite;
-  const pl = t => (t.out - t.in) * t.qty * (t.dir === "Short" ? -1 : 1);
-  const cur = () => ($("cCur") && $("cCur").value) || "$";
+  const cur = () => jCur();   // Ergebnis je Trade und Währung wie im Journal (pl und jCur in app.js)
   const money = (v, sign = true) => (fin(v) ? `${sign ? (v < 0 ? "−" : v > 0 ? "+" : "±") : ""}${fmt(Math.abs(v), 2)} ${cur()}` : "–");
   const DAYS = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
   const vienna = iso => { const p = new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Vienna", weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(iso)); const g = k => (p.find(x => x.type === k) || {}).value; return { wd: g("weekday"), h: +g("hour") + +g("minute") / 60 }; };
@@ -107,7 +106,7 @@
         ${table("Aktien (beste und schlechteste)", [...a.sym].sort((x, y) => y.total - x.total).filter((r, i, l) => i < 3 || i >= l.length - 3))}
         ${a.tag.length ? table("Schlagwörter in der Notiz", a.tag, (x, y) => y.exp - x.exp) : ""}
       </div>
-      <p class="hint">Erwartungswert = was ein Trade im Schnitt bringt (Trefferquote × Ø Gewinn + Verlustquote × Ø Verlust). Gruppen mit weniger als ${MIN_GROUP} Trades sind grau – zu wenige für eine Aussage. Beträge in der Währung der Trades (Kontowährung ${cur()}); Tageszeit nach Wiener Zeit – ab 15:30 Uhr handelt die US-Börse.</p>
+      <p class="hint">Erwartungswert = was ein Trade im Schnitt bringt (Trefferquote × Ø Gewinn + Verlustquote × Ø Verlust). Gruppen mit weniger als ${MIN_GROUP} Trades sind grau – zu wenige für eine Aussage. ${cur() === "€" ? "Beträge in Euro, umgerechnet zum EZB-Kurs" : `Beträge in ${cur()}`}; Tageszeit nach Wiener Zeit – ab 15:30 Uhr handelt die US-Börse.</p>
     </article>`;
   }
   function render() {

@@ -62,6 +62,7 @@ const JOURNAL = [
   await p.fill('#jSym', 'NVDA'); await p.selectOption('#jDir', 'Long'); await p.fill('#jIn', '100'); await p.fill('#jOut', '120'); await p.fill('#jQty', '1');
   await p.click('#jForm button[type="submit"]'); await p.waitForTimeout(400);
   check(/12 Trades/.test(await p.$eval('#jInsights', e => e.innerText)), 'neuer Trade: sofort 12 Trades');
+  check(await p.evaluate(() => { const j = JSON.parse(localStorage.getItem('daytrade-journal-v1')); return j[j.length - 1].cur === 'EUR' && document.getElementById('jMoney').value === 'EUR'; }), 'von Hand eingetragen: Kurse in Euro, wie Trade Republic sie zeigt');
 
   const few = await page(JOURNAL.slice(0, 3));
   check(/Ab 5 abgeschlossenen Trades/.test(await few.$eval('#jInsights', e => e.innerText)), 'unter 5 Trades: Hinweis statt Auswertung');

@@ -142,7 +142,7 @@
       case "wait": return `Schon weit gelaufen – Limit-Kauf bei ${price(p.entry)}${cur} (heute ${price(p.x.last)}).`;
       case "alert": return p.why === "high" ? `Kurz vor dem Jahreshoch – Einstieg, wenn der Kurs über ${price(p.entry)}${cur} steigt.` : `Unter den 50-Tage-Schnitt gerutscht – Einstieg, wenn der Kurs wieder über ${price(p.entry)}${cur} steigt.`;
       case "watch": return p.why === "correction" ? "Starke Korrektur im Aufwärtstrend – noch nicht kaufen, abwarten." : p.why === "volatile" ? "Schwankt gerade zu stark (der Stop läge über 20 % entfernt) – lieber abwarten." : "Trend noch nicht bestätigt – beobachten.";
-      case "avoid": return p.edge ? "Der Kurs liegt genau am 200-Tage-Schnitt. Abwarten, in welche Richtung er sich löst." : etf(p) ? "Für einen kurzfristigen Kauf ungeeignet, solange der Trend nach unten zeigt." : "Abwärtstrend – Finger weg, bis sich der Trend dreht.";
+      case "avoid": return p.edge ? "Der Kurs liegt genau am 200-Tage-Schnitt. Abwarten, in welche Richtung er sich löst." : etf(p) ? "Für einen kurzfristigen Kauf ungeeignet, solange der Trend nach unten zeigt." : "Der Kurs ist im Abwärtstrend. Abwarten, bis er dreht.";
       default: return "Zu wenig Kursdaten für einen Plan.";
     }
   }

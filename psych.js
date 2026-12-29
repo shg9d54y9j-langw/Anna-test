@@ -45,8 +45,9 @@
       : bad === 1 ? `<span class="light big yellow">Vorsicht</span><span class="muted">Ein Warnzeichen – erst klären, dann handeln.</span>`
       : open ? `<span class="light big">Noch ${open} Frage${open > 1 ? "n" : ""} offen</span>`
       : `<span class="light big green">Bereit</span><span class="muted">Plan steht, Kopf ist klar – jetzt genau nach Plan eintragen.</span>`;
+    const short = limit || bad >= 2 ? `<span class="light red">Heute lieber nicht</span>` : bad === 1 ? `<span class="light yellow">Vorsicht</span>` : open ? `${open} ${open === 1 ? "Frage" : "Fragen"} offen` : `<span class="light green">Bereit</span>`;
     host.innerHTML = `
-      <div class="card-head"><h2 class="card-title">Psychologie-Check vor dem Trade</h2><button type="button" class="btn ghost" id="psReset">Zurücksetzen</button></div>
+      <div class="card-head"><h2 class="card-title">Psychologie-Check</h2><span class="muted small">${short}</span></div>
       <p class="muted small">Ehrlich beantworten – jede Frage beruht auf einem in Studien belegten Anlegerfehler.</p>
       <div class="q-list">
         ${QUESTIONS.map(q => {
@@ -64,9 +65,9 @@
             <span class="light ${a.ok ? (a.warn ? "yellow" : "green") : "red"}">automatisch</span>
           </div>`).join("")}
       </div>
-      <div class="verdict">${verdict}</div>`;
+      <div class="verdict">${verdict}${open < QUESTIONS.length ? `<button type="button" class="link-btn" id="psReset">Zurücksetzen</button>` : ""}</div>`;
     host.querySelectorAll("[data-q]").forEach(b => b.addEventListener("click", () => { answers[b.dataset.q] = b.dataset.a; renderCheck(); }));
-    $("psReset").addEventListener("click", () => { for (const k of Object.keys(answers)) delete answers[k]; renderCheck(); });
+    if ($("psReset")) $("psReset").addEventListener("click", () => { for (const k of Object.keys(answers)) delete answers[k]; renderCheck(); });
   }
 
   // ---------- Verhaltens-Auswertung des Journals ----------
@@ -92,7 +93,7 @@
   function renderJournal() {
     const host = $("psychJournal");
     if (!host) return;
-    const r = analyze(), cur = $("cCur").value || "$";
+    const r = analyze(), cur = jCur();
     if (r.n < 10) {
       host.innerHTML = `<div class="card-head"><h2 class="card-title">Verhaltens-Check</h2><span class="muted small">typische Anlegerfehler in Ihren Trades</span></div>
         <p class="muted">Ab 10 eingetragenen Trades prüft die Seite hier, ob typische Anlegerfehler in Ihren Zahlen auftauchen (bisher ${r.n}).</p>`;
