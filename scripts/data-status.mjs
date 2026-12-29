@@ -1,6 +1,6 @@
-// Daten-Status (läuft alle zwei Stunden): Wie frisch ist jede Auswertung, und sind die letzten Läufe gelungen?
+// Daten-Status (geplant alle zwei Stunden, GitHub startet ihn etwa dreimal am Tag): Wie frisch ist jede Auswertung, und sind die letzten Läufe gelungen?
 // Liest die öffentlichen Datenzweige (git) und die letzten Läufe der Workflows (GitHub-API, nur lesen) und schreibt
-// status.json für die Seite (Knopf an der Live-Uhr). Neue und behobene Probleme stehen in alerts – die meldet notify.mjs
+// status.json für die Seite (Knopf mit der Kurszeit). Neue und behobene Probleme stehen in alerts – die meldet notify.mjs
 // (Art „status“) aufs Handy, falls ntfy eingerichtet ist. Kein Geheimnis nötig außer dem Lese-Token des Laufs.
 // Aufruf: STATUS_OUT=<status.json> STATUS_PREV=<bisheriger Stand, darf fehlen> GH_TOKEN=… REPO=owner/name node scripts/data-status.mjs
 // Tests: STATUS_DIR=<Ordner mit <id>.json je Quelle> RUNS_JSON=<{"datei.yml": {conclusion, at, url}}> NOW=<ISO-Zeit>
@@ -10,17 +10,20 @@ import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 
 // mode: work = Stunden an Werktagen (UTC), live = Stunden im Live-Fenster (Mo–Fr 06–23 UTC), due = Prüftermin
+// Die Schwellen richten sich danach, wann die Läufe wirklich kommen, nicht nach dem Plan: GitHub startet geplante Läufe seit Dezember
+// 2026 oft fünf bis acht Stunden später und lässt viele aus. Gemessen (4.–29.12.2026): Kurse meist zweimal am Tag, größte Lücke 31
+// Stunden an Werktagen; Live-Wächter meist zweimal, größte Lücke 17 Stunden im Live-Fenster. „verspätet“ heißt: länger als sonst.
 export const SOURCES = [
-  { id: "stocks", label: "Aktien-Daten und Kaufideen", branch: "stock-data", file: "stocks.json", mode: "work", warn: 20, stale: 30, cadence: "Mo–Fr zweimal täglich", workflow: "stock-data.yml" },
-  { id: "news", label: "Nachrichten", branch: "news-data", file: "news.json", mode: "work", warn: 12, stale: 26, cadence: "Mo–Fr viermal täglich", workflow: "news-data.yml" },
-  { id: "fund", label: "Kennzahlen und Insider", branch: "fund-data", file: "fund.json", mode: "work", warn: 30, stale: 54, cadence: "nachts nach jedem US-Handelstag", workflow: "fund-data.yml" },
-  { id: "live", label: "Live-Wächter und Marktlage", branch: "live-data", file: "live.json", mode: "live", warn: 1.5, stale: 4, cadence: "Mo–Fr etwa alle 15 Minuten (7–24 Uhr)", workflow: "live-watch.yml" },
-  { id: "alarms", label: "Kursalarme und Stops aufs Handy", branch: "alarm-state", file: "state.json", mode: "live", warn: 1.5, stale: 4, cadence: "mit dem Live-Wächter", workflow: "live-watch.yml", optional: true },
-  { id: "bot", label: "Copy-Bot", branch: "bot-data", file: "bot.json", mode: "live", warn: 1.5, stale: 4, cadence: "mit dem Live-Wächter", workflow: "live-watch.yml" },
-  { id: "ranking", label: "Tagesempfehlung", path: "data/ranking.json", mode: "work", warn: 26, stale: 50, cadence: "Mo–Fr dreimal täglich", workflow: "daily-ranking.yml" },
-  { id: "trend", label: "Trend-Bot", branch: "trend-data", file: "trend-bot.json", mode: "work", warn: 30, stale: 54, cadence: "Mo–Fr einmal täglich", workflow: "trend-bot.yml" },
-  { id: "fx", label: "Wechselkurse (EZB)", branch: "fx-data", file: "fx.json", mode: "work", warn: 30, stale: 54, cadence: "Mo–Fr einmal täglich", workflow: "fx-data.yml" },
-  { id: "macro", label: "Zinsen und Inflation (EZB)", branch: "wealth-data", file: "macro.json", mode: "work", warn: 30, stale: 54, cadence: "Mo–Fr einmal täglich", workflow: "wealth-data.yml" },
+  { id: "stocks", label: "Aktien-Daten und Kaufideen", branch: "stock-data", file: "stocks.json", mode: "work", warn: 32, stale: 54, cadence: "an Börsentagen meist zweimal", workflow: "stock-data.yml" },
+  { id: "news", label: "Nachrichten", branch: "news-data", file: "news.json", mode: "work", warn: 28, stale: 52, cadence: "an Börsentagen meist zweimal", workflow: "news-data.yml" },
+  { id: "fund", label: "Kennzahlen und Insider", branch: "fund-data", file: "fund.json", mode: "work", warn: 48, stale: 74, cadence: "nach jedem US-Handelstag", workflow: "fund-data.yml" },
+  { id: "live", label: "Live-Wächter und Marktlage", branch: "live-data", file: "live.json", mode: "live", warn: 18, stale: 35, cadence: "an Börsentagen meist zweimal", workflow: "live-watch.yml" },
+  { id: "alarms", label: "Kursalarme und Stops aufs Handy", branch: "alarm-state", file: "state.json", mode: "live", warn: 18, stale: 35, cadence: "mit dem Live-Wächter", workflow: "live-watch.yml", optional: true },
+  { id: "bot", label: "Copy-Bot", branch: "bot-data", file: "bot.json", mode: "live", warn: 18, stale: 35, cadence: "mit dem Live-Wächter", workflow: "live-watch.yml" },
+  { id: "ranking", label: "Tagesempfehlung", path: "data/ranking.json", mode: "work", warn: 28, stale: 52, cadence: "Mo–Fr meist dreimal", workflow: "daily-ranking.yml" },
+  { id: "trend", label: "Trend-Bot", branch: "trend-data", file: "trend-bot.json", mode: "work", warn: 38, stale: 62, cadence: "Mo–Fr einmal täglich", workflow: "trend-bot.yml" },
+  { id: "fx", label: "Wechselkurse (EZB)", branch: "fx-data", file: "fx.json", mode: "work", warn: 38, stale: 62, cadence: "Mo–Fr einmal täglich", workflow: "fx-data.yml" },
+  { id: "macro", label: "Zinsen und Inflation (EZB)", branch: "wealth-data", file: "macro.json", mode: "work", warn: 50, stale: 74, cadence: "Mo–Fr einmal täglich", workflow: "wealth-data.yml" },
   { id: "model", label: "Rechenmodell (Risiko, Kursspannen, Regel-Test)", branch: "model-data", file: "model.json", mode: "work", warn: 126, stale: 246, cadence: "jeden Samstag", workflow: "model-data.yml", optional: true },
   { id: "research", label: "Forschungsstand im Bereich Vermögen", path: "data/wealth.json", mode: "due", field: "reviewed", dueField: "nextReview", cadence: "monatlich geprüft" },
 ];

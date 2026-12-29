@@ -15,6 +15,7 @@
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
+import { holds } from "./site-kind.mjs";
 
 const env = process.env;
 const log = m => console.log(m);
@@ -57,8 +58,9 @@ export function crossed(o, x, level, dir) {
 const total = r => (r ? (r.sb || 0) + (r.b || 0) + (r.h || 0) + (r.s || 0) + (r.ss || 0) : 0);
 const buyShare = r => (total(r) >= 5 ? ((r.sb || 0) + (r.b || 0)) / total(r) : null);
 
-// Depot-Aktien wie im Portfolio: unter der Verkaufslinie (200-Tage-Schnitt) Verkauf prüfen, bis 1 % darunter abwarten; ETFs hält man
-const sellHint = x => (x.type === "ETF" ? "" : x.d200 < -1 ? ", Verkauf prüfen" : ", mehr als 1 % darunter heißt verkaufen");
+// Depot wie auf der Website: unter der Verkaufslinie (200-Tage-Schnitt) Verkauf prüfen, bis 1 % darunter abwarten. Breite ETFs, Anleihen,
+// Geldmarkt und Gold hält man trotzdem
+const sellHint = x => (holds(x) ? "" : x.d200 < -1 ? ", Verkauf prüfen" : ", mehr als 1 % darunter heißt verkaufen");
 // Ereignisse aus bisherigem und neuem Stand der Aktien-Daten (und dem Notenverlauf note-recent.json)
 export function events(cfg, prev, next, recent, now = new Date()) {
   const P = bySym(prev), N = bySym(next);
@@ -148,7 +150,7 @@ export function weekly(cfg, stocks, recent, now = new Date()) {
   const today = viennaDay(now), until = addDays(today, 7);
   const dates = [...dep, ...wat].filter(r => r.x.earn && r.x.earn.date > today && r.x.earn.date <= until).sort((a, b) => (a.x.earn.date < b.x.earn.date ? -1 : 1));
   if (dates.length) lines.push(`Zahlen in den nächsten 7 Tagen: ${dates.map(r => `${r.sym} ${dayLabel(r.x.earn.date)}`).join(", ")}`);
-  const below = dep.filter(r => fin(r.x.d200) && r.x.d200 < -1 && r.x.type !== "ETF").map(r => r.sym);
+  const below = dep.filter(r => fin(r.x.d200) && r.x.d200 < -1 && !holds(r.x)).map(r => r.sym);
   if (below.length) lines.push(`Unter der Verkaufslinie (200-Tage-Schnitt): ${below.join(", ")} – Verkauf prüfen.`);
   return lines;
 }

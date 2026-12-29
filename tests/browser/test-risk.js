@@ -69,7 +69,7 @@ const eur = (v, sign) => `${sign ? (v < 0 ? '−' : v > 0 ? '+' : '±') : v < 0 
   if (koUp) check(koRow.includes(eur(lossKo, true)) && koRow.includes(koOut === line(KO) ? 'Verkaufslinie' : 'Stop vom Kauf'), `KO ohne Stop: bis zur höheren Marke ${koOut} (${koRow})`);
   check(yRow.includes(eur(lossY, true)) && /Stop vom Kauf/.test(yRow), `${young.sym}, gerade gekauft: Stop vom Kauf ${yOut} liegt über der Verkaufslinie ${line(young)} (${yRow})`);
   check(/Unter der Verkaufslinie – Verkauf prüfen/.test(bRow) && !/€/.test(bRow), `${below.sym} unter der Verkaufslinie: Verkauf prüfen (${bRow})`);
-  if (etf) check(/Breiter ETF – langfristig halten/.test(await rowOf(etf.sym)), `${etf.sym}: ETF im Abwärtstrend bleibt`);
+  if (etf) check(/Zum Halten – kein Ausstieg nötig/.test(await rowOf(etf.sym)), `${etf.sym}: breiter ETF im Abwärtstrend bleibt`);
   check(/Stop über dem Kurs/.test(await rowOf('AAPL')), 'AAPL: Stop über dem Kurs erkannt');
   try { await (await p.$('#pfRisk')).screenshot({ path: `${out}/risk.png` }); } catch { /* Bildschirmfoto nur zur Ansicht */ }
   // Budget 3 %: NVDA passt
@@ -86,7 +86,7 @@ const eur = (v, sign) => `${sign ? (v < 0 ? '−' : v > 0 ? '+' : '±') : v < 0 
   check(/Verkauf prüfen/.test(cE) && cE.includes('unter der Verkaufslinie (200-Tage-Schnitt,') && /Stop, falls Sie halten/.test(cE) && !/Unter der Verkaufslinie \(200-Tage-Schnitt\) – Verkauf prüfen/.test(cE), 'unter der Verkaufslinie: ein Satz, kein doppelter Hinweis');
   check(/Stop vom Kauf/.test(cF) && /bis der Stop vom Kauf greift/.test(cF) && /(Halten|Laufen lassen)/.test(cF), 'junger Kauf: halten bis zum Stop vom Kauf');
   if (koUp) check(/bis der (Kurs unter der Verkaufslinie schließt|Stop vom Kauf greift)/.test(cC), 'KO: halten bis zur Marke');
-  if (etf) { const cG = await cardOf('g'); check(/Abwärtstrend/.test(cG) && /kein Grund zu verkaufen/.test(cG) && !/Verkauf prüfen/.test(cG), 'ETF im Abwärtstrend: kein Verkaufs-Signal'); }
+  if (etf) { const cG = await cardOf('g'); check(/Halten/.test(cG) && /kein Grund zu verkaufen/.test(cG) && !/Verkauf prüfen/.test(cG), 'ETF im Abwärtstrend: kein Verkaufs-Signal'); }
   check(!errs.length, `Keine Skriptfehler${errs.length ? ': ' + errs.join(' | ') : ''}`);
   await b.close();
   console.log(fails.length ? `\n${fails.length} FEHLER` : '\nALLES OK');

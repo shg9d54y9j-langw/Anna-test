@@ -48,7 +48,6 @@
   const price = v => (!fin(v) ? "–" : v >= 1000 ? fmt(v, 0) : v >= 1 ? fmt(v, 2) : fmt(v, 4));
   const avgOf = (x, d) => (fin(x.last) && fin(d) ? x.last / (1 + d / 100) : null);
   const trendOf = x => { const s50 = avgOf(x, x.d50), s200 = avgOf(x, x.d200); if (s50 === null || s200 === null) return null; return x.d200 > 0 && s50 > s200 && x.mom > 0 ? 2 : x.d200 < 0 && (s50 < s200 || x.mom < 0) ? 0 : 1; };
-  const PLAN = { buy: "Kaufzone", wait: "Order", alert: "Kursalarm", watch: "Beobachten", avoid: "Finger weg" };
   const ROWS = [
     ["Kurs", null, 0, c => c.x.last, c => price(c.x.last)],
     ["Heute", null, 1, c => c.x.chg1d, c => pc(c.x.chg1d)],
@@ -73,7 +72,7 @@
     ["Analysten Kauf", "analysten", 1, c => buyPct(c.x), c => (fin(buyPct(c.x)) ? `${fmt(buyPct(c.x), 0)} %` : "–")],
     ["Insider-Käufer (90 T.)", "insider", 1, c => (c.f.ins && !(c.f.cty && c.f.cty !== "US") ? c.f.ins.buyers : null), c => (c.f.ins ? String(c.f.ins.buyers) : "–")],
     ["Nächste Zahlen", "zahlen", 0, () => null, c => (c.x.earn && c.x.earn.date ? new Date(`${c.x.earn.date}T12:00:00Z`).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" }) : "–")],
-    ["Plan", null, 0, () => null, c => { const p = window.DTD.plan ? window.DTD.plan.get(c.sym) : null; return p && PLAN[p.state] ? PLAN[p.state] : "–"; }],
+    ["Plan", null, 0, () => null, c => { const p = window.DTD.plan ? window.DTD.plan.get(c.sym) : null; return p && p.state !== "nodata" ? window.DTD.plan.label(p)[0] : "–"; }],
   ];
   function card() {
     const syms = list();

@@ -105,11 +105,13 @@
   function get(sym) {
     const x = S.item(sym);
     if (!x) return { sym, state: "nodata", x: null };
-    const p = setupFor(x, rules());
-    const out = { sym, name: x.name || sym, x, ...p };
+    const p = setupFor(x, rules()), kind = S.kind(x);
+    const out = { sym, name: x.name || sym, x, kind, ...p }, bare = { sym, name: out.name, x, kind, why: kind, s50: p.s50, s200: p.s200, size: null, alarm: null };
+    if (S.noHold(x)) return { ...bare, state: "avoid" };   // gehebelt oder Terminkontrakte: weder Einstieg noch Marken
     out.size = size(out, sym);
     out.alarm = alarmFor(out);
-    return out;
+    // Breite Fonds, Anleihen, Geldmarkt: langfristig jederzeit. Der kurzfristige Plan bleibt als „trade“ zum Nachsehen
+    return S.isLong(x) ? { ...bare, state: "long", trade: out } : out;
   }
   function alarmFor(p) {
     if (!(p.entry > 0)) return null;
@@ -127,17 +129,21 @@
   const dual = (sym, v) => { const c = currency(sym) || "", e = c === "EUR" ? null : inEur(sym, v); return `<b class="num">${price(v)}${c ? `\u00a0${SIGN[c] || c}` : ""}</b>${e !== null ? ` <span class="muted num">≈\u00a0${price(e)}\u00a0€</span>` : ""}`; };
   const sign = sym => { const c = currency(sym) || ""; return c ? `\u00a0${SIGN[c] || c}` : ""; };
   const eur = v => `${fmt(v, 0)}\u00a0€`;
-  const dDate = iso => new Date(`${String(iso).slice(0, 10)}T12:00:00Z`).toLocaleDateString("de-DE", { day: "numeric", month: "long" });
+  const dDate = iso => new Date(`${String(iso).slice(0, 10)}T12:00:00Z`).toLocaleDateString("de-AT", { day: "numeric", month: "long" });
   const SIGN = { USD: "$", EUR: "€", GBP: "£", GBX: "Pence" };
   // Kurze Angabe für Listen: „ca. 968 €“ oder „genug davon“
   const amount = p => { const z = p && p.size; return !z || z.need || !/^(buy|wait|alert)$/.test(p.state) ? "" : z.full ? "genug davon" : `ca.\u00a0${eur(z.eur)}`; };
   const LABEL = { buy: ["Jetzt in der Kaufzone", "green"], wait: ["Limit-Order", "yellow"], alert: ["Alarm setzen", "yellow"], watch: ["Beobachten", ""], avoid: ["Finger weg", "red"], nodata: ["Zu wenig Daten", ""] };
-  const etf = p => !!p.x && p.x.type === "ETF";
-  const label = p => (p.state === "avoid" && p.edge ? ["Abwarten", "yellow"] : p.state === "avoid" && etf(p) ? ["Abwärtstrend", "red"] : LABEL[p.state] || LABEL.nodata);
+  const LONG = { broad: ["Langfristig jederzeit", "green"], bond: ["Für den ruhigen Teil", ""], cash: ["Zum Parken", ""] };
+  const etf = p => !!p.x && p.x.type === "ETF", never = p => p.state === "avoid" && (p.why === "geared" || p.why === "roll");
+  const label = p => (p.state === "long" ? LONG[p.kind] : never(p) ? ["Nichts zum Halten", "red"] : p.state === "avoid" && p.edge ? ["Abwarten", "yellow"] : p.state === "avoid" && etf(p) ? ["Abwärtstrend", "red"] : LABEL[p.state] || LABEL.nodata);
   // Kurzer Satz: wann einsteigen
   function when(p) {
     const code = currency(p.sym) || "", cur = p.x && code ? `\u00a0${SIGN[code] || code}` : "";
+    if (never(p)) return p.why === "geared" ? "Gehebelt oder umgekehrt, und zwar nur für jeweils einen Tag. Über Wochen frisst das Auf und Ab den Wert auf, auch wenn der Markt am Ende gleich steht." : "Der Fonds hält Terminkontrakte und muss sie laufend gegen neue tauschen. Das kann über Monate viel kosten, auch wenn der Preis gleich bleibt.";
     switch (p.state) {
+      case "long": return p.kind === "broad" ? "Bei einem breiten ETF müssen Sie nicht auf den besten Moment warten: Sofort anlegen brachte in rund zwei von drei Fällen mehr als aufteilen."
+        : `${p.kind === "cash" ? "Ein Parkplatz für Geld, verzinst nahe am Leitzins. Der Zeitpunkt spielt keine Rolle." : "Anleihen sind der ruhige Teil des Vermögens. Wie viel davon passt, sagt Ihre Aufteilung, nicht der Kurs von heute."}${code === "USD" ? " Achtung, in Dollar: Der Wechselkurs kann mehr ausmachen als die Zinsen." : ""}`;
       case "buy": return p.earnSoon ? `In der Kaufzone – aber am ${dDate(p.earnSoon)} kommen Zahlen. Besser danach einsteigen.` : p.edge ? `In der Kaufzone, aber nur hauchdünn über dem 200-Tage-Schnitt. Ein paar Tage abwarten oder klein anfangen.` : `Jetzt einsteigen möglich: Kurs ${price(p.x.last)}${cur} liegt in der Kaufzone.`;
       case "wait": return `Schon weit gelaufen – Limit-Kauf bei ${price(p.entry)}${cur} (heute ${price(p.x.last)}).`;
       case "alert": return p.why === "high" ? `Kurz vor dem Jahreshoch – Einstieg, wenn der Kurs über ${price(p.entry)}${cur} steigt.` : `Unter den 50-Tage-Schnitt gerutscht – Einstieg, wenn der Kurs wieder über ${price(p.entry)}${cur} steigt.`;
@@ -149,6 +155,7 @@
   // Satz: mit wie viel
   function howMuch(p) {
     const z = p.size;
+    if (p.state === "long" && p.kind === "broad") return `Mit wie viel, bestimmt Ihre Aufteilung zwischen Aktien und Reserve. Die Grenze von ${fmt(cfg().max, 0)} % je Aktie gilt hier nicht, denn ein breiter ETF streut selbst.`;
     if (!z) return "";
     if (z.need) return "Für den Betrag fehlt der Depotwert – tragen Sie Ihr Depot ein oder geben Sie bei Mia unter Einstellungen Ihr Kapital an.";
     if (z.full) return `Davon haben Sie genug: ${fmt(z.part, 0)} % des ${z.src === "manual" ? "Kapitals" : "Depots"}. Mehr als ${z.spec ? fmt(z.max / 2, 1) : z.max} % sollen nicht in einer Aktie stecken.`;

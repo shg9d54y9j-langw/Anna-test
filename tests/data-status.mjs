@@ -31,14 +31,14 @@ ok(SOURCES.every(s => s.mode === "due" || (s.warn < s.stale && s.cadence)) && WO
 
 // 3) Probleme, neue und behobene
 const sources = [
-  { ...SOURCES[0], updated: "2026-11-09T10:00:00Z" },    // Aktien-Daten ausgefallen
+  { ...SOURCES[0], updated: "2026-11-08T23:00:00Z" },    // Aktien-Daten ausgefallen
   { ...SOURCES[1], updated: "2026-11-11T11:00:00Z" },    // Nachrichten aktuell
   { ...SOURCES.find(s => s.id === "alarms"), updated: null },   // nicht eingerichtet – kein Problem
 ];
 const runs = { "stock-data.yml": { conclusion: "failure", at: "2026-11-11T09:40:00Z", url: "https://github.com/x/y/actions/runs/1" }, "news-data.yml": { conclusion: "success", at: "2026-11-11T11:00:00Z" } };
 let st = build(sources, runs, null, now);
 ok(st.problems.map(p => p.id).join() === "src:stocks,wf:stock-data.yml", `Probleme: Quelle und Lauf (${st.problems.map(p => p.id)})`);
-ok(/Aktien-Daten und Kaufideen: letzter Stand vor 2 Tagen – erwartet Mo–Fr zweimal täglich/.test(st.problems[0].text) && /Lauf „Aktien-Daten“ ist fehlgeschlagen/.test(st.problems[1].text), "verständliche Texte");
+ok(/Aktien-Daten und Kaufideen: letzter Stand vor 3 Tagen – erwartet an Börsentagen meist zweimal/.test(st.problems[0].text) && /Lauf „Aktien-Daten“ ist fehlgeschlagen/.test(st.problems[1].text), "verständliche Texte");
 ok(st.alerts.new.length === 2 && st.alerts.resolved.length === 0, "erster Stand: alle Probleme neu");
 const later = build([{ ...sources[0], updated: "2026-11-11T11:30:00Z" }, sources[1], sources[2]], { ...runs, "stock-data.yml": { conclusion: "success", at: "2026-11-11T11:30:00Z" } }, st, now);
 ok(later.problems.length === 0 && later.alerts.new.length === 0 && later.alerts.resolved.map(p => p.label).join() === "Aktien-Daten und Kaufideen,Lauf „Aktien-Daten“", `behoben gemeldet (${later.alerts.resolved.map(p => p.label)})`);

@@ -1,5 +1,5 @@
 // ---------- Marktlage-Cockpit ----------
-// Liest data/market.json (berechnet in jeder Runde des Live-Wächters) und zeigt Gesamtampel, eine Zeile je Markt und Live-Kurse.
+// Liest data/market.json (berechnet in jeder Runde des Live-Wächters) und zeigt Gesamtampel, eine Zeile je Markt und die Kurse von TradingView.
 (() => {
   const RAW = "https://raw.githubusercontent.com/shg9d54y9j-langw/Anna-test/live-data/market.json";
   const get = url => fetch(url, { cache: "no-store" }).then(r => (r.ok ? r.json() : null)).catch(() => null);
@@ -77,7 +77,7 @@
     const host = $("cockpit");
     if (host) {
       if (!market) {
-        host.innerHTML = `<section class="hero"><div class="hero-title">Marktlage wird geladen …</div><p class="hero-sub">Die Werte berechnet der Live-Wächter an Börsentagen etwa alle 15 Minuten.</p></section>`;
+        host.innerHTML = `<section class="hero"><div class="hero-title">Marktlage wird geladen …</div><p class="hero-sub">Die Werte kommen an Börsentagen mehrmals, ohne feste Uhrzeit.</p></section>`;
       } else {
         const d = market;
         redraw(host, `${heroHtml(d, false)}

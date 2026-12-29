@@ -414,8 +414,18 @@ const plain = x => JSON.parse(JSON.stringify(x));
 {
   const stocks = JSON.parse(read("tests/browser/fixtures/stocks.json")), items = Object.fromEntries(stocks.items.map(x => [x.sym, x]));
   let snap = null; const firms = { firms: { SPEC: { role: "spec" } } };
-  const D0 = { shared: { get: k => (k === "firms" ? firms : null), item: s => items[s] || null, setup: () => null }, pfSnapshot: () => snap, pfCurrency: () => "USD", pfRateOn: () => 1.25 };
-  const { D, at } = site(["plan.js"], { now: "2026-12-28T10:00:00", dtd: D0 }), P = D.plan, today = "2026-12-28";
+  // echter Lader (data.js) mit nachgebautem Netz; ein Wert ohne Kurs seit Wochen gehört in keine Liste mehr
+  const over = { ...items.KO, sym: "WEG", name: "Weg AG", asOf: "2026-10-01" }, fetch = async u => ({ ok: true, json: async () => (/stocks\.json/.test(u) ? { ...stocks, count: 0, items: [...stocks.items, over] } : null) });
+  const { D, at } = site(["data.js", "plan.js"], { now: "2026-12-28T10:00:00", dtd: { pfSnapshot: () => snap, pfCurrency: () => "USD", pfRateOn: () => 1.25 }, extra: { fetch } }), P = D.plan, S = D.shared, today = "2026-12-28";
+  const loaded = await S.load("stocks"), etfs = stocks.items.filter(x => x.type === "ETF");
+  ok(S.gone("WEG") && S.gone("WEG").last === over.last && !S.item("WEG") && S.gone("KO") === null && S.item("KO") && loaded.count === loaded.items.length && loaded.gone.length >= 1 && loaded.items.every(x => x.asOf > "2026-10-20"), `Werte ohne neuen Kurs stehen in „gone“ (${loaded.gone.map(x => x.sym).join()})`);
+  // Art eines Papiers: bekannte Fonds, unbekannte über den Namen
+  for (const [k, l] of Object.entries({ broad: "SPY VOO SXR8.DE IUSQ.DE VGWD.DE EEM VT.US", bond: "AGG BND TIP", cash: "BIL IB01.L", gold: "GLD SLV PPFB.DE", geared: "SOXL SQQQ TQQQ UPRO SSO TMF UVXY", roll: "USO UNG VXX", theme: "CIBR XLE INDA QQQ SMH ARKK IBIT TLT HYG", share: "AAPL KO SAP.DE" }))
+    for (const s of l.split(" ")) if (items[s]) ok(S.kind(items[s]) === k, `${s} ist „${k}“ (bekommen: ${S.kind(items[s])})`);
+  for (const [name, k] of [["Amundi MSCI World UCITS ETF", "broad"], ["Xtrackers MSCI World Information Technology UCITS ETF", "theme"], ["Vanguard FTSE All-World UCITS ETF", "broad"], ["Invesco MSCI World Equal Weight", "theme"], ["WisdomTree S&P 500 3x Daily Leveraged", "geared"], ["ProShares UltraShort Gold", "geared"], ["Direxion Daily Robotics Bull 2X", "geared"], ["Short VIX Fund", "roll"], ["Global X Robotics", "theme"], ["", "theme"]]) ok(S.kind({ type: "ETF", sym: "NEU", name }) === k, `unbekannter Fonds „${name}“ ist „${k}“ (bekommen: ${S.kind({ type: "ETF", sym: "NEU", name })})`);
+  ok(S.twin(items.SPY).sym === "SXR8.DE" && S.twin(items.GLD).sym === "PPFB.DE" && S.twin(items["SXR8.DE"]) === null && S.twin(items.AAPL) === null && S.usFund(items["VT.US"]) && !S.usFund(items["IUSQ.DE"]) && !S.usFund(items.KO), "US-Fonds und ihr Gegenstück in Europa");
+  ok(etfs.filter(S.usFund).every(x => { const t = S.twin(x); return !t || (S.kind(t) === S.kind(x) && !S.usFund(t)); }), "jedes Gegenstück ist von derselben Art und kein US-Fonds");
+  Object.assign(S, { get: k => (k === "firms" ? firms : null), item: s => items[s] || null, setup: () => null });
   // Aktie für Aktie dieselben Marken wie der Swing-Planer
   let states = {};
   for (const x of stocks.items) {
@@ -425,6 +435,14 @@ const plain = x => JSON.parse(JSON.stringify(x));
     states[a.state] = (states[a.state] || 0) + 1; n++;
   }
   ok(["buy", "wait", "alert", "watch", "avoid"].every(k => states[k] > 0), `alle Zustände kommen in den Testdaten vor (${JSON.stringify(states)})`);
+  // Fonds: breit, Anleihen und Geldmarkt jederzeit, gehebelt und Terminkontrakte nie, Themen wie eine Aktie
+  for (const x of etfs) {
+    const q = P.get(x.sym), k = S.kind(x), [lab, cls] = P.label(q), t = `${x.sym} (${k}): ${q.state}, „${lab}“`;
+    if (S.isLong(x)) ok(q.state === "long" && q.kind === k && !q.alarm && !q.size && q.trade && !(q.entry > 0) && P.amount(q) === "" && P.when(q).length > 40 && cls !== "red", t);
+    else if (S.noHold(x)) ok(q.state === "avoid" && lab === "Nichts zum Halten" && cls === "red" && !q.alarm && !q.size && !(q.entry > 0) && P.amount(q) === "" && P.howMuch(q) === "", t);
+    else ok(q.state === plain(planner.setupFor(x, today)).state && !["Finger weg", "Langfristig jederzeit", "Nichts zum Halten"].includes(lab), t);
+  }
+  ok(/zwei von drei/.test(P.when(P.get("SPY"))) && /streut selbst/.test(P.howMuch(P.get("SPY"))) && /Parkplatz/.test(P.when(P.get("IB01.L"))) && /ruhige Teil/.test(P.when(P.get("AGG"))) && /einen Tag/.test(P.when(P.get("SOXL"))) && /Terminkontrakte/.test(P.when(P.get("USO"))), "Fonds: jede Art hat ihren eigenen Satz");
   // Betrag: 1 % Risiko, höchstens 10 % je Aktie, spekulative Werte die Hälfte, vorhandene Anteile zählen mit
   const buy = { sym: "KAUF", tv: "NASDAQ:KAUF", name: "Kauf AG", type: "Aktie", last: 100, atr: 2, d20: 1, d50: 1, d200: 12, mom: 20, dHi52: -4, hi52: 104.2 };
   items.KAUF = buy; items.SPEC = { ...buy, sym: "SPEC" }; items.RUHIG = { ...buy, sym: "RUHIG", atr: 0.4 }; items.KNAPP = { ...buy, sym: "KNAPP", d50: 0.2, d200: 0.5 };

@@ -69,7 +69,6 @@
   const list = (items, sym = "", empty = "Keine Meldungen.") => (items.length ? `<div class="nw-list">${items.map(n => item(n, sym || (n.rel && n.rel[0]) || "")).join("")}</div>` : `<p class="muted small">${empty}</p>`);
   const total = r => (r ? r.sb + r.b + r.h + r.s + r.ss : 0);
   const buy = r => (total(r) >= 5 ? (r.sb + r.b) / total(r) : null);
-  const PLAN = { buy: "Kaufzone", wait: "Order", alert: "Kursalarm", watch: "Beobachten", avoid: "Finger weg" };
   // Betroffene Aktie: Kurs, Tag, Trend, Gesamtnote, Analysten, nächste Zahlen, Plan
   function stockBox(sym) {
     const x = S.item(sym);
@@ -81,7 +80,7 @@
       <div class="nw-stock-head">${whoBtn(sym, x.name)}${window.DTD.watch ? window.DTD.watch.star(sym, "sm") : ""}</div>
       <p class="small">Kurs ${fmt(x.last, x.last >= 1000 ? 0 : 2)} · heute ${pc(x.chg1d)} · 3 Monate ${pc(x.ret3m)} · <span class="light ${trend[1]}">${trend[0]}</span>${s && fin(s.note) ? ` · Gesamtnote <b class="${window.DTD.scoreTone(s.note)}">${s.note}</b>` : ""}</p>
       ${b !== null ? `<p class="small"><b>Analysten:</b> ${fmt(b * 100, 0)} % von ${total(x.rec)} raten zum Kauf${bp !== null ? ` (Vormonat ${fmt(bp * 100, 0)} %${b - bp >= 0.05 ? " – optimistischer geworden" : b - bp <= -0.05 ? " – skeptischer geworden" : ""})` : ""}.</p>` : ""}
-      <p class="small muted">${x.earn && x.earn.date ? `Nächste Zahlen ${new Date(`${x.earn.date}T12:00:00Z`).toLocaleDateString("de-DE")} · ` : ""}${p && PLAN[p.state] ? `Plan: ${PLAN[p.state]}` : ""}</p>
+      <p class="small muted">${x.earn && x.earn.date ? `Nächste Zahlen ${new Date(`${x.earn.date}T12:00:00Z`).toLocaleDateString("de-DE")} · ` : ""}${p && p.state !== "nodata" ? `Plan: ${window.DTD.plan.label(p)[0]}` : ""}</p>
     </div>`;
   }
   async function openNews(id) {
@@ -119,7 +118,7 @@
     const host = $("newsBody");
     if (!host) return;
     const m = await loadMain();
-    if (!m) { host.innerHTML = `<p class="muted small">Die eingeordneten Nachrichten kommen mit dem ersten Nachrichten-Lauf (an Börsentagen 4×). Darunter die Live-Nachrichten von TradingView.</p>`; return; }
+    if (!m) { host.innerHTML = `<p class="muted small">Die eingeordneten Nachrichten kommen mit dem ersten Nachrichten-Lauf (an Börsentagen mehrmals). Darunter die Live-Nachrichten von TradingView.</p>`; return; }
     const my = mine();
     if (!tab) tab = my.length ? "mine" : "market";
     let body = "";

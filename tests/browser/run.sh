@@ -27,7 +27,7 @@ one() {
   if [ "$code" -eq 0 ] && ! grep -qE "^[[:space:]]*✗|FEHLER" <<< "$out" && grep -qE "ALLES OK|Alle Prüfungen bestanden|JS-Fehler:? \[\]" <<< "$out"; then
     echo "✓ $t (${secs} s)"
   else
-    printf '%s\n' "::error::Browser-Test $t fehlgeschlagen (Code $code, ${secs} s)" "$(tail -40 <<< "$out")"
+    printf '%s\n' "::error::Browser-Test $t fehlgeschlagen (Code $code, ${secs} s)" "$(grep -E "^[[:space:]]*✗" <<< "$out" | cut -c1-600)" "--- Ende der Ausgabe:" "$(tail -40 <<< "$out")"
     : > "$work/fail-$t"
   fi
 }

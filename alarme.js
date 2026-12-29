@@ -1,6 +1,7 @@
 // ---------- Seite „Watchlist“, unter der Liste: Hinweise, Kursalarme, Erinnerungen ----------
 // Kursalarme und Erinnerungen bleiben nur in diesem Browser (dtd-alarms, dtd-reminders). Geprüft werden die Alarme mit jedem
-// Aktien-Datenlauf (2× pro Börsentag); mit eingerichteten Handy-Meldungen prüft der Server etwa alle 15 Minuten (verschlüsselt).
+// neuen Kursstand (an Börsentagen meist zweimal, ohne feste Uhrzeit); mit eingerichteten Handy-Meldungen prüft der Server auch
+// dazwischen (verschlüsselt). Für Alarme auf die Minute gibt es die App des Brokers – das steht hier ehrlich dabei.
 (() => {
   const S = window.DTD.shared, R = () => window.DTD.reminders;
   const SYM = /^[A-Z0-9][A-Z0-9.\-_]{0,19}$/;
@@ -50,7 +51,7 @@
         </details>
         <div class="btn-row"><button type="submit">Alarm setzen</button></div>
       </form>
-      <p class="hint">Geprüft zweimal pro Börsentag, mit <a href="#pfPush">Meldungen aufs Handy</a> etwa alle 15 Minuten. Die Alarme bleiben nur in diesem Browser.</p>
+      <p class="hint">${S.stand() ? `Zuletzt geprüft mit den Kursen ${S.stand().von}. ` : ""}Neue Kurse kommen an Börsentagen meist zweimal, ohne feste Uhrzeit. Kommt es auf die Minute an, nehmen Sie den Alarm in der App Ihres Brokers, und der Stop gehört immer dorthin. Die Alarme bleiben nur in diesem Browser.</p>
     </article>`;
   }
   const symIn = () => window.DTD.symFrom($("alSym").value);

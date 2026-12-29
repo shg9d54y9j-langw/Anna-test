@@ -55,8 +55,8 @@
     // Gebrochene Trends im Depot: dieselbe Einschätzung wie im Depot („Verkauf prüfen“), in einer Zeile
     const told = new Set(smart.filter(a => a.where === "Depot" && a.level === "high").map(a => a.sym));
     const sells = (window.DTD.pfSnapshot ? window.DTD.pfSnapshot().rows : []).filter(r => r.x && r.verdict && r.verdict.key === "sell" && !told.has(r.sym));
-    if (sells.length === 1) add(1, "down", `${nameOf(sells[0].sym)}: unter der Verkaufslinie (200-Tage-Schnitt) – Verkauf prüfen.`, { sym: sells[0].sym });
-    else if (sells.length) { const n = sells.map(r => nameOf(r.sym)), k = n.length > 3 ? 2 : n.length - 1; add(1, "down", `Verkauf prüfen: ${n.slice(0, k).join(", ")} und ${n.length > 3 ? `${n.length - 2} weitere` : n[k]} – unter der Verkaufslinie (200-Tage-Schnitt).`, { href: "#portfolio" }); }
+    if (sells.length === 1) add(1, "down", `${nameOf(sells[0].sym)}: ${sells[0].verdict.short} – Verkauf prüfen.`, { sym: sells[0].sym });
+    else if (sells.length) { const n = sells.map(r => nameOf(r.sym)), k = n.length > 3 ? 2 : n.length - 1; add(1, "down", `Verkauf prüfen: ${n.slice(0, k).join(", ")} und ${n.length > 3 ? `${n.length - 2} weitere` : n[k]}${sells.some(r => r.verdict.why) ? "" : " – unter der Verkaufslinie (200-Tage-Schnitt)"}.`, { href: "#portfolio" }); }
     // Zinsentscheid heute oder morgen
     for (const d of window.DTD.nextMarketDates ? window.DTD.nextMarketDates() : []) {
       const day = viennaDay(d.date);

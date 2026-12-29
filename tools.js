@@ -1,6 +1,6 @@
 // ---------- Screener, Vergleich und Insider-Käufe (Seite „Suchen“), Quartalszahlen und Branchen (Seite „Markt“) ----------
 // Die Funktionen bekannter Börsen-Werkzeuge, gebaut aus den Daten dieser Seite: stocks.json (eToro-Kurse, Analysten und
-// Quartalszahlen von Finnhub, 2× pro Börsentag), fund.json (Kennzahlen, Branche, Insider-Geschäfte – nachts von Finnhub),
+// Quartalszahlen von Finnhub, an Börsentagen meist zweimal), fund.json (Kennzahlen, Branche, Insider-Geschäfte – nachts von Finnhub),
 // swing.json (Kaufregeln). Welche Aktien Ihnen gehören, bleibt nur in diesem Browser.
 (() => {
   const fin = Number.isFinite;
@@ -39,6 +39,7 @@
   const F = sym => (fund && fund.items && fund.items[sym]) || {};
   // Sitz außerhalb der USA: meist keine Meldungen nach SEC-Formular 4 – Insider-Zahlen nur eingeschränkt vergleichbar
   const foreign = fx => !!(fx && fx.cty && fx.cty !== "US");
+  const planLabel = x => { const p = PLAN[planState(x.sym)], P = window.DTD.plan; return x.type === "ETF" && P && planState(x.sym) !== "nodata" ? P.label(P.get(x.sym)) : p; };   // Fonds: „Langfristig jederzeit“, „Nichts zum Halten“ …
   const planState = sym => { const p = window.DTD.plan ? window.DTD.plan.get(sym) : null; return p ? p.state : null; };   // für jede Aktie, nicht nur für die Kaufideen
   const PLAN = { buy: ["Kaufzone", "green"], wait: ["Order", "yellow"], alert: ["Alarm", "yellow"], watch: ["Beobachten", ""], avoid: ["Finger weg", "red"] };
   const portfolio = () => { const l = store.get("dtd-portfolio", []); return Array.isArray(l) ? l.filter(h => h && typeof h.sym === "string") : []; };
@@ -78,7 +79,7 @@
     const theory = f.theory === "all" ? new Set(Object.keys((firms && firms.firms) || {})) : f.theory ? new Set((themeSets().find(t => t.key === f.theory) || { syms: [] }).syms) : null;
     const q = String(f.q || "").trim().toUpperCase();
     return stocks.items.filter(x => {
-      if (!q && x.type === "Aktie" && pennyStock(x)) return false;   // Pennystocks nur, wer sie namentlich sucht
+      if (!q && (x.type === "Aktie" ? pennyStock(x) : window.DTD.shared.noHold(x))) return false;   // Pennystocks, gehebelte Fonds und Terminkontrakte nur, wer sie namentlich sucht
       const fx = F(x.sym), t = trendOf(x);
       if (f.type && f.type !== "all" && x.type !== f.type) return false;
       if (f.region !== "all" && !inRegion(x, f.region)) return false;
@@ -119,7 +120,7 @@
     { key: "revG", label: "Umsatz +", num: true, opt: true, wide: true, get: x => F(x.sym).revG, cell: x => pc(F(x.sym).revG, 0) },
     { key: "buy", label: "Analysten", num: true, opt: true, wide: true, get: x => buyPct(x), cell: x => (Number.isFinite(buyPct(x)) ? `${fmt(buyPct(x), 0)} %` : "–") },
     { key: "surprise", label: "Zahlen", num: true, only: "earnings", get: x => surprise(x), cell: x => `${pc(surprise(x), 0)}<div class="muted small">${x.lastEarn ? new Date(`${x.lastEarn.date}T12:00:00Z`).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" }) : ""}</div>` },
-    { key: "plan", label: "Plan", opt: true, get: x => planState(x.sym) || "", cell: x => { const p = PLAN[planState(x.sym)]; return p ? `<span class="light ${p[1]}">${p[0]}</span>` : `<span class="muted">–</span>`; } },
+    { key: "plan", label: "Plan", opt: true, get: x => planState(x.sym) || "", cell: x => { const p = planLabel(x); return p ? `<span class="light ${p[1]}">${p[0]}</span>` : `<span class="muted">–</span>`; } },
   ];
   function screenerCard() {
     const f = filter(), rows = screen(f);
@@ -242,7 +243,7 @@
       <ul class="checklist">
         ${item("Telefonkonferenzen zu Quartalszahlen:", `live und als Mitschrift in der kostenlosen ${A("https://quartr.com/app", "Quartr-App")} – Ton und Mitschriften lassen sich nicht frei einbinden.`)}
         ${item("Was große Investoren halten:", `${A("https://dataroma.com/", "Dataroma")} zeigt die Depots bekannter Investoren aus den Pflichtmeldungen (bis zu 45 Tage verzögert). Auf der Seite jeder Aktie führt ein Link direkt dorthin.`)}
-        ${item("Kursalarme in Echtzeit:", `${A("https://www.tradingview.com/", "TradingView")} (kostenloses Konto). Ihre <a href="#alarme">Kursalarme</a> hier werden zweimal pro Börsentag geprüft, mit Handy-Meldungen etwa alle 15 Minuten.`)}
+        ${item("Kursalarme in Echtzeit:", `in der App Ihres Brokers oder bei ${A("https://www.tradingview.com/", "TradingView")} (kostenloses Konto). Ihre <a href="#alarme">Kursalarme</a> hier werden nur mit jedem neuen Kursstand geprüft, an Börsentagen meist zweimal.`)}
         ${item("Depot über mehrere Broker:", `${A("https://www.portfolio-performance.info/", "Portfolio Performance")} (kostenlos, am Computer) – sobald echtes Geld bei mehreren Anbietern liegt.`)}
         ${item("ETF-Mischungen zurückrechnen:", `${A("https://curvo.eu/backtest/", "Curvo Backtest")} (kostenlos, europäische ETFs).`)}
       </ul>

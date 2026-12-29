@@ -1,7 +1,7 @@
 // ---------- Depot: eigene Aktien mit Kaufpreis – Gewinn/Verlust, Risiko, halten oder raus, Ausstiegs-Plan, Nachrichten ----------
 // Hier entstehen auch der Steuer-Schätzer (Seite „Journal“) sowie Sicherung und Handy-Meldungen (Seite „Einstellungen“).
 // Der Bestand bleibt nur in diesem Browser (localStorage, Schlüssel dtd-portfolio) – er wird nirgends hochgeladen, auch nicht ins
-// öffentliche Repository. Kennzahlen: stocks.json (eToro-Kurse, Trend, Schwankung, Analysten, Quartalszahlen; 2× pro Börsentag),
+// öffentliche Repository. Kennzahlen: stocks.json (eToro-Kurse, Trend, Schwankung, Analysten, Quartalszahlen; an Börsentagen meist zweimal),
 // swing.json (Plan der Kaufideen), data/firms.json (Steckbriefe der Zukunftsfirmen). Nachrichten: TradingView je Kürzel.
 // Regeln wie bei den Kaufideen: Aufwärtstrend = über dem 200-Tage-Schnitt, 50er darüber, Momentum positiv; Stop 3 Tagesspannen (ATR)
 // unter dem Kauf, verkauft wird unter der Verkaufslinie (200-Tage-Schnitt).
@@ -113,7 +113,7 @@
   const inE = (v, sym) => { const c = currency(sym), r = c && c !== "EUR" ? rateOn(c, null) : null; return r && Number.isFinite(v) ? v / r : null; };
   const both = (v, sym) => { const e = inE(v, sym); return `<b class="num">${price(v)}${cs(sym)}</b>${e !== null ? ` <span class="muted num">≈\u00a0${price(e)}\u00a0€</span>` : ""}`; };
   const eur = (v, sign = false) => (Number.isFinite(v) ? `${sign ? (v < 0 ? "−" : v > 0 ? "+" : "±") : v < 0 ? "−" : ""}${fmt(Math.abs(v), Math.abs(v) >= 1000 ? 0 : 2)} €` : "–");
-  let list = read(), stocks = null, swing = null, firms = null, loading = false, editId = null;
+  let list = read(), stocks = null, firms = null, loading = false, editId = null;
   const open = { exit: new Set(), news: new Set(), chart: new Set(), more: new Set() };
   function read() {
     const raw = store.get(KEY, []);
@@ -133,7 +133,7 @@
   const save = () => store.set(KEY, list);
   const item = sym => (stocks ? stocks.items.find(x => x.sym === sym) : null);
   const profile = sym => (firms && firms.firms ? firms.firms[sym] : null);
-  const plan = sym => (swing && Array.isArray(swing.setups) ? swing.setups.find(s => s.sym === sym) : null);
+  const gone = sym => window.DTD.shared.gone(sym);   // Handel eingestellt: { name, last, asOf } oder null
 
   // ---------- Regeln ----------
   const avgFrom = (last, d) => (Number.isFinite(last) && Number.isFinite(d) ? last / (1 + d / 100) : null);
@@ -160,19 +160,33 @@
   }
   // Wann verkaufen – wie bei den Kaufideen: Der Stop vom Kauf (der eigene, sonst 3 Tagesspannen unter dem Kaufpreis) bleibt liegen, und
   // verkauft wird, wenn der Kurs unter der Verkaufslinie schließt. Was höher liegt, kommt zuerst: „stop“, dazu „via“, welche Marke es ist.
-  // Breite ETFs ohne eigenen Stop sind zum Halten da: kein Verkauf wegen des Trends (Vermögen → Forschung).
+  // Fonds je nach Art (data.js, kind): Breite ETFs, Anleihen, Geldmarkt und Gold ohne eigenen Stop sind zum Halten da, der Trend ist dort
+  // kein Verkaufsgrund (Vermögen → Forschung). Themen-Fonds folgen den Regeln für Aktien. Gehebelte Fonds und laufend getauschte
+  // Terminkontrakte sind nichts zum Halten, egal wie der Kurs steht.
+  const NOHOLD = {
+    geared: ["gehebelt, nur für einen Tag gebaut", "Dieser Fonds ist gehebelt oder umgekehrt, aber nur für jeweils einen Tag. Über Wochen frisst das Auf und Ab den Wert auf. Ein Beispiel der US-Aufsicht FINRA: Der Index stieg in fünf Monaten um rund 8 %, der dreifach gehebelte Fonds darauf verlor 53 %. Zum Halten ist so etwas nicht gebaut."],
+    roll: ["Terminkontrakte, nichts zum Halten", "Der Fonds hält Terminkontrakte und tauscht sie laufend gegen neue. Sind die neuen teurer, kostet jeder Tausch Geld, auch wenn der Preis von Öl oder Gas gleich bleibt. Zum jahrelangen Halten ist so etwas nicht gebaut."],
+  };
   function verdict(h, x) {
-    const t = trend(x);
+    const t = trend(x), F = window.DTD.shared, kind = F.kind(x);
+    if (F.noHold(x)) return { key: "sell", why: kind, label: "Nichts zum Halten", cls: "red", short: NOHOLD[kind][0], text: NOHOLD[kind][1], line: px(t.s200), stop: h.stop || null, via: h.stop ? "own" : null };
     if (t.kind === "nodata") return null;
     const line = px(t.s200), c = cs(h.sym), at = `200-Tage-Schnitt, ${price(line)}${c}`, under = x.d200 < 0;
-    if (x.type === "ETF" && !h.stop) return under
-      ? { key: "etf", label: "Abwärtstrend", cls: "yellow", line, stop: null, via: null, text: `Der Kurs liegt unter dem 200-Tage-Schnitt (${price(line)}${c}). Bei einem breiten ETF, den Sie über Jahre halten, ist das kein Grund zu verkaufen. War er als kurzer Trade gedacht, ist hier der Ausstieg.` }
+    if (F.holds(x) && !h.stop && kind !== "broad") {
+      const keep = { key: "hold", label: "Halten", cls: "green", line, stop: null, via: null };
+      if (kind === "bond") return { ...keep, text: `Anleihen sind der ruhige Teil des Depots. Halten, solange die Aufteilung zu Ihnen passt.${currency(h.sym) === "USD" ? " Sie laufen hier in Dollar: Der Wechselkurs kann mehr ausmachen als die Zinsen." : ""}` };
+      if (kind === "cash") return { ...keep, text: `Geldmarkt ist ein Parkplatz mit Zinsen. Halten, bis Sie das Geld brauchen oder anlegen.${currency(h.sym) === "USD" ? " Er läuft hier in Dollar: Der Wechselkurs kann mehr ausmachen als die Zinsen." : ""}` };
+      return under ? { ...keep, key: "etf", text: `Der Kurs liegt unter dem 200-Tage-Schnitt (${price(line)}${c}). Als kleine Beimischung ist das kein Grund zu verkaufen. War es als kurzer Trade gedacht, ist hier der Ausstieg.` }
+        : { ...keep, text: "Edelmetalle werfen keine Zinsen oder Dividenden ab, sie sind eine Beimischung. Halten, solange der Anteil klein bleibt." };
+    }
+    if (kind === "broad" && !h.stop) return under
+      ? { key: "etf", label: "Halten", cls: "green", line, stop: null, via: null, text: `Der Kurs liegt unter dem 200-Tage-Schnitt (${price(line)}${c}). Bei einem breiten ETF, den Sie über Jahre halten, ist das kein Grund zu verkaufen. War er als kurzer Trade gedacht, ist hier der Ausstieg.` }
       : { key: "hold", label: "Halten", cls: "green", line, stop: null, via: null, text: "Einen breiten ETF halten Sie einfach weiter – Monat für Monat, auch durch Rückschläge." };
     if (under) {
       const out = { line, stop: h.stop && h.stop < x.last ? h.stop : px(x.last - 3 * x.atr), via: "late" };   // nur für den, der trotzdem hält
       return x.d200 >= -1
         ? { ...out, key: "edge", label: "An der Verkaufslinie", cls: "yellow", text: `Der Kurs liegt hauchdünn unter der Verkaufslinie (${at}). Rutscht er mehr als 1 % darunter, verkaufen.` }
-        : { ...out, key: "sell", label: "Verkauf prüfen", cls: "red", text: `Der Kurs liegt ${fmt(-x.d200, x.d200 > -10 ? 1 : 0)} % unter der Verkaufslinie (${at}). Nach den Regeln der App ist das der Ausstieg.` };
+        : { ...out, key: "sell", label: "Verkauf prüfen", cls: "red", short: "unter der Verkaufslinie (200-Tage-Schnitt)", text: `Der Kurs liegt ${fmt(-x.d200, x.d200 > -10 ? 1 : 0)} % unter der Verkaufslinie (${at}). Nach den Regeln der App ist das der Ausstieg.${kind === "theme" ? " Dieser Fonds deckt nur einen Teil des Marktes ab und kann viele Jahre unten bleiben." : ""}` };
     }
     const first = h.stop || px(h.buy - 3 * x.atr), early = first > line && first < x.last, via = !early ? "line" : h.stop ? "own" : "first";
     const until = { line: `bis der Kurs unter der Verkaufslinie schließt (${at})`, own: `bis Ihr Stop bei ${price(first)}${c} greift`, first: `bis der Stop vom Kauf greift (${price(first)}${c}, drei Tagesspannen unter dem Kaufpreis)` }[via];
@@ -184,12 +198,14 @@
   const MARK = { line: "Verkaufslinie", own: "Ihr Stop", first: "Stop vom Kauf", late: "Stop, falls Sie halten" };
   // Hinweise: Ereignisse (mit Datum, einmal je Tag) und Zustände (melden sich einmal, bis sie vorbei sind)
   function alerts(h, x) {
-    if (!x) return [];
     const out = [], add = (key, level, text) => out.push({ key: `${h.sym}:${key}`, level, text });
+    if (!x && gone(h.sym)) add("gone", "warn", "Wird nicht mehr gehandelt – Verkauf eintragen, wenn dafür Geld oder eine andere Aktie kam.");
+    if (!x) return out;
     const v = verdict(h, x), eu = euro(h, x), pl = eu ? eu.pct : (x.last / h.buy - 1) * 100;
     if (x.chg1d <= -5) add(`drop:${x.asOf}`, "high", `Kurs ${sign(x.chg1d)} % am letzten Handelstag – Nachrichten prüfen.`);
     else if (x.chg1d >= 7) add(`jump:${x.asOf}`, "info", `Kurssprung ${sign(x.chg1d)} % am letzten Handelstag – Nachrichten prüfen.`);
-    if (v && v.key === "sell") add("trend", "high", "Unter der Verkaufslinie (200-Tage-Schnitt) – Verkauf prüfen.");
+    if (v && v.why) add("kind", "warn", v.why === "geared" ? "Gehebelter Fonds, nur für einen Tag gebaut – nichts zum Halten." : "Fonds mit Terminkontrakten – nichts zum Halten.");
+    else if (v && v.key === "sell") add("trend", "high", "Unter der Verkaufslinie (200-Tage-Schnitt) – Verkauf prüfen.");
     else if (v && v.key === "edge") add("edge", "warn", "Genau an der Verkaufslinie (200-Tage-Schnitt) – in den nächsten Tagen im Blick behalten.");
     if (h.stop && x.last <= h.stop) add(`stop:${h.stop}`, "high", `Kurs ${price(x.last)}${cs(h.sym)} liegt unter Ihrem Stop ${price(h.stop)}${cs(h.sym)}. Prüfen Sie beim Broker, ob die Position noch offen ist.`);
     else if (h.stop && x.last <= h.stop * 1.03) add(`nearstop:${h.stop}`, "warn", `Kurs nur ${fmt((x.last / h.stop - 1) * 100, 1)} % über Ihrem Stop ${price(h.stop)}.`);
@@ -197,8 +213,9 @@
     if (earnIn !== null && earnIn >= 0 && earnIn <= 7) add(`earn:${x.earn.date}`, "info", `Quartalszahlen am ${dDate(x.earn.date)} – der Kurs kann stark springen.`);
     const total = r => (r ? r.sb + r.b + r.h + r.s + r.ss : 0), buy = r => (total(r) ? (r.sb + r.b) / total(r) : null);
     if (x.rec && x.recPrev && total(x.rec) >= 5 && total(x.recPrev) >= 5 && buy(x.rec) - buy(x.recPrev) <= -0.1) add(`down:${x.rec.period}`, "warn", `Analysten skeptischer: ${fmt((buy(x.rec) - buy(x.recPrev)) * 100, 0)} Punkte weniger Kaufempfehlungen als im Vormonat.`);
-    if (pl <= -20) add("loss20", "warn", `Minus ${fmt(-pl, 0)} % seit dem Kauf – Plan prüfen: Gilt der Kaufgrund noch?`);
-    if (pl >= 50 && !(x.d200 < 0)) add("gain50", "info", `Plus ${fmt(pl, 0)} % seit dem Kauf – laufen lassen, solange der Kurs über dem 200-Tage-Schnitt liegt.`);
+    const calm = !h.stop && window.DTD.shared.holds(x);   // zum Halten gedacht: Gewinn und Verlust sind kein Anlass zu handeln
+    if (pl <= -20 && !calm) add("loss20", "warn", `Minus ${fmt(-pl, 0)} % seit dem Kauf – Plan prüfen: Gilt der Kaufgrund noch?`);
+    if (pl >= 50 && !(x.d200 < 0) && !calm && !(v && v.why)) add("gain50", "info", `Plus ${fmt(pl, 0)} % seit dem Kauf – laufen lassen, solange der Kurs über dem 200-Tage-Schnitt liegt.`);
     if (x.dHi52 >= -0.5) add(`high:${x.asOf}`, "info", "Neues Jahreshoch – für sich allein kein Grund zu verkaufen.");
     return out;
   }
@@ -232,33 +249,33 @@
       v && v.via ? { label: "Verkaufslinie (Ø 200)", v: t.s200, kind: "stop" } : { label: "200-Tage-Schnitt", v: t.s200, kind: "avg" },
       { label: "52-Wochen-Hoch", v: x.hi52, kind: "range" },
       { label: "52-Wochen-Tief", v: x.lo52, kind: "range" },
-    ], `Wo der Kurs steht · Schlusskurs vom ${dDate(x.asOf)}`) : "";
+    ], `Wo der Kurs steht · ${window.DTD.shared.priceText(x)}`) : "";
     return `<div class="pf-chart">${ladder}<div class="big-chart" id="pfChart-${esc(h.id)}" data-tv="${esc(tv)}"></div>
       <p class="small muted">Tageskerzen der letzten 12 Monate, live von TradingView. Die 50- und 200-Tage-Linie und Ihre Marken stehen in der Leiste darüber.</p></div>`;
   }
 
   // ---------- Anzeige ----------
   function card(h) {
-    const x = item(h.sym), f = profile(h.sym), s = plan(h.sym);
+    const x = item(h.sym), f = profile(h.sym), P = window.DTD.plan, g = x ? null : gone(h.sym);
     const v = x ? verdict(h, x) : null, r = x ? risk(x, f) : null, A = alerts(h, x);
     const pl = x ? (x.last / h.buy - 1) * 100 : null, amt = x && h.qty ? (x.last - h.buy) * h.qty : null;
-    const name = (x && x.name) || (f && f.name) || "";
+    const name = (x && x.name) || (g && g.name) || (f && f.name) || "";
     const tv = (x && x.tv) || (f && f.tv) || h.sym;
     const total = q => (q ? q.sb + q.b + q.h + q.s + q.ss : 0);
     const view = x ? [
       x.rec && total(x.rec) >= 3 ? `Analysten: ${fmt((x.rec.sb + x.rec.b) / total(x.rec) * 100, 0)} % Kauf, ${fmt(x.rec.h / total(x.rec) * 100, 0)} % Halten, ${fmt((x.rec.s + x.rec.ss) / total(x.rec) * 100, 0)} % Verkauf (${total(x.rec)})` : null,
       Number.isFinite(x.momRank) ? `Momentum-Rang ${x.momRank} von 100` : null,
-      s ? `Plan: ${{ buy: "Kaufzone", wait: "Rücksetzer abwarten", alert: "Kursalarm", watch: "beobachten", avoid: "Finger weg" }[s.state] || s.state}` : null,
+      P && P.get(h.sym).state !== "nodata" ? `Für einen neuen Kauf: ${P.label(P.get(h.sym))[0]}` : null,
       f ? `Zukunftsfirma: ${{ leader: "Marktführer", supplier: "Zulieferer", challenger: "Herausforderer", spec: "spekulativ" }[f.role] || ""}` : null,
     ].filter(Boolean) : [];
-    const shown = A.filter(a => !/:(trend|edge)$/.test(a.key));   // steht schon in der Einschätzung
+    const shown = A.filter(a => !/:(trend|edge|kind|gone)$/.test(a.key));   // steht schon in der Einschätzung
     const e = euro(h, x), own = !!e && e.cur !== "EUR", paidEur = own && (h.lots && h.lots.length ? h.lots.every(l => l.e > 0) : h.eb > 0), inEur = own ? `${price(e.cost / h.qty)}\u00a0€` : "";
     const n = A.filter(a => a.level !== "info").length, qty = h.qty ? `${fmt(h.qty, h.qty % 1 ? 2 : 0)} Stück` : "";
     // Zeile: Name, Einschätzung und heutige Bewegung links, Wert und Ergebnis rechts – alles Weitere erst beim Antippen
     return `<details class="pf-card" data-id="${esc(h.id)}" data-keep="pos-${esc(h.id)}">
       <summary class="pf-row">
         <span class="pf-who"><b>${esc(nameOf(h.sym, name))}</b>${n ? `<i class="pf-n" title="${n} ${n === 1 ? "Hinweis" : "Hinweise"}">${n}<span class="sr-only"> ${n === 1 ? "Hinweis" : "Hinweise"}</span></i>` : ""}<small>${esc(h.sym)}${qty ? ` · ${qty}` : ""}</small></span>
-        <span class="pf-state">${v ? `<span class="light ${v.cls}">${v.label}</span>` : `<span class="light">Keine Daten</span>`}</span>
+        <span class="pf-state">${v ? `<span class="light ${v.cls}">${v.label}</span>` : g ? `<span class="light yellow">Nicht mehr gehandelt</span>` : `<span class="light">Keine Daten</span>`}</span>
         <span class="pf-day">${x && Number.isFinite(x.chg1d) ? `${dayWord(x.asOf)} ${pc(x.chg1d)}` : ""}</span>
         <span class="pf-worth"><b class="num">${e ? eur(e.value) : x ? price(x.last) : "–"}</b><small class="num">${e ? pc(e.pct) : x ? pc(pl) : "–"}</small></span>
       </summary>
@@ -274,12 +291,14 @@
         ${r ? `<div><span>Risiko</span> <span class="light ${r.cls}">${r.label}</span></div>` : ""}
       </div>
       ${shown.length ? `<ul class="pf-alerts">${shown.map(a => `<li class="${a.level}">${a.text}</li>`).join("")}</ul>` : ""}
-      ${v ? `<p class="small"><b>Einschätzung:</b> ${v.text}</p>` : `<p class="small muted">Für ${esc(nameOf(h.sym, name))} liegen keine täglichen Kennzahlen vor. Nachrichten und Diagramm gibt es trotzdem.</p>`}
+      ${g ? `<p class="small"><b>Letzter Kurs vom ${dDate(g.asOf)}: ${price(g.last)}${cs(h.sym)}.</b> Seither gibt es keinen Handel mehr, meist wegen einer Übernahme oder Pleite. Im Depotwert zählt die Aktie nicht mit. Kam dafür Geld oder eine andere Aktie, tragen Sie den Verkauf ein.</p>
+        <div class="btn-row pf-actions"><button type="button" class="btn ghost" data-act="lotsell" aria-expanded="${!!(trade && trade.id === h.id && trade.kind === "sell")}">Verkauf eintragen</button><button type="button" class="btn ghost" data-act="edit">Bearbeiten</button><button type="button" class="btn ghost" data-act="del">Entfernen</button></div>`
+        : v ? `<p class="small"><b>Einschätzung:</b> ${v.text}</p>` : `<p class="small muted">Für ${esc(nameOf(h.sym, name))} liegen keine täglichen Kennzahlen vor. Nachrichten und Diagramm gibt es trotzdem.</p>`}
       ${r || f ? `<details class="pf-why" data-keep="why-${esc(h.id)}"><summary>Warum? ${r ? "Risiko, Analysten" : ""}${r && f ? " und " : ""}${f ? "Zukunftsthema" : ""}</summary>
         ${r ? `<p class="small"><b>Wie die Aktie gesehen wird:</b> ${r.label} – ${r.plain}: ${r.why.join(", ")}.${view.length ? ` ${view.join(" · ")}.` : ""}</p>` : ""}
         ${f ? `<p class="small muted"><b>Zukunftsthema:</b> ${esc(f.why)}</p>` : ""}</details>` : ""}
       ${h.note ? `<p class="small muted">Notiz: ${esc(h.note)}</p>` : ""}
-      ${(() => {
+      ${g ? "" : (() => {
         // die häufigen Knöpfe sichtbar, der Rest hinter „Mehr …“ – weniger auf einmal
         const more = open.more.has(h.id) || !!(trade && trade.id === h.id);
         return `<div class="btn-row pf-actions">
@@ -310,7 +329,7 @@
     if (!(h.qty > 0)) return `<p class="small pf-trade-note">Für ${sell ? "einen Verkauf" : "einen Nachkauf"} braucht die Position eine Stückzahl – bitte zuerst über „Bearbeiten“ eintragen.</p>`;
     return `<form class="pf-trade calc" data-id="${esc(h.id)}" data-kind="${trade.kind}" autocomplete="off">
       <label>${sell ? "Verkaufte Stück" : "Gekaufte Stück"}<input name="q" inputmode="decimal" required placeholder="${sell ? `höchstens ${fmt(h.qty, h.qty % 1 ? 2 : 0)}` : "z. B. 5"}"></label>
-      <label>${sell ? "Verkaufspreis" : "Kaufpreis"} je Stück<span class="with-cur"><input name="p" inputmode="decimal" required ${preset(h.sym, lastCur(), x ? px(x.last) : null)}>${curSelect('name="c"', h.sym, lastCur())}</span></label>
+      <label>${sell ? "Verkaufspreis" : "Kaufpreis"} je Stück<span class="with-cur"><input name="p" inputmode="decimal" required ${preset(h.sym, lastCur(), x ? px(x.last) : (gone(h.sym) || {}).last || null)}>${curSelect('name="c"', h.sym, lastCur())}</span></label>
       <label>Datum<input name="d" type="date" value="${today}" max="${today}"></label>
       ${sell ? `<label>Warum? (freiwillig)<select name="w"><option value="">–</option>${Object.entries(window.DTD.journalList.WHY).map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select></label>` : ""}
       <div class="btn-row wide"><button type="submit">${sell ? "Verkauf speichern" : "Nachkauf speichern"}</button><button type="button" class="btn ghost" data-act="tradecancel">Abbrechen</button></div>
@@ -424,7 +443,16 @@
     return { eur: now - before, pct: (now / before - 1) * 100, word: l.every(o => o.w === l[0].w) ? l[0].w : null };
   }
   // Aufteilung nach Branche, Region, Währung und Risiko, Klumpen und Depot-Note – gewichtet mit dem Wert in Euro
-  const REGION = sym => { const m = /\.([A-Z]+)$/.exec(sym); if (!m) return "USA"; return ["HK", "T", "KS", "KQ", "SS", "SZ", "TW", "SI", "AX"].includes(m[1]) ? "Asien-Pazifik" : m[1] === "L" ? "Großbritannien" : "Europa"; };
+  // Bei Fonds sagt die Börse nichts darüber, wo das Geld steckt: dort entscheidet der Name
+  const FUND_REGION = [[/commodit|carbon/i, "Rohstoffe und Gold"], [/bitcoin|ether|crypto|krypto/i, "Krypto"], [/ex[- ]?u\.?s|international|developed market|eafe/i, "Welt ohne USA"], [/emerging/i, "Schwellenländer"], [/ftse 100\b/i, "Großbritannien"],
+    [/s&p ?\d|nasdaq|\busa?\b|u\.s\.|russell|dow jones|treasury|\$/i, "USA"], [/europ|stoxx|german|\bdax\b|eurozone|\beur\b|austria/i, "Europa"], [/china|japan|korea|india|asia|taiwan|hong kong/i, "Asien-Pazifik"],
+    [/brazil|argentin|latin|mexico/i, "Lateinamerika"], [/world|acwi|global|all[- ]country|\baoa\b/i, "Welt"]];
+  const fundRegion = x => {
+    if (window.DTD.shared.kind(x) === "gold" || (window.DTD.shared.kind(x) === "roll" && !/VIX/.test(x.name || ""))) return "Rohstoffe und Gold";
+    const m = FUND_REGION.find(([re]) => re.test(`${x.name || ""} ${x.sym}`));
+    return m ? m[1] : window.DTD.shared.usFund(x) ? "USA" : "Welt";
+  };
+  const REGION = (sym, x) => { if (x && x.type === "ETF") return fundRegion(x); const m = /\.([A-Z]+)$/.exec(sym); if (!m || m[1] === "US") return "USA"; return ["HK", "T", "KS", "KQ", "SS", "SZ", "TW", "SI", "AX"].includes(m[1]) ? "Asien-Pazifik" : m[1] === "L" ? "Großbritannien" : "Europa"; };
   /** Anteile der Positionen: nach Wert in Euro, sonst nach Wert in einer gemeinsamen Währung, sonst zählt jede Aktie gleich. */
   function weigh(rows) {
     const R = rows.filter(r => r.x), E = R.map(r => euro(r.h, r.x)), cur = new Set(R.map(r => currency(r.h.sym) || "?"));
@@ -435,18 +463,22 @@
   function mixCard(rows) {
     const { R, how, share, avg } = weigh(rows);
     if (R.length < 2) return "";
-    const F = sym => (window.DTD.shared && window.DTD.shared.fund(sym)) || {};
+    const S = window.DTD.shared, F = sym => S.fund(sym) || {};
+    // Fonds sind keine Branche: eigene Gruppen. Für Aktien außerhalb der USA fehlen Branchendaten – beides zählt nicht als Klumpen.
+    const FUND_GROUP = { broad: "Breiter ETF", bond: "Anleihen und Geldmarkt", cash: "Anleihen und Geldmarkt", gold: "Edelmetalle", theme: "Themen-Fonds", geared: "Hebel und Terminkontrakte", roll: "Hebel und Terminkontrakte" };
+    const NOIND = "außerhalb USA (keine Branchendaten)", NEUTRAL = new Set([NOIND, "unbekannt", ...Object.values(FUND_GROUP)]);
     const groupBy = key => { const m = new Map(); for (const r of R) { const k = key(r); m.set(k, (m.get(k) || 0) + share(r)); } return [...m.entries()].sort((a, b) => b[1] - a[1]); };
     const dims = [
-      ["Branche", groupBy(r => (F(r.h.sym).ind && indName(F(r.h.sym).ind)) || (r.h.sym.includes(".") ? "außerhalb USA (keine Branchendaten)" : "unbekannt"))],
-      ["Region", groupBy(r => REGION(r.h.sym))],
-      ["Währung", groupBy(r => currency(r.h.sym) || "Pence/Dollar (London)")],
+      ["Branche", groupBy(r => FUND_GROUP[S.kind(r.x)] || (F(r.h.sym).ind && indName(F(r.h.sym).ind)) || (r.h.sym.includes(".") ? NOIND : "unbekannt"))],
+      ["Region", groupBy(r => REGION(r.h.sym, r.x))],
+      ["Handelswährung", groupBy(r => currency(r.h.sym) || "Pence/Dollar (London)")],
       ["Risiko", groupBy(r => risk(r.x, profile(r.h.sym)).label)],
     ];
-    const big = [...R].sort((a, b) => share(b) - share(a))[0];
+    const sorted = [...R].sort((a, b) => share(b) - share(a)), big = sorted[0], lump = sorted.find(r => !S.isLong(r.x));   // ein breiter ETF ist kein Klumpen
+    const ind = dims[0][1].filter(([k]) => !NEUTRAL.has(k)), blind = (dims[0][1].find(([k]) => k === NOIND) || [0, 0])[1];
     const warn = [];
-    if (share(big) > 25) warn.push(`Größte Position: <b>${esc(nameOf(big.h.sym, big.x.name))}</b> mit ${fmt(share(big), 0)} % – über 25 % in einer Aktie ist ein Klumpenrisiko.`);
-    if (dims[0][1][0] && dims[0][1][0][1] > 40 && R.length >= 3) warn.push(`${fmt(dims[0][1][0][1], 0)} % in einer Branche (${esc(dims[0][1][0][0])}) – ein Rückschlag dort trifft das ganze Depot.`);
+    if (lump && share(lump) > 25) warn.push(`Größte Position: <b>${esc(nameOf(lump.h.sym, lump.x.name))}</b> mit ${fmt(share(lump), 0)} % – über 25 % in einer ${lump.x.type === "ETF" ? "Position" : "Aktie"} ist ein Klumpenrisiko.`);
+    if (ind[0] && ind[0][1] > 40 && R.length >= 3) warn.push(`${fmt(ind[0][1], 0)} % in einer Branche (${esc(ind[0][0])}) – ein Rückschlag dort trifft das ganze Depot.`);
     const risky = (dims[3][1].find(([k]) => k === "Riskant") || [0, 0])[1];
     if (risky > 50) warn.push(`${fmt(risky, 0)} % riskante Aktien – mehr als die Hälfte schwankt stark.`);
     const weak = R.filter(r => { const fsd = window.DTD.finStrength && window.DTD.finStrength(r.h.sym); return fsd && fsd.light === "red"; }).map(r => nameOf(r.h.sym, r.x.name));
@@ -456,10 +488,10 @@
     const row = ([k, v]) => `<div class="mix-row"><span class="mix-k">${esc(k)}</span><span class="mix-bar"><i style="width:${Math.max(2, v).toFixed(1)}%"></i></span><b class="num">${fmt(v, 0)} %</b></div>`;
     return `<article class="card" id="pfMix" data-section="Aufteilung" data-fold="pfMix">
       <div class="card-head"><h2 class="card-title">Aufteilung</h2><span class="muted small">${[Number.isFinite(note) ? `Note ${fmt(note, 0)}` : "", warn.length ? `<span class="warn-t">${warn.length} ${warn.length === 1 ? "Hinweis" : "Hinweise"}</span>` : ""].filter(Boolean).join(", ") || `größte Position ${fmt(share(big), 0)}\u00a0%`}</span></div>
-      <div class="stats">${kpi("Depot-Note", Number.isFinite(note) ? `<span class="${window.DTD.scoreTone(note)}">${fmt(note, 0)}</span>` : "–")}${kpi("Branchen", dims[0][1].length)}${kpi("Größte Position", `${fmt(share(big), 0)} %`)}</div>
-      ${warn.length ? `<ul class="checklist mix-warn">${warn.map(t => `<li>${t}</li>`).join("")}</ul>` : `<p class="small up" style="margin-top:10px">Gut gestreut: keine Aktie über 25 %, keine Branche über 40 %.</p>`}
+      <div class="stats">${kpi("Depot-Note", Number.isFinite(note) ? `<span class="${window.DTD.scoreTone(note)}">${fmt(note, 0)}</span>` : "–")}${kpi("Branchen", ind.length || "–")}${kpi("Größte Position", `${fmt(share(big), 0)} %`)}</div>
+      ${warn.length ? `<ul class="checklist mix-warn">${warn.map(t => `<li>${t}</li>`).join("")}</ul>` : `<p class="small up" style="margin-top:10px">${blind > 20 ? "Keine Aktie über 25 %." : "Gut gestreut: keine Aktie über 25 %, keine Branche über 40 %."}</p>`}
       <div class="mix-grid">${dims.map(([t, l]) => `<div><h3 class="swing-h3">${t}</h3>${l.slice(0, 6).map(row).join("")}${l.length > 6 ? `<p class="muted small">+ ${l.length - 6} weitere</p>` : ""}</div>`).join("")}</div>
-      <p class="hint">Anteile ${how === "eur" ? "nach aktuellem Wert in Euro" : how === "own" ? "nach aktuellem Wert" : "nach Anzahl der Aktien (Stückzahlen fehlen)"}. Depot-Note = Gesamtnote der Aktien, gewichtet. Faustregeln für Privatanleger: keine Einzelaktie über 20–25 %, mindestens 5 Branchen.</p>
+      <p class="hint">${blind > 20 ? `Für Aktien außerhalb der USA fehlen Branchendaten, ${fmt(blind, 0)}${"\u00a0"}% bleiben deshalb ohne Branche. ` : ""}Anteile ${how === "eur" ? "nach aktuellem Wert in Euro" : how === "own" ? "nach aktuellem Wert" : "nach Anzahl der Positionen (irgendwo fehlt Stückzahl oder Währung)"}. Depot-Note = Gesamtnote der Aktien, gewichtet. Faustregeln für Privatanleger: keine Einzelaktie über 20–25 %, mindestens 5 Branchen.</p>
     </article>`;
   }
   // Depot-Risiko mit dem Rechenmodell (modell.js). Fehlt es, bleibt die grobe Schätzung aus dem Beta der letzten 12 Monate:
@@ -523,7 +555,7 @@
     const advice = r => {
       if (r.own && r.own >= r.x.last) return `<span class="warn-t">Stop über dem Kurs</span> – beim Broker prüfen, ob die Position noch offen ist`;
       if (!r.own && r.v && r.v.via === "late") return `<span class="warn-t">${r.v.key === "sell" ? "Unter" : "An"} der Verkaufslinie</span>${r.v.key === "sell" ? " – Verkauf prüfen" : ""}`;
-      if (!r.out) return `<span class="muted">${r.x.type === "ETF" ? "Breiter ETF – langfristig halten" : "Zu wenig Kursdaten"}</span>`;
+      if (!r.out) return `<span class="muted">${r.v && r.v.why ? `<span class="warn-t">Nichts zum Halten</span>` : window.DTD.shared.holds(r.x) ? "Zum Halten – kein Ausstieg nötig" : "Zu wenig Kursdaten"}</span>`;
       if (!Number.isFinite(r.loss) || !(total > 0)) return `<span class="muted">Stück und Euro-Kurs nötig</span>`;
       if (!tooBig(r)) return `<span class="up">passt</span> zum Budget`;
       const perShare = (r.x.last - r.out) / r.now, maxQty = Math.floor(limit / perShare * 100) / 100;
@@ -556,7 +588,8 @@
     const el = $("pfRisk"); if (el) el.outerHTML = riskCard(list.map(h => ({ h, x: item(h.sym) })));
   });
   function notifyCard() {
-    const can = "Notification" in window, perm = can ? Notification.permission : "unsupported";
+    const can = "Notification" in window, perm = can ? Notification.permission : "unsupported", now = $("pfPushSetup");
+    if (now) pushOpen = now.open;   // das Ereignis „toggle“ kommt erst nach dem Aufklappen – neu gezeichnet wird vielleicht schon vorher
     const topic = String(store.get(NTFY_KEY, "") || ""), cur = pushList(), copied = String(store.get(PUSH_COPIED, "") || "");
     const changed = Boolean(copied) && copied !== cur, c = JSON.parse(cur);
     const counts = `${c.d.length} im Depot, ${c.w.length} auf der Watchlist, ${c.a.length} ${c.a.length === 1 ? "Kursalarm" : "Kursalarme"}, ${Object.keys(c.s).length} ${Object.keys(c.s).length === 1 ? "Stop" : "Stops"}`;
@@ -566,7 +599,7 @@
       <ul class="checklist">
         <li><b>Hier auf der Seite:</b> Jede Aktie zeigt Hinweise – Kurssturz, Trendbruch, Ihr Stop, Quartalszahlen, Abstufungen. Die Zahl der wichtigen Hinweise steht im Menü an „Depot“.</li>
         <li><b>Im Browser:</b> ${perm === "granted" ? "eingeschaltet – neue Hinweise kommen als Meldung, solange die Seite offen ist." : perm === "denied" ? "im Browser blockiert – in den Website-Einstellungen erlauben." : can ? `<button type="button" class="btn ghost" data-act="notify">Hinweise als Meldung erlauben</button> – kommt, solange die Seite offen ist.` : "von diesem Browser nicht unterstützt (auf dem iPhone nur, wenn die Seite zum Home-Bildschirm hinzugefügt ist)."}</li>
-        <li><b>Aufs Handy mit der App ntfy – auch wenn die Seite zu ist:</b> Stop oder Kursalarm erreicht (an Börsentagen etwa alle 15 Minuten geprüft, auch ein kurzes Unterschreiten zählt), Trendbruch am 200-Tage-Schnitt, Kurssprung ab 5 %, Analysten-Umschwung, Zahlen am nächsten Börsentag, Gesamtnote unter 40 oder über 80, wichtige Nachrichten zu Ihren US-Aktien – und freitags ein Wochenbericht.${changed ? ` <span class="pill-due">Liste geändert – neu kopieren und PUSH_WATCH ersetzen</span>` : ""}</li>
+        <li><b>Aufs Handy mit der App ntfy – auch wenn die Seite zu ist:</b> Stop oder Kursalarm erreicht (an Börsentagen mehrmals geprüft, ohne feste Uhrzeit; auch ein kurzes Unterschreiten zählt), Trendbruch am 200-Tage-Schnitt, Kurssprung ab 5 %, Analysten-Umschwung, Zahlen am nächsten Börsentag, Gesamtnote unter 40 oder über 80, wichtige Nachrichten zu Ihren US-Aktien – und freitags ein Wochenbericht.${changed ? ` <span class="pill-due">Liste geändert – neu kopieren und PUSH_WATCH ersetzen</span>` : ""}</li>
       </ul>
       <details class="more push-setup" id="pfPushSetup"${pushOpen || changed ? " open" : ""}>
         <summary>${copied ? "Einrichtung und Push-Liste" : "So richten Sie es ein – einmalig, etwa 5 Minuten"}</summary>
@@ -575,13 +608,13 @@
           <li><button type="button" class="btn ghost" data-act="ntfy-topic">${topic ? "Neuen Kanalnamen erzeugen" : "Kanalnamen erzeugen"}</button>
             ${topic ? `<span class="push-row"><input id="pfTopic" class="push-val" readonly value="${esc(topic)}" aria-label="Ihr Kanalname"><button type="button" class="btn ghost" data-act="ntfy-copy">Kopieren</button></span>` : ""}
             In der App auf „+“ tippen, den Namen eintragen (Server ntfy.sh) und abonnieren. Der Name wirkt wie ein Passwort – nicht weitergeben.</li>
-          <li><label class="push-brief"><input type="checkbox" data-push-brief${store.get("dtd-push-brief", false) === true ? " checked" : ""}> Morgens das Tagesbriefing schicken (Mo–Fr gegen 7:40 Uhr)</label>
+          <li><label class="push-brief"><input type="checkbox" data-push-brief${store.get("dtd-push-brief", false) === true ? " checked" : ""}> Das Tagesbriefing schicken (Mo–Fr; für den Morgen geplant, kommt zurzeit oft erst am Nachmittag)</label>
             <button type="button" class="btn ghost" data-act="ntfy-list">Push-Liste kopieren</button> <span class="muted small">${counts}</span>
             <textarea id="pfPushText" class="push-val" rows="3" readonly${pushText ? "" : " hidden"} aria-label="Ihre Push-Liste">${esc(pushText)}</textarea></li>
           <li>Auf GitHub zwei Secrets anlegen (im Browser, angemeldet): ${ext(`${REPO_URL}/settings/secrets/actions/new`, "Neues Secret")} → Name <code>NTFY_TOPIC</code>, Wert: der Kanalname. Noch einmal → Name <code>PUSH_WATCH</code>, Wert: die Push-Liste.</li>
           <li>Probe: ${ext(`${REPO_URL}/actions/workflows/weekly-push.yml`, "Ablauf „Wochenbericht aufs Handy“")} → „Run workflow“ (Probe-Meldung). Nach etwa einer Minute meldet sich das Handy.</li>
         </ol>
-        <p class="hint">Wann: an Börsentagen nach den Aktien-Daten (gegen 10 und 15 Uhr), nach den Nachrichten (viermal am Tag) und freitags gegen 18 Uhr – nur wenn es etwas zu melden gibt. Ändern Sie Depot, Watchlist, Stops oder Kursalarme, kopieren Sie die Push-Liste neu und ersetzen Sie das Secret <code>PUSH_WATCH</code> („Update secret“). Die Meldungen nennen Kürzel und Kurse, nie Beträge oder Stückzahlen; die Liste liegt nur als geheimes Secret auf GitHub, nicht im öffentlichen Repository. Der kostenlose Dienst ntfy.sh leitet die Meldungen weiter.</p>
+        <p class="hint">Wann: nach jedem neuen Kursstand, nach den Nachrichten und freitags mit dem Wochenbericht, nur wenn es etwas zu melden gibt. Eine feste Uhrzeit gibt es nicht, denn GitHub startet die Läufe oft Stunden später als geplant. Ein Stop gehört deshalb immer zum Broker. Ändern Sie Depot, Watchlist, Stops oder Kursalarme, kopieren Sie die Push-Liste neu und ersetzen Sie das Secret <code>PUSH_WATCH</code> („Update secret“). Die Meldungen nennen Kürzel und Kurse, nie Beträge oder Stückzahlen; die Liste liegt nur als geheimes Secret auf GitHub, nicht im öffentlichen Repository. Der kostenlose Dienst ntfy.sh leitet die Meldungen weiter.</p>
       </details>
       <p class="small" style="margin-top:10px">Lieber mit Einschätzung durch Claude? <button type="button" class="btn ghost" data-act="claude">Liste für Claude kopieren</button> und im Claude-Chat senden.</p>
     </article>`;
@@ -790,9 +823,10 @@
       <div class="card-head"><h2 class="card-title">Wie die Einschätzung entsteht</h2></div>
       <ul class="checklist">
         <li><b>Halten oder raus</b> nach denselben Regeln wie die Kaufideen: Aufwärtstrend heißt Kurs über dem 200-Tage-Schnitt, 50er darüber, Momentum (12 bis 1 Monat) positiv – dann halten. Schließt der Kurs unter dem 200-Tage-Schnitt, der Verkaufslinie: Verkauf prüfen. Sie steigt mit dem Kurs von selbst mit. Davor schützt bei jungen Käufen der Stop: 3 Tagesspannen (ATR) unter dem Kaufpreis, und dort bleibt er.</li>
+        <li><b>Fonds</b>: Breite ETFs, Anleihen, Geldmarkt und Gold sind zum Halten da, der Trend ist dort kein Verkaufsgrund. Themen-Fonds (eine Branche, ein Land, eine Strategie) folgen denselben Regeln wie eine Aktie. Gehebelte Fonds und Terminkontrakte sind nichts zum Halten.</li>
         <li><b>Warum kein enger Stop, der mitwandert?</b> Er warf im Test an über 1.000 Aktien die großen Gewinner zu früh hinaus. Wie es bei Ihrer Aktie war, steht auf ihrer Seite unter „Hat die Regel bisher funktioniert?“.</li>
         <li><b>Riskant oder solide</b> aus drei Messungen: wie stark die Aktie im Jahr schwankt, wie tief sie in 12 Monaten gefallen ist und wie stark sie mit dem Gesamtmarkt mitgeht (Beta); spekulative Zukunftsfirmen zählen riskanter.</li>
-        <li><b>Hinweise</b> entstehen zweimal pro Börsentag mit den Aktien-Daten (eToro, Finnhub für Analysten und Quartalszahlen). Die Nachrichten je Aktie kommen live von TradingView – dafür lädt die Seite TradingView mit dem jeweiligen Kürzel.</li>
+        <li><b>Hinweise</b> entstehen mit jedem neuen Kursstand, an Börsentagen meist zweimal (eToro, Finnhub für Analysten und Quartalszahlen). Die Nachrichten je Aktie kommen live von TradingView – dafür lädt die Seite TradingView mit dem jeweiligen Kürzel.</li>
       </ul>
       <p class="hint">Keine Anlageberatung – mechanische Regeln, die auch danebenliegen. Die Entscheidung bleibt bei Ihnen.</p>
     </article>`;
@@ -831,7 +865,7 @@
     const tKeep = tf ? { id: tf.dataset.id, kind: tf.dataset.kind, v: ["q", "p", "d", "c"].map(n => tf.elements[n].value), focus: tf.contains(document.activeElement) ? document.activeElement.name : null } : null;
     const rows = list.map(h => ({ h, x: item(h.sym) }));
     const keepOpen = new Set([...host.querySelectorAll("details[open][data-keep]")].map(d => d.dataset.keep));   // aufgeklappte „Warum?“ bleiben offen
-    const order = r => (!r.x ? 4 : { sell: 0, edge: 1, holdstop: 2, etf: 3, run: 3, hold: 3 }[(verdict(r.h, r.x) || {}).key] ?? 4);
+    const order = r => (!r.x ? (gone(r.h.sym) ? 0.5 : 4) : { sell: 0, edge: 1, holdstop: 2, etf: 3, run: 3, hold: 3 }[(verdict(r.h, r.x) || {}).key] ?? 4);
     rows.sort((a, b) => order(a) - order(b) || alerts(b.h, b.x).length - alerts(a.h, a.x).length || a.h.sym.localeCompare(b.h.sym));
     // Reihenfolge: zuerst Überblick und „halten oder raus?“ je Aktie, danach Verlauf und die tieferen Auswertungen
     host.innerHTML = (list.length ? summaryCard(rows)
@@ -1011,12 +1045,11 @@
     if (loading || (stocks && !force)) { if (stocks) render(); return; }
     loading = true;
     if (!stocks) render();
-    // gemeinsamer Lader (data.js): Aktien-, Swing- und Firmen-Daten nur einmal übers Netz für alle Bereiche
+    // gemeinsamer Lader (data.js): Aktien, Regeln der Kaufideen (swing) und Firmen nur einmal übers Netz für alle Bereiche
     const S = window.DTD.shared;
-    const [next, w, f] = await Promise.all([S.load("stocks", force), S.load("swing", force), firms ? Promise.resolve(firms) : S.load("firms")]);
+    const [next, , f] = await Promise.all([S.load("stocks", force), S.load("swing", force), firms ? Promise.resolve(firms) : S.load("firms")]);
     if (next && Array.isArray(next.items)) stocks = next;
     if (list.some(h => currency(h.sym) && currency(h.sym) !== "EUR") && !S.get("fx")) S.load("fx").then(d => { if (d) render(); });
-    swing = w || swing;
     if (f && f.firms) firms = f;
     loading = false;
     render();
@@ -1098,7 +1131,7 @@
       const x = S ? S.item(h.sym) : null, e = x ? euro(h, x) : null, v = x ? verdict(h, x) : null, r = x ? risk(x, profile(h.sym)) : null;
       return { sym: h.sym, name: (x && x.name) || h.sym, cur: currency(h.sym), qty: h.qty, buy: h.buy, stop: h.stop, x, eur: e,
         pl: e ? e.pct : x && Number.isFinite(x.last) ? (x.last / h.buy - 1) * 100 : null,   // in Euro, wenn bekannt
-        verdict: v ? { key: v.key, label: v.label, cls: v.cls, text: v.text, stop: v.stop, via: v.via, line: v.line } : null, risk: r ? { label: r.label, plain: r.plain } : null,
+        verdict: v ? { key: v.key, label: v.label, cls: v.cls, text: v.text, stop: v.stop, via: v.via, line: v.line, why: v.why || null, short: v.short || null } : null, gone: x ? null : gone(h.sym), risk: r ? { label: r.label, plain: r.plain } : null,
         alerts: alerts(h, x).map(a => ({ level: a.level, text: a.text })), depots: [...new Set((h.lots || []).map(l => DEPOT[l.s]).filter(Boolean))] };
     });
     const E = rows.filter(r => r.eur), value = E.reduce((a, r) => a + r.eur.value, 0), cost = E.reduce((a, r) => a + r.eur.cost, 0);

@@ -189,7 +189,8 @@ const summary = (open, closed) => ({
   experts: group(closed.filter(t => t.src === "experts")),
   open: open.length, openRet: open.length ? r2(mean(open.map(t => t.ret))) : null,
 });
-export function updateLedger(prevL, setups, map, today) {
+// „gone“: Werte, deren Handel eingestellt ist (Pleite, Übernahme) – ein offener Trade endet dort zum letzten Kurs, statt ewig offen zu bleiben
+export function updateLedger(prevL, setups, map, today, gone = new Map()) {
   const L = prevL && Array.isArray(prevL.open) && Array.isArray(prevL.closed)
     ? JSON.parse(JSON.stringify(prevL)) : { startedAt: today, rule: RULE, open: [], closed: [] };
   // Neue Verkaufsregel: neue Bilanz ab heute, die alte bleibt daneben stehen
@@ -198,6 +199,11 @@ export function updateLedger(prevL, setups, map, today) {
   for (const t of L.open) {
     const x = map.get(t.sym);
     if (x && Number.isFinite(x.last) && typeof x.asOf === "string" && x.asOf >= t.seen) step(t, x);
+    const g = x ? null : gone.get(t.sym);
+    if (g && Number.isFinite(g.last) && typeof g.asOf === "string") {
+      const e = { price: px(g.last), date: g.asOf > t.seen ? g.asOf : t.seen, why: "Handel eingestellt" };
+      t.last = e.price; t.half = t.half || e; t.exitB = e;
+    }
     if (t.exitB) L.closed.unshift(finish(t)); else still.push(t);
   }
   L.open = still;
@@ -226,6 +232,7 @@ export function plan(stocks, firms, prev, now = new Date()) {
   const today = now.toISOString().slice(0, 10);
   const items = (stocks.items || []).filter(x => x && typeof x.sym === "string");
   const map = new Map(items.map(x => [x.sym.toUpperCase(), x]));
+  const gone = new Map((stocks.gone || []).filter(x => x && typeof x.sym === "string").map(x => [x.sym.toUpperCase(), x]));
   const profiles = firms.firms || {};
   const groups = themeMembers(firms);
   const themeOf = new Map();
@@ -261,7 +268,7 @@ export function plan(stocks, firms, prev, now = new Date()) {
   setups.sort((a, b) => STATE_ORDER[a.state] - STATE_ORDER[b.state] || (b.score ?? 0) - (a.score ?? 0) || (a.sym < b.sym ? -1 : 1));
   for (const t of themes) t.top = setups.filter(s => s.themes.includes(t.key) && ACTIVE.includes(s.state)).slice(0, 3).map(s => s.sym);
   themes.sort((a, b) => (b.heat ?? -1) - (a.heat ?? -1) || (a.key < b.key ? -1 : 1));
-  const ledger = updateLedger(prev && prev.ledger, setups, map, today);
+  const ledger = updateLedger(prev && prev.ledger, setups, map, today, gone);
   return {
     updated: now.toISOString(), dataUpdated: stocks.updated || null, firmsAsOf: firms.asOf || null, rules: RULES,
     themes, setups, needProfile: scan.map(s => s.sym), missing, seen, ledger,

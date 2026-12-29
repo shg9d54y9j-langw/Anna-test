@@ -225,6 +225,14 @@ export function popularityIsRank(list) {
   if (!known.length || !vals.length) return true;   // so beobachtet bei eToro
   return median(known) <= median(vals);
 }
+// Pleite, Übernahme, Handel eingestellt: eToro liefert zu solchen Werten weiter die alten Kerzen. Kommt seit über zehn Tagen keine neue
+// (gemessen am frischesten Wert), zählt der Wert in keiner Rangfolge mehr mit; in „gone“ bleibt nur, was Seite und Depot dazu sagen müssen.
+export const GONE_DAYS = 10;
+export function splitGone(all) {
+  const day = x => Date.parse(`${x.asOf}T12:00:00Z`), newest = Math.max(...all.map(day).filter(Number.isFinite));
+  const old = x => Number.isFinite(day(x)) && newest - day(x) > GONE_DAYS * 864e5;
+  return { items: all.filter(x => !old(x)), gone: all.filter(old).map(({ sym, tv, name, aka, cc, type, last, asOf }) => ({ sym, tv, name, ...(aka ? { aka } : {}), ...(cc ? { cc } : {}), type, last, asOf })) };
+}
 // Gültige Werte eines Typs, beliebteste zuerst (ohne Rang ans Ende, bei Gleichstand kleinere ID)
 export function validList(list, typeId, index, isRank) {
   const out = [];
@@ -400,16 +408,19 @@ async function main() {
     }
   } catch (e) { warn(`S&P 500 für Beta: ${e.message}`); }
 
-  const items = [], errors = [], closes = {};
+  const all = [], errors = [], closes = {};
   for (const u of universe) {
     try {
       const candles = await dailyCandles(u.id);
       const s = stockStats(candles, spxByDay);
       if (!s) { errors.push(`${u.sym}: zu wenige Kerzen`); continue; }
-      items.push({ sym: u.sym, tv: tvSymbol(u.sym), name: u.name, ...(u.aka ? { aka: u.aka } : {}), ...(u.cc ? { cc: u.cc } : {}), type: u.type, crowd: r2(u.crowd), ...s });
+      all.push({ sym: u.sym, tv: tvSymbol(u.sym), name: u.name, ...(u.aka ? { aka: u.aka } : {}), ...(u.cc ? { cc: u.cc } : {}), type: u.type, crowd: r2(u.crowd), ...s });
       if (CLOSES_OUT && u.type === "Aktie") closes[u.sym] = candles.map(x => [x.d, x.c]);
     } catch (e) { errors.push(`${u.sym}: ${e.message}`); }
   }
+  const { items, gone } = splitGone(all);
+  if (gone.length) log(`Ohne neue Kurse seit über ${GONE_DAYS} Tagen, zählt nirgends mehr mit: ${gone.map(x => `${x.sym} (${x.asOf})`).join(", ")}`);
+  for (const x of gone) delete closes[x.sym];
   rankPct(items, "mom"); rankPct(items, "vol60");
 
   // Optional: Termine und Analysten (nur US-Aktien ohne Börsenkürzel)
@@ -450,7 +461,7 @@ async function main() {
     } catch (e) { finn = `Fehler: ${e.message}`; warn(`Finnhub: ${e.message}`); }
   }
 
-  const out = { updated: new Date().toISOString(), count: items.length, finnhub: finn, source: "eToro-Marktdaten (Tageskerzen); optional Finnhub", errors: errors.slice(0, 30), ...(outside.length ? { outside } : {}), items };
+  const out = { updated: new Date().toISOString(), count: items.length, finnhub: finn, source: "eToro-Marktdaten (Tageskerzen); optional Finnhub", errors: errors.slice(0, 30), ...(outside.length ? { outside } : {}), ...(gone.length ? { gone } : {}), items };
   await mkdir(dirname(OUT), { recursive: true });
   await writeFile(OUT, JSON.stringify(out));
   // Schlusskurse für die Note-Bilanz (scripts/note-track.mjs): nur auf dem Rechner des Laufs, wird nicht veröffentlicht

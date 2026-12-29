@@ -68,7 +68,7 @@
     const sr = series();
     if (!sr || sr.dates.length < 2) {
       return `<article class="card" id="pfHist" data-section="Verlauf" data-fold="pfHist"><div class="card-head"><h2 class="card-title">Depot-Verlauf</h2><span class="muted small">gegen den Markt</span></div>
-        <p class="small">Der Verlauf beginnt${sr ? ` am ${dLong(sr.dates[0])}` : " mit dem nächsten Datenstand"}: Bei jedem neuen Stand der Aktien-Daten (an Börsentagen zweimal) merkt sich die Seite die Kurse Ihrer Aktien – nur in diesem Browser. Ab dem nächsten Stand sehen Sie hier eine Linie im Vergleich mit dem S&amp;P 500 und dem MSCI World.</p></article>`;
+        <p class="small">Der Verlauf beginnt${sr ? ` am ${dLong(sr.dates[0])}` : " mit dem nächsten Datenstand"}: Bei jedem neuen Kursstand (an Börsentagen meist zweimal) merkt sich die Seite die Kurse Ihrer Aktien – nur in diesem Browser. Ab dem nächsten Stand sehen Sie hier eine Linie im Vergleich mit dem S&amp;P 500 und dem MSCI World.</p></article>`;
     }
     const dep = lastOf(sr.dep), spx = lastOf(sr.spx), world = lastOf(sr.world);
     const lead = fin(dep) && fin(world) ? dep - world : fin(dep) && fin(spx) ? dep - spx : null;

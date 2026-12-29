@@ -147,7 +147,7 @@
 
   // ---------- Gerade nicht kaufen: gute Geschichte ohne Trend, dazu Aktien mit skeptischen Analysten ----------
   function why(p) {
-    if (p.state === "avoid") return "Abwärtstrend: unter der Verkaufslinie";
+    if (p.state === "avoid") return p.edge ? "genau am 200-Tage-Schnitt, Richtung offen" : "Abwärtstrend: unter der Verkaufslinie";
     if (p.why === "volatile") return "schwankt zu stark, der Stop läge zu weit weg";
     if (p.why === "correction") return "starker Rücksetzer, Trend beschädigt";
     return "Trend noch nicht bestätigt";
@@ -224,7 +224,7 @@
         <li><b>Außen vor:</b> Pennystocks, Aktien mit Übernahmeangebot und Firmen, die bei der wöchentlichen Prüfung durchfielen.</li>
         <li><b>Was schiefgehen kann:</b> Die meisten Käufe enden mit einem kleinen Verlust, wenige große Gewinner müssen das ausgleichen. Selten brechen starke Trends plötzlich ein (${DOI("10.1016/j.jfineco.2015.12.002", "Daniel &amp; Moskowitz 2016")}).</li>
       </ul>
-      <p class="hint">Keine Anlageberatung: feste Regeln, die auch oft danebenliegen. Kurse und Zustände werden an Börsentagen gegen 6 und 14:35 Uhr neu gerechnet. Stand der Steckbriefe: ${dDate(data().firmsAsOf)}.</p>
+      <p class="hint">Keine Anlageberatung: feste Regeln, die auch oft danebenliegen. Gerechnet mit Kursen ${(S.stand() || { von: "vom letzten Handelstag" }).von}; neue kommen an Börsentagen meist zweimal. Stand der Steckbriefe: ${dDate(data().firmsAsOf)}.</p>
     </article>`;
   }
   // Satz zum Regel-Test (model.json, erst auf dieser Seite geladen)
@@ -239,7 +239,7 @@
     const host = $("ideasBody");
     if (!host || $("ideen").hidden) return;
     const d = data();
-    if (!d || !S.get("stocks")) { host.innerHTML = `<article class="card"><div class="muted">${ready ? "Noch keine Kaufideen vorhanden. Sie entstehen beim nächsten Datenlauf (Mo–Fr gegen 6 und 14:35 Uhr)." : skel("Lade die Kaufideen …", 6)}</div></article>`; return; }
+    if (!d || !S.get("stocks")) { host.innerHTML = `<article class="card"><div class="muted">${ready ? "Noch keine Kaufideen vorhanden. Sie entstehen mit dem nächsten Kursstand an einem Börsentag." : skel("Lade die Kaufideen …", 6)}</div></article>`; return; }
     const L = lists(), t = new Date(d.dataUpdated || d.updated).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" });
     redraw(host, buyCard(L, t) + soonCard(L) + newsCard() + restCard(L) + themeCard() + ledgerCard() + methodCard());
     fillTest();

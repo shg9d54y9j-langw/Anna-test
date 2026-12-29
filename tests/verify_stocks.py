@@ -5,6 +5,7 @@ Holt dieselben Tageskerzen direkt vom Test-Server und rechnet Trend, Momentum, A
 und die europäischen Werte: Europa-Quote (EUROPE_COUNT) und Europa-Liste (EUROPE_IN) mit Zusatznamen und Land.
 Aufruf: python3 tests/verify_stocks.py <stocks.json> <http://localhost:PORT>
 """
+import datetime
 import json
 import math
 import os
@@ -205,9 +206,17 @@ for kind, t, env in (("Aktie", 5, "STOCK_COUNT"), ("ETF", 6, "ETF_COUNT")):
             o = hit and official.get(hit[0]["instrumentId"])
             if o and o["instrumentTypeID"] == 5 and not o["isInternalInstrument"]:
                 want.add(sym)
-    got = {x["sym"] for x in d["items"] if x["type"] == kind}
+    got = {x["sym"] for x in d["items"] + d.get("gone", []) if x["type"] == kind}
     if want and got != want:
         errors.append(f"{kind}: {len(got)} statt {len(want)} der beliebtesten gültigen Werte (fehlen {sorted(want - got)[:5]}, zu viel {sorted(got - want)[:5]})")
+
+# Werte ohne neue Kurse seit über zehn Tagen stehen nur in „gone“ (ohne Kennzahlen), alle anderen haben aktuelle Kurse
+newest = max(datetime.date.fromisoformat(x["asOf"]) for x in d["items"])
+age = lambda x: (newest - datetime.date.fromisoformat(x["asOf"])).days
+if [x["sym"] for x in d.get("gone", [])] != ["GONE1"] or any(age(x) <= 10 or set(x) != {"sym", "tv", "name", "type", "last", "asOf"} for x in d["gone"]):
+    errors.append(f"eingestellte Werte falsch: {d.get('gone')}")
+if any(age(x) > 10 for x in d["items"]):
+    errors.append(f"Wert mit altem Kurs in der Liste: {[x['sym'] for x in d['items'] if age(x) > 10]}")
 
 spx = get(f"{base}/api/v2/market-data/instruments?symbols=SPX500")["results"][0]["instrumentId"]
 sc = candles(spx)
