@@ -8,7 +8,7 @@
   const okName = u => typeof u === "string" && /^[A-Za-z0-9_.-]{1,40}$/.test(u);
   const mean = a => a.reduce((s, x) => s + x, 0) / a.length;
   const sd = a => { const m = mean(a); return Math.sqrt(a.reduce((s, x) => s + (x - m) ** 2, 0) / (a.length - 1)); };
-  const get = url => fetch(url, { cache: "no-store" }).then(r => (r.ok ? r.json() : null)).catch(() => null);
+  const get = url => window.DTD.shared.json(url);
   const sign = (x, d = 1) => (x > 0 ? "+" : "") + fmt(x, d);
   let result = null, loading = false, showNaive = false;
 

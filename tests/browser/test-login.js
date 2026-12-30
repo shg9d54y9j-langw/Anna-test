@@ -164,6 +164,11 @@ async function supabase(route) {
   await P.waitForTimeout(3000);   // Abgleich, dann lädt die Seite neu
   check(await acc(P) === 'on' && /NVDA/.test(await P.evaluate(() => localStorage.getItem('dtd-portfolio') || '')), 'Passwort-Anmeldung: Sync-Passwort, Daten angekommen');
   await openAcc(P); await P.click('.acc-more > summary');
+  // Der Abgleich im Hintergrund löscht nicht, was gerade eingetippt wird, und klappt nichts zu
+  await P.click('#accNewLogin'); await P.keyboard.type('Eigenes-Pa');
+  await P.evaluate(() => document.querySelector('[data-acc-act="sync"]').click()); await P.waitForTimeout(1200);
+  await P.keyboard.type('sswort');
+  check(await P.evaluate(() => $('accNewLogin').value === 'Eigenes-Passwort' && document.activeElement === $('accNewLogin') && document.querySelector('.acc-more').open), `Tippen übersteht den Abgleich: „${await P.inputValue('#accNewLogin')}“`);
   await P.fill('#accNewLogin', 'Eigenes-Passwort-77'); await submit(P, '#accNewLogin2', 'Anderes-Passwort-77');
   check(/stimmen nicht überein/.test(await drawer(P)) && users['freund@example.com'].pw === 'Start-Passwort-1', 'Anmelde-Passwort ändern: unterschiedliche Eingaben abgelehnt');
   await P.fill('#accNewLogin', 'Eigenes-Passwort-77'); await submit(P, '#accNewLogin2', 'Eigenes-Passwort-77');

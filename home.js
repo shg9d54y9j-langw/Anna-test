@@ -177,7 +177,7 @@
     // gerade beim Eintragen einer Ausgabe: erst danach neu zeichnen
     const line = $("hgLine");
     if (line && line.value && document.activeElement === line) {
-      if (!waiting) { waiting = true; line.addEventListener("blur", () => { waiting = false; setTimeout(render, 200); }, { once: true }); }
+      if (!waiting) { waiting = true; line.addEventListener("blur", () => { waiting = false; setTimeout(() => S.quiet(render), 200); }, { once: true }); }
       return;
     }
     const D = window.DTD, parts = {
@@ -203,7 +203,7 @@
   }
   window.DTD.renderHome = render;
   let soon = 0;
-  for (const ev of ["dtd:shared", "dtd:watch", "dtd:smart", "dtd:backup", "dtd:layout", "dtd:market", "dtd:alarms", "dtd:reminders", "dtd:budget", "dtd:portfolio", "dtd:plan", "dtd:mia"]) window.addEventListener(ev, () => { clearTimeout(soon); soon = setTimeout(render, 30); });
+  for (const ev of ["dtd:shared", "dtd:watch", "dtd:smart", "dtd:backup", "dtd:layout", "dtd:market", "dtd:alarms", "dtd:reminders", "dtd:budget", "dtd:portfolio", "dtd:plan", "dtd:mia"]) window.addEventListener(ev, () => { clearTimeout(soon); soon = setTimeout(() => S.quiet(render), 30); });
   window.addEventListener("online", () => { tried = 0; render(); });
   window.addEventListener("dtd:view", e => { if (e.detail === "home") render(); });
   document.addEventListener("DOMContentLoaded", render);

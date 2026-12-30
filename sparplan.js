@@ -26,7 +26,7 @@
     p.years = Math.round(p.years);
     return p;
   }
-  let P = read(), moreOpen = false;   // „Kosten, Steuer und Inflation“ bleibt offen, wenn die Seite neu gezeichnet wird
+  let P = read();
   function fromInputs() {   // leeres Feld (gerade beim Tippen) behält den alten Wert – nur beim Ziel heißt leer „kein Ziel“
     for (const [k, id, , lo, hi] of F) {
       const el = $(id), v = el ? num(el.value) : null;
@@ -128,7 +128,7 @@
         <div class="wide sp-presets"><span class="muted small">Rendite-Annahme:</span><div class="seg" role="group" aria-label="Rendite-Annahme">
           ${PRESETS.map(([v, w, n]) => `<button type="button" data-sp-ret="${v}" aria-pressed="${P.ret === v}" aria-label="${w}${n}"><span class="sp-word">${w}</span>${n}</button>`).join("")}</div></div>
       </div>
-      <details class="info sp-more"${moreOpen ? " open" : ""}><summary>Kosten, Steuer und Inflation</summary>
+      <details class="info sp-more" data-keep="spMore"><summary>Kosten, Steuer und Inflation</summary>
         <div class="calc">
           ${field("ter", "Laufende Kosten (TER, % pro Jahr)", 0.01)}
           ${field("fee", "Gebühr je Rate (€)", 0.5)}
@@ -231,7 +231,6 @@
     $("spRet").value = b.dataset.spRet;
     fromInputs(); update();
   });
-  document.addEventListener("toggle", e => { if (e.target.classList && e.target.classList.contains("sp-more")) moreOpen = e.target.open; }, true);
   let queued = false;
   window.addEventListener("resize", () => { if (queued || !$("spChart")) return; queued = true; requestAnimationFrame(() => { queued = false; const v = $("spChart") && $("spChart").closest(".view"); if (v && !v.hidden) draw(); }); });
   window.DTD.sparplanCard = card;

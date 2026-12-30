@@ -4,7 +4,7 @@
 // (app.js – müssen zu den Listen des Trend-Bots passen), Rechner (rechner.js), Zeitmaschine (zeitmaschine.js), Depot-Risiko (modell.js)
 // und was Mia davon versteht (mia-rechnen.js). Jede Zahl wird hier auf einem anderen Weg nachgerechnet. Alle Beträge, Konten und
 // Auszüge sind erfunden. Aufruf: node tests/site-logic.mjs
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
@@ -775,6 +775,21 @@ const near = (a, b, eps = 1e-9) => Number.isFinite(a) && Number.isFinite(b) && M
   for (const [t, k] of [["Wie hoch ist das KGV der Apple Aktie?", "kgv"], ["Wie stark schwankt Apple", "schwankung"], ["Welche Dividende zahlt Apple", "dividende"], ["Wann soll ich Apple kaufen?", ""], ["Betabel", ""]]) same(G.find(low(t), "value"), k, `Kennzahl im Satz „${t}“`);
   same([G.value("kgv", "AAPL"), G.value("dividende", "AAPL"), G.value("dividende", "KEINE"), G.value("schwankung", "AAPL"), G.value("spread", "AAPL"), G.value("kgv", "FEHLT")], ["KGV 38,0", "Dividendenrendite 0,4 %", "zahlt derzeit keine Dividende", "Schwankung 24,3 % pro Jahr", "", ""], "Lexikon: Wert der Aktie");
   same(G.strip("wie hoch ist das kgv der apple aktie", "kgv").replace(/\s+/g, " "), "wie hoch ist das der apple aktie", "Lexikon: Begriff aus dem Satz genommen");
+}
+
+// ---------- Klappen bleiben offen, wenn neue Daten die Seite neu zeichnen ----------
+// Den Zustand liest redraw() über data-keep direkt von der Seite. Das Ereignis „toggle“ taugt dafür nicht: Kommen Daten genau beim
+// Aufklappen, wird neu gezeichnet, bevor es eintrifft. Ausnahmen: Mias Bühne und Fenster, die nur einmal gezeichnet werden; pfPushSetup
+// liest seinen Zustand selbst von der Seite.
+{
+  const once = { "assistant.js": 2, "kuendigen.js": 2, "mia-stage.js": 1, "portfolio.js": 1 }, found = {};
+  let all = 0;
+  for (const f of readdirSync(root).filter(f => f.endsWith(".js") && f !== "sw.js").sort()) {
+    const src = readFileSync(join(root, f), "utf8").split("\n").filter(l => !/^\s*\/\//.test(l)).join("\n");
+    for (const [tag] of src.matchAll(/<details[\s"][^\n]*?(?=<summary|$)/gm)) { all++; if (!/data-(keep|fold)=/.test(tag)) found[f] = (found[f] || 0) + 1; }
+  }
+  ok(all > 40, `Klappen gefunden: ${all}`);
+  same(found, once, "jede Klappe hat data-keep (oder steht bei den Ausnahmen)");
 }
 
 if (bad.length) { console.log(`\n${bad.length} von ${n} Prüfungen fehlgeschlagen.`); process.exit(1); }

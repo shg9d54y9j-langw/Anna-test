@@ -145,7 +145,8 @@
     UI.undo = null; editing = box;
     try { await set(t, k, e.target.value); } finally { editing = null; }
   });
-  document.addEventListener("focusout", e => { if (UI.stale && e.target.closest && e.target.closest("#jlBody")) setTimeout(() => { if (UI.stale) paint(); }, 350); });
+  const fresh = () => { if (UI.stale) paint(); };
+  document.addEventListener("focusout", e => { if (UI.stale && e.target.closest && e.target.closest("#jlBody")) setTimeout(() => S.quiet(fresh), 350); });
   window.addEventListener("dtd:journal", paint);
   window.addEventListener("dtd:view", e => { if (e.detail !== "journal") return;
     UI.undo = null; UI.fix = ""; paint();

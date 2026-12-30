@@ -5,7 +5,6 @@
 (() => {
   const fin = Number.isFinite;
   const RAW = "https://raw.githubusercontent.com/shg9d54y9j-langw/Anna-test/";
-  const get = url => fetch(url, { cache: "no-store" }).then(r => (r.ok ? r.json() : null)).catch(() => null);
   const A = (url, text) => `<a href="${url}" target="_blank" rel="noopener noreferrer">${text}</a>`;
   const sign = (x, d = 1) => (Number.isFinite(x) ? (x > 0 ? "+" : "") + fmt(x, d) : "–");
   const pc = pcHtml;

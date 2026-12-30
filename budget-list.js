@@ -169,9 +169,10 @@
     UI.undo = { id: old.id, act: n ? "Auch umbenennen" : "Merken", text: n ? `${n === 1 ? "Ein weiterer Eintrag heißt" : `${n} weitere heißen`} „${old.n}“` : `„${old.n}“ künftig immer so nennen?`,
       run: () => { const was = B.rename(old.n, neu.n); UI.undo = { id: old.id, text: n ? `${n + 1} Einträge heißen jetzt „${neu.n}“, neue auch` : `Gemerkt: „${neu.n}“`, run: () => B.put(was) }; } };
   }
+  const fresh = () => { if (UI.stale) paint(); };
   document.addEventListener("focusout", e => {
     if (!UI.stale || !e.target.closest || !e.target.closest("#blBody")) return;
-    setTimeout(() => { if (UI.stale) paint(); }, 350);   // erst nach dem Klick, der das Feld verlassen hat
+    setTimeout(() => window.DTD.shared.quiet(fresh), 350);   // erst nach dem Klick, der das Feld verlassen hat
   });
   document.addEventListener("submit", e => {
     const f = e.target;

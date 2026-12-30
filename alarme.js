@@ -179,7 +179,7 @@
   window.DTD.alarmCount = () => alarms().length;
   window.DTD.alarmsHit = () => (S.get("stocks") ? alarms().filter(a => hit(a)) : []);
   let soon = 0;
-  const later = () => { clearTimeout(soon); soon = setTimeout(render, 60); };
+  const later = () => { clearTimeout(soon); soon = setTimeout(() => S.quiet(render), 60); };
   for (const ev of ["dtd:alarms", "dtd:reminders", "dtd:smart", "dtd:watch", "dtd:shared", "dtd:portfolio"]) window.addEventListener(ev, later);
   window.addEventListener("dtd:view", e => { if (e.detail === "watchlist") render(); });
   // Mit gesetzten Alarmen gleich nach dem Start prüfen

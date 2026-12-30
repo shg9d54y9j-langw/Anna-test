@@ -302,12 +302,13 @@
   function later() {
     if (queued || !started || !(shown("rechner") || shown("vermoegen"))) return;
     queued = true;
-    requestAnimationFrame(() => {
-      queued = false;
-      if (typing()) return;
-      remember(); paintNet(true);
-      for (const t of Object.keys(TOOLS)) paintTool(t);
-    });
+    requestAnimationFrame(() => window.DTD.shared.quiet(fresh));
+  }
+  function fresh() {
+    queued = false;
+    if (typing()) return;
+    remember(); paintNet(true);
+    for (const t of Object.keys(TOOLS)) paintTool(t);
   }
   function start() {
     const S = window.DTD.shared, first = !started;
@@ -375,7 +376,7 @@
     if (e.target.id !== "nwSpend") return;
     const v = num(e.target.value), db = read();
     if (v > 0) write({ ...db, spend: v });
-    setTimeout(paintNet, 0);
+    setTimeout(() => window.DTD.shared.quiet(paintNet), 0);
   });
   for (const ev of ["dtd:portfolio", "dtd:shared", "dtd:budget", "dtd:sparplan", "dtd:journal"]) window.addEventListener(ev, later);
   for (const ev of ["dtd:view", "dtd:net"]) window.addEventListener(ev, later);
