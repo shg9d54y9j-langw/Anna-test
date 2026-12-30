@@ -161,6 +161,10 @@ strong, b { font-weight: 620; }
 .down { color: var(--down); }
 .warn-text { color: var(--warn); font-weight: 600; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Nach einem Fingertipp oder Mausklick kein Rahmen um Knöpfe: Die App wählt den Knopf nach dem Neuzeichnen wieder an, und Safari würde ihn
+   umrahmen (data-by setzt app.js). Mit der Tastatur bleibt der Rahmen, Textfelder behalten ihn immer. */
+[data-by="tap"] :is(button, summary, a, [tabindex]):focus-visible, [data-by="tap"] .fold-btn:focus-visible::before { outline: none; }
+[data-by="tap"] .pt[aria-pressed="false"]:focus-visible > span { box-shadow: none; }
 .skip { position: absolute; left: -9999px; top: 8px; background: var(--ink); color: var(--on-ink); padding: 8px 12px; z-index: 100; font-weight: 600; border-radius: var(--r-sm); }
 .skip:focus { left: 12px; }
 .num, td.num, .when-date b, .pill, .w-note, .lc-clock { font-variant-numeric: tabular-nums; }
