@@ -7,7 +7,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
-const { showBots } = require('./helpers');
+const { showBots, text } = require('./helpers');
 const stocks = fs.readFileSync(path.join(__dirname, 'fixtures', 'stocks.json'), 'utf8');
 const NOW = '2026-11-11T12:00:00Z';   // Mittwoch
 const S = (id, label, updated, o = {}) => ({ id, label, updated, mode: 'work', warn: 20, stale: 30, cadence: 'Mo–Fr zweimal täglich', ...o });
@@ -54,7 +54,7 @@ const ALLOK = { ...STATUS, sources: STATUS.sources.slice(0, 1).concat(STATUS.sou
   let c = await chip(quiet);
   check(c.health === 'bad' && c.label === 'Kurse von Montag. Datenstand anzeigen – 1 Problem', `Bots verborgen: nur der ausgefallene Wechselkurs zählt (${JSON.stringify(c)})`);
   await quiet.click('.livechip'); await quiet.waitForTimeout(300);
-  check(!/Trend-Bot/.test(await quiet.$eval('#drawerBody', e => e.innerText)), 'Bots verborgen: kein Trend-Bot in der Übersicht');
+  check(!/Trend-Bot/.test(await text(quiet, '#drawerBody')), 'Bots verborgen: kein Trend-Bot in der Übersicht');
   await quiet.context().close();
 
   const p = await open(STATUS, { bots: true });
@@ -69,7 +69,7 @@ const ALLOK = { ...STATUS, sources: STATUS.sources.slice(0, 1).concat(STATUS.sou
   check(/Forschungsstand.*geprüft am 11\.11\.2026, nächste Prüfung 11\.12\.2026.*aktuell$/.test(rows[4]), 'Forschungsstand mit Prüftermin');
   const wf = await p.$$eval('#drawerBody .ds-list:nth-of-type(2) .ds-row', l => l.map(r => ({ t: r.innerText.replace(/\s+/g, ' '), href: (r.querySelector('a') || {}).href, rel: (r.querySelector('a') || {}).rel })));
   check(wf.length === 1 && /Trend-Bot/.test(wf[0].t) && wf[0].href === 'https://github.com/x/y/actions/runs/1' && /noopener/.test(wf[0].rel), 'fehlgeschlagener Lauf mit Link zum Protokoll');
-  check(/^Die App rechnet mit Kursen von Montag um \d\d:\d\d Uhr\. Neue kommen an Börsentagen meist zweimal.*Mindestens eine Auswertung ist ausgefallen/s.test(await p.$eval('#drawerBody', e => e.innerText)), 'oben steht, von wann die Kurse sind, dann die Zusammenfassung');
+  check(/^Die App rechnet mit Kursen von Montag um \d\d:\d\d Uhr\. Neue kommen an Börsentagen meist zweimal.*Mindestens eine Auswertung ist ausgefallen/s.test(await text(p, '#drawerBody')), 'oben steht, von wann die Kurse sind, dann die Zusammenfassung');
   try { await (await p.$('#drawer')).screenshot({ path: `${out}/status-drawer.png` }); } catch { /* Bildschirmfoto nur zur Ansicht */ }
   await p.keyboard.press('Escape'); await p.waitForTimeout(500);
   check(await p.$eval('#drawer', e => e.hidden), 'Escape schließt die Übersicht');
@@ -81,17 +81,17 @@ const ALLOK = { ...STATUS, sources: STATUS.sources.slice(0, 1).concat(STATUS.sou
   // status.json kennt nur die Kurse von vorgestern, geladen sind aber schon neuere: Dann zählt der neuere Stand
   const late = { ...ALLOK, sources: ALLOK.sources.map(s => (s.id === 'stocks' ? { ...s, updated: '2026-11-09T22:00:00Z' } : s)).filter(s => s.id !== 'fx') };
   const [oldP, newP] = await Promise.all([open(late), open(late, { hash: 'datenstand', data: stocks.replace(/"updated":\s*"[^"]+"/, '"updated":"2026-11-11T11:40:00Z"') })]);
-  const row = await newP.$eval('#drawerBody .ds-row', e => e.innerText.replace(/\s+/g, ' '));
+  const row = await text(newP, '#drawerBody .ds-row');
   check(await dot(oldP) === 'rot' && await dot(newP) === 'grün' && /zuletzt vor 20 Min\..*aktuell$/.test(row), `Kurse neuer als status.json: der neuere Stand zählt (${await dot(oldP)} → ${await dot(newP)}, „${row}“)`);
   await Promise.all([oldP, newP].map(q => q.context().close()));
   // Adresse #datenstand öffnet direkt (z. B. aus der Handy-Meldung)
   const h = await open(ALLOK, { hash: 'datenstand', width: 360 });
-  check(await h.$eval('#drawer', e => !e.hidden) && /Alle Auswertungen sind aktuell/.test(await h.$eval('#drawerBody', e => e.innerText)), '#datenstand öffnet die Übersicht');
+  check(await h.$eval('#drawer', e => !e.hidden) && /Alle Auswertungen sind aktuell/.test(await text(h, '#drawerBody')), '#datenstand öffnet die Übersicht');
   check(await h.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.getElementById('drawer').scrollWidth <= innerWidth), 'Handy 360 px: Übersicht passt');
   // ohne status.json
   const n = await open(null);
   await n.click('.livechip'); await n.waitForTimeout(400);
-  check(/noch nicht verfügbar/.test(await n.$eval('#drawerBody', e => e.innerText)) && (await chip(n)).health === 'unknown' && /gerade nicht abrufbar/.test((await chip(n)).label) && await dot(n) === 'grau', 'ohne Datenstand: klarer Hinweis, Punkt bleibt grau');
+  check(/noch nicht verfügbar/.test(await text(n, '#drawerBody')) && (await chip(n)).health === 'unknown' && /gerade nicht abrufbar/.test((await chip(n)).label) && await dot(n) === 'grau', 'ohne Datenstand: klarer Hinweis, Punkt bleibt grau');
 
   // Von wann sind die Kurse? Jedes Alter, schmal und breit: richtiger Text, Kopfzeile einzeilig
   const stand = [['2026-11-16T14:50:00Z', '15:50', 'Kurse 15:50'], ['2026-11-15T21:16:00Z', 'gestern', 'Kurse gestern'], ['2026-11-12T19:24:00Z', 'Do', 'Kurse Do'], ['2026-11-06T19:24:00Z', '6.11.', 'Kurse 6.11.']];
@@ -104,7 +104,7 @@ const ALLOK = { ...STATUS, sources: STATUS.sources.slice(0, 1).concat(STATUS.sou
   check(!got.some(Boolean), `Kurszeit in der Kopfzeile: heute, gestern, Wochentag, Datum – einzeilig (${got.filter(Boolean).join(' | ') || 'alle 12 Fälle'})`);
   // Aktienseite: US-Kurs mitten im Handel ist kein Schlusskurs, der Xetra-Kurs nach Börsenschluss schon
   const mid = JSON.parse(stocks); mid.updated = '2026-11-16T17:40:00Z'; mid.items.forEach(x => { x.asOf = '2026-11-16'; });
-  const kurs = async sym => { const q = await open(ALLOK, { hash: `aktie/${sym}`, wait: 700, now: '2026-11-16T18:00:00Z', data: JSON.stringify(mid) }); const t = await q.$eval('.stock-head', e => e.innerText); await q.context().close(); return (/(?:Schlusskurs|Kurs) vom [^.]+\.[^.]*\./.exec(t) || [t.slice(0, 200)])[0]; };
+  const kurs = async sym => { const q = await open(ALLOK, { hash: `aktie/${sym}`, wait: 700, now: '2026-11-16T18:00:00Z', data: JSON.stringify(mid) }); const t = await text(q, '.stock-head'); await q.context().close(); return (/(?:Schlusskurs|Kurs) vom [^.]+\.[^.]*\./.exec(t) || [t.slice(0, 200)])[0]; };
   const [us, de] = await Promise.all([kurs('AAPL'), kurs('SAP.DE')]);
   check(us === 'Kurs vom 16. November, kurz vor 18:40 Uhr.' && de === 'Schlusskurs vom 16. November.', `Aktienseite: „${us}“ und „${de}“`);
 

@@ -6,7 +6,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
-const { openRows } = require('./helpers');
+const { openRows, text: textOf } = require('./helpers');
 const stocks = fs.readFileSync(path.join(__dirname, 'fixtures', 'stocks.json'), 'utf8');
 const fxBody = fs.readFileSync(path.join(process.env.FIXTURES_TMP || '/tmp/rojko-fixtures', 'fx.json'), 'utf8');
 const FX = JSON.parse(fxBody), ST = JSON.parse(stocks);
@@ -45,7 +45,7 @@ const eur = (v, sign) => `${sign ? (v < 0 ? '−' : v > 0 ? '+' : '±') : v < 0 
   await p.waitForSelector('#pfRisk', { timeout: 15000 });
   // warten, bis die Tabelle wirklich offen dasteht: Solange die Karte noch zu ist, liefert innerText den Text ohne Abstände
   await p.waitForFunction(() => { const t = document.querySelector('#pfRisk table'); return t && t.getClientRects().length && /€/.test(t.innerText); }, null, { timeout: 15000 }).catch(() => null);
-  const text = () => p.$eval('#pfRisk', e => e.innerText.replace(/\s+/g, ' '));
+  const text = () => textOf(p, '#pfRisk');
 
   // Erwartung: Wert aller Positionen in Euro, Verluste bis zur Marke (AAPL: Stop über dem Kurs zählt nicht; unter der Verkaufslinie und ETF auch nicht)
   const total = 10 * last('NVDA') / rN + 4 * last('SAP.DE') + 20 * last('KO') / rN + 5 * last('AAPL') / rN + extra.reduce((a, h) => a + h.qty * last(h.sym) / rN, 0);
@@ -58,7 +58,7 @@ const eur = (v, sign) => `${sign ? (v < 0 ? '−' : v > 0 ? '+' : '±') : v < 0 
   check(t.includes(`Verlust, wenn alle greifen ${eur(sum, true)}`), `Summe der Verluste bis zum Ausstieg ${eur(sum, true)}`);
   check(t.includes(`Anteil am Depot ${de(-sum / total * 100, 1)} %`), `Anteil am Depot ${de(-sum / total * 100, 1)} %`);
   check(new RegExp(`Am meisten: .{2,40} ${de(-most[1] / total * 100, 1)} %`).test(t), `größtes Einzelrisiko benannt: ${most[0]} ${de(-most[1] / total * 100, 1)} %`);
-  const rowOf = async sym => p.$eval(`#pfRisk tbody tr:has([data-open="${sym}"])`, e => e.innerText.replace(/\s+/g, ' ')).catch(() => '');
+  const rowOf = sym => textOf(p, `#pfRisk tbody tr:has([data-open="${sym}"])`);
   const nvRow = await rowOf('NVDA');
   check(nvRow.includes(eur(lossNv, true)), `NVDA: Verlust bis zum eigenen Stop ${eur(lossNv, true)} (${nvRow})`);
   check(/Ihr Stop/.test(nvRow), 'NVDA: die Marke heißt „Ihr Stop“');
@@ -82,7 +82,7 @@ const eur = (v, sign) => `${sign ? (v < 0 ? '−' : v > 0 ? '+' : '±') : v < 0 
 
   // Karten: Einschätzung, Marke und Hinweise sagen dasselbe
   await p.evaluate(() => { location.hash = '#portfolio'; }); await openRows(p); await p.waitForTimeout(300);
-  const cardOf = id => p.$eval(`#portfolioBody details.pf-card[data-id="${id}"]`, e => e.textContent.replace(/\s+/g, ' '));
+  const cardOf = id => p.evaluate(id => document.querySelector(`#portfolioBody details.pf-card[data-id="${id}"]`).textContent.replace(/\s+/g, ' '), id);
   const cE = await cardOf('e'), cF = await cardOf('f'), cC = await cardOf('c');
   check(/Verkauf prüfen/.test(cE) && cE.includes('unter der Verkaufslinie (200-Tage-Schnitt,') && /Stop, falls Sie halten/.test(cE) && !/Unter der Verkaufslinie \(200-Tage-Schnitt\) – Verkauf prüfen/.test(cE), 'unter der Verkaufslinie: ein Satz, kein doppelter Hinweis');
   check(/Stop vom Kauf/.test(cF) && /bis der Stop vom Kauf greift/.test(cF) && /(Halten|Laufen lassen)/.test(cF), 'junger Kauf: halten bis zum Stop vom Kauf');

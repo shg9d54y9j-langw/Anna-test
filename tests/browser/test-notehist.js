@@ -1,6 +1,7 @@
 // Browser-Test (Playwright) – läuft in der Rechenkontrolle über tests/browser/run.sh
 // Notenverlauf, Vorlage „Aufsteiger“, Alarm bei Notenwechsel. node test-notehist.js <port> <ausgabe>
 const { chromium } = require('playwright');
+const { text } = require('./helpers');
 const fs = require('fs');
 const path = require('path');
 // Testdaten: feste Dateien in tests/browser/fixtures, abgeleitete aus make-fixtures.mjs (FIXTURES_TMP)
@@ -33,7 +34,7 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
   await p.waitForFunction(() => window.DTD.stockData && window.DTD.stockData());
   await p.evaluate(() => window.DTD.openStock('NVDA'));
   await p.waitForSelector('#skNote .nt-hist', { timeout: 15000 }).catch(() => null);
-  const hist = await p.$eval('#skNote .nt-hist', e => e.innerText.replace(/\s+/g, ' ')).catch(() => '');
+  const hist = await text(p, '#skNote .nt-hist');
   console.log('  ', hist);
   check(new RegExp(`vor 1 Monat ${notes.NVDA - 27} · vor 1 Woche ${notes.NVDA - 7} · heute ${notes.NVDA} ▲ \\+27`).test(hist), 'NVDA: Verlauf mit +27 zum Vormonat');
   await p.goto(`http://localhost:${port}/#screener`); await p.waitForSelector('#toolsBody [data-preset="risers"]', { timeout: 15000 });
@@ -43,7 +44,7 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
   const head = await p.$$eval('#toolsBody [data-section="Screener"] thead th', l => l.map(x => x.textContent.trim()));
   check(head.some(h => /Δ Note/.test(h)), 'Spalte „Δ Note“');
   await p.goto(`http://localhost:${port}/#hinweise`); await p.waitForSelector('#hinweise', { timeout: 15000 }); await p.waitForTimeout(800);
-  const al = await p.$eval('#hinweise', e => e.innerText.replace(/\s+/g, ' ')).catch(() => '');
+  const al = await text(p, '#hinweise');
   check(/AMD[^]*Gesamtnote fiel unter 40 \(vorher 45, jetzt 38\)/.test(al), 'Alarm: AMD fiel unter 40');
   check(/KO[^]*Gesamtnote stieg über 80 \(vorher 78/.test(al), 'Alarm: KO stieg über 80');
   // Ohne Verlaufsdatei: kein Fehler, kein Verlauf

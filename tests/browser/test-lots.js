@@ -3,7 +3,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
-const { allOpen, openRows, tap } = require('./helpers');
+const { allOpen, openRows, tap, text } = require('./helpers');
 // Testdaten: feste Dateien in tests/browser/fixtures, abgeleitete aus make-fixtures.mjs (FIXTURES_TMP)
 const FX = { 'stocks-2053.json': 'stocks.json', 'fund-cty.json': 'fund.json', 'swing-2053.json': 'swing.json', 'fund-earn.json': 'fund-earn.json' };
 const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(process.env.FIXTURES_TMP || '/tmp/rojko-fixtures', n));
@@ -24,7 +24,7 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
   p.on('dialog', d => { dialogs.push(d.message()); d.accept(); });
   await p.goto(`http://localhost:${port}/#portfolio`, { waitUntil: 'load' });
   await p.waitForSelector('.pf-card[data-id="p1"]', { timeout: 15000 });
-  const card = () => p.$eval('.pf-card[data-id="p1"] .pf-nums', e => e.innerText.replace(/\s+/g, ' ')).catch(() => 'weg');
+  const card = async () => (await text(p, '.pf-card[data-id="p1"] .pf-nums')) || 'weg';
   const toastText = () => p.evaluate(() => [...document.querySelectorAll('.toast')].map(t => t.innerText.replace(/\s+/g, ' ')).join(' | '));
   async function trade(kind, q, price, d) {
     await openRows(p, '.pf-card[data-id="p1"]');
@@ -63,7 +63,7 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
   check((await card()) === 'weg' && j2.length === 2 && j2[1].in === 168.75 && j2[1].qty === 20, `Ganz verkauft: Position weg, Journal ${JSON.stringify(j2[1])}`);
   // Steuer-Schätzer sieht die Verkäufe
   await p.evaluate(() => { location.hash = 'journal'; }); await p.waitForTimeout(500);
-  const tax = await p.$eval('#pfTax', e => e.innerText.replace(/\s+/g, ' ')).catch(() => '');
+  const tax = await text(p, '#pfTax');
   check(/2026/.test(tax) && /2 /.test(tax), `Steuer-Schätzer: ${tax.slice(0, 160)}`);
   await p.evaluate(() => { location.hash = 'portfolio'; }); await p.waitForTimeout(500);
   // gleiche Aktie zweimal eintragen → Nachkauf zusammenführen

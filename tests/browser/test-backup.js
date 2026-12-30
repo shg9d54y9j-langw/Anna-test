@@ -72,7 +72,7 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
   const B = await ctxPage(null, { width: 390, height: 844 });
   await B.p.goto(`http://localhost:${port}/#pfBackup`, { waitUntil: 'load' });
   await B.p.waitForSelector('#pfBackup:not(.is-folded) [data-act="restore"]', { timeout: 10000 }).catch(() => null);
-  check(/In diesem Browser ist noch nichts gespeichert/.test(await B.p.$eval('#pfBackup', e => e.innerText).catch(() => '')), 'Leerer Browser: „noch nichts gespeichert“');
+  check(/In diesem Browser ist noch nichts gespeichert/.test(await text(B.p, '#pfBackup')), 'Leerer Browser: „noch nichts gespeichert“');
   let dialogText = '';
   B.p.on('dialog', d => { dialogText = d.message(); d.accept(); });
   const [fc] = await Promise.all([B.p.waitForEvent('filechooser'), B.p.click('#pfBackup [data-act="restore"]')]);

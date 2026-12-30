@@ -5,7 +5,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
-const { allOpen } = require('./helpers');
+const { allOpen, text } = require('./helpers');
 const stocks = fs.readFileSync(path.join(__dirname, 'fixtures', 'stocks.json'), 'utf8');
 const T = (ts, sym, dir, i, o, q, note = '') => ({ id: `j${ts}${sym}`, ts, date: '', sym, dir, in: i, out: o, qty: q, note });
 const JOURNAL = [
@@ -39,7 +39,7 @@ const JOURNAL = [
     return p;
   }
   const p = await page(JOURNAL);
-  const t = await p.$eval('#jInsights', e => e.innerText.replace(/\s+/g, ' '));
+  const t = await text(p, '#jInsights');
   console.log('  ', t.slice(0, 600));
   check(/11 Trades/.test(t), '11 Trades ausgewertet');
   check(/Erwartungswert je Trade \+1,64 \$/.test(t), 'Erwartungswert +1,64 $ (18 $ in 11 Trades)');
@@ -61,11 +61,11 @@ const JOURNAL = [
   // neuer Trade → sofort neu gerechnet
   await p.fill('#jSym', 'NVDA'); await p.selectOption('#jDir', 'Long'); await p.fill('#jIn', '100'); await p.fill('#jOut', '120'); await p.fill('#jQty', '1');
   await p.click('#jForm button[type="submit"]'); await p.waitForTimeout(400);
-  check(/12 Trades/.test(await p.$eval('#jInsights', e => e.innerText)), 'neuer Trade: sofort 12 Trades');
+  check(/12 Trades/.test(await text(p, '#jInsights')), 'neuer Trade: sofort 12 Trades');
   check(await p.evaluate(() => { const j = JSON.parse(localStorage.getItem('daytrade-journal-v1')); return j[j.length - 1].cur === 'EUR' && document.getElementById('jMoney').value === 'EUR'; }), 'von Hand eingetragen: Kurse in Euro, wie Trade Republic sie zeigt');
 
   const few = await page(JOURNAL.slice(0, 3));
-  check(/Ab 5 abgeschlossenen Trades/.test(await few.$eval('#jInsights', e => e.innerText)), 'unter 5 Trades: Hinweis statt Auswertung');
+  check(/Ab 5 abgeschlossenen Trades/.test(await text(few, '#jInsights')), 'unter 5 Trades: Hinweis statt Auswertung');
 
   check(!errs.length, `Keine Skriptfehler${errs.length ? ': ' + errs.join(' | ') : ''}`);
   await b.close();

@@ -8,6 +8,7 @@
 // Trade-Republic-Import ersetzt nur dessen Einträge, ein dort ganz verkaufter Wert behält die Scalable-Käufe.
 // node test-trimport.js <port> <ausgabe>
 const { chromium } = require('playwright');
+const { text } = require('./helpers');
 const fs = require('fs');
 const path = require('path');
 const base = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'stocks.json'), 'utf8'));
@@ -96,7 +97,7 @@ const CSV_DE = '﻿' + [
   check(row('Apple').sym === 'AAPL' && /0,50/.test(row('Apple').text), `Apple → AAPL, 0,5 Stück aus dem Sparplan (${row('Apple').sym})`);
   check(row('OMV').sym === 'OMV.VI' && row('OMV').on, `OMV (nicht bei eToro) → OMV.VI (${row('OMV').sym})`);
   check(/verkauft/.test(row('SAP').text) && !row('SAP').on, 'SAP ganz verkauft: nicht ausgewählt');
-  const body = await p.$eval('#drawerBody', e => e.innerText.replace(/\s+/g, ' '));
+  const body = await text(p, '#drawerBody');
   check(/2 Zeilen übersprungen/.test(body) && /nur in diesem Browser/.test(body), `Einzahlung und Dividende übersprungen, Hinweis „nur im Browser“ (${(body.match(/[^.]*übersprungen[^.]*/) || [''])[0].slice(0, 120)})`);
   check(await p.evaluate(() => !document.querySelector('#drawerBody img, #drawerBody .xss-canary')), 'präparierter Name bleibt Text');
   try { await (await p.$('#drawer')).screenshot({ path: `${out}/trimport.png` }); } catch { /* Bildschirmfoto nur zur Ansicht */ }
@@ -114,10 +115,10 @@ const CSV_DE = '﻿' + [
   check(!pf.some(h => h.sym === 'SAP.DE') && pf.some(h => h.sym === 'KO') && pf.filter(h => h.sym === 'NVDA').length === 1, 'SAP nicht übernommen, KO bleibt, NVDA nur einmal');
   const undo = await p.evaluate(() => JSON.parse(localStorage.getItem('dtd-restore-undo') || 'null'));
   check(undo && /NVDA/.test(undo.data['dtd-portfolio']) && /KO/.test(undo.data['dtd-portfolio']) && /Trade Republic/.test(undo.from), 'bisheriger Stand für „Rückgängig“ aufgehoben');
-  const toasts = await p.$eval('#toasts', e => e.innerText.replace(/\s+/g, ' ')).catch(() => '');
+  const toasts = await text(p, '#toasts');
   check(/3 Wert\(e\) aus Trade Republic übernommen, 1 ersetzt/.test(toasts) && /Nicht ausgewählt: 1/.test(toasts), `Meldung nennt Übernommenes und Ausgelassenes (${toasts.slice(0, 160)})`);
   const cards = await p.$$eval('#portfolio [data-id], #portfolio .pf-card', l => l.length).catch(() => 0);
-  const back = await p.$eval('#pfImport .bd-undo', e => e.innerText.replace(/\s+/g, ' ')).catch(() => '');
+  const back = await text(p, '#pfImport .bd-undo');
   check(cards >= 4 && /^Zuletzt übernommen: .*Trade Republic.* Rückgängig$/.test(back) && await p.$('#pfImport [data-act="undo-restore"]').then(Boolean), `Depot zeigt die Werte, „Rückgängig“ steht gleich beim Import (${cards} · ${back})`);
 
   // 4) Scalable Capital: Depot erkannt, Storno zählt nicht, mit Trade Republic zusammengeführt – ohne Rückfrage
@@ -134,7 +135,7 @@ const CSV_DE = '﻿' + [
   check(dialogs.length === nDialogs && nv2 && nv2.qty === 20 && nv2.lots.length === 3 && nv2.lots.filter(l => l.s === 'sc').length === 1 && nv2.lots.filter(l => l.s === 'tr').length === 2 && ap2 && ap2.qty === 1.5,
     `NVDA aus beiden Depots: 15 + 5 = ${nv2 && nv2.qty} Stück, Apple 0,5 + 1 = ${ap2 && ap2.qty}, keine Rückfrage`);
   check(nv2 && nv2.note === 'Trade Republic + Scalable Capital · US67066G1040' && pf2.filter(h => h.sym === 'NVDA').length === 1, `eine Position je Wert, Notiz nennt beide Depots (${nv2 && nv2.note})`);
-  const toast2 = await p.$eval('#toasts', e => e.innerText.replace(/\s+/g, ' ')).catch(() => '');
+  const toast2 = await text(p, '#toasts');
   check(/2 Wert\(e\) aus Scalable Capital übernommen, 2 mit einem anderen Depot zusammengeführt/.test(toast2), `Meldung: zusammengeführt (${toast2.slice(-200)})`);
 
   // 5) Neuer Trade-Republic-Export: ersetzt nur dessen Einträge; NVIDIA dort ganz verkauft → nur die Scalable-Käufe bleiben
