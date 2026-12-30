@@ -193,6 +193,86 @@ const plain = x => JSON.parse(JSON.stringify(x));
   ok(B.ruleOf("Neuester") === "food" && B.ruleOf("Trafik Huber") === null, "über 400 gelernte Namen: das Älteste fällt weg, das Neueste bleibt");
 }
 
+// ---------- 1c. Haushaltsbuch: bis zum Gehalt, Kontostand, Tempo, Umschichten, Kündigung, eigene Kategorien, Umbenennen ----------
+{
+  const { D, mem, at } = site(["budget.js"], { now: "2026-12-14T10:00:00" }), B = D.budget, db = () => JSON.parse(mem["dtd-budget"]), cat = (a, id) => a.cats.find(c => c.id === id);
+  const fix = (t, a, c, n, day, every = 1, from = "2026-12") => B.addFix({ t, a, c, n, day, every, from }).fix;
+  const pay = fix("in", 2300, "gehalt", "Gehalt", 28), rent = fix("out", 780, "wohnen", "Miete", 1), nf = fix("out", 13.99, "abo", "Netflix", 9), ins = fix("out", 312, "health", "Haushaltsversicherung", 12, 12, "2027-01");
+  fix("in", 60, "neben", "Nachhilfe", 20); fix("out", 200, "save", "Sparplan", 31);
+  // Gehaltstag: das Gehalt, nicht die Nachhilfe; am Gehaltstag selbst zählt schon der nächste
+  same([B.payday().d, B.payday().a], ["2026-12-28", 2300], "nächster Gehaltstag aus den Fixkosten, Kleines zählt nicht");
+  same(plain(B.ahead("2027-01-31")).map(f => [f.d.slice(2), f.n]), [["26-12-20", "Nachhilfe"], ["26-12-28", "Gehalt"], ["26-12-31", "Sparplan"], ["27-01-01", "Miete"], ["27-01-09", "Netflix"], ["27-01-12", "Haushaltsversicherung"], ["27-01-20", "Nachhilfe"], ["27-01-28", "Gehalt"], ["27-01-31", "Sparplan"]], "Fälliges der Reihe nach über den Jahreswechsel");
+  same(plain(B.upcoming()).map(f => f.n), ["Nachhilfe", "Gehalt", "Sparplan"], "im laufenden Monat nur bis Monatsende");
+  let o = B.outlook();
+  ok(o.days === 14 && o.out === 0 && o.inc === 60 && o.free === null && o.bal === null, `bis zum Gehalt: 14 Tage, 60 € kommen noch, ohne Kontostand keine Zahl für „frei“ (${JSON.stringify([o.days, o.out, o.inc, o.free])})`);
+  at("2026-12-29T18:00:00"); B.runFixed();
+  B.setBalance(1500); B.setOpt({ buf: 100 });
+  o = B.outlook();
+  ok(o.pay.d === "2027-01-28" && o.days === 30 && Math.abs(o.out - (200 + 780 + 13.99 + 312)) < 1e-9 && o.inc === 60 && Math.abs(o.free - (1500 + 60 - 1305.99 - 100)) < 1e-9, `nach dem Gehalt: alles bis 28. Jänner, Puffer abgezogen (${o.free})`);
+  // Was nach dem Kontostand dazukommt, zählt mit – was davor war, steckt schon drin
+  at("2026-12-29T18:05:00"); B.add({ t: "out", a: 40, c: "food", n: "Billa", d: "2026-12-29" }); B.add({ t: "out", a: 25, c: "food", n: "Hofer", d: "2026-12-27" });
+  B.addMany([{ t: "out", a: 9, c: "out", n: "Bank", d: "2026-12-29", h: "abc12345" }]);
+  ok(B.balance().v === 1460 && B.balance().n === 1, `Kontostand: neue Ausgabe von heute zählt, Nachgetragenes und Eingelesenes vom selben Tag nicht (${B.balance().v})`);
+  at("2027-01-02T09:00:00"); B.runFixed();
+  ok(B.balance().v === 1460 - 200 - 780, `Kontostand läuft mit den Fixkosten mit (${B.balance().v})`);
+  ok(Math.abs(B.outlook().out - (13.99 + 312)) < 1e-9 && Math.abs(B.outlook().free - (480 + 60 - 325.99 - 100)) < 1e-9, "Gebuchtes ist vom Konto weg und steht nicht mehr in der Vorschau");
+  B.setOpt({ bal: null, buf: 0 }); ok(B.balance() === null && !("buf" in B.opt()), "Kontostand und Puffer entfernt");
+  // Rücklage für seltene Zahlungen
+  same([B.reserve().list.length, B.reserve().v], [1, 26], "Jahresbetrag 312 €: 26 € im Monat zurücklegen");
+  // Gekündigt: Am letzten Tag des Vertrags wird nicht mehr gebucht, danach fällt jede Abbuchung auf
+  B.updateFix(nf.id, { to: "2027-02-09" });
+  same(plain(B.ahead("2027-06-30")).filter(f => f.n === "Netflix").map(f => f.d), ["2027-01-09"], "gekündigt zum 9. Februar: nur noch die Abbuchung im Jänner");
+  at("2027-02-11T09:00:00"); B.runFixed();
+  ok(B.list().filter(e => e.n === "Netflix").map(e => e.d).join() === "2027-01-09,2026-12-09" && !B.fixed().some(f => f.n === "Netflix") && B.fixed(true).some(f => f.n === "Netflix" && f.over), "beendeter Vertrag bucht nicht mehr und steht nicht mehr bei den Fixkosten");
+  ok(B.fixFor({ t: "out", a: 13.99, n: "Netflix", d: "2027-02-10" }) === null, "eine Abbuchung danach gehört nicht mehr zu den Fixkosten");
+  B.add({ t: "out", a: 13.99, c: "abo", n: "Netflix", d: "2027-02-10" });
+  same(plain(B.checks("2027-02")).map(c => [c.kind, c.n, c.to]), [["ended", "Netflix", "2027-02-09"]], "trotz Kündigung abgebucht: gemeldet");
+  B.update(B.checks("2027-02")[0].id, { y: 1 }); ok(!B.checks("2027-02").length, "„Passt so“ gilt auch hier");
+  B.updateFix(nf.id, { to: "" }); ok(B.fixed().some(f => f.n === "Netflix"), "Kündigung zurückgenommen");
+}
+{
+  // Tempo: Alltag gegen gleichmäßig verteilt; der Abstand zum Ende ist genau „noch frei“
+  const { D, mem, at } = site(["budget.js"], { now: "2026-12-11T10:00:00" }), B = D.budget, cat = (a, id) => a.cats.find(c => c.id === id);
+  const put = l => B.addMany(l.map(([d, a, c, n, x = {}]) => ({ d, t: "out", a, c, n, ...x })));
+  B.addFix({ t: "in", a: 2000, c: "gehalt", n: "Gehalt", day: 1, every: 1, from: "2026-12" }); B.addFix({ t: "out", a: 700, c: "wohnen", n: "Miete", day: 2, every: 1, from: "2026-12" });
+  put([["2026-12-03", 60, "food", "Billa"], ["2026-12-05", 30, "out", "Kaffeehaus"], ["2026-12-05", 20, "food", "Hofer", { r: 1 }], ["2026-12-10", 90, "shop", "Zalando"], ["2026-12-04", 120, "wohnen", "Strom"]]);
+  let an = B.analyze(), t = B.tempo(an);
+  same(plain(t.pts), [0, 0, 60, 60, 70, 70, 70, 70, 70, 160, 160], "Verlauf des Alltags ohne Miete und Strom, Erstattung abgezogen");
+  ok(t.v === 160 && Math.abs(t.plan - t.v - an.free.v) < 1e-9 && t.by === "free" && Math.abs(t.diff - (1180 * 11 / 31 - 160)) < 1e-9, `Abstand zum Plan ist „noch frei“ (${t.plan}, ${an.free.v}, ${t.diff})`);
+  B.setOpt({ buf: 150 }); an = B.analyze(); ok(an.free.v === 2000 - 700 - 120 - 160 - 150 && an.free.buf === 150 && B.tempo(an).plan === 1030, "Puffer bleibt außen vor, auch beim Tempo");
+  // Umschichten: nur für diesen Monat, nie mehr als übrig ist, das eigentliche Limit bleibt
+  B.setLimit("shop", 60); B.setLimit("food", 200); B.setLimit("out", 40);
+  an = B.analyze();
+  ok(cat(an, "shop").over && cat(an, "shop").left === -30, "Shopping 30 € über dem Limit");
+  same(plain(B.spare(an)).map(s => [s.id, s.v]), [["food", 160], ["out", 10]], "Ausgleich möglich aus Lebensmittel und Auswärts essen");
+  ok(!B.move("out", "shop", 40) && !B.move("mobil", "shop", 5) && !B.move("shop", "shop", 5) && B.move("food", "shop", 30), "umgeschichtet nur aus Kategorien mit Limit und nicht das ganze Limit");
+  an = B.analyze();
+  ok(!cat(an, "shop").over && cat(an, "shop").limit === 90 && cat(an, "shop").set === 60 && cat(an, "food").limit === 170 && B.limits().shop === 60, "30 € von Lebensmittel: beide Limits für diesen Monat angepasst");
+  at("2027-01-05T10:00:00"); ok(!B.analyze().cats.find(c => c.id === "shop").moved && cat(B.analyze("2026-12"), "shop").moved === 30, "im nächsten Monat gilt wieder das eigentliche Limit");
+  at("2026-12-11T10:00:00"); B.unmove("shop"); ok(cat(B.analyze(), "food").limit === 200 && !B.movesOf("food").length, "Umschichten zurückgenommen");
+  // Eigene Kategorie: Stichwort, Limit, Fixkosten; gelöscht zählt alles zu Sonstiges
+  const id = B.addOwn("Haustier", "need");
+  ok(/^u/.test(id) && B.CATS[id].n === "Haustier" && Object.keys(B.CATS).slice(-3).join() === `${id},other,save` && B.addOwn("haustier") === id && B.addOwn("Mobilität") === "mobil" && B.addOwn(" <b> ") !== "" && B.own().length === 2, "eigene Kategorie angelegt, gleicher Name nicht doppelt");
+  B.removeOwn(B.own()[1].id);
+  same(plain(B.parse("Haustier 30")).map(e => [e.c, e.sure]), [[id, true]], "ihr Name wird beim Eintragen erkannt");
+  for (const e of B.parse("Haustier 30")) B.add(e);
+  B.setLimit(id, 25); an = B.analyze();
+  ok(cat(an, id).sum === 30 && cat(an, id).over && cat(an, id).ref === null && an.flags.some(f => f.id === id && /über dem Limit/.test(f.text) && f.tip), "eigene Kategorie wird mit dem eigenen Limit verglichen");
+  ok(B.updateOwn(id, { n: "Hund" }) && B.CATS[id].n === "Hund" && !B.updateOwn(id, { n: "Sonstiges" }), "umbenannt, aber nicht auf einen vorhandenen Namen");
+  ok(B.removeOwn(id) && !B.CATS[id] && B.list().find(e => e.n === "Haustier").c === "other" && !B.limits()[id], "gelöscht: Einträge zählen zu „Sonstiges“");
+  // Umbenennen gilt für alle gleichen Namen und beim nächsten Mal
+  put([["2026-12-08", 11, "food", "BILLA DANKT 0012"], ["2026-12-09", 12, "food", "BILLA DANKT 4711"]]);
+  const old = B.rename("BILLA DANKT 0012", "Billa");
+  ok(old.length === 2 && B.list().filter(e => e.n === "Billa").length === 3 && B.nameFor("BILLA DANKT 99") === "Billa" && B.nameFor("Spar") === "Spar", "beide umbenannt und für das nächste Einlesen gemerkt");
+  B.put(old); ok(B.list().filter(e => e.n === "Billa").length === 1 && B.nameFor("BILLA DANKT 99") === "BILLA DANKT 99", "Umbenennen zurückgenommen");
+  // Absetzbar: bleibt am Eintrag, wird gefunden und steht in der Excel-Datei
+  const e = B.list().find(x => x.n === "Zalando"); B.update(e.id, { x: 1 });
+  ok(B.find("absetzbar 2026").items.length === 1 && /"absetzbar"/.test(B.csv(B.list())) && B.list().find(x => x.id === e.id).x === 1, "„absetzbar“ gemerkt, gefunden und in der Datei");
+  // Kaputte Einstellungen richten nichts an
+  mem["dtd-budget"] = JSON.stringify({ v: 2, items: [{ id: "b12345", d: "2026-12-01", t: "out", a: 5, c: "uxxxx", n: "x" }], set: { bal: { v: "NaN", at: -1 }, buf: -5 }, own: [{ id: "save", n: "Böse" }, { id: "u12345", n: "<i>Gut</i>" }], names: { a: 1, "billa dankt": "<img>" }, moves: [{ m: "2026-12", from: "food", to: "nix", v: 5 }], fix: [{ id: "f12345", t: "out", a: 5, c: "abo", n: "A", day: 1, every: 1, from: "2026-12", to: "bald" }] });
+  ok(B.list()[0].c === "other" && JSON.stringify(B.opt()) === "{}" && B.own().length === 1 && B.own()[0].n === "iGut/i" && B.CATS.save.n === "Sparen & Investieren" && !B.movesOf("food").length && !("to" in B.fixed()[0]), "unbrauchbare Angaben werden verworfen");
+}
+
 // ---------- 2. Kontoauszug ----------
 {
   const { D } = site(["budget.js", "trimport.js", "budget-import.js"], { now: "2026-12-28T10:00:00", extra: { $: () => null, openDrawer() {}, closeDrawer() {} } }), I = D.budgetImport;
