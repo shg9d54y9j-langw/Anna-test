@@ -2039,6 +2039,7 @@ details.card:not([open]):hover { background: var(--surface-2); }
 .bk-left { position: absolute; left: 0; width: 7px; display: flex; flex-direction: column; gap: 2px; }
 .bk-left i { border-radius: 3px; background: var(--up); }
 .bk-left i.short { background: var(--gold); }
+.bk-left i.plain { background: var(--muted); }
 .bk-river svg:not(.ci) { grid-column: 2; display: block; width: 100%; height: 100%; }
 .bk-river path.bf-out { fill: var(--accent); opacity: .15; }
 .bk-river path.bf-save { fill: var(--up); opacity: .22; }

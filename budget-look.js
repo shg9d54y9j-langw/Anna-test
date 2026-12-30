@@ -72,7 +72,7 @@
     if (r.save > 0) right.push({ id: "save", n: "Gespart", v: r.save, k: "save" });
     const back = -r.cats.reduce((a, c) => a + Math.min(0, c.v), 0), rest = r.in - r.out - r.save;
     if (r.in > 0 && rest >= 1) right.push({ id: "", n: r.running ? "Noch da" : "Übrig", v: rest, k: "free" });
-    const left = r.in > 0 ? Object.entries(r.inc).sort((a, b) => b[1] - a[1]).map(([c, v]) => ({ n: B.label("in", c), v })) : [{ n: "Ausgaben", v: r.out + r.save }];
+    const left = r.in > 0 ? Object.entries(r.inc).sort((a, b) => b[1] - a[1]).map(([c, v]) => ({ n: B.label("in", c), v })) : [{ n: r.save > 0 ? "Ausgegeben und gespart" : "Ausgaben", v: r.out + r.save, plain: 1 }];
     if (r.in > 0 && back >= 1) left.push({ n: "Geld zurück", v: back });
     if (r.in > 0 && rest <= -1) left.push({ n: "Vom Ersparten", v: -rest, short: 1 });
     return { left, right, all: right.reduce((a, x) => a + x.v, 0) };
@@ -116,14 +116,14 @@
   function flow(r) {
     const M = money(r), brief = x => (x.id && !x.more && x.id !== "save" ? B.label("out", x.id).split(/ & | und |\/| essen/)[0] : x.n);
     if (!(M.all > 0) || !M.right.length) return "";
-    const H0 = 190, scale = H0 / M.all;
+    const H0 = [0, 44, 110, 150][M.right.length] || 190, scale = H0 / M.all;   // wenig Zeilen, niedriges Bild
     let y = 0;
     const R = M.right.map(x => { const h = Math.max(2, x.v * scale), slot = Math.max(40, h + 8), o = { ...x, h, y: y + (slot - h) / 2, top: y, slot }; y += slot; return o; }), H = Math.max(y, H0 + 8);
     let ly = (H - R.reduce((a, x) => a + x.h, 0)) / 2;
     const y0 = ly, paths = R.map(x => { const a = ly, b = x.y; ly += x.h; return `<path class="bf-${x.k}" d="M0,${a.toFixed(1)}C50,${a.toFixed(1)} 50,${b.toFixed(1)} 100,${b.toFixed(1)}V${(b + x.h).toFixed(1)}C50,${(b + x.h).toFixed(1)} 50,${(a + x.h).toFixed(1)} 0,${(a + x.h).toFixed(1)}Z"/>`; }).join("");
     const all = M.left.reduce((a, x) => a + x.v, 0) || 1, find = x => (x.id && !x.more && (r.kind === "m" || r.kind === "y") ? `${B.label("out", x.id).split(" & ")[0]} ${r.kind === "m" ? B.monthName(B.monthOf(r.from)) : r.from.slice(0, 4)}` : "");
     return `<div class="bk-flow"><p class="bk-src">${M.left.map(x => `<span>${esc(x.n)} <b class="num">${eur(x.v)}</b></span>`).join("")}</p>
-      <div class="bk-river" style="height:${H.toFixed(0)}px"><div class="bk-left" style="top:${y0.toFixed(1)}px;height:${(ly - y0).toFixed(1)}px" aria-hidden="true">${M.left.map(x => `<i${x.short ? ' class="short"' : ""} style="flex:${(x.v / all).toFixed(4)}"></i>`).join("")}</div>
+      <div class="bk-river" style="height:${H.toFixed(0)}px"><div class="bk-left" style="top:${y0.toFixed(1)}px;height:${(ly - y0).toFixed(1)}px" aria-hidden="true">${M.left.map(x => `<i${x.short ? ' class="short"' : x.plain ? ' class="plain"' : ""} style="flex:${(x.v / all).toFixed(4)}"></i>`).join("")}</div>
         <svg viewBox="0 0 100 ${H.toFixed(0)}" preserveAspectRatio="none" aria-hidden="true">${paths}</svg>
         <ul>${R.map(x => { const q = find(x), in_ = `<i class="bf-${x.k}" style="height:${x.h.toFixed(1)}px" aria-hidden="true"></i>${x.id && !x.more ? B.icon(x.id) : ""}<span>${esc(brief(x))}<small class="num">${pct(x.v / M.all * 100)}</small></span><b class="num">${eur(x.v)}</b>`; return `<li style="top:${x.top.toFixed(1)}px;height:${x.slot.toFixed(1)}px">${q ? `<button type="button" data-bk="find:${esc(q)}" aria-label="${esc(x.n)}, ${eur(x.v)}: Einträge ansehen">${in_}</button>` : `<div>${in_}</div>`}</li>`; }).join("")}</ul></div></div>`;
   }
