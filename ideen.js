@@ -258,7 +258,7 @@
     }
   });
   let soon = 0;
-  const later = () => { clearTimeout(soon); soon = setTimeout(render, 60); };
+  const later = () => { clearTimeout(soon); soon = setTimeout(() => S.quiet(render), 60); };
   for (const ev of ["dtd:plan", "dtd:portfolio"]) window.addEventListener(ev, later);
   window.addEventListener("dtd:shared", e => { if (["swing", "stocks", "fund", "firms", "fx", "recent"].includes(e.detail)) later(); });
   window.addEventListener("dtd:view", e => { if (e.detail === "ideen") render(); });

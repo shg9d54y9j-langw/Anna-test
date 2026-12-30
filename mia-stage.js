@@ -236,7 +236,7 @@
       opt.speak(`${text}${b.more ? ` ${opt.words(b.more)}` : ""}`, b.m, () => {
         if (cur !== sc || i !== k) return;
         const line = beatEl.querySelector(".mia-line"); if (line) line.classList.remove("is-live");
-        if (k < n - 1) { if (voice && auto && !b.hold) timer = setTimeout(() => { if (cur === sc && i === k && auto) show(k + 1); }, 650); }
+        if (k < n - 1) { if (voice && auto && !b.hold) timer = setTimeout(() => window.DTD.shared.quiet(() => { if (cur === sc && i === k && auto) show(k + 1); }), 650); }
         else opt.end();
       });
     }

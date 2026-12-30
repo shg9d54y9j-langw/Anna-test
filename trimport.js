@@ -195,7 +195,7 @@
     return `<p class="small">Gelesen wird nur in diesem Browser – die Datei wird nirgends hochgeladen. <b>${esc(st.file)}</b>: ${st.rows.length - 1} Zeilen, getrennt mit „${st.delim === "\t" ? "Tab" : esc(st.delim)}“.</p>
       <label class="tr-depot small">Aus welchem Depot? <select data-tr-src>${Object.entries(DEPOTS).map(([k, v]) => `<option value="${k}"${st.src === k ? " selected" : ""}>${v}</option>`).join("")}</select></label>
       <p class="small muted">Käufe aus einem anderen Depot bleiben erhalten und werden mit diesen zusammengeführt; ein erneuter Import aus diesem Depot ersetzt seine bisherigen Einträge.</p>
-      <details class="more"${FIELDS.some(f => st.map[f] < 0 && ["date", "isin", "qty"].includes(f)) ? " open" : ""}><summary>Spalten zuordnen</summary>
+      <details class="more" data-keep="trMap"${FIELDS.some(f => st.map[f] < 0 && ["date", "isin", "qty"].includes(f)) ? " open" : ""}><summary>Spalten zuordnen</summary>
         <p class="small muted">Die Zuordnung ist erraten. Passt etwas nicht, hier die richtige Spalte wählen – Kurs je Stück oder Betrag genügt.</p>
         <div class="tr-map">${FIELDS.map(sel).join("")}</div></details>
       <p class="small">${open.length ? `<b>${open.length}</b> Werte im Bestand` : "Kein Bestand erkannt"}${sold.length ? `, ${sold.length} ganz verkauft` : ""}${skip ? ` · ${skip} Zeilen übersprungen (ohne ISIN, Einzahlungen, Zinsen, Dividenden${s.bad ? ` oder ohne Stück, Kurs oder Datum: ${s.bad}` : ""})` : ""}.</p>
@@ -206,7 +206,7 @@
         : `<p class="small down" role="alert">Keine Käufe oder Verkäufe gefunden. Bitte unter „Spalten zuordnen“ mindestens Datum, ISIN, Stück und Kurs oder Betrag wählen.</p>`}`;
   }
   function paint() {
-    $("drawerBody").innerHTML = body();
+    redraw($("drawerBody"), body());
     $("drawerBody").querySelectorAll("[data-tr-sym]").forEach(inp => {
       if (window.DTD.attachSuggest) window.DTD.attachSuggest(inp, { source: text => (text ? window.DTD.matchStocks(pool(), text, 8) : []), onPick: s => { inp.value = pfSym(s); remember(inp); } });
     });

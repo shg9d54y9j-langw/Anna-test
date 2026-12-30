@@ -18,7 +18,7 @@
     loading = fetch(`${SRC}?t=${Date.now()}`, { cache: "no-store" }).then(r => (r.ok ? r.json() : r.status === 404 ? { days: 0 } : Promise.reject(new Error(`HTTP ${r.status}`))))
       .then(d => { data = d && typeof d === "object" ? d : { days: 0 }; failed = false; at = Date.now(); return data; })
       .catch(() => { failed = !data; return data; })
-      .finally(() => { loading = null; fill(); });
+      .finally(() => { loading = null; window.DTD.shared.quiet(fill); });
     return loading;
   }
 
@@ -62,7 +62,7 @@
         <div class="chart-host" id="ntChart"></div>
         <p class="small muted">An jedem Messtag neu zusammengestellt, alle Aktien gleich gewichtet; ohne Gebühren, Spreads und Steuern.</p>` : ""}
       ${learnBox(d)}
-      <details class="more"><summary>So wird gemessen</summary><ul class="checklist small">
+      <details class="more" data-keep="ntHow"><summary>So wird gemessen</summary><ul class="checklist small">
         <li>Gespeichert wird nur die Note, die am Messtag galt – spätere Änderungen der Note oder der Formel ändern die Vergangenheit nicht.</li>
         <li>Rendite vom Schlusskurs des Messtags bis 5, 21 oder 63 Börsentage später (eine Woche, ein Monat, drei Monate), je Aktie an ihrer eigenen Börse.</li>
         <li>Vorsprung: Durchschnitt der Notenstufe minus Durchschnitt aller Aktien desselben Tages. Treffer: Anteil der Aktien der Stufe, die besser liefen als die mittlere Aktie (Median).</li>
@@ -94,7 +94,7 @@
   function fill() {
     const el = document.getElementById("ntBody");
     if (!el) return;
-    el.innerHTML = body();
+    redraw(el, body());
     draw();
   }
 

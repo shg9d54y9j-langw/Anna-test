@@ -32,15 +32,16 @@
   }
   // Seiten mit eigener Kopie der Daten nachziehen (die anderen hören selbst auf dtd:shared) – auch wenn eine andere Seite offen ist:
   // Das Depot rechnet Hinweise und Meldungen
+  const pull = () => {
+    if (D.portfolioCount && D.portfolioCount() && D.reloadPortfolio) D.reloadPortfolio();
+    if (D.reloadTools && (visible("suchen") || visible("markt"))) D.reloadTools();
+  };
   let soon = 0;
   window.addEventListener("dtd:shared", e => {
     if (e.detail === "stocks") paint();
     if (!["stocks", "fund", "swing", "firms"].includes(e.detail)) return;
     clearTimeout(soon);
-    soon = setTimeout(() => {
-      if (D.portfolioCount && D.portfolioCount() && D.reloadPortfolio) D.reloadPortfolio();
-      if (D.reloadTools && (visible("suchen") || visible("markt"))) D.reloadTools();
-    }, 120);
+    soon = setTimeout(() => D.shared.quiet(pull), 120);
   });
   paint();
   setInterval(() => { paint(); refresh(); }, 60 * 1000);

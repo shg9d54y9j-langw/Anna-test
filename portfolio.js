@@ -338,7 +338,7 @@
   }
   function tradeLog(h) {
     const ev = [...h.lots.map(l => ({ ...l, k: "Kauf" })), ...(h.sells || []).map(s => ({ ...s, k: "Verkauf" }))].sort((a, b) => ((a.d || "") < (b.d || "") ? -1 : (a.d || "") > (b.d || "") ? 1 : (a.t || 0) - (b.t || 0)));
-    return `<details class="more pf-log"><summary>Käufe und Verkäufe (${ev.length})</summary><ul class="checklist small">${ev.map(e => `<li>${e.d ? dDate(e.d) : "ohne Datum"}: <b>${e.k}</b> ${fmt(e.q, e.q % 1 ? 2 : 0)} Stück zu ${price(e.p)}${cs(h.sym)}${e.e ? ` <span class="muted">(${price(e.e)}\u00a0€)</span>` : ""}${DEPOT[e.s] ? ` <span class="muted">· ${DEPOT[e.s]}</span>` : ""}</li>`).join("")}</ul></details>`;
+    return `<details class="more pf-log" data-keep="log-${esc(h.id)}"><summary>Käufe und Verkäufe (${ev.length})</summary><ul class="checklist small">${ev.map(e => `<li>${e.d ? dDate(e.d) : "ohne Datum"}: <b>${e.k}</b> ${fmt(e.q, e.q % 1 ? 2 : 0)} Stück zu ${price(e.p)}${cs(h.sym)}${e.e ? ` <span class="muted">(${price(e.e)}\u00a0€)</span>` : ""}${DEPOT[e.s] ? ` <span class="muted">· ${DEPOT[e.s]}</span>` : ""}</li>`).join("")}</ul></details>`;
   }
   // Preise von Hand: Trade Republic und Scalable rechnen in Euro ab, die Kurse hier laufen in der Währung der Börse. Die Wahl
   // € oder $ steht am Preisfeld und gilt auch für den Stop. Umgerechnet wird zum EZB-Kurs am Kauftag; der Euro-Preis bleibt gemerkt.
@@ -1154,5 +1154,5 @@
     if (e.detail === "portfolio" && stocks) render();   // Haushalt, Watchlist oder Risiko können sich inzwischen geändert haben
   });
   // Mit Bestand gleich beim Öffnen der Seite die Hinweise rechnen (Zahl am Reiter, Browser-Meldungen)
-  if (list.length) setTimeout(() => load(false), 1500);
+  if (list.length) setTimeout(() => { if (!stocks) load(false); }, 1500);   // ist das Depot offen, hat es selbst schon geladen
 })();

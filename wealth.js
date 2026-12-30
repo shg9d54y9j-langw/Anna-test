@@ -270,7 +270,7 @@
         : `<p class="small"><span class="up">✓</span> Danach liegt jeder Teil höchstens ${fmt(r.maxDev, 1)} Prozentpunkte neben dem Ziel – kein Verkauf nötig (Regel: erst ab 5 Punkten umschichten).</p>`}`;
   }
   function researchCard() {
-    const items = W.evidence.map(e => { const [lbl, cls] = LEVEL[e.level] || [e.level, "lv-new"]; return `<details class="w-ev">
+    const items = W.evidence.map((e, i) => { const [lbl, cls] = LEVEL[e.level] || [e.level, "lv-new"]; return `<details class="w-ev" data-keep="wf-${i}">
         <summary><span class="w-ev-title">${esc(e.title)}</span><span class="w-lv ${cls}">${lbl}</span></summary>
         <p>${esc(e.claim)}</p>
         <p class="w-foryou"><b>Für Sie:</b> ${esc(e.forYou)}</p>
@@ -281,7 +281,7 @@
       <div class="card-head"><h2 class="card-title">Was die Forschung sagt</h2><span class="muted small">${W.evidence.length} Befunde</span></div>
       <p class="muted small">Geprüft am ${dLong(W.reviewed)}. Jede Empfehlung oben stützt sich auf diese Befunde. Stufen: stark belegt (viele begutachtete Studien), mittel, umstritten (Studien widersprechen sich), neu (noch nicht begutachtet), bewährte Praxis. Nächste Prüfung: ${dMonth(W.nextReview)}.</p>
       <div class="w-evs">${items}</div>
-      <details class="info"><summary>Wie der Forschungsstand aktuell bleibt</summary><p class="small">${esc(W.method)}</p>${ch ? `<h3 class="swing-h3">Zuletzt geändert</h3><ul class="small w-changes">${ch}</ul>` : ""}</details>
+      <details class="info" data-keep="wfHow"><summary>Wie der Forschungsstand aktuell bleibt</summary><p class="small">${esc(W.method)}</p>${ch ? `<h3 class="swing-h3">Zuletzt geändert</h3><ul class="small w-changes">${ch}</ul>` : ""}</details>
     </article>`;
   }
   function macroCard() {
@@ -313,7 +313,7 @@
     const host = $("wealthBody");
     if (!host) return;
     if (!W) { host.innerHTML = `<article class="card"><div class="muted">${loading ? skel("Lade den Forschungsstand …", 5) : "Die Inhalte sind gerade nicht erreichbar – bitte später noch einmal."}</div></article>`; return; }
-    host.innerHTML = profileCard() + portfolioCard() + rebalCard() + researchCard() + macroCard() + taxCard();
+    redraw(host, profileCard() + portfolioCard() + rebalCard() + researchCard() + macroCard() + taxCard());
     update();
     window.dispatchEvent(new Event("dtd:sections"));
   }

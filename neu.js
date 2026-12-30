@@ -56,7 +56,7 @@
     const top = fresh.slice(0, 3), more = fresh.slice(3);
     return `<article class="card whatsnew" data-section="Neu" data-fold="neu"><div class="card-head"><h2 class="card-title">Neu in RojkoMoney</h2><span class="muted small">${fresh.length} ${fresh.length === 1 ? "Neuerung" : "Neuerungen"}</span><button type="button" class="btn ghost small-btn" data-wn-done>Gelesen</button></div>
       <ul class="wn-list">${top.map(item).join("")}</ul>
-      ${more.length ? `<details class="more"><summary>${more.length} weitere neue Funktionen</summary><ul class="wn-list">${more.map(item).join("")}</ul></details>` : ""}
+      ${more.length ? `<details class="more" data-keep="neuMore"><summary>${more.length} weitere neue Funktionen</summary><ul class="wn-list">${more.map(item).join("")}</ul></details>` : ""}
     </article>`;
   }
   // Einstellungen: alle Einträge

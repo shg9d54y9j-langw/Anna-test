@@ -2,7 +2,7 @@
 // Liest data/market.json (berechnet in jeder Runde des Live-Wächters) und zeigt Gesamtampel, eine Zeile je Markt und die Kurse von TradingView.
 (() => {
   const RAW = "https://raw.githubusercontent.com/shg9d54y9j-langw/Anna-test/live-data/market.json";
-  const get = url => fetch(url, { cache: "no-store" }).then(r => (r.ok ? r.json() : null)).catch(() => null);
+  const get = url => window.DTD.shared.json(url);
   const n1 = x => fmt(x, 1), sign1 = x => (Math.round(x * 10) > 0 ? "+" : "") + fmt(x, 1);
   const SRC = (url, text) => `<a href="${url}" target="_blank" rel="noopener noreferrer">${text}</a>`;
   let market = null;
@@ -69,7 +69,7 @@
         ${kpi("Schwankung 20 Tage", Number.isFinite(spx.vol20) ? `${n1(spx.vol20)} %` : "–")}
         ${kpi("Punkte", Number.isFinite(o.score) ? `${o.score > 0 ? "+" : ""}${o.score} von ±${o.parts}` : "–")}
       </div>
-      <details class="more"><summary>Warum diese Größe?</summary><p class="small">Positionsgröße: Anteil Ihrer normalen Größe, damit das Risiko gleich bleibt – bei doppelter Schwankung nur halb so groß (${SRC("https://doi.org/10.1111/jofi.12513", "Moreira &amp; Muir, Journal of Finance 2017")}). Trend: Kurs über dem 200-Tage-Durchschnitt und positive 12-Monats-Rendite (${SRC("https://doi.org/10.1016/j.jfineco.2011.11.003", "Moskowitz, Ooi &amp; Pedersen 2012")}, ${SRC("https://www.aqr.com/Insights/Research/Journal-Article/A-Century-of-Evidence-on-Trend-Following-Investing", "Hurst, Ooi &amp; Pedersen 2017")}).</p></details>
+      <details class="more" data-keep="mkSize"><summary>Warum diese Größe?</summary><p class="small">Positionsgröße: Anteil Ihrer normalen Größe, damit das Risiko gleich bleibt – bei doppelter Schwankung nur halb so groß (${SRC("https://doi.org/10.1111/jofi.12513", "Moreira &amp; Muir, Journal of Finance 2017")}). Trend: Kurs über dem 200-Tage-Durchschnitt und positive 12-Monats-Rendite (${SRC("https://doi.org/10.1016/j.jfineco.2011.11.003", "Moskowitz, Ooi &amp; Pedersen 2012")}, ${SRC("https://www.aqr.com/Insights/Research/Journal-Article/A-Century-of-Evidence-on-Trend-Following-Investing", "Hurst, Ooi &amp; Pedersen 2017")}).</p></details>
     </section>`;
   }
 

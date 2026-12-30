@@ -7,12 +7,7 @@
   const EV = { 3: "stark belegt", 2: "gemischt belegt", 1: "umstritten" };
   const evidence = e => `<span class="evidence e${e}" title="Beweisstärke"><i></i><i></i><i></i> ${EV[e]}</span>`;
   // Eine Zeile zum Aufklappen (statt eines Kastens je Thema). key: bleibt beim Neuzeichnen offen
-  const line = (key, title, tag, body) => `<details class="w-ev acc" data-acc="${key}"><summary><span class="w-ev-title">${title}</span>${tag}</summary><div class="acc-body">${body}</div></details>`;
-  function redraw(host, html) {
-    const open = new Set([...host.querySelectorAll("details.acc[open]")].map(d => d.dataset.acc));
-    host.innerHTML = tie(html);
-    host.querySelectorAll("details.acc").forEach(d => { if (open.has(d.dataset.acc)) d.open = true; });
-  }
+  const line = (key, title, tag, body) => `<details class="w-ev acc" data-keep="${key}"><summary><span class="w-ev-title">${title}</span>${tag}</summary><div class="acc-body">${body}</div></details>`;
 
   // ================= Finanztheorie =================
   const THEORY = [
@@ -285,7 +280,7 @@
             ${syms ? `<p class="small firm-intro"><b>Interessante Firmen</b> <span class="muted">– antippen für die Begründung</span></p>${firmList(syms, f.id)}` : `<div class="chips">${f.ex.map(chipFor).join("")}</div>`}
             <p class="small risk"><b>Risiko:</b> ${f.risk}</p>
             <ul class="srcs">${f.src.map(x => `<li>${x}</li>`).join("")}</ul>`); }).join("")}</div>
-        <details class="info"><summary>So wird eingestuft</summary>
+        <details class="info" data-keep="thHow"><summary>So wird eingestuft</summary>
           <p class="small">Zwei Fragen entscheiden: Ist die Nachfrage durch offizielle Prognosen abgesichert? Und verdienen die Firmen schon Geld damit? Je Sparte stehen interessante Firmen vom Marktführer bis zum spekulativen Wert, auch von Börsen wie Seoul, Tokio, Stockholm oder Oslo. Rechts steht die Rendite der letzten 12 Monate, Antippen zeigt Geschäft, Begründung und Risiko.${firms ? ` <span class="muted">Steckbriefe: Stand ${esc(new Date(`${firms.asOf}T12:00:00Z`).toLocaleDateString("de-AT", { day: "numeric", month: "long", year: "numeric" }))}, aus Firmenangaben und Presse.</span>` : ""}</p>
         <p class="hint"><b>Unsere Einschätzung:</b> Am sichersten wachsen die „Schaufel-Verkäufer“ – Netze, Chips, Strom – und Bereiche mit fest beschlossenem Geld wie Verteidigung. Am meisten Fantasie, aber auch am meisten Totalverlust-Risiko steckt in Quanten, kleinen Reaktoren und Raumfahrt. Wichtig: Ein wachsender Markt heißt nicht, dass die Aktie steigt – bekannte Themen sind oft schon im Preis; Themen-ETFs verloren nach Auflage im Schnitt rund 30 % gegenüber dem Markt in fünf Jahren (${A("https://doi.org/10.1093/rfs/hhac048", "Ben-David u. a., RFS 2023")}).</p></details>
       </article>

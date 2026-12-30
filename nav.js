@@ -3,6 +3,7 @@
 // Bereich, dessen Seiten alle ausgeblendet sind (Einstellungen → „Startseite und Bereiche“), fehlt. Welche Seite sich öffnet und
 // was „noch einmal tippen“ bewirkt, regelt app.js (openGroup). Dazu die Leiste „Springen zu“ für „Alles offen“.
 (() => {
+  const S = window.DTD.shared;
   const FIRST = { home: "home", depot: "portfolio", ideas: "ideen", geld: "budget" };   // das Zeichen der ersten Seite steht für den Bereich
   const icon = g => { const svg = document.querySelector(`#tab-${FIRST[g]} svg`); return svg ? svg.outerHTML : ""; };
   const miaOn = () => !!(window.DTD.mia && window.DTD.mia.shown && window.DTD.mia.shown());
@@ -21,9 +22,10 @@
   paintBar();
   document.body.append(bar);
   bar.addEventListener("click", e => { const b = e.target.closest("button[data-go]"); if (b) window.DTD.openGroup(b.dataset.go); });
-  for (const ev of ["dtd:layout", "dtd:access", "dtd:mia"]) window.addEventListener(ev, () => { paintBar(); sync(); window.dispatchEvent(new Event("dtd:bar")); });
+  for (const ev of ["dtd:layout", "dtd:access", "dtd:mia"]) window.addEventListener(ev, () => S.quiet(freshBar));
 
   // Unter-Navigation: Knöpfe für alle Abschnitte mit data-section im sichtbaren Bereich
+  const targets = new WeakMap(), drawn = new WeakMap();
   function buildSubnav(view) {
     if (!view) return;
     let nav = view.querySelector(":scope > .subnav");
@@ -36,15 +38,19 @@
       nav.className = "subnav";
       nav.setAttribute("role", "navigation");
       nav.setAttribute("aria-label", "Abschnitte");
+      nav.addEventListener("click", e => {
+        const b = e.target.closest("button[data-i]"), s = b && (targets.get(e.currentTarget) || [])[+b.dataset.i];
+        if (!s) return;
+        if (window.DTD.folds) window.DTD.folds.open(s);
+        s.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
       const head = view.querySelector(":scope > .view-head");
       if (head) head.after(nav); else view.prepend(nav);
     }
-    nav.innerHTML = `<span class="label">Springen zu</span>` + sections.map((s, i) => `<button type="button" data-i="${i}">${s.dataset.section}</button>`).join("");
-    nav.querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
-      const s = sections[+b.dataset.i];
-      if (window.DTD.folds) window.DTD.folds.open(s);
-      s.scrollIntoView({ behavior: "smooth", block: "start" });
-    }));
+    // dieselben Abschnitte wie vorher: Knöpfe stehen lassen, nur die (neu gezeichneten) Ziele tauschen
+    const html = `<span class="label">Springen zu</span>` + sections.map((s, i) => `<button type="button" data-i="${i}">${s.dataset.section}</button>`).join("");
+    targets.set(nav, sections);
+    if (drawn.get(nav) !== html) { nav.innerHTML = html; drawn.set(nav, html); }
     // läuft die Leiste nach rechts weiter, blendet sie dort weich aus
     const edge = () => nav.classList.toggle("more-right", nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 4);
     if (!nav.dataset.edge) { nav.dataset.edge = "1"; nav.addEventListener("scroll", edge, { passive: true }); window.addEventListener("resize", edge); }
@@ -72,8 +78,10 @@
     const at = [...bar.children].findIndex(b => b.classList.contains("on"));
     bar.classList.toggle("none", at < 0);
     if (at >= 0) bar.style.setProperty("--at", String(at));   // der Goldstrich gleitet zum gewählten Bereich
-    requestAnimationFrame(() => buildSubnav(document.querySelector("#views > .view:not([hidden])")));
+    requestAnimationFrame(() => S.quiet(freshNav));
   }
+  function freshNav() { buildSubnav(document.querySelector("#views > .view:not([hidden])")); }
+  function freshBar() { paintBar(); sync(); window.dispatchEvent(new Event("dtd:bar")); }
   for (const [ev, ms] of [["dtd:view", 0], ["dtd:data", 50], ["dtd:sections", 50], ["dtd:market", 50]]) window.addEventListener(ev, () => setTimeout(sync, ms));
   document.addEventListener("DOMContentLoaded", () => setTimeout(() => { paintBar(); sync(); window.dispatchEvent(new Event("dtd:bar")); }, 0));
   window.DTD.syncNav = sync;

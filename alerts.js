@@ -84,19 +84,17 @@
     store.set("dtd-smart-seen", A.map(a => a.key).slice(0, 300));
   }
   const ICON = { high: ["▼", "down"], warn: ["!", "warn-t"], good: ["▲", "up"], info: ["i", "muted"] };
-  let setOpen = false;   // Einstellungen bleiben beim Neuzeichnen aufgeklappt
-  document.addEventListener("toggle", e => { if (e.target.classList && e.target.classList.contains("sa-set")) setOpen = e.target.open; }, true);
   function card() {
     const A = list(), c = cfg(), has = depot().length + watched().length, fresh = new Set(unread(A).map(a => a.key));
     const row = a => `<div class="al-row${fresh.has(a.key) ? " is-new" : ""}">${whoBtn(a.sym, a.name)}
         <div class="al-text"><span class="sa-icon ${ICON[a.level][1]}" aria-hidden="true">${ICON[a.level][0]}</span> ${esc(a.text)}${a.type === "move" ? `<div class="why" data-why="${esc(a.sym)}"></div>` : ""}</div><span class="muted small al-where">${a.where}</span></div>`;
-    const settings = `<details class="sa-set"${setOpen ? " open" : ""}><summary>Welche Hinweise? (${Object.keys(TYPES).length - c.off.length} von ${Object.keys(TYPES).length})</summary>
+    const settings = `<details class="sa-set" data-keep="saSet"><summary>Welche Hinweise? (${Object.keys(TYPES).length - c.off.length} von ${Object.keys(TYPES).length})</summary>
         <div class="tchips">${Object.entries(TYPES).map(([k, l]) => `<button type="button" class="tchip" data-smart="${k}" aria-pressed="${!c.off.includes(k)}">${l}</button>`).join("")}</div>
         <p class="muted small">${"Notification" in window ? (Notification.permission === "granted" ? "Browser-Meldungen sind eingeschaltet – neue Hinweise melden sich, solange die Seite offen ist." : Notification.permission === "denied" ? "Browser-Meldungen sind blockiert – in den Website-Einstellungen erlauben." : `<button type="button" class="btn ghost small-btn" data-smart-notify>Als Browser-Meldung erlauben</button>`) : "Dieser Browser kann keine Meldungen anzeigen."}</p></details>`;
     return `<article class="card" data-section="Hinweise" id="hinweise" data-fold="hinweise">
       <div class="card-head"><h2 class="card-title">Hinweise zu Ihren Aktien</h2><span class="muted small">${fresh.size ? `${fresh.size} neu` : A.length ? `${A.length} aktuell` : has ? "gerade ruhig" : "noch keine"}</span></div>
       ${!has ? `<p class="small">Merken Sie Aktien mit dem Stern ☆ oder tragen Sie Ihre Aktien im <a href="#portfolio">Depot</a> ein – dann erscheinen hier Hinweise: Trendwechsel, Quartalszahlen, Analysten, Insider, Kaufzone.</p>`
-        : A.length ? `<div class="al-list">${A.slice(0, 8).map(row).join("")}</div>${A.length > 8 ? `<details class="sa-more"><summary>${A.length - 8} weitere</summary><div class="al-list">${A.slice(8).map(row).join("")}</div></details>` : ""}`
+        : A.length ? `<div class="al-list">${A.slice(0, 8).map(row).join("")}</div>${A.length > 8 ? `<details class="sa-more" data-keep="saMore"><summary>${A.length - 8} weitere</summary><div class="al-list">${A.slice(8).map(row).join("")}</div></details>` : ""}`
         : `<p class="muted small">Gerade keine Hinweise – Ihre ${depot().length ? "Depot-Aktien und " : ""}gemerkten Aktien sind ruhig.</p>`}
       ${has ? settings : ""}
     </article>`;

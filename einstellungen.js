@@ -50,7 +50,8 @@
   // Eigene Eingaben sofort zeigen; treffen nur Daten ein, warten, solange der Cursor in einem Textfeld steht (Kanalname, Push-Liste)
   let soon = 0;
   const busy = () => { const a = document.activeElement; return !!a && $("settingsBody").contains(a) && /^(INPUT|TEXTAREA)$/.test(a.tagName) && a.type !== "checkbox"; };
-  const later = () => { const wait = D.pressed() ? 150 : busy() ? 1000 : 0; if (wait) soon = setTimeout(later, wait); else render(); };
+  const fresh = () => { if (busy()) soon = setTimeout(later, 1000); else render(); };
+  const later = () => D.shared.quiet(fresh);   // erst nach dem Tipp entscheiden – er kann ins Textfeld gegangen sein
   window.addEventListener("dtd:settings", () => { clearTimeout(soon); render(); });
   for (const ev of ["dtd:backup", "dtd:watch", "dtd:alarms", "dtd:portfolio", "dtd:plan", "dtd:access", "dtd:shared", "dtd:layout"]) window.addEventListener(ev, () => { clearTimeout(soon); soon = setTimeout(later, 60); });
   window.addEventListener("dtd:view", e => { if (e.detail === "einstellungen") render(); });

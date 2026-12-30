@@ -57,16 +57,30 @@
     XLK: "QDVE.DE", VGT: "QDVE.DE", IYW: "QDVE.DE", GLD: "PPFB.DE", GLDM: "PPFB.DE", IAU: "PPFB.DE", MCHI: "ICGA.DE", INDA: "XCX5.L", EWG: "DAXEX.DE", BIL: "IB01.L" };
   const usFund = x => Boolean(x) && x.type === "ETF" && /^[A-Z]+(?:\.US)?$/.test(x.sym);
   const ON_DEMAND = new Set(["fx", "wealth", "macro", "status", "model", "history"]);   // nur laden, wenn ein Bereich sie braucht (Depot mit Aktien in Fremdwährung)
-  // Antworten aus dem Netz warten, solange ein Finger oder die Maus gedrückt ist: Würde die Seite genau dann neu gezeichnet, ginge der
-  // Tipp ins Leere. Nach dem Loslassen kommt erst der Klick, dann das Neue – spätestens nach 0,9 Sekunden (langes Drücken).
-  let down = false;
-  const held = [], letGo = () => { down = false; setTimeout(() => { if (!down) held.splice(0).forEach(f => f()); }, 90); };
-  const calm = d => (down ? new Promise(ok => { held.push(() => ok(d)); setTimeout(() => ok(d), 900); }) : d);
-  if (window.addEventListener) {
-    window.addEventListener("pointerdown", () => { down = true; }, { capture: true, passive: true });
-    for (const k of ["pointerup", "pointercancel", "blur"]) window.addEventListener(k, letGo, { capture: true, passive: true });
+  // Solange ein Finger oder die Maus gedrückt ist, zeichnet die App nichts neu: Verschwindet der Knopf unter dem Finger, geht der Tipp ins
+  // Leere. quiet(f) wartet damit, bis der Klick durch ist (am iPhone kommt er kurz nach dem Loslassen), calm(d) hält so lange eine Antwort
+  // aus dem Netz zurück. Spätestens nach 0,9 Sekunden geht es weiter (langes Drücken), an einem Schieberegler erst beim Loslassen.
+  // Alles, was zeitversetzt zeichnet, muss durch quiet – sonst schlägt tests/browser/test-tippen.js an.
+  let press = false, drag = false, off = 0;
+  const held = new Map();
+  const free = ms => { clearTimeout(off); off = setTimeout(() => { press = false; [...held.values()].forEach(run => run()); }, ms); };
+  function quiet(f) {
+    if (!press) return void f();
+    if (held.has(f)) return;   // wartet schon
+    const run = () => { if (held.get(f) === run) { held.delete(f); f(); } };
+    held.set(f, run);
+    setTimeout(run, drag ? 2e4 : 900);
   }
-  window.DTD.pressed = () => down;
+  const calm = d => (press ? new Promise(ok => quiet(() => ok(d))) : d);
+  const json = url => get(url).then(calm);   // für Bereiche mit eigenen Dateien (Marktlage, Nachrichten, Bots)
+  if (window.addEventListener) {
+    const on = (k, f) => window.addEventListener(k, f, { capture: true, passive: true });
+    on("pointerdown", e => { clearTimeout(off); press = true; drag = Boolean(e.target.matches && e.target.matches('input[type="range"]')); });
+    on("pointerup", () => free(350));
+    on("click", () => { if (press) free(0); });
+    on("pointercancel", () => free(60));
+    on("blur", e => { if (e.target === window) free(60); });   // nicht das Feld, das beim Antippen eines Knopfs den Cursor verliert
+  }
   const cache = {}, pending = {}, fetched = {};
   function load(name, force = false) {
     if (!SRC[name]) return Promise.resolve(null);
@@ -115,7 +129,7 @@
   // höchstens alle 5 Minuten neu nachsehen
   const refresh = () => Promise.all(Object.keys(SRC).filter(n => n in cache && Date.now() - (fetched[n] || 0) > 5 * 60 * 1000).map(n => load(n, true)));
   window.DTD.shared = {
-    load, refresh, current, stand, priceText,
+    load, refresh, current, stand, priceText, quiet, calm, json,
     get: name => (name in cache ? cache[name] : null),
     all: () => Promise.all(Object.keys(SRC).filter(n => !ON_DEMAND.has(n)).map(n => load(n))),
     item: sym => index("stocks", "items").get(sym) || null,

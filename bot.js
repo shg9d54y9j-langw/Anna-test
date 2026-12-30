@@ -5,7 +5,7 @@
   const WORKFLOW = "https://github.com/shg9d54y9j-langw/Anna-test/actions/workflows/trend-bot.yml";
   const SECRETS = "https://github.com/shg9d54y9j-langw/Anna-test/settings/secrets/actions";
   const VARIABLES = "https://github.com/shg9d54y9j-langw/Anna-test/settings/variables/actions";
-  const get = url => fetch(url, { cache: "no-store" }).then(r => (r.ok ? r.json() : null)).catch(() => null);
+  const get = url => window.DTD.shared.json(url);
   const sign = (x, d = 1) => (Number.isFinite(x) ? (x > 0 ? "+" : "") + fmt(x, d) : "–");
   const pct = (x, d = 0) => (Number.isFinite(x) ? `${fmt(x * 100, d)} %` : "–");
   const cls = x => (x < 0 ? "down" : x > 0 ? "up" : "");

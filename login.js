@@ -249,7 +249,7 @@
       lastError = e.message || String(e);
       return null;
     } finally {
-      busy = false; paintButton(); refreshDrawer();
+      busy = false; paintButton(); window.DTD.shared.quiet(synced);
     }
   }
   // Neue Daten aus dem Konto: neu laden, damit alle Bereiche sie zeigen – nicht mitten in einer Eingabe
@@ -317,7 +317,7 @@
         ${lastError ? `<p class="small down" role="alert">${esc(lastError)}</p>` : ""}
         <p class="small muted">Depot, Journal, Watchlist, Kursalarme, Vermögen, Sparplan und Ihre Einstellungen sind auf allen Ihren Geräten gleich – Ende-zu-Ende verschlüsselt.</p>
         <div class="btn-row"><button class="btn" type="button" data-acc-act="sync">Jetzt abgleichen</button><button class="btn ghost" type="button" data-acc-act="logout">Abmelden</button><button class="btn ghost" type="button" data-acc-act="forget">Passwort auf diesem Gerät vergessen</button></div>
-        <details class="more acc-more"${passMsg ? " open" : ""}><summary>Anmelde-Passwort ändern</summary>
+        <details class="more acc-more" data-keep="accMore"${passMsg ? " open" : ""}><summary>Anmelde-Passwort ändern</summary>
           <form class="acc-form" data-acc-form="loginpass"><p class="small muted">Das Passwort aus der Einladung kennt auch der Besitzer – am besten gleich ein eigenes festlegen. Das Sync-Passwort bleibt davon unberührt.</p>
             <label>Neues Anmelde-Passwort (mind. 10 Zeichen)<input id="accNewLogin" type="password" autocomplete="new-password" minlength="10" required></label>
             <label>Noch einmal<input id="accNewLogin2" type="password" autocomplete="new-password" minlength="10" required></label>
@@ -329,7 +329,16 @@
   }
   const isOpen = () => !$("drawer").hidden && $("drawerTitle").textContent === "Konto";
   function open() { openDrawer("Konto", body(), focusFirst); }
-  function refreshDrawer() { if (isOpen()) { $("drawerBody").innerHTML = body(); } }
+  // typing: Ein Abgleich im Hintergrund (alle fünf Minuten) löscht nicht, was gerade eingetippt wird
+  function refreshDrawer(typing = false) {
+    if (!isOpen()) return;
+    const host = $("drawerBody"), el = document.activeElement, at = typing && host.contains(el) ? [el.id, caretOf(el)] : null;
+    const typed = typing ? [...host.querySelectorAll("input[id]:not([readonly])")].map(e => [e.id, e.value]).filter(e => e[1]) : [];
+    redraw(host, body());
+    for (const [id, v] of typed) if ($(id)) $(id).value = v;
+    if (at && at[0] && $(at[0])) caretBack($(at[0]), at[1]);
+  }
+  const synced = () => refreshDrawer(true);
   const focusFirst = () => { const el = $("drawerBody").querySelector("input:not([readonly])"); if (el) el.focus(); };
   window.DTD.openAccount = open;
   window.DTD.accountState = accState;
@@ -341,8 +350,8 @@
     const act = b.dataset.accAct;
     if (act === "share") share();
     if (act === "back") { step = "email"; lastError = ""; refreshDrawer(); focusFirst(); }
-    if (act === "logout") signOut().then(refreshDrawer);
-    if (act === "sync") sync().then(refreshDrawer);
+    if (act === "logout") signOut().then(() => refreshDrawer());
+    if (act === "sync") sync().then(synced);
     if (act === "forget") { const s = session(); if (s) keyDrop(s.user.id); key = null; paintButton(); refreshDrawer(); }
   });
   document.addEventListener("submit", async e => {

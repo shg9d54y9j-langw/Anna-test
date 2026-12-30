@@ -4,7 +4,7 @@
 // die Erklärungen und die Forschung dazu stehen hier. Depot und Watchlist bleiben im Browser – geladen werden nur Dateien.
 (() => {
   const RAW = "https://raw.githubusercontent.com/shg9d54y9j-langw/Anna-test/news-data/";
-  const get = url => fetch(url, { cache: "no-store" }).then(r => (r.ok ? r.json() : null)).catch(() => null);
+  const get = url => window.DTD.shared.json(url);
   const S = window.DTD.shared;
   const fin = v => Number.isFinite(v);
   const SYM = /^[A-Z0-9][A-Z0-9.\-_]{0,24}$/;

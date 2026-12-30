@@ -96,7 +96,7 @@
       <div class="brief-top">${M ? `<button type="button" class="mia-strip-face" data-mia-open="talk" aria-label="Mit ${esc(name)} sprechen">${M.face()}</button>` : ""}
         <div><h2 class="card-title">Heute wichtig</h2><p class="muted small brief-sub">${say}</p></div></div>
       ${top.length ? `<ol class="brief-list">${top.map(row).join("")}</ol>` : ""}
-      ${more.length ? `<details class="more brief-more"><summary>${more.length} ${more.length === 1 ? "weiterer Punkt" : "weitere Punkte"}</summary><ol class="brief-list">${more.map(row).join("")}</ol></details>` : ""}
+      ${more.length ? `<details class="more brief-more" data-keep="briefMore"><summary>${more.length} ${more.length === 1 ? "weiterer Punkt" : "weitere Punkte"}</summary><ol class="brief-list">${more.map(row).join("")}</ol></details>` : ""}
       ${!mine ? `<p class="small"><a href="#portfolio">Depot eintragen</a>, dann stehen hier die wichtigsten Punkte zu Ihren Aktien.</p>` : ""}
       ${M ? `<div class="btn-row"><button type="button" class="btn mia-say" data-mia-open="talk">${M.mic}Mit ${esc(name)} sprechen</button><button type="button" class="btn ghost" data-mia-open="brief">Mein Tag</button></div>` : ""}
     </article>`;
