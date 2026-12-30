@@ -406,7 +406,12 @@
       s: `Die Börse hat Gegenwind. Neue Käufe nur klein${fin(o.sizeFactor) ? `, etwa ${fmt(o.sizeFactor * 100, 0)} Prozent der üblichen Größe` : ""}.`, ev: ["trend"], k: "regel", m: "concern" });
     const B = window.DTD.budget;
     if (B) {
-      const an = B.analyze(), f = an.free;
+      const an = B.analyze(), f = an.free, o = B.outlook(), miss = o.bal ? o.out - o.inc - o.bal.v : 0;   // was am Konto fehlt, ohne den Puffer
+      // Abgebucht, obwohl gekündigt (die Bank holt es zurück), und ein Konto, das vor dem Gehalt leer ist
+      for (const x of B.checks().filter(x => x.kind === "ended").slice(0, 2)) add(2, x.n, "trotz Kündigung", "red", { chip: "entries:" + x.n, html: `<b>${esc(x.n)}:</b> ${eur(x.a)} abgebucht, obwohl gekündigt.`, speech: `${x.n} hat trotz Kündigung abgebucht.`, btn: `<button type="button" class="mia-act ghost" data-mia-act="entries" data-q="${esc(x.n)}">Ansehen</button>`,
+        s: `${x.n} hat ${eur(x.a)} abgebucht, obwohl gekündigt ist. Eine Lastschrift lässt sich bei der Bank acht Wochen lang zurückholen.`, k: "data", src: "Haushaltsbuch", m: "strict" });
+      if (o.bal && !o.bal.old && (miss > 0 || o.short)) add(3, "Konto", miss > 0 ? `es fehlen ${eur(miss, false, 0)}` : "wird knapp", "red", { chip: "ahead", html: `<b>Konto:</b> ${miss > 0 ? `Bis zum Gehalt fehlen ${eur(miss, false, 0)}.` : `beim üblichen Tempo am ${dShort(o.short)} leer.`}`, speech: "Am Konto wird es vor dem Gehalt knapp.", btn: '<button type="button" class="mia-act ghost" data-mia-chip="ahead">Ansehen</button>',
+        s: miss > 0 ? `Am Konto fehlen bis zum Gehalt ${eur(miss, false, 0)}, wenn alles abgeht, was noch kommt.` : `Beim üblichen Tempo ist das Konto am ${dShort(o.short)} leer, also vor dem Gehalt.`, k: "rechnung", src: "Haushaltsbuch", m: "strict" });
       if (f && f.v < 0) add(3, "Haushalt", "über den Einnahmen", "red", { chip: "free", html: `<b>Haushalt:</b> ${eur(-f.v)} mehr verplant, als hereinkommt.`, speech: "Im Haushalt ist mehr verplant, als hereinkommt.", btn: '<button type="button" class="mia-act ghost" data-mia-chip="free">Ansehen</button>',
         s: `Im Haushalt sind ${eur(-f.v)} mehr verplant, als in diesem Monat hereinkommt. Bis Monatsende bitte nur noch das Nötigste.`, k: "data", src: "Haushaltsbuch", m: "strict" });
       if (an.day >= 20) for (const g of B.goals().filter(g => !g.done && g.need && g.need - g.paid >= 5).slice(0, 2)) add(4, g.n, `noch ${eur(Math.ceil(g.need - g.paid))}`, "", { chip: "goals", html: `<b>Sparziel ${esc(g.n)}:</b> diesen Monat noch ${eur(Math.ceil(g.need - g.paid))} zurücklegen.`, btn: '<button type="button" class="mia-act ghost" data-mia-chip="goals">Sparziele</button>',
@@ -416,7 +421,7 @@
     return out.sort((a, b) => a.prio - b.prio);
   }
   // Kurzform fürs Tagesgespräch: Name links, Aufgabe rechts
-  const todoRows = (L, max) => `<ul class="mia-wl">${L.filter((a, i) => !a.sym || L.findIndex(b => b.sym === a.sym) === i).slice(0, max).map(a => { const inner = `<span>${esc(a.n)}</span><span class="light ${a.tone || "yellow"}">${esc(a.t)}</span>`; return `<li>${a.sym ? `<button type="button" class="mia-row" data-open="${esc(a.sym)}">${inner}</button>` : a.chip ? `<button type="button" class="mia-row" data-mia-chip="${a.chip}">${inner}</button>` : `<span class="mia-row">${inner}</span>`}</li>`; }).join("")}</ul>`;
+  const todoRows = (L, max) => `<ul class="mia-wl">${L.filter((a, i) => !a.sym || L.findIndex(b => b.sym === a.sym) === i).slice(0, max).map(a => { const inner = `<span>${esc(a.n)}</span><span class="light ${a.tone || "yellow"}">${esc(a.t)}</span>`; return `<li>${a.sym ? `<button type="button" class="mia-row" data-open="${esc(a.sym)}">${inner}</button>` : a.chip ? `<button type="button" class="mia-row" data-mia-chip="${esc(a.chip)}">${inner}</button>` : `<span class="mia-row">${inner}</span>`}</li>`; }).join("")}</ul>`;
   const todoList = (L, max) => `<ul class="mia-todo">${L.slice(0, max).map(a => `<li><span>${a.html}</span>${a.btn ? `<span class="mia-acts">${a.btn}</span>` : ""}</li>`).join("")}</ul>`;
 
   // ---------- Tagesgespräch ----------
@@ -695,7 +700,7 @@
     const tip = an.tips.find(x => !an.flags.slice(0, 2).some(f => f.tip === x)), G = B.goals().filter(g => !g.done);
     if (tip) beats.push({ s: tip, ev: ["budget"], k: "rat" });
     if (G.length) beats.push({ s: G.length === 1 ? `${T("Ihr", "Dein")} Sparziel ${G[0].n} steht bei ${fmt(G[0].pct, 0)} Prozent.` : `${T("Ihre", "Deine")} ${zahl(G.length)} Sparziele im Überblick.`, p: goalBars(G), k: "data", src: "Haushaltsbuch", ask: [["Sparziele", "goals"]], m: "happy" });
-    return scene(beats, { ask: [...(getKey() ? [["Mit KI genauer beraten", "budget-ai"]] : []), ["Limits", "limits"], ...(G.length ? [] : [["Sparziel anlegen", "goals"]]), ["Fixkosten", "fix"], ["Haushaltsbuch", "go:budget"]] });
+    return scene(beats, { ask: [...(getKey() ? [["Mit KI genauer beraten", "budget-ai"]] : []), ["Limits", "limits"], ...(G.length ? [] : [["Sparziel anlegen", "goals"]]), ["Rückblick", "review"], ["Fixkosten", "fix"], ["Haushaltsbuch", "go:budget"]] });
   }
   // Was ist noch frei – und geht sich ein Wunsch aus?
   function freeView(t = "") {
@@ -715,7 +720,7 @@
     }
     const big = an.up.filter(u => u.t === "out").sort((a, b) => b.a - a.a)[0];
     return reply(f.v >= 0 ? `Bis Monatsende sind noch ${eur(f.v)} frei. Das sind ${eur(f.perDay)} am Tag${f.days > 1 ? ` für ${zahl(f.days)} Tage` : ""}.` : `Nichts mehr – es sind schon ${eur(-f.v)} mehr verplant, als hereinkommt.`,
-      f.assumed ? `<p class="small muted">Gerechnet mit dem Einkommen wie zuletzt (${eur(f.expect)}).</p>` : "", { more: big ? `${big.n || B.label("out", big.c)} mit ${eur(big.a)} kommt noch und ist schon abgezogen.` : "", p: flow, k: "data", src: "Haushaltsbuch", m: f.v < 0 ? "strict" : "neutral", end: [["Auswertung", "budget"], ["Limits", "limits"], ["Sparziele", "goals"]] });
+      f.assumed ? `<p class="small muted">Gerechnet mit dem Einkommen wie zuletzt (${eur(f.expect)}).</p>` : "", { more: big ? `${big.n || B.label("out", big.c)} mit ${eur(big.a)} kommt noch und ist schon abgezogen.` : "", p: flow, k: "data", src: "Haushaltsbuch", m: f.v < 0 ? "strict" : "neutral", end: [["Bis zum Gehalt", "ahead"], ["Auswertung", "budget"], ["Limits", "limits"], ["Sparziele", "goals"]] });
   }
   // Limits je Kategorie: mit Regler, beim Loslassen gespeichert
   const limitProp = (an, c, v) => { const B = window.DTD.budget, x = an.cats.find(k => k.id === c), sg = B.suggestLimit(c, an); return PR.limit({ c, name: B.label("out", c), spent: x ? x.sum + x.soon : 0, days: an.daysIn - an.day + 1, v: v ?? (x && x.limit ? x.limit : sg ? sg.v : 0), avg: x ? x.avg : null }); };
@@ -770,7 +775,7 @@
     if (abo) beats.push({ s: `Die unbequeme Frage zu den Abos: Welches ${T("haben Sie", "hast du")} im letzten Monat nicht benutzt? Das kann weg.`, k: "rat", m: "strict" });
     if (R.length) beats.push({ s: `${R.length === 1 ? "Eine Zahlung kommt" : `${cap(zahl(R.length))} Zahlungen kommen`} offenbar regelmäßig: ${und(R.slice(0, 4).map(r => r.n))}. Soll ich ${R.length === 1 ? "sie" : "sie alle"} als Fixkosten führen?`, btn: [`<button type="button" class="mia-act" data-mia-act="fix-take">Übernehmen</button>`], k: "data", src: "aus den letzten Monaten", m: "wink" });
     if (!beats.length) return reply(`Fixkosten kenne ich noch keine. ${T("Sagen Sie", "Sag")} dazu, dass es jeden Monat kommt, dann buche ich es künftig von selbst.`, fills("Miete 750 jeden Monat am 1.", "Netflix 13,99 jeden Monat"), { m: "wink" });
-    return scene(beats, { ask: [["Was ist noch frei?", "free"], ["Verwalten", "go:bdFix"]] });
+    return scene(beats, { ask: [["Was kommt bis zum Gehalt?", "ahead"], ...(abo ? [["Abo kündigen", "cancel"]] : []), ["Verwalten", "go:bdFix"]] });
   }
 
   // ---------- Erinnerungen (reminders.js) ----------
@@ -941,7 +946,7 @@
   // Beispielsätze: Antippen schreibt sie ins Feld, damit man sie noch ändern kann
   const fills = (...L) => `<div class="mia-fills"><span class="small muted">Zum Beispiel:</span>${L.map(t => `<button type="button" class="mia-fill" data-mia-fill="${esc(t)}">„${esc(t)}“</button>`).join("")}</div>`;
   const help = () => scene([
-    { s: `Ich bin ${cfg.name || "Mia"}. ${T("Tippen Sie", "Tipp")} auf Sprechen oder ${T("schreiben Sie", "schreib")} – ich kümmere mich um Depot, Watchlist, Alarme, Ausgaben und Erinnerungen.`, h: fills("Was soll ich heute tun?", "Alarm NVIDIA unter 120", "Wann soll ich Apple kaufen?", "45 Euro bei Billa", "Kann ich mir Schuhe um 120 Euro leisten?", "Auf dem Girokonto liegen 1.200 Euro", "Wie viel sind 100 Dollar in Euro?", "Erinnere mich am Freitag an die Steuer"), m: "happy" },
+    { s: `Ich bin ${cfg.name || "Mia"}. ${T("Tippen Sie", "Tipp")} auf Sprechen oder ${T("schreiben Sie", "schreib")} – ich kümmere mich um Depot, Watchlist, Alarme, Ausgaben und Erinnerungen.`, h: fills("Was soll ich heute tun?", "Alarm NVIDIA unter 120", "Wann soll ich Apple kaufen?", "45 Euro bei Billa", "Kann ich mir Schuhe um 120 Euro leisten?", "Auf dem Girokonto liegen 1.200 Euro", "Was kommt noch bis zum Gehalt?", "Wie kündige ich Netflix?", "Wie viel sind 100 Dollar in Euro?", "Erinnere mich am Freitag an die Steuer"), m: "happy" },
     { s: "Was ich über Geld und Börse behaupte, belege ich: Studie, Jahr und wie sicher es ist. Meine eigene Meinung nenne ich Einschätzung.", ask: [["Frag mich etwas", "know"], ["Schätzfrage", "quiz"]] },
     { s: getKey() ? "Alles andere beantworte ich mit der KI und suche dabei im Netz." : `Für ganz freie Fragen und aktuelle Nachrichten aus dem Netz brauche ich einen KI-Schlüssel. Ohne ihn bleibt alles auf ${T("Ihrem", "deinem")} Gerät.`, btn: getKey() ? [] : ['<button type="button" class="mia-act ghost" data-mia="settings" data-sec="miaKI">KI-Schlüssel einrichten</button>'] },
   ]);
@@ -1184,6 +1189,7 @@ ${context()}`;
   }
 
   const MR = window.DTD.miaRechnen ? window.DTD.miaRechnen.make({ T, eur, reply, scene, fills, PR, ready, findHolding: t => findHolding(t, snapNow().rows), nm }) : null;   // mia-rechnen.js
+  const MH = window.DTD.miaHaushalt ? window.DTD.miaHaushalt.make({ T, eur, reply, scene, fills, PR, zahl, cap }) : null;   // mia-haushalt.js
 
   // ---------- Eingaben verteilen ----------
   const P_NEWS = "Was gibt es Neues zu meinen Aktien? Suche aktuelle Nachrichten der letzten 7 Tage zu jeder Position im Depot und fasse das Wichtigste zusammen – je Aktie höchstens ein Satz mit Datum und Quelle, Unwichtiges weglassen. Am Ende ein Satz, was davon für mich am wichtigsten ist.";
@@ -1205,6 +1211,9 @@ ${context()}`;
     if (!num && /trade ?republic/.test(low) && /(einles|eintrag|automat|einricht|verbind|zahlung)/.test(low)) return () => noticeView();
     // „Wie viel habe ich bei Billa ausgegeben?“, „Was hat mich Netflix 2026 gekostet?“; ohne Name oder nur „diesen Monat“ reicht die Auswertung
     if (B && ASK_SPENT.test(low) && /^(?:und )?(?:wie ?viel|was|zeig)\b/.test(low)) { const q = spentQuery(low); if (q && !/^(?:(?:in )?diesen? monat|zu)$/.test(q) && B.find(q)) return () => spentView(q); }
+    // Bis zum Gehalt, kündigen, Rückblick, Monat planen, Absetzbares (mia-haushalt.js); Erinnerungen („… erinnere mich an die Kündigung“) gehen vor
+    const house = MH && !/\berinner/.test(low) ? MH.intent(t, low) : null;
+    if (house) return house;
     // Kursalarme
     const alarmish = /\b(kurs)?alarme?\b/.test(low) || /\b(bescheid|benachrichtig|meld(e)? dich|informier|erinner)\w*\b.{0,60}\b(wenn|falls|sobald)\b/.test(low)
       || /\b(wenn|falls|sobald)\b.{1,50}\b(unter|uber|steigt|fallt|sinkt|knackt|erreicht)\b/.test(low);
@@ -1313,13 +1322,13 @@ ${context()}`;
     return reply(`Dazu habe ich keinen geprüften Beleg, und raten will ich nicht. ${T("Fragen Sie", "Frag")} mich etwas zum Depot – oder etwas aus meiner Sammlung.`,
       "", { btn: ['<button type="button" class="mia-act ghost" data-mia="settings" data-sec="miaKI">Freie Fragen mit KI-Schlüssel</button>'], m: "concern", end: [["Frag mich etwas", "know"], ["Was ist heute zu tun?", "todo"], ["Hilfe", "help"]] });
   }
-  const CHIPS = [["brief", "Heute"], ["todo", "Was tun?"], ["watch", "Watchlist"], ["alarms", "Alarme"], ["budget", "Ausgaben"], ["free", "Noch frei?"], ["net", "Vermögen"], ["reminders", "Erinnerungen"], ["news", "News"], ["know", "Wissen"], ["quiz", "Schätzfrage"], ["tips", "Tipps"], ["risk", "Risiko"], ["week", "Woche"], ["help", "Hilfe"]];
+  const CHIPS = [["brief", "Heute"], ["todo", "Was tun?"], ["watch", "Watchlist"], ["alarms", "Alarme"], ["budget", "Ausgaben"], ["free", "Noch frei?"], ["ahead", "Bis zum Gehalt"], ["net", "Vermögen"], ["reminders", "Erinnerungen"], ["news", "News"], ["know", "Wissen"], ["quiz", "Schätzfrage"], ["tips", "Tipps"], ["risk", "Risiko"], ["week", "Woche"], ["help", "Hilfe"]];
   function chips() {
     chipsEl.innerHTML = CHIPS.map(([k, l]) => `<button type="button" class="mia-chip" data-mia-chip="${k}">${k === "news" && getKey() ? "Aktuelle News" : l}</button>`).join("");
   }
   // Themen und Antworten zum Antippen: Beschriftung im Verlauf, dann die Szene
   const VIEWS_ = { brief: ["Tagesüberblick", () => daily()], todo: ["Was soll ich tun?", () => todoView()], watch: ["Meine Watchlist", () => watchView()], alarms: ["Meine Kursalarme", () => alarmsView()], budget: ["Meine Ausgaben", () => budgetView()],
-    free: ["Was ist noch frei?", () => freeView()], limits: ["Meine Limits", () => limitsView()], goals: ["Meine Sparziele", () => goalsView()], fix: ["Meine Fixkosten", () => fixView()], reminders: ["Meine Erinnerungen", () => remindersView()],
+    free: ["Was ist noch frei?", () => freeView()], limits: ["Meine Limits", () => limitsView()], goals: ["Meine Sparziele", () => goalsView()], fix: ["Meine Fixkosten", () => fixView()], ahead: ["Was kommt bis zum Gehalt?", () => (MH ? MH.aheadView() : fixView())], cancel: ["Welches Abo soll weg?", () => (MH ? MH.cancelView() : fixView())], review: ["Mein Monat im Rückblick", () => (MH ? MH.reviewView("m", +today().slice(8) <= 5 ? -1 : 0) : budgetView())], year: ["Mein Jahr im Rückblick", () => (MH ? MH.reviewView("y", today().slice(5, 7) === "01" ? -1 : 0) : budgetView())], reminders: ["Meine Erinnerungen", () => remindersView()],
     risk: ["Mein Risiko", () => risk()], net: ["Mein Vermögen", () => (MR ? MR.netView() : budgetView())], help: ["Was kannst du?", () => help()], quiz: ["Eine Schätzfrage, bitte", () => quiz()], week: ["Meine Woche", () => week()], rules: ["Regeln für den Einstieg", () => rulesView()], know: ["Frag mich etwas", () => { knowAll = false; return know(); }], knowall: ["Alle Fragen", () => { knowAll = true; return know(); }] };
   async function chip(k) {
     if (busy) return;
@@ -1329,6 +1338,7 @@ ${context()}`;
     const key = !!getKey();
     if (k.startsWith("t:")) { const tp = KNOW.TOPICS.find(t => t.id === k.slice(2)); if (!tp) return; me(tp.q); return topicView(tp, tp.q); }
     if (k.startsWith("ai:")) return ask(k.slice(3));
+    if (k.startsWith("entries:") && window.DTD.budgetList) { if (narrow()) close(); return window.DTD.budgetList.show(k.slice(8)); }
     if (k === "news") { if (key) return ask(P_NEWS, "Aktuelle News zu meinen Aktien"); me("News"); return localNews(); }
     if (k === "tips") { if (key) return ask(P_TIPS, "Tipps für mein Depot"); me("Tipps"); return tips(); }
     if (k === "budget-ai") return budgetAi();

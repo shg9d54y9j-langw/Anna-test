@@ -35,13 +35,13 @@
     { re: /(^| )a1( |$)|a1 telekom/, n: "A1", k: "tel", u: "https://www.a1.net/kuendigen", how: ["Seite öffnen, im Chat „Kündigung online eintragen“", "Oder anrufen, Bestätigung aufheben"], w: MONTH },
     { re: /(^| )drei( |$)|hutchison/, n: "Drei", k: "tel", u: "https://www.drei.at/de/hilfe/vertrag/kuendigung/wie-lange-ist-kuendigungsfrist.html", how: ["Die Hilfeseite öffnen, dort steht der Weg für Ihren Tarif", "Bestätigung mit dem Enddatum aufheben"], w: MONTH },
     { re: /spusu/, n: "spusu", k: "tel", u: "https://www.spusu.at/files?f=K%C3%BCndigungsformular.pdf", how: ["Formular herunterladen, ausfüllen und schicken", "Bestätigung aufheben"], w: "Zum Ende der Abrechnungsperiode." },
-    { re: /yesss/, n: "yesss!", k: "tel", u: "https://www.yesss.at/fragen/tarif-verwalten", how: ["Brief unten kopieren, unterschreiben und schicken", "Bestätigung aufheben"], w: "Kündigungsfrist: ein Monat." },
+    { re: /yesss/, n: "yesss!", k: "tel", u: "https://www.yesss.at/fragen/tarif-verwalten", how: ["Brief kopieren, unterschreiben und schicken", "Bestätigung aufheben"], w: "Kündigungsfrist: ein Monat." },
     { re: /(^| )hot( |$)|hofer telekom/, n: "HoT", k: "tel", u: "https://www.hot.at/fragen-antworten/", how: ["In der HoT App das Tarifpaket deaktivieren", "Automatisches Aufladen ausschalten"], w: "Ein Brief ist nicht nötig." },
     { re: /fitinn/, n: "FITINN", k: "fit", u: "https://fitinn.at/faq/", how: ["Im Studio oder unter myFITINN kündigen", "Bestätigung aufheben"], w: "Mindestens zwölf Monate, danach mit einem Monat Frist zum Monatsende." },
     { re: /mcfit/, n: "McFIT", k: "fit", u: "https://www.mcfit.com/at/mitgliedschaft", how: ["Mitgliedschaft im Kundenbereich oder im Studio kündigen", "Bestätigung aufheben"], w: "52 Wochen Laufzeit mit vier Wochen Frist, der Flex-Tarif monatlich." },
     { re: /klimaticket/, n: "KlimaTicket Ö", u: "https://www.klimaticket.at/wp-content/uploads/2024/01/formular-kuendigung-klimaticket.pdf", how: ["Formular ausfüllen und schicken", "Karte zurückgeben"], w: "Vorzeitig ab dem siebten Monat, dann wird ein Monatsbetrag als Gebühr verrechnet." },
     { re: /(^| )(orf|obs|gis)( |$)|orf-?beitrag/, n: "ORF-Beitrag", k: "orf", u: "https://www.oesterreich.gv.at/de/themen/hilfe_und_finanzielle_unterstuetzung_erhalten/3/Seite.1693900", how: ["Prüfen, ob eine Befreiung möglich ist", "Antrag stellen"], w: "Möglich zum Beispiel bei Arbeitslosengeld, Pflegegeld, Studienbeihilfe oder Lehre, wenn das Haushaltseinkommen netto höchstens 1.465,40 € beträgt (zu zweit 2.311,81 €, Stand 2026)." },
-    { re: /versicher|uniqa|allianz|generali|helvetia|wiener stadt|donau vers|grawe|merkur vers|ergo( |$)/, n: "", k: "ins", u: "https://www.konsumentenfragen.at/konsumentenfragen/Versicherung/Versicherung_Allgemeines/Beendigung_des_Versicherungsvertrags.html", how: ["In der Polizze nachsehen, wann der Vertrag endet", "Brief unten kopieren, unterschreiben und schicken"], w: "Verträge über mehr als drei Jahre können Sie zum Ende des dritten und jedes weiteren Jahres kündigen, schriftlich und mit einem Monat Frist. Bei Lebensversicherungen gilt das nicht." },
+    { re: /versicher|uniqa|allianz|generali|helvetia|wiener stadt|donau vers|grawe|merkur vers|ergo( |$)/, n: "", k: "ins", u: "https://www.konsumentenfragen.at/konsumentenfragen/Versicherung/Versicherung_Allgemeines/Beendigung_des_Versicherungsvertrags.html", how: ["In der Polizze nachsehen, wann der Vertrag endet", "Brief kopieren, unterschreiben und schicken"], w: "Verträge über mehr als drei Jahre können Sie zum Ende des dritten und jedes weiteren Jahres kündigen, schriftlich und mit einem Monat Frist. Bei Lebensversicherungen gilt das nicht." },
     { re: /strom|(^| )gas( |$)|energie|verbund|(^| )evn( |$)|kelag|tiwag|linz ag|salzburg ag/, n: "", k: "kwh", u: "https://www.e-control.at/marktteilnehmer/gas/lieferantenwechsel/ablauf", how: ["Neuen Tarif suchen und dort anmelden", "Nicht selbst kündigen: Das erledigt der neue Lieferant mit Ihrer Vollmacht"], w: "Strom und Gas fließen beim Wechsel ohne Unterbrechung weiter." },
   ];
   const FIT = /fitness|gym|clever ?fit|john harris|studio/, TEL = /handy|mobilfunk|internet|telekom|festnetz/, NO = /miete|kredit|leasing|unterhalt|alimente|kindergarten|schule|steuer|finanzamt|betriebskosten|taschengeld/;
@@ -49,7 +49,7 @@
   const TARIF = { kwh: ["Strom und Gas", "https://www.e-control.at/en/tarifkalkulator", "E-Control"], tel: ["Handytarif", "https://www.arbeiterkammer.at/service/rechner/AK-Handytarif-Rechner_Finden_Sie_den_guenstigsten_Handy.html", "Arbeiterkammer"], net: ["Internet", "https://www.arbeiterkammer.at/service/rechner/AK_Internettarif-Rechner.html", "Arbeiterkammer"], bank: ["Girokonto", "https://www.bankenrechner.at/", "Arbeiterkammer"] };
   function find(name) {
     const low = B.fold(name), p = P.find(x => x.re.test(low));
-    return p ? { ...p, n: p.n || name } : { n: name, k: FIT.test(low) ? "fit" : TEL.test(low) ? "tel" : "", u: "", how: ["Im Kundenkonto nach „Abo“, „Vertrag“ oder „Kündigen“ suchen", "Nichts gefunden? Den Brief unten kopieren und schicken", "Bestätigung mit dem Enddatum aufheben"], w: FIT.test(low) || TEL.test(low) ? "" : STORE };
+    return p ? { ...p, n: p.n || name } : { n: name, k: FIT.test(low) ? "fit" : TEL.test(low) ? "tel" : "", u: "", how: ["Im Kundenkonto nach „Abo“, „Vertrag“ oder „Kündigen“ suchen", "Nichts gefunden? Den Brief kopieren und schicken", "Bestätigung mit dem Enddatum aufheben"], w: FIT.test(low) || TEL.test(low) ? "" : STORE };
   }
   const known = name => P.some(x => x.re.test(B.fold(name))), can = f => f.t === "out" && f.c !== "save" && !NO.test(B.fold(f.n));
   const letter = n => `[Vor- und Nachname]\n[Adresse]\n\n[Ort], ${new Date().toLocaleDateString("de-AT", { day: "numeric", month: "long", year: "numeric" })}\n\nKündigung: ${n}, Kundennummer [Nummer]\n\nSehr geehrte Damen und Herren,\n\nich kündige meinen Vertrag zum nächstmöglichen Zeitpunkt. Bitte bestätigen Sie mir die Kündigung und das genaue Ende des Vertrags schriftlich.\n\nMit dem Ende des Vertrags widerrufe ich auch den Einzug von meinem Konto.\n\nMit freundlichen Grüßen\n[Vor- und Nachname]`;
@@ -64,14 +64,15 @@
     return `<ul class="kd-ul">${l.map(x => `<li>${x}</li>`).join("")}</ul><p class="hint">Allgemeine Information, keine Rechtsberatung. Musterbriefe und Hilfe: ${link("https://wien.arbeiterkammer.at/service/musterbriefe/index.html", "Arbeiterkammer")}.</p>`;
   }
   const tarif = p => { const l = p.k === "tel" ? [TARIF.tel, TARIF.net] : p.k === "kwh" ? [TARIF.kwh] : []; return l.length ? `<p>Vorher vergleichen, neutral und kostenlos: ${l.map(([n, u, w]) => `${link(u, n)} (${w})`).join(", ")}.</p>` : ""; };
-  function html(f) {
-    const name = f.n || B.label(f.t, f.c), p = find(name), monthly = f.monthly || f.a / f.every, first = p.k === "kwh" ? "Tarif wechseln" : "So geht es";
-    return `<div class="kd"><p class="kd-sum"><b class="num">${cent(f.a)}</b> ${esc(B.EVERY[f.every])}, das sind <b class="num">${eur(monthly * 12)}</b> im Jahr.</p>
+  // f = Eintrag in den Fixkosten; ohne ihn (Mia, „Wie kündige ich …?“) nur Weg, Erinnerung, Brief und Rechte
+  function html(f, n = "") {
+    const name = f ? f.n || B.label(f.t, f.c) : n, p = find(name), first = p.k === "kwh" ? "Tarif wechseln" : "So geht es", soon = B.plusDays(B.today(), 1), ask = f ? B.plusDays(f.next, -7) : B.plusDays(B.today(), 7);
+    return `<div class="kd">${f ? `<p class="kd-sum"><b class="num">${cent(f.a)}</b> ${esc(B.EVERY[f.every])}, das sind <b class="num">${eur((f.monthly || f.a / f.every) * 12)}</b> im Jahr.</p>` : ""}
       ${tarif(p)}<h3>${first}</h3><ol class="steps">${p.how.map(s => `<li>${s}</li>`).join("")}</ol>
       ${p.u ? `<div class="btn-row">${link(p.u, p.k === "orf" ? "Voraussetzungen ansehen" : "Offizielle Seite öffnen", "btn")}</div>` : ""}
       <p class="hint">${p.w ? `${p.w} ` : ""}${p.u ? "Der Weg kann sich ändern, es gilt, was dort steht." : ""}</p>
-      ${p.k === "orf" ? "" : `<form class="kd-to" data-kd-to="${esc(f.id)}"><h3>${f.to ? "Gekündigt" : "Schon gekündigt?"}</h3><p class="small muted">Vertragsende merken: Ab diesem Tag wird nichts mehr eingeplant. Kommt trotzdem eine Abbuchung, meldet es die App.</p><div class="bd-pay"><label>Läuft bis<input type="date" value="${f.to || f.next}" min="${B.plusDays(B.today(), -60)}" required></label><button type="submit" class="btn">Merken</button></div>${f.to ? `<button type="button" class="link-btn" data-kd="back:${esc(f.id)}">Doch nicht gekündigt</button>` : ""}</form>
-      ${f.to ? "" : `<form class="kd-rem" data-kd-rem="${esc(name)}"><div class="bd-pay"><label>Erst später? Erinnern am<input type="date" value="${B.plusDays(f.next, -7) > B.today() ? B.plusDays(f.next, -7) : B.plusDays(B.today(), 1)}" min="${B.today()}" required></label><button type="submit" class="btn ghost">Erinnern</button></div></form>`}`}
+      ${p.k === "orf" ? "" : `${f ? `<form class="kd-to" data-kd-to="${esc(f.id)}"><h3>${f.to ? "Gekündigt" : "Schon gekündigt?"}</h3><p class="small muted">Vertragsende merken: Ab diesem Tag wird nichts mehr eingeplant. Kommt trotzdem eine Abbuchung, meldet es die App.</p><div class="bd-pay"><label>Läuft bis<input type="date" value="${f.to || f.next}" min="${B.plusDays(B.today(), -60)}" required></label><button type="submit" class="btn">Merken</button></div>${f.to ? `<button type="button" class="link-btn" data-kd="back:${esc(f.id)}">Doch nicht gekündigt</button>` : ""}</form>` : ""}
+      ${f && f.to ? "" : `<form class="kd-rem" data-kd-rem="${esc(name)}"><div class="bd-pay"><label>Erst später? Erinnern am<input type="date" value="${ask > B.today() ? ask : soon}" min="${B.today()}" required></label><button type="submit" class="btn ghost">Erinnern</button></div></form>`}`}
       <details class="w-ev acc"${!p.u ? " open" : ""}><summary><span class="w-ev-title">Brief zum Kopieren<small class="muted">Name, Adresse und Kundennummer selbst ergänzen</small></span></summary><textarea class="kd-letter" rows="13" aria-label="Kündigungsschreiben">${esc(letter(name))}</textarea><div class="btn-row"><button type="button" class="btn ghost" data-kd="copy">Kopieren</button></div></details>
       <details class="w-ev acc"><summary><span class="w-ev-title">Ihre Rechte<small class="muted">Fristen, Widerruf, Geld zurückholen</small></span></summary>${rights(p)}</details></div>`;
   }
@@ -79,6 +80,7 @@
     const f = B.fixed(true).find(x => x.id === id);
     if (f) openDrawer(`${f.n || B.label(f.t, f.c)} ${find(f.n).k === "kwh" ? "wechseln" : "kündigen"}`, html(f));
   }
+  const openName = n => openDrawer(`${find(n).n} ${find(n).k === "kwh" ? "wechseln" : "kündigen"}`, html(null, find(n).n));
   // Unten in der Liste aller Fixkosten: neutrale Rechner
   const compare = () => `<details class="scr-more" data-keep="kdTarif"><summary>Tarife vergleichen</summary><p>Diese Rechner sind kostenlos und verdienen nichts am Abschluss:</p><ul class="kd-ul">${Object.values(TARIF).map(([n, u, w]) => `<li>${link(u, n)}, ${w}</li>`).join("")}</ul></details>`;
 
@@ -87,6 +89,7 @@
     if (!b) return;
     const [a, x] = b.dataset.kd.split(":");
     if (a === "open") return open(x);
+    if (a === "name") return openName(b.dataset.kd.slice(5));
     if (a === "back") { if (B.updateFix(x, { to: "" })) { closeDrawer(); toast("Läuft weiter", "Die Zahlung wird wieder am Fälligkeitstag gebucht.", 3000); } return; }
     if (a === "copy") {
       const t = document.querySelector("#drawerBody .kd-letter"), done = () => toast("Kopiert", "In eine E-Mail oder einen Brief einfügen und die Klammern ausfüllen.", 4000);

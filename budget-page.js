@@ -140,7 +140,8 @@
   function flagsCard(an) {
     if (!an.n) return "";
     const F = an.flags.slice(0, 4), C = window.DTD.budgetList.checks(an.month), n = F.length + C.length, t = an.tips.find(x => !F.some(f => f.tip === x));
-    const rows = F.map(f => `<details class="w-ev acc" data-keep="fl-${esc(f.id)}"><summary><span class="w-ev-title">${esc(f.n)}<small class="${f.rank >= 3 ? "down" : "warn-t"}">${esc(f.text)}</small></span></summary><p>${esc(f.tip)}</p>${B.CATS[f.id] && (!f.limit || (f.rank === 4 && B.spare(an).length)) ? `<div class="btn-row"><button type="button" class="btn ghost" data-bd-cat="${esc(f.id)}">${f.limit ? "Ausgleichen" : "Limit setzen"}</button></div>` : ""}</details>`).join("") + C.join("");
+    const top = B.checks(an.month).filter(c => c.kind === "ended").length;   // trotz Kündigung abgebucht: ganz oben
+    const rows = C.slice(0, top).join("") + F.map(f => `<details class="w-ev acc" data-keep="fl-${esc(f.id)}"><summary><span class="w-ev-title">${esc(f.n)}<small class="${f.rank >= 3 ? "down" : "warn-t"}">${esc(f.text)}</small></span></summary><p>${esc(f.tip)}</p>${B.CATS[f.id] && (!f.limit || (f.rank === 4 && B.spare(an).length)) ? `<div class="btn-row"><button type="button" class="btn ghost" data-bd-cat="${esc(f.id)}">${f.limit ? "Ausgleichen" : "Limit setzen"}</button></div>` : ""}</details>`).join("") + C.slice(top).join("");
     return `<article class="card" id="bdFlags"><div class="card-head"><h2 class="card-title">Das fällt auf</h2><span class="muted small">${n ? (n === 1 ? "ein Punkt" : `${n} Punkte`) : "alles im Rahmen"}</span></div>
       ${rows ? `<div class="w-evs">${rows}</div>` : `<p>Keine Kategorie liegt über einem Limit oder deutlich über den Faustregeln${an.prevN ? " und dem eigenen Schnitt" : ""}.</p>`}
       ${t ? `<p class="bd-tip"><b>Tipp:</b> ${esc(t)}</p>` : ""}</article>`;

@@ -6,6 +6,12 @@
   const NEW_USER = !store.get(SEEN, "") && window.DTD.isNewUser && window.DTD.isNewUser();   // erster Besuch: Liste gilt als gelesen
   // neueste zuerst; href = Sprungziel (Bereich oder Abschnitt), act = besondere Aktion
   const NEW = [
+    { id: "2026-12-30-planen", t: "Monat planen in drei Schritten", d: "Einkommen, feste Zahlungen, Limits. Vorschläge kommen aus Ihren letzten Monaten, und Sie sehen laufend, was übrig bleibt.", act: "plan" },
+    { id: "2026-12-30-waskommt", t: "Was kommt bis zum Gehalt?", d: "Alle festen Zahlungen der Reihe nach. Mit dem Kontostand dazu steht dort, was davon wirklich frei ist und ob das Geld reicht.", href: "#bdFix" },
+    { id: "2026-12-30-kuendigen", t: "Abos kündigen", d: "Zu jedem Abo der offizielle Weg und ein Brief zum Kopieren. Wird trotz Kündigung abgebucht, meldet es die App. Oder Mia fragen: „Wie kündige ich Netflix?“", href: "#bdFix" },
+    { id: "2026-12-30-rueckblick", t: "Rückblick: Woche, Monat, Quartal, Jahr", d: "Wohin das Geld geflossen ist, Ihre Geschäfte und die größten Ausgaben. Monat und Jahr gibt es auch zum Durchblättern.", href: "#bdMonate" },
+    { id: "2026-12-30-kacheln", t: "Depot als Kacheln", d: "Je größer die Kachel, desto mehr Geld steckt darin. Die Farbe zeigt den letzten Tag oder das Ergebnis seit dem Kauf.", href: "#portfolio" },
+    { id: "2026-12-30-kategorien", t: "Eigene Kategorien, Namen und Steuer-Merker", d: "Kategorien selbst anlegen, Geschäfte umbenennen (gilt dann auch für neue Einträge) und Ausgaben für die Steuer markieren.", href: "#bdListe" },
     { id: "2026-12-30-kurszeit", t: "Oben steht, von wann die Kurse sind", d: "Statt „Live“ steht dort jetzt die Uhrzeit. Neue Kurse kommen an Börsentagen meist zweimal. Für Alarme auf die Minute nehmen Sie die App Ihres Brokers.", act: "status" },
     { id: "2026-12-30-fonds", t: "Fonds richtig einordnen", d: "Ein Welt-ETF ist langfristig jederzeit kaufbar, ein gehebelter Fonds ist nichts zum Halten. Das steht jetzt bei jedem Fonds, im Depot und bei Mia. Aktien, die nicht mehr gehandelt werden, sind aus Suche und Rangliste verschwunden.", href: "#aktie/SXR8.DE" },
     { id: "2026-12-30-traderepublic", t: "Trade Republic trägt sich selbst ein", d: "Ab 1. Jänner: Das iPhone sammelt die Mitteilungen, ein Tipp auf „Einlesen“ oder auf ein eigenes Symbol bucht alle Zahlungen nach Kategorien. Keine Anmeldung, kein Zugriff auf Ihr Konto.", act: "traderepublic" },
@@ -68,6 +74,7 @@
     if (a && a.dataset.wnAct === "status" && window.DTD.openDataStatus) return window.DTD.openDataStatus();
     if (a && a.dataset.wnAct === "account" && window.DTD.openAccount) return window.DTD.openAccount();
     if (a && a.dataset.wnAct === "guide" && window.DTD.showGuide) return window.DTD.showGuide();
+    if (a && a.dataset.wnAct === "plan" && window.DTD.budgetSetup) return window.DTD.budgetSetup.open();
     if (a && a.dataset.wnAct === "import" && window.DTD.budgetImport) return window.DTD.budgetImport.open();
     if (a && a.dataset.wnAct === "traderepublic") return window.DTD.budgetAuto.setup();
     if (a && a.dataset.wnAct === "mia" && window.DTD.openMia) return window.DTD.openMia();

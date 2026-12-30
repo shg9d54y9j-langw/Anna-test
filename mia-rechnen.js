@@ -79,7 +79,9 @@
       await ready();
       const r = R(), key = s => s.toLowerCase(), old = r.net().items.find(i => i.k === e.k && (key(i.n) === key(e.n) || key(i.n) === key(r.KINDS[e.k].n)));
       if (old) r.setItem(old.id, e.a); else if (!r.addItem(e, true)) return reply("Mehr Posten passen nicht in die Liste.", "", { m: "concern", go: [["Nettovermögen", "netto"]] });
-      return scene(netBeats(`${e.n} ${old ? "ist jetzt auf" : "notiert mit"} ${eur(e.a)}. `), { ask: [["Noch frei diesen Monat?", "free"]] });
+      // Der Stand vom Girokonto gilt auch im Haushaltsbuch: Von dort rechnet „Was kommt“ bis zum Gehalt weiter
+      const B = window.DTD.budget, home = e.k === "konto" && B && (B.list().length || B.fixed().length) && !!B.setBalance(e.a);
+      return scene(netBeats(`${e.n} ${old ? "ist jetzt auf" : "notiert mit"} ${eur(e.a)}. `), { ask: [home ? ["Was kommt bis zum Gehalt?", "ahead"] : ["Noch frei diesen Monat?", "free"]] });
     }
 
     // ---------- Währung, Kredit, Verkauf, Dividenden ----------

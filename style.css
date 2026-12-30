@@ -1466,6 +1466,7 @@ textarea.push-val { display: block; width: 100%; margin-top: 8px; resize: vertic
 .brief-top .card-title { margin: 0; }
 .brief-sub { margin: 3px 0 0; }
 .brief-more { margin-top: 2px; border-top: 1px solid var(--line); padding-top: 12px; }
+.brief-more + p { margin-top: 12px; }
 .brief .btn-row { margin-top: 18px; }
 .mia-say { display: inline-flex; align-items: center; justify-content: center; gap: 9px; }
 .mia-say svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
@@ -2264,6 +2265,7 @@ body:has(.mia-teaser:not([hidden])) .mia-fab-ring { animation: mia-ring 1.9s eas
 .mia-more > :last-child, .mia-bubble > :last-child { margin-bottom: 0; }
 .mia-more ul, .mia-bubble ul { margin: 4px 0 8px; padding-left: 18px; display: grid; gap: 6px; }
 .mia-more a, .mia-bubble a { color: inherit; }
+.mia-beat .steps + p, .mia-b .steps + p { margin-top: 12px; }
 .mia-tip { padding-left: 14px; border-left: 2px solid var(--gold); }
 .mia-err { padding: 11px 14px; border-radius: var(--r-sm); background: var(--warn-bg); }
 .mia-hint { margin: 12px 0 0; color: var(--muted); font-size: 14px; }

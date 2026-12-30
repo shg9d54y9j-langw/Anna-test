@@ -8,10 +8,12 @@
   const at = iso => new Date(`${iso}T12:00:00`), day = iso => at(iso).toLocaleDateString("de-AT", { day: "numeric", month: "short" }).replace(/\.$/, "");
   const wday = iso => (iso === B.plusDays(B.today(), 1) ? "Morgen" : `${["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"][at(iso).getDay()]} ${+iso.slice(8)}.${iso.slice(0, 7) === B.thisMonth() ? "" : `${+iso.slice(5, 7)}.`}`);
   const name = f => f.n || B.label(f.t, f.c);
+  // „bis zum Gehalt“, „bis zur Pension“; heißt der Eingang wie der Arbeitgeber, schlicht „nächster Geldeingang“
+  const till = P => (/pension/i.test(P.n) ? "bis zur Pension" : /lohn/i.test(P.n) ? "bis zum Lohn" : !P.n || /gehalt/i.test(P.n) ? "bis zum Gehalt" : "bis zum nächsten Geldeingang");
 
   // ---------- Was kommt ----------
   function next(o) {
-    const P = o.pay, until = P ? `bis zum ${P.n && !/gehalt|lohn|pension/i.test(P.n) ? "nächsten Geldeingang" : P.n || "Gehalt"} am ${day(P.d)}` : `bis ${day(o.end)}`, L = o.list, n = UI.more ? L.length : Math.min(L.length, 6);
+    const P = o.pay, until = P ? `${till(P)} am ${day(P.d)}` : `bis ${day(o.end)}`, L = o.list, n = UI.more ? L.length : Math.min(L.length, 6);
     const known = o.bal && !UI.bal, ask = `<form class="bd-pay" id="bdBal" autocomplete="off"><label>Kontostand jetzt (€)<input type="text" inputmode="decimal" id="bdBalV" value="${o.bal ? fmt(o.bal.v, 2) : ""}" placeholder="1.250" required></label><button type="submit" class="btn">Übernehmen</button></form>`;
     const head = known ? `<div class="pf-total"><span>${o.free >= 0 ? "Frei" : "Es fehlen"} ${esc(until)}</span><b class="num${o.free < 0 ? " down" : ""}">${eur(Math.abs(o.free))}</b><p>${o.free > 0 ? `Das sind <b class="num">${eur(o.perDay)}</b> am Tag${o.days > 1 ? ` für ${o.days} Tage` : ""}. ` : ""}Vom Konto gehen noch <b class="num">${eur(o.out)}</b> ab${o.inc ? `, <b class="num">${eur(o.inc)}</b> kommen dazu` : ""}${o.buf ? `, ${eur(o.buf)} bleiben als Puffer` : ""}.${o.short && o.use ? ` <span class="warn-t">Beim üblichen Alltag (${eur(o.use)} am Tag) wäre es am ${day(o.short)} leer.</span>` : ""}</p></div>
         ${window.DTD.budgetLook.forecast(o)}
@@ -82,5 +84,5 @@
     if (document.activeElement) document.activeElement.blur();
     B.setBalance(v);
   });
-  window.DTD.budgetFix = { card, ics, save, show: all => { UI.all = !!all; } };
+  window.DTD.budgetFix = { card, ics, save, till, show: all => { UI.all = !!all; } };
 })();
