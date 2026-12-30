@@ -249,9 +249,10 @@
   function looksLike(text) { const R = split(String(text || "").slice(0, 60000)); return R.length > 0 && R.filter(r => r.hm).length >= R.length / 2 && R.some(r => { const x = read(r); return !!(x.a || x.order || x.skip !== "none"); }); }
 
   // ---------- Gemerkt: wann zuletzt eingelesen und was schon geprüft ist (auch Abgewähltes und später Gelöschtes) ----------
-  // auto: Einstellungen für Trade Republic (budget-auto.js) – eingerichtet, Starttag, zuletzt eingelesen und wie viele Zahlungen
+  // auto: Einstellungen für Trade Republic (budget-auto.js) – eingerichtet, Starttag, zuletzt eingelesen und wie viele Zahlungen, dazu der
+  // Schlüssel für den Kurzbefehl, der die App mit dem Text öffnet
   const when = s => (/^\d{4}-\d\d-\d\dT/.test(s) ? String(s) : "");
-  const info = () => { const o = store.get(KEY, null) || {}, a = o.auto || {}; return { at: when(o.at), seen: Array.isArray(o.seen) ? o.seen.filter(h => MARK.test(h)).slice(-4000) : [], auto: { on: a.on === true, from: /^\d{4}-\d\d-\d\d$/.test(a.from) ? a.from : "", at: when(a.at), n: Math.max(0, Math.round(Number(a.n)) || 0) } }; };
+  const info = () => { const o = store.get(KEY, null) || {}, a = o.auto || {}; return { at: when(o.at), seen: Array.isArray(o.seen) ? o.seen.filter(h => MARK.test(h)).slice(-4000) : [], auto: { on: a.on === true, from: /^\d{4}-\d\d-\d\d$/.test(a.from) ? a.from : "", at: when(a.at), n: Math.max(0, Math.round(Number(a.n)) || 0), key: /^[a-z2-9]{20}$/.test(a.key) ? a.key : "" } }; };
   const save = patch => store.set(KEY, { ...info(), ...patch });
   const setAuto = patch => save({ auto: { ...info().auto, ...patch } });
   const remember = (hs, auto = false) => { const i = info(), at = new Date().toISOString(); save({ ...(auto ? { auto: { ...i.auto, at } } : { at }), seen: [...new Set([...i.seen, ...hs])].slice(-4000) }); };
@@ -263,7 +264,7 @@
   const guide = (app = "Ihre Bank oder PayPal", file = "RojkoMoney.txt", go = "Danach hier ab und zu auf „Datei wählen“ tippen.", name = "die App der Bank") => `<ol class="steps">
         <li>iPhone: „Einstellungen“, „Mitteilungen“, ${name} öffnen und <b>Vorschauen zeigen</b> auf „Immer“ stellen. Sonst kommt der Text leer an.</li>
         <li>In Apples App <b>Kurzbefehle</b> auf „+“, dann auf „Bearbeiten“ und „Automation“ tippen. Als Auslöser <b>Mitteilung</b> wählen, als App <b>${app}</b>.</li>
-        <li>Die Aktion <b>An Textdatei anhängen</b> hinzufügen (nach „anhängen“ suchen). Als Dateiname <b>${file}</b> eintragen. <button type="button" class="link-btn" data-bn-copy="${file}">Kopieren</button></li>
+        <li>Die Aktion <b>An Textdatei anhängen</b> hinzufügen (nach „anhängen“ suchen). Als Dateiname <b>${file}</b> eintragen, die Option für eine neue Zeile bleibt eingeschaltet. <button type="button" class="link-btn" data-bn-copy="${file}">Kopieren</button></li>
         <li>Als Text vier Felder einsetzen, dazwischen je ein Strichpunkt: <b>Datum; Titel; Untertitel; Nachricht</b>. „Datum“ ist das aktuelle Datum mit Uhrzeit, die anderen drei gehören zur Mitteilung.</li>
         <li>Unter „Info“ bei „Datenschutz“ das Ausführen bei gesperrtem iPhone erlauben.</li>
         <li>${go} Die Datei liegt in iCloud Drive im Ordner „Kurzbefehle“ (auch „Shortcuts“). Sie darf weiterwachsen: Was schon eingetragen ist, überspringt die App.</li>
@@ -271,7 +272,7 @@
   document.addEventListener("click", async e => {
     const b = e.target.closest("[data-bn-copy]");
     if (!b) return;
-    try { await navigator.clipboard.writeText(b.dataset.bnCopy); toast("Kopiert", b.dataset.bnCopy, 2000); } catch { toast("Kopieren", `Bitte abtippen: ${b.dataset.bnCopy}`, 4000); }
+    try { await navigator.clipboard.writeText(b.dataset.bnCopy); toast("Kopiert", b.dataset.bnSay || b.dataset.bnCopy, 2500); } catch { toast("Kopieren", `Bitte abtippen: ${b.dataset.bnCopy}`, 4000); }
   });
 
   window.DTD.notices = { split, stamp, clock, money, read, digest, looksLike, info, setAuto, remember, forget, daysSince, guide, WHY, kin, isMark: h => MARK.test(h || ""), isFx: h => /^mf/.test(h || "") && MARK.test(h) };

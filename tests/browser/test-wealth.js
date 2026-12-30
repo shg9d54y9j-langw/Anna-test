@@ -9,7 +9,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
-const { allOpen, openRows } = require('./helpers');
+const { allOpen, openRows, text } = require('./helpers');
 const stocks = fs.readFileSync(path.join(__dirname, 'fixtures', 'stocks.json'), 'utf8');
 const W = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'data', 'wealth.json'), 'utf8'));
 const de = (v, d) => v.toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -56,7 +56,7 @@ const fv = (start, rate, years, r) => { const g = Math.pow(1 + r / 100, 1 / 12) 
     if (all) await openRows(p, '#vermoegen');
     return p;
   }
-  const txt = (p, sel) => p.$eval(sel, e => e.innerText.replace(/\s+/g, ' ')).catch(() => '');
+  const txt = text;
   async function profile(p, s) { await openRows(p, '#wProfil'); for (const [k, v] of Object.entries(s)) await p.selectOption(`#w-${k}`, String(v)); await p.waitForTimeout(150); }
   // Teile mit 0 % stehen nicht in der Aufteilung
   const split = a => [a.b ? ['Anleihen', a.b] : null, a.c ? ['Geldmarkt', a.c] : null].filter(Boolean), said = (q, a) => { const l = split(a); return `${q} % Aktien${100 - q ? `, ${100 - q} % sicherer Teil (${l.length === 1 ? l[0][0] : l.map(([n, v]) => `${v} % ${n}`).join(', ')})` : ''}`; };

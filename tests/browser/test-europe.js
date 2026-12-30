@@ -8,7 +8,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
-const { allOpen } = require('./helpers');
+const { allOpen, text } = require('./helpers');
 const base = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'stocks.json'), 'utf8'));
 // drei Werte der Europa-Liste dazu (Kennzahlen von SAP.DE übernommen), dazu ein Schweizer Wert ohne Liste (Land aus der Börse)
 const like = base.items.find(x => x.sym === 'SAP.DE');
@@ -57,20 +57,20 @@ const stocks = JSON.stringify({ ...base, items: [...base.items,
   // 2) Enter ohne Auswahl: bester Treffer, Herkunft im Aktien-Check
   const open = async q => { await search(); await p.fill('#stockInput', q); await p.press('#stockInput', 'Escape'); await p.evaluate(() => document.getElementById('stockForm').requestSubmit()); await p.waitForTimeout(600); };
   await open('Münchener Rück');
-  let head = await p.$eval('#stockBody .stock-head', e => e.innerText.replace(/\s+/g, ' ')).catch(() => '');
+  let head = await text(p, '#stockBody .stock-head');
   check(/Aktie · MUV2\.DE/.test(head) && /Firma aus Deutschland · Kurs von Xetra · auch: Munich Re · Münchner Rück/.test(head), `Münchener Rück geöffnet mit Herkunft (${head.slice(0, 160)})`);
   await open('porr');
-  head = await p.$eval('#stockBody .stock-head', e => e.innerText.replace(/\s+/g, ' ')).catch(() => '');
+  head = await text(p, '#stockBody .stock-head');
   check(/ABS2\.DE/.test(head) && /Firma aus Österreich · Kurs von Xetra \(Heimatbörse: Wien\) · auch: POS/.test(head), `Porr: österreichische Firma, Kurs von Xetra (${head.slice(0, 160)})`);
   try { await (await p.$('#stockBody .stock-head')).screenshot({ path: `${out}/europe-porr.png` }); } catch { /* Bildschirmfoto nur zur Ansicht */ }
   await open('NOVN.ZU');
-  head = await p.$eval('#stockBody .stock-head', e => e.innerText.replace(/\s+/g, ' ')).catch(() => '');
+  head = await text(p, '#stockBody .stock-head');
   check(/Kurs von SIX Zürich/.test(head) && !/Firma aus/.test(head), 'ohne Europa-Liste: nur die Börse, kein erfundenes Land');
   await open('XETR:ABC');
-  head = await p.$eval('#stockBody .stock-head', e => e.innerText.replace(/\s+/g, ' ')).catch(() => '');
+  head = await text(p, '#stockBody .stock-head');
   check(/XETR:ABC/.test(head) && /Nicht unter den/.test(head), 'TradingView-Kürzel: kein Ersatztreffer, nur das Diagramm');
   await open('Apfelbaum Holding');
-  head = await p.$eval('#stockBody .stock-head', e => e.innerText.replace(/\s+/g, ' ')).catch(() => '');
+  head = await text(p, '#stockBody .stock-head');
   check(/Nicht unter den/.test(head), 'unbekannter Name: kein falscher Treffer');
 
   // 2b) Werte ohne eToro: Vorschlag mit Hinweis, eigene Ansicht mit Börse; genaues Kürzel schlägt das gleichnamige US-Kürzel
@@ -79,16 +79,16 @@ const stocks = JSON.stringify({ ...base, items: [...base.items,
   const sPost = await suggest('austrian post'), sImg = await suggest('img');
   check(sPost.some(t => /VIE:POST/.test(t)) && !sImg.some(t => /VIE:|<img|onerror/.test(t)), `Post über den Zusatznamen; kaputter Eintrag erscheint nicht (${sPost.join(' | ').slice(0, 80)} / ${sImg.join(' | ').slice(0, 80)})`);
   await open('OMV');
-  head = await p.$eval('#stockBody .stock-head', e => e.innerText.replace(/\s+/g, ' ')).catch(() => '');
+  head = await text(p, '#stockBody .stock-head');
   const tvLink = await p.$eval('#stockBody .stock-head a[href*="tradingview"]', a => a.href).catch(() => '');
   check(/Aktie · VIE:OMV · nicht bei eToro/.test(head) && /Firma aus Österreich · Kurs von der Wiener Börse/.test(head) && /Bei eToro nicht handelbar/.test(head) && /VIE-OMV/.test(tvLink),
     `OMV: eigene Ansicht mit Wiener Börse und TradingView (${head.slice(0, 160)})`);
   try { await (await p.$('#stockBody .stock-head')).screenshot({ path: `${out}/europe-omv.png` }); } catch { /* Bildschirmfoto nur zur Ansicht */ }
   await open('VIE:DOC');
-  head = await p.$eval('#stockBody .stock-head', e => e.innerText.replace(/\s+/g, ' ')).catch(() => '');
+  head = await text(p, '#stockBody .stock-head');
   check(/DO & CO/.test(head) && !/Healthpeak/.test(head), `VIE:DOC zeigt DO & CO (${head.slice(0, 80)})`);
   await open('DOC');
-  head = await p.$eval('#stockBody .stock-head', e => e.innerText.replace(/\s+/g, ' ')).catch(() => '');
+  head = await text(p, '#stockBody .stock-head');
   check(/Healthpeak/.test(head), 'DOC bleibt das US-Kürzel');
   check(await p.evaluate(() => !document.querySelector('#stockBody img, #stockInput-vorschlaege img, #stockInput-vorschlaege b:not(.sugg-name), #stockInput-vorschlaege .sugg-name *, #stockInput-vorschlaege .sugg-sym *')), 'kein eingeschleustes HTML aus der Liste');
 
@@ -100,7 +100,7 @@ const stocks = JSON.stringify({ ...base, items: [...base.items,
   const qsOmv = await p.$$eval('#qsInput-vorschlaege [role="option"]', l => l.map(o => o.innerText.replace(/\s+/g, ' ')));
   check(/VIE:OMV/.test(qsOmv[0] || ''), `Schnellsuche findet OMV (${(qsOmv[0] || '–').slice(0, 50)})`);
   await p.press('#qsInput', 'Enter'); await p.waitForTimeout(700);
-  head = await p.$eval('#stockBody .stock-head', e => e.innerText.replace(/\s+/g, ' ')).catch(() => '');
+  head = await text(p, '#stockBody .stock-head');
   check(await p.evaluate(() => decodeURIComponent(location.hash)) === '#aktie/VIE:OMV' && /VIE:OMV/.test(head), 'Enter in der Schnellsuche öffnet die Seite von OMV');
 
   // 4) Screener: Länder und Regionen

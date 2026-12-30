@@ -3,7 +3,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
-const { openRows } = require('./helpers');
+const { openRows, text } = require('./helpers');
 // Testdaten: feste Dateien in tests/browser/fixtures, abgeleitete aus make-fixtures.mjs (FIXTURES_TMP)
 const FX = { 'stocks-2053.json': 'stocks.json', 'fund-cty.json': 'fund.json', 'swing-2053.json': 'swing.json', 'fund-earn.json': 'fund-earn.json' };
 const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(process.env.FIXTURES_TMP || '/tmp/rojko-fixtures', n));
@@ -38,7 +38,7 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
     await p.waitForFunction(() => window.DTD.market !== undefined, null, { timeout: 6000 }).catch(() => {});
     await p.evaluate(() => window.DTD.openStock('AMD'));
     await p.waitForSelector('#stockBody .why .why-btn', { timeout: 15000 });
-    const why = await p.$eval('#stockBody .why .why-btn', e => e.innerText.replace(/\s+/g, ' '));
+    const why = await text(p, '#stockBody .why .why-btn');
     console.log(`${name} Aktien-Check AMD: ${why}`);
     await p.click('#stockBody .why .why-btn'); await p.waitForTimeout(300);
     check(/Prognose angehoben/.test(await p.$eval('#drawerTitle', e => e.textContent)), `${name}: Warum öffnet keine Erklärung`);

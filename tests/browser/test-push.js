@@ -2,6 +2,7 @@
 // Meldungen aufs Handy (ntfy): Einrichtung im Portfolio – Kanalname, Push-Liste (passt zu scripts/notify.mjs), Hinweis bei
 // geänderter Liste, Ersatzfeld ohne Zwischenablage; Kanalname und Liste verlassen den Browser nicht. node test-push.js <port> <ausgabe>
 const { chromium } = require('playwright');
+const { text } = require('./helpers');
 const fs = require('fs');
 const path = require('path');
 const stocks = fs.readFileSync(path.join(__dirname, 'fixtures', 'stocks.json'), 'utf8');
@@ -32,7 +33,6 @@ const stocks = fs.readFileSync(path.join(__dirname, 'fixtures', 'stocks.json'), 
     await p.waitForSelector('#pfPush', { timeout: 15000 });
     return p;
   }
-  const text = (p, sel) => p.$eval(sel, e => e.innerText.replace(/\s+/g, " ")).catch(() => "");   // innerText folgt text-transform: Vergleiche ohne Groß/klein
 
   const p = await page();
   const card = await text(p, '#pfPush');

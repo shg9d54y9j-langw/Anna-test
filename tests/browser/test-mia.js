@@ -12,7 +12,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
-const { allOpen } = require('./helpers');
+const { allOpen, text } = require('./helpers');
 const stocks = fs.readFileSync(path.join(__dirname, 'fixtures', 'stocks.json'), 'utf8');
 const fxBody = fs.readFileSync(path.join(process.env.FIXTURES_TMP || '/tmp/rojko-fixtures', 'fx.json'), 'utf8');
 const KEY = 'sk-ant-' + 'test' + 'x'.repeat(28);   // Testschlüssel, zur Laufzeit gebaut
@@ -96,7 +96,7 @@ const SPEECH = () => {
   await chip('tips');
   await waitMsgs(n + 2);
   m = await lastMia();
-  check(/Beleg/.test(m.text) && /class="mia-ev/.test(m.html) && /(Klumpen|Brocken|Trend gebrochen|Stops)/.test(m.text) && /Keine Anlageberatung/.test(await p.$eval('#mia .mia-foot', e => e.innerText)), 'Tipps nach den Regeln der Seite, mit Beleg; „Keine Anlageberatung“ steht immer unten');
+  check(/Beleg/.test(m.text) && /class="mia-ev/.test(m.html) && /(Klumpen|Brocken|Trend gebrochen|Stops)/.test(m.text) && /Keine Anlageberatung/.test(await text(p, '#mia .mia-foot')), 'Tipps nach den Regeln der Seite, mit Beleg; „Keine Anlageberatung“ steht immer unten');
   n = await msgCount();
   await chip('risk');
   await waitMsgs(n + 2);

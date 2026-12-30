@@ -3,7 +3,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
-const { allOpen, openRows, tap } = require('./helpers');
+const { allOpen, openRows, tap, text } = require('./helpers');
 // Testdaten: feste Dateien in tests/browser/fixtures, abgeleitete aus make-fixtures.mjs (FIXTURES_TMP)
 const FX = { 'stocks-2053.json': 'stocks.json', 'fund-cty.json': 'fund.json', 'swing-2053.json': 'swing.json', 'fund-earn.json': 'fund-earn.json' };
 const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(process.env.FIXTURES_TMP || '/tmp/rojko-fixtures', n));
@@ -24,7 +24,7 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
   await p.route(/tradingview|finnhub\.io|news-data|note-track/, r => r.abort());
   await p.goto(`http://localhost:${port}/#home`, { waitUntil: 'load' });
   await p.waitForSelector('#ovSmart .whatsnew', { timeout: 15000 }).catch(() => null);
-  const fresh = await p.$$eval('#ovSmart .whatsnew > .wn-list > li b', l => l.map(x => x.textContent)), hint = await p.$eval('#ovSmart .whatsnew .card-head', e => e.innerText.replace(/\s+/g, ' '));
+  const fresh = await p.$$eval('#ovSmart .whatsnew > .wn-list > li b', l => l.map(x => x.textContent)), hint = await text(p, '#ovSmart .whatsnew .card-head');
   const rest = await p.$$eval('#ovSmart .whatsnew details.more li', l => l.length);
   check(fresh.length === 3 && rest === 7 && /10 Neuerungen/.test(hint), `Startseite: drei sofort sichtbar, höchstens zehn als neu gezählt (${hint}: ${fresh.join(', ')})`);
   const order = await p.$eval('#ovSmart', e => [...e.children].map(c => c.dataset.home));
@@ -43,7 +43,7 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
     await p.waitForTimeout(1300);
     const [id, sym] = href.slice(1).split('/');   // „#aktie/SXR8.DE“: die Seite dieses Werts
     const st = await p.evaluate(id => { const el = document.getElementById(id); const v = [...document.querySelectorAll('.view')].find(x => !x.hidden); return { ok: !!el && !!v && (el === v || v.contains(el)), view: v && v.id, top: el ? Math.round(el.getBoundingClientRect().top) : null }; }, id);
-    const right = !sym || (await p.$eval('.stock-head', e => e.innerText).catch(() => '')).includes(sym);
+    const right = !sym || (await text(p, '.stock-head')).includes(sym);
     check(st.ok && right && (st.top === null || st.top < 400), `${href} → Seite ${st.view}, Ziel oben bei ${st.top}px`);
   }
   // Einträge mit eigener Aktion: öffnen Fenster, Mia oder die Schnellsuche

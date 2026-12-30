@@ -7,7 +7,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
-const { allOpen } = require('./helpers');
+const { allOpen, text } = require('./helpers');
 const stocks = fs.readFileSync(path.join(__dirname, 'fixtures', 'stocks.json'), 'utf8');
 const de0 = v => Math.abs(v).toLocaleString('de-DE', { maximumFractionDigits: 0 });
 const eur = v => `${v < 0 ? '−' : ''}${de0(v)} €`;
@@ -29,8 +29,8 @@ const MONTHS = ['Jänner', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', '
     await p.waitForSelector('#sparplan #spOut .kpi', { timeout: 15000 });
     return p;
   }
-  const kpis = p => p.$eval('#spOut .stats', e => e.innerText.replace(/\s+/g, ' '));
-  const txt = (p, sel) => p.$eval(sel, e => e.innerText.replace(/\s+/g, ' ')).catch(() => '');
+  const kpis = p => text(p, '#spOut .stats');
+  const txt = text;
   async function set(p, v) {
     const adv = ['ter', 'fee', 'dyn', 'infl', 'div'];
     if (Object.keys(v).some(k => adv.includes(k)) && !(await p.$eval('#sparplan .sp-more', d => d.open))) await p.click('#sparplan .sp-more summary');

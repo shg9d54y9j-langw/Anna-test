@@ -25,7 +25,7 @@ function site(files, { now, dtd = {}, extra = {} }) {
   const fmt = (v, d = 2) => (v < 0 ? "−" : "") + Math.abs(v).toLocaleString("de-DE", { minimumFractionDigits: d, maximumFractionDigits: d });
   const store = { get: (k, d) => (k in mem ? JSON.parse(mem[k]) : d), set: (k, v) => { mem[k] = JSON.stringify(v); } };
   const ctx = vm.createContext({ window: win, Date: Clock, console, fmt, store, URL, Blob, TextDecoder, setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, toast() {}, esc: s => String(s), redraw() {},
-    localStorage: { getItem: k => mem[k] ?? null, setItem: (k, v) => { mem[k] = String(v); }, removeItem: k => { delete mem[k]; } },
+    location: { hash: "", origin: "https://beispiel.test", pathname: "/", search: "" }, localStorage: { getItem: k => mem[k] ?? null, setItem: (k, v) => { mem[k] = String(v); }, removeItem: k => { delete mem[k]; } },
     document: { addEventListener() {}, getElementById: () => null, hidden: false }, CustomEvent: class { constructor(type, o) { this.type = type; this.detail = o && o.detail; } }, ...extra });
   for (const f of files) vm.runInContext(read(f), ctx, { filename: f });
   return { D: win.DTD, mem, ctx, at: s => { t = new Real(s).getTime(); } };
@@ -338,6 +338,11 @@ const plain = x => JSON.parse(JSON.stringify(x));
   ok(Object.keys(N.WHY).includes("info") && N.WHY.info && N.WHY.early && N.WHY.empty, "jeder Grund hat einen Text");
   // nur Dateien, die nach Trade Republic heißen
   same(["TradeRepublic.txt", "Trade Republic.txt", "trade_republic 2.txt", "RojkoMoney.txt", "umsaetze.csv", "Mein TradeRepublic.txt"].map(A.mine), [true, true, true, false, false, false], "nur die Datei TradeRepublic.txt wird ohne Nachfrage eingetragen");
+  // Kurzbefehl mit Symbol: Schlüssel und Text aus der Adresse, einfach oder doppelt codiert; alles andere ist keine solche Adresse
+  const K = "abcdefghijkmnpqrstuv", say = "30.12.2026, 08:12; Bäckerei & Co; 4,80 € ausgegeben, 3 % Rabatt", adr = h => { const x = A.fromAddress(h); return x && [x.key, x.text, x.long]; };
+  same([adr(`#einlesen=${K};${encodeURIComponent(say)}`), adr(`#einlesen=${K};${encodeURIComponent(encodeURIComponent(say))}`), adr(`#einlesen=${K}%3B${encodeURIComponent(say)}`), adr(`#einlesen=${K};${say}`)], [[K, say, false], [K, say, false], [K, say, false], [K, say, false]], "Adresse des Kurzbefehls: Schlüssel und Text");
+  same([adr(`#einlesen=${K};`), adr(`#einlesen=;${say}`), adr("#budget"), adr(""), adr("#depot=tr,eur,SAP.DE:3:180")], [[K, "", false], ["", say, false], null, null, null], "leer, ohne Schlüssel oder eine andere Adresse");
+  same(adr(`#einlesen=${K};${"x".repeat(70000)}`)[2], true, "sehr lange Adresse wird erkannt");
   // Bezahltes mit Billa vor dem Start, danach Kategorie bekannt und unbekannt, Erstattung, Sparplan, leerer Text, Umbuchung, Order, Werbung
   const old = "28.12.2026, 08:12; Billa; 23,40 € ausgegeben", neu = ["02.01.2027, 08:12; Billa; 23,40 € ausgegeben", "02.01.2027, 19:12; Zum Goldenen Beispiel; 31,00 € ausgegeben", "03.01.2027, 10:00; Zalando; Rückerstattung 15,00 €", "04.01.2027, 09:00; Sparplan ausgeführt; Dein Sparplan über 100,00 € in Welt ETF wurde ausgeführt",
     "04.01.2027, 10:00; Einzahlung; 500,00 € sind auf deinem Konto eingegangen", "04.01.2027, 11:00; Order ausgeführt; Kauf 3 Stück Siemens Energy zu 121,50 €", "04.01.2027, 12:00; Trade Republic; Deine neue Karte kostet einmalig 5 €", "05.01.2027, 07:00;"].join("\n");

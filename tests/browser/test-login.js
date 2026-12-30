@@ -8,7 +8,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
-const { tap } = require('./helpers');
+const { tap, text } = require('./helpers');
 const stocks = fs.readFileSync(path.join(__dirname, 'fixtures', 'stocks.json'), 'utf8');
 
 const SB = 'https://testproj01.supabase.co';
@@ -83,7 +83,7 @@ async function supabase(route) {
     return p;
   }
   const acc = p => p.evaluate(() => window.DTD.accountState()).catch(() => null);
-  const drawer = p => p.$eval('#drawerBody', e => e.innerText.replace(/\s+/g, ' ')).catch(() => '');
+  const drawer = p => text(p, '#drawerBody');
   const openAcc = async p => { if (await p.$eval('#drawer', e => e.hidden)) {   // Einstellungen → „Konto und App teilen“
     await p.evaluate(() => { location.hash = 'einstellungen'; }); await p.waitForSelector('[data-set="account"]'); await p.waitForTimeout(400);
     await tap(p, '[data-set="account"]'); await p.waitForTimeout(250);
@@ -214,7 +214,7 @@ async function supabase(route) {
   check(/noch nicht eingerichtet/.test(await drawer(G)) && /App teilen/.test(await drawer(G)), 'Fenster: App teilen und Hinweis zur Einrichtung');
   await G.click('[data-acc-act="share"]'); await G.waitForTimeout(300);
   const shared = await G.evaluate(() => navigator.clipboard.readText().catch(() => ''));
-  check(/localhost:\d+\/$/.test(shared) || /markiert/.test(await G.$eval('#toasts', e => e.innerText).catch(() => '')), `Teilen: Link kopiert (${shared})`);
+  check(/localhost:\d+\/$/.test(shared) || /markiert/.test(await text(G, '#toasts')), `Teilen: Link kopiert (${shared})`);
   const H = await device(null, { url: SB, anonKey: SECRET });
   check(await acc(H) === 'off', 'geheimer service_role-Schlüssel in data/login.json: Anmeldung bleibt aus');
   const I = await device(null, { url: 'https://evil.example.com', anonKey: ANON });

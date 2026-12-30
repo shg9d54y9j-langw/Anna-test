@@ -1,6 +1,7 @@
 // Browser-Test (Playwright) – läuft in der Rechenkontrolle über tests/browser/run.sh
 // Finanzkraft-Ampel: Aktien-Check, Screener-Vorlage, Depot-Hinweis. node test-fin.js <port> <ausgabe>
 const { chromium } = require('playwright');
+const { text } = require('./helpers');
 const fs = require('fs');
 const path = require('path');
 // Testdaten: feste Dateien in tests/browser/fixtures, abgeleitete aus make-fixtures.mjs (FIXTURES_TMP)
@@ -24,7 +25,7 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
   const p = await page(fund);
   await p.goto(`http://localhost:${port}/#aktie`, { waitUntil: 'load' });
   await p.waitForFunction(() => window.DTD.stockData && window.DTD.stockData());
-  const fin = async sym => { await p.evaluate(s => window.DTD.openStock(s), sym); await p.waitForFunction(() => document.getElementById('skFin') && !/Prüfe die Bilanz/.test(document.getElementById('skFin').textContent), null, { timeout: 15000 }).catch(() => null); return p.$eval('#skFin', e => e.innerText.replace(/\s+/g, ' ')).catch(() => ''); };
+  const fin = async sym => { await p.evaluate(s => window.DTD.openStock(s), sym); await p.waitForFunction(() => document.getElementById('skFin') && !/Prüfe die Bilanz/.test(document.getElementById('skFin').textContent), null, { timeout: 15000 }).catch(() => null); return text(p, '#skFin'); };
   const nv = await fin('NVDA'), ko = await fin('KO'), amd = await fin('AMD'), ms = await fin('MSFT');
   console.log('  NVDA:', nv.slice(0, 140)); console.log('  KO:', ko.slice(0, 90)); console.log('  AMD:', amd.slice(0, 200)); console.log('  MSFT:', ms.slice(0, 120));
   check(/Finanzkraft stark/i.test(nv) && /8 von 8/.test(nv) && /Geschäftsjahr 2025/.test(nv), 'NVDA: grün, 8 von 8 Punkten');
@@ -46,7 +47,7 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
   await q.waitForSelector('#pfMix .mix-warn, #pfMix .up', { state: 'attached', timeout: 15000 }).catch(() => null);
   // die Ampel braucht die Kennzahlen: warten, bis sie geladen sind und die Analyse neu gezeichnet ist
   await q.waitForFunction(() => window.DTD.shared.get('fund') && /Finanzkraft/.test((document.getElementById('pfMix') || {}).innerText || ''), null, { timeout: 15000 }).catch(() => null);
-  const mix = await q.$eval('#pfMix', e => e.innerText.replace(/\s+/g, ' ')).catch(() => '');
+  const mix = await text(q, '#pfMix');
   check(/Schwache Finanzkraft \(rote Ampel\): AMD/.test(mix), 'Depot-Analyse warnt bei AMD');
   // Ohne Jahreswerte (heutiger Stand der echten Daten): Hinweis statt Fehler
   const r = await page(fundNoFs);

@@ -3,7 +3,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
-const { offline } = require('./helpers');
+const { offline, text } = require('./helpers');
 // Testdaten: feste Dateien in tests/browser/fixtures, abgeleitete aus make-fixtures.mjs (FIXTURES_TMP)
 const FX = { 'stocks-2053.json': 'stocks.json', 'fund-cty.json': 'fund.json', 'swing-2053.json': 'swing.json', 'fund-earn.json': 'fund-earn.json' };
 const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(process.env.FIXTURES_TMP || '/tmp/rojko-fixtures', n));
@@ -35,7 +35,7 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
   await p.goto(`http://localhost:${port}/#pfHist`, { waitUntil: 'load' });
   await p.waitForSelector('#pfHist .stats', { timeout: 15000 }).catch(() => null);
   await p.waitForTimeout(500);
-  const kp = await p.$eval('#pfHist .stats', e => e.innerText.replace(/\s+/g, ' ')).catch(() => '');
+  const kp = await text(p, '#pfHist .stats');
   console.log('  ', kp, '| erwartet Depot', f1(want), 'S&P', f1(wantSpx), 'World', f1(wantWorld));
   check(kp.includes(`IHR DEPOT ${f1(want)}`) || kp.toUpperCase().includes(`IHR DEPOT ${f1(want)}`), `Depot zeitgewichtet ${f1(want)}`);
   check(kp.includes(f1(wantSpx)) && kp.includes(f1(wantWorld)), 'S&P 500 und MSCI World seit dem ersten Tag');
@@ -58,7 +58,7 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
   const q = await page(null, { width: 360, height: 740 });
   await q.goto(`http://localhost:${port}/#pfHist`, { waitUntil: 'load' });
   await q.waitForSelector('#pfHist', { timeout: 15000 }).catch(() => null); await q.waitForTimeout(500);
-  const t = await q.$eval('#pfHist', e => e.innerText.replace(/\s+/g, ' ')).catch(() => '');
+  const t = await text(q, '#pfHist');
   check(/Der Verlauf beginnt am \d\d\.\d\d\.\d{4}/.test(t), `erster Tag: ${t.slice(0, 90)}`);
   const ov = await q.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
   check(ov[0] <= ov[1], 'Handy ohne seitliches Scrollen');

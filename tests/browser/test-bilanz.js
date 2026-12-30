@@ -3,6 +3,7 @@
 // „Note lernt dazu“: Gewichte je Teilnote (angepasst, noch lernend, ältere Datei ohne Angabe) und Noten mit gelernten Gewichten
 // node test-bilanz.js <port> <ausgabe>
 const { chromium } = require('playwright');
+const { text } = require('./helpers');
 const fs = require('fs');
 const path = require('path');
 // Testdaten: feste Dateien in tests/browser/fixtures, abgeleitete aus make-fixtures.mjs (FIXTURES_TMP)
@@ -30,7 +31,6 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
     await p.route(/tradingview\.com|finnhub\.io|news-data/, r => r.abort());
     return p;
   }
-  const text = (p, sel) => p.$eval(sel, e => e.innerText.replace(/\s+/g, ' ')).catch(() => '');
 
   // 1) Volle Bilanz auf der Seite „Suchen“
   const p = await page(full);

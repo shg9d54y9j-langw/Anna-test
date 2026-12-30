@@ -5,7 +5,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
-const { openRows } = require('./helpers');
+const { openRows, text } = require('./helpers');
 const stocks = fs.readFileSync(path.join(__dirname, 'fixtures', 'stocks.json'), 'utf8');
 
 (async () => {
@@ -42,7 +42,7 @@ const stocks = fs.readFileSync(path.join(__dirname, 'fixtures', 'stocks.json'), 
   check(rows[0].now && rows[1].now && rows.slice(0, 2).some(r => /Coca-Cola hat Ihren Stop 96,00 erreicht/.test(r.t)) && rows.slice(0, 2).some(r => /Kursalarm: Tesla[^:]* über 380,00 erreicht/.test(r.t)), 'Stop erreicht und Kursalarm zuerst, hervorgehoben');
   check(rows.some(r => /Apple liegt nur 2,9 % über Ihrem Stop 341,00/.test(r.t)) && !rows.some(r => /Apple hat Ihren Stop/.test(r.t)), 'Stop in der Nähe (AAPL 2,9 %), aber nicht erreicht');
   check(rows.some(r => /NVIDIA meldet morgen nach Börsenschluss Quartalszahlen – der Kurs kann stark springen, Stop prüfen/.test(r.t)), 'Quartalszahlen morgen für eine Depot-Aktie');
-  const say = await p.$eval('#briefing .brief-sub', e => e.innerText);
+  const say = await text(p, '#briefing .brief-sub');
   check(/\d+ Punkte heute prüfen/.test(say), `Zeile unter der Überschrift: ${say}`);
   try { await (await p.$('#briefing')).screenshot({ path: `${out}/briefing.png` }); } catch { /* Bildschirmfoto nur zur Ansicht */ }
   await p.click('#briefing .brief-row [data-open="KO"]'); await p.waitForTimeout(600);
@@ -50,7 +50,7 @@ const stocks = fs.readFileSync(path.join(__dirname, 'fixtures', 'stocks.json'), 
 
   // ohne Depot und Watchlist
   const q = await page({ 'dtd-wn-seen': 'zzz' });
-  const txt = await q.$eval('#briefing', e => e.innerText.replace(/\s+/g, ' '));
+  const txt = await text(q, '#briefing');
   check(/Depot eintragen/.test(txt), `ohne Depot: Hinweis zum Eintragen (${txt.slice(0, 120)})`);
   const w = await q.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
   check(w[0] <= w[1], 'nichts zu breit');
