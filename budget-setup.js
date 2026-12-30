@@ -13,7 +13,7 @@
   function begin() {
     const F = B.fixed(), pay = F.filter(f => f.t === "in" && f.every === 1).sort((a, b) => b.a - a.a)[0] || null, R = B.findRecurring(), rin = R.filter(r => r.t === "in" && r.every === 1).sort((a, b) => b.a - a.a)[0] || null;
     Object.assign(UI, { step: 0, pay: pay ? { id: pay.id, a: pay.a, day: pay.day, n: pay.n } : rin ? { key: rin.key, a: rin.a, day: rin.day, n: rin.n } : { a: 0, day: 1, n: "Gehalt" }, more: F.filter(f => f.t === "in" && f !== pay), have: F.filter(f => f.t === "out"),
-      add: R.filter(r => r.t === "out" && !USUAL.some(u => u[0] === r.n)).slice(0, 6).map(r => ({ key: r.key, n: r.n, c: r.c, a: r.a, day: r.day, every: r.every })), lim: null });
+      add: R.filter(r => r.t === "out" && !USUAL.some(u => u[0] === r.n)).slice(0, 6).map(r => ({ key: r.key, n: r.n, c: r.c, a: r.a, day: r.day, every: r.every })), lim: null, mine: {} });
   }
   const income = () => UI.pay.a + UI.more.reduce((a, f) => a + f.monthly, 0);
   const fixOf = c => UI.have.filter(f => f.c === c).reduce((a, f) => a + f.monthly, 0) + UI.add.filter(f => f.c === c).reduce((a, f) => a + f.a / (f.every || 1), 0);
@@ -24,6 +24,7 @@
     const an = B.analyze(), L = B.limits(), r10 = v => Math.ceil(v / 10) * 10;
     UI.lim = {}; UI.why = {}; UI.home = (an.cats.find(k => k.id === "wohnen") || {}).avg || 0;   // Wohnen ohne Fixkosten: wie in den Vormonaten
     for (const c of DAILY()) {
+      if (c in UI.mine) { UI.lim[c] = UI.mine[c]; UI.why[c] = "selbst eingestellt"; continue; }   // bleibt, auch wer noch einmal zurückblättert
       const f = fixOf(c), x = an.cats.find(k => k.id === c), s = x && x.avg > 0 ? B.suggestLimit(c, an) : null, ref = an.prevN ? 0 : B.CATS[c].ref;   // mit Vormonaten zählen die eigenen Zahlen, sonst die Faustregel
       UI.lim[c] = L[c] || (s ? Math.max(s.v, r10(f)) : ref && income() ? r10(Math.max(income() * ref / 100, f)) : r10(f));
       UI.why[c] = [L[c] ? "Ihr Limit bisher" : s ? s.why.replace("wie im Schnitt der Vormonate", "wie zuletzt") : ref && income() ? `Faustregel ${ref} %` : f ? "" : "zuletzt nichts", f ? `${eur(f)} fix` : ""].filter(Boolean).join(", ");
@@ -107,14 +108,14 @@
       return;
     }
     if (a === "del") { UI.add.splice(+x, 1); return draw(); }
-    if (a === "dec" || a === "inc") { UI.lim[x] = Math.max(0, Math.round((UI.lim[x] + (a === "inc" ? 10 : -10)) / 10) * 10); document.querySelector(`[data-bs-l="${x}"]`).value = UI.lim[x]; sums(); }
+    if (a === "dec" || a === "inc") { UI.lim[x] = UI.mine[x] = Math.max(0, Math.round((UI.lim[x] + (a === "inc" ? 10 : -10)) / 10) * 10); document.querySelector(`[data-bs-l="${x}"]`).value = UI.lim[x]; sums(); }
   });
   document.addEventListener("input", e => {
     const t = e.target, d = t.dataset || {}, r = t.closest && t.closest("[data-bs-i]");
     if (d.bsPay === "a") UI.pay.a = num(t.value);
     else if (d.bsF === "a" && r) { UI.add[r.dataset.bsI].a = num(t.value); sums(); }
     else if (d.bsF === "n" && r) UI.add[r.dataset.bsI].n = t.value.trim();
-    else if (d.bsL) { UI.lim[d.bsL] = Math.round(num(t.value)); sums(); }
+    else if (d.bsL) { UI.lim[d.bsL] = UI.mine[d.bsL] = Math.round(num(t.value)); sums(); }
   });
   document.addEventListener("change", e => {
     const t = e.target, d = t.dataset || {}, r = t.closest && t.closest("[data-bs-i]");

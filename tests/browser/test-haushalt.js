@@ -47,6 +47,8 @@ const stocks = fs.readFileSync(path.join(__dirname, 'fixtures', 'stocks.json'), 
   await press('[data-bs="inc:food"]'); await press('[data-bs="dec:out"]'); await press('[data-bs="dec:out"]');
   const l1 = await lims(), r1 = await left();
   check(l0.food > 0 && l1.food === l0.food + 10 && l1.out === l0.out - 20 && r1 === r0 + 10, `Vorschläge angepasst, der Rest rechnet mit (Rest ${r0} → ${r1})`);
+  await press('[data-bs="back"]'); await p.click('.bs-foot [type="submit"]'); await p.waitForTimeout(200);
+  const l2 = await lims(); check(l2.food === l1.food && l2.out === l1.out && l2.shop === l0.shop, `zurück und wieder vor: Angepasstes bleibt (${l2.food}, ${l2.out})`);
   check(!(await db()).fix, 'vor dem letzten Schritt ist nichts gespeichert');
   await p.screenshot({ path: path.join(out, 'haushalt-planen.png') });
   await p.click('.bs-foot [type="submit"]'); await p.waitForTimeout(400);
