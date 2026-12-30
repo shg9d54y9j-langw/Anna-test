@@ -868,12 +868,14 @@
     const order = r => (!r.x ? (gone(r.h.sym) ? 0.5 : 4) : { sell: 0, edge: 1, holdstop: 2, etf: 3, run: 3, hold: 3 }[(verdict(r.h, r.x) || {}).key] ?? 4);
     rows.sort((a, b) => order(a) - order(b) || alerts(b.h, b.x).length - alerts(a.h, a.x).length || a.h.sym.localeCompare(b.h.sym));
     // Reihenfolge: zuerst Überblick und „halten oder raus?“ je Aktie, danach Verlauf und die tieferen Auswertungen
+    const V = window.DTD.depotTiles, T = V.on() && rows.length > 1 ? rows.map(({ h, x }) => { const e = euro(h, x); return e && { id: h.id, sym: h.sym, n: nameOf(h.sym, x.name), v: e.value, pct: e.pct, day: x.chg1d }; }).filter(Boolean) : null;   // Ansicht als Kacheln (depot-tiles.js)
     host.innerHTML = (list.length ? summaryCard(rows)
-        + `<article class="card" data-section="Aktien"><div class="card-head"><h2 class="card-title">Ihre Aktien</h2>${loading && !stocks ? `<span class="muted small">Lade Kennzahlen …</span>` : `<button type="button" class="link-btn" data-act="add">Eintragen</button>`}</div><div class="pf-list">${rows.map(r => card(r.h)).join("")}</div></article>`
+        + `<article class="card" data-section="Aktien"><div class="card-head"><h2 class="card-title">Ihre Aktien</h2>${loading && !stocks ? `<span class="muted small">Lade Kennzahlen …</span>` : `<button type="button" class="link-btn" data-act="add">Eintragen</button>`}</div>${V.seg(rows.length)}${T ? V.view(T, rows.length - T.length) : ""}<div class="pf-list">${rows.map(r => card(r.h)).join("")}</div></article>`
         + (window.DTD.depotHistoryCard ? window.DTD.depotHistoryCard() : "") + volCard(rows) + riskCard(rows) + mixCard(rows)
       : emptyCard())
       + formCard() + importCard() + methodCard();
     host.querySelectorAll("details[data-keep]").forEach(d => { if (keepOpen.has(d.dataset.keep)) d.open = true; });
+    if (T) V.paint();
     if (window.DTD.drawDepotHistory) window.DTD.drawDepotHistory();
     for (const id of open.chart) {
       const el = document.getElementById(`pfChart-${id}`);
@@ -1146,6 +1148,7 @@
   window.DTD.portfolioCount = () => list.length;
   // neuer oder gelöschter Trade im Journal: nur den Steuer-Schätzer neu rechnen
   window.addEventListener("dtd:journal", drawTax);
+  window.addEventListener("dtd:pf-view", render);   // Liste oder Kacheln
   window.addEventListener("dtd:view", e => {
     if (e.detail === "journal") { drawTax(); if (list.length && !stocks) load(false); }
     if (e.detail === "portfolio" && stocks) render();   // Haushalt, Watchlist oder Risiko können sich inzwischen geändert haben

@@ -413,6 +413,7 @@
     write({ ...db, limits, moves: limits[c] ? db.moves : db.moves.filter(m => m.from !== c && m.to !== c) }, { limit: c });
     return true;
   }
+  const setLimits = L => { const db = read(), limits = { ...db.limits }; for (const [c, v] of Object.entries(L)) { const n = Math.round(Number(v)); if (!CATS[c] || c === "save") continue; if (n > 0 && n < 1e6) limits[c] = n; else delete limits[c]; } write({ ...db, limits, moves: db.moves.filter(m => limits[m.from] && limits[m.to]) }); };   // alle auf einmal (budget-setup.js)
   // Vorschlag: etwas unter dem eigenen Schnitt, sonst der Richtwert vom Einkommen
   function suggestLimit(c, an = analyze()) {
     const x = an.cats.find(k => k.id === c), avg = x && x.avg > 0 ? x.avg : null, ref = an.base ? an.base * CATS[c].ref / 100 : null, r10 = v => Math.max(10, Math.round(v / 10) * 10);
@@ -735,7 +736,7 @@
   window.addEventListener("storage", e => { if (e.key === KEY) window.dispatchEvent(new CustomEvent("dtd:budget", { detail: null })); });
   window.DTD.budget = { list, add, addMany, remove, removeMany, update, setCat, valOf, withCat, options, put, split, val, plus, ruleOf, NONAME, fixFor, takeFix, untakeFix, find, days, checks, csv, learn, label, monthName, thisMonth, today: todayIso, shift, EVERY, CATS, INC,
     parse, parseLimit, parseGoal, amounts, dateOf, catOf: (t, type = "out", strict = false) => catOf(foldCat(t), type, strict), fold, ruleKey,
-    analyze, tempo, history, summary, limits: () => ({ ...read().limits }), setLimit, suggestLimit, spare, move, movesOf, unmove,
+    analyze, tempo, history, summary, limits: () => ({ ...read().limits }), setLimit, setLimits, suggestLimit, spare, move, movesOf, unmove,
     payday, balance, setBalance, outlook, reserve, usual, ahead, opt: () => read().set, setOpt, nameFor, rename, generic, own: () => read().own.slice(), addOwn, updateOwn, removeOwn,
     monthOf, lastDay, plusDays, gapDays, dueIn,
     goals, addGoal, updateGoal, removeGoal, payGoal, findGoal: t => findGoal(fold(t)),

@@ -38,9 +38,10 @@
       p = `Sparquote ${fmt(Math.max(0, an.rate || 0), 0)} % bei ${eur(an.income)} Einnahmen.`;
       bar = flow([{ n: "Ausgegeben", v: an.out, k: "out" }, { n: "Gespart", v: an.saved, k: "save" }, { n: "Übrig", v: Math.max(0, an.left), k: "free" }], an.income);
     } else {
+      const soon = an.running ? B.fixed().find(x => x.t === "in" && x.from > an.month && !x.last) : null;   // geplant ab dem nächsten Monat
       l = an.running ? "Bisher ausgegeben" : "Ausgegeben"; v = an.out;
-      p = an.n ? `Mit dem Einkommen dazu steht hier, was bis Monatsende noch frei ist.${more}` : "Noch keine Einträge in diesem Monat.";
-      if (an.running) act = `<div class="btn-row"><button type="button" class="btn ghost" data-bd-fill="Gehalt  jeden Monat">Gehalt eintragen</button></div>`;
+      p = soon ? `Ihr Plan beginnt im ${esc(B.monthName(soon.from).split(" ")[0])} mit ${eur(soon.a)} Einkommen. Dann steht hier, was noch frei ist.${more}` : an.n ? `Mit dem Einkommen dazu steht hier, was bis Monatsende noch frei ist.${more}` : "Noch keine Einträge in diesem Monat.";
+      if (an.running && !soon) act = `<div class="btn-row"><button type="button" class="btn" data-bs="open">Monat planen</button><button type="button" class="btn ghost" data-bd-fill="Gehalt  jeden Monat">Nur Gehalt eintragen</button></div>`;
     }
     return { html: `<div class="pf-total"><span>${l}</span><b class="num ${cls}">${eur(v)}</b><p>${p}</p></div>`, bar, act };
   }
@@ -179,7 +180,7 @@
     return `<article class="card" id="bdAnalysis"><div class="card-head"><h2 class="card-title">Wo geht das Geld hin?</h2><span class="muted small">${eur(an.out)}${an.running ? " bisher" : ""}</span></div>
       <div class="bd-cats">${rows.map(c => catRow(c, an, max)).join("")}</div>
       <p class="hint">Strich: das eigene Limit${rows.some(c => c.mark && !c.limit) ? `, sonst ${an.base ? "die Faustregel" : "der Schnitt der Haushalte in Österreich"}` : ""}.</p>
-      ${rule ? `<details class="scr-more" data-keep="bdRule"><summary>Vergleich mit 50/30/20</summary><div class="bd-rule">${rule.map(([n, v, r, w]) => { const bad = w === "höchstens" ? v > r * 1.1 : v < r * .5; return `<div><span>${n}</span><b class="num ${bad ? "down" : ""}">${fmt(v, 0)} %</b><span class="bd-track"><i class="bd-fill" style="width:${Math.min(100, v).toFixed(1)}%"></i><i class="bd-ref" style="left:${r}%"></i></span><small class="muted">${w} ${r} %</small></div>`; }).join("")}</div><p class="hint">Faustregel, kein Gesetz: höchstens die Hälfte des Einkommens für das Nötige, 30 % für Wünsche, mindestens 20 % sparen.</p></details>` : ""}${ownCats()}</article>`;
+      ${rule ? `<details class="scr-more" data-keep="bdRule"><summary>Vergleich mit 50/30/20</summary><div class="bd-rule">${rule.map(([n, v, r, w]) => { const bad = w === "höchstens" ? v > r * 1.1 : v < r * .5; return `<div><span>${n}</span><b class="num ${bad ? "down" : ""}">${fmt(v, 0)} %</b><span class="bd-track"><i class="bd-fill" style="width:${Math.min(100, v).toFixed(1)}%"></i><i class="bd-ref" style="left:${r}%"></i></span><small class="muted">${w} ${r} %</small></div>`; }).join("")}</div><p class="hint">Faustregel, kein Gesetz: höchstens die Hälfte des Einkommens für das Nötige, 30 % für Wünsche, mindestens 20 % sparen.</p></details>` : ""}${ownCats()}<div class="btn-row bd-plan"><button type="button" class="btn ghost" data-bs="open">Monat planen</button></div></article>`;
   }
   // Eigene Kategorien: anlegen, umbenennen, löschen
   function ownCats() {
@@ -296,6 +297,7 @@
   window.addEventListener("dtd:view", e => { if (e.detail === "budget" && $("bdTopHost")) render(); });   // Einträge von der Startseite oder von Mia
   window.DTD.budgetHome = homeCard;
   window.DTD.budgetFlow = freeFlow;   // auch auf Mias Bühne
+  window.DTD.budgetBar = flow;   // und beim Planen (budget-setup.js)
   window.DTD.startBudget = () => { B.runFixed(); render(); };
   // Fixkosten auch buchen, wenn die Seite nicht geöffnet wird (für „noch frei“ bei Mia und auf der Startseite)
   setTimeout(() => B.runFixed(), 1500);
