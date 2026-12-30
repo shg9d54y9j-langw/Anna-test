@@ -1896,14 +1896,16 @@ details.card:not([open]):hover { background: var(--surface-2); }
 .pt.dn > span::before { background: var(--down); }
 .pt > span > * { position: relative; max-width: 100%; }
 .pt b { overflow: hidden; font-size: 12px; font-weight: 600; line-height: 1.2; text-overflow: ellipsis; }
-.pt em { font-size: 12px; font-style: normal; font-weight: 550; }
-.pt small { font-size: 12px; }
+.pt em { font-size: 12px; font-style: normal; font-weight: 550; line-height: 1.25; }
+.pt small { font-size: 12px; line-height: 1.25; }
 .pt.big > span { justify-content: flex-start; align-items: flex-start; padding: 10px 11px; text-align: left; }
-.pt.big b { font-size: 14.5px; }
+.pt.big b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--n, 1); flex: none; font-size: 14.5px; overflow-wrap: anywhere; }
 .pt.big em { font-size: 17px; font-weight: 600; }
 .pt.big small { margin-top: auto; }
 .pt:hover > span { box-shadow: inset 0 0 0 1.5px var(--line-3); }
 .pt[aria-pressed="true"] > span, .pt:focus-visible > span { box-shadow: inset 0 0 0 2px var(--accent); }
+.pt-rest { margin: 10px 0 0; }
+.pt-rest .link-btn { font-size: inherit; }
 .pt-key { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 18px; margin-top: 12px; }
 .pt-by { display: flex; gap: 16px; }
 .pt-by .link-btn { font-size: 14px; }
