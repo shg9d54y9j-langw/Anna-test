@@ -17,16 +17,17 @@
   const amountOf = s => { const a = B.amounts(/€|euro/i.test(s) ? s : `${s} €`)[0]; return a ? a.v : null; };
 
   // ---------- Ein Eintrag ----------
-  const sub = e => [e.q ? '<span class="warn-t">Kategorie offen</span>' : e.r ? `Geld zurück, ${esc(B.label(e.t, e.c))}` : e.n ? esc(B.label(e.t, e.c)) : "", e.f ? "fix" : "", e.o > e.a ? `von ${eur2(e.o)}` : ""].filter(Boolean).join(" · ");
+  const sub = e => [e.q ? '<span class="warn-t">Kategorie offen</span>' : e.r ? `Geld zurück, ${esc(B.label(e.t, e.c))}` : e.n ? esc(e.x ? B.short(e.c, e.t) : B.label(e.t, e.c)) : "", e.f ? "fix" : "", e.o > e.a ? `von ${eur2(e.o)}` : "", e.x ? "absetzbar" : ""].filter(Boolean).join(" · ");
   const who = e => `<span class="bd-e-n"><b>${esc(name(e))}</b>${sub(e) ? `<small>${sub(e)}</small>` : ""}</span><b class="num${B.plus(e) ? " up" : ""}">${B.plus(e) ? "+" : "−"}${eur2(e.a)}</b>`;
   function edit(e) {
     const out = e.t === "out" && !e.r && e.c !== "save";
     return `<div class="bd-edit" data-bl-edit="${esc(e.id)}"><label>Betrag (€)<input type="text" inputmode="decimal" data-ed="a" value="${fmt(e.a, 2)}"></label><label>Name<input type="text" maxlength="60" data-ed="n" value="${esc(e.n)}"></label>
         <label>Kategorie<select data-ed="c">${B.options(B.plus(e), B.valOf(e), true)}</select></label><label>Datum<input type="date" data-ed="d" value="${e.d}" max="${B.today()}"></label>
+        ${out ? `<label class="bd-check wide"><input type="checkbox" data-ed="x"${e.x ? " checked" : ""}>Für die Steuer merken</label>` : ""}
         ${out && UI.split === e.id ? `<form class="bl-split" autocomplete="off"><label>Davon (€)<input type="text" inputmode="decimal" placeholder="${fmt(Math.max(1, Math.round(e.a / 2)), 0)}" required></label><label>Für<select><option value="-">jemand anderen</option>${B.options(false, "-").replace(` value="${e.c}"`, ` value="${e.c}" hidden disabled`)}</select></label><button type="submit" class="btn">Aufteilen</button></form>` : ""}
         <div class="btn-row">${out && UI.split !== e.id ? `<button type="button" class="btn ghost" data-bl="split:${e.id}">Aufteilen</button>` : ""}${e.f || e.r || e.s || e.c === "save" ? "" : `<button type="button" class="btn ghost" data-bl="rep:${e.id}">Kommt jeden Monat</button>`}<button type="button" class="btn ghost bd-x" data-bl="del:${e.id}">Löschen</button></div></div>`;
   }
-  const note = u => `<p class="bd-undo" role="status"><span>${esc(u.text)}</span><button type="button" class="link-btn" data-bl="undo">Rückgängig</button></p>`;
+  const note = u => `<p class="bd-undo" role="status"><span>${esc(u.text)}</span><button type="button" class="link-btn" data-bl="undo">${u.act || "Rückgängig"}</button></p>`;
   // Tag links nur beim ersten Eintrag des Tages, ab zwei Einträgen mit Summe; „Rückgängig“ steht an der Stelle der Änderung
   function rows(l, { how = "month", open = new Set() } = {}) {
     const D = how === "month" ? B.days(UI.month) : {}, U = UI.undo;
@@ -61,11 +62,11 @@
       return `<button type="button" class="bl-c${d > now ? " far" : ""}${d === now ? " now" : ""}" data-bl="day:${d}" aria-pressed="${d === UI.day}" aria-label="${esc(say)}"${k ? "" : ` style="grid-column-start:${off + 1}"`}>${x.out > 0 ? `<i style="opacity:${(.07 + .33 * Math.sqrt(x.out / max)).toFixed(3)}"></i>` : ""}<span>${k + 1}</span><small class="num">${x.out > 0 ? fmt(x.out, 0) : ""}</small>${x.in ? '<u class="in"></u>' : s ? '<u class="soon"></u>' : ""}</button>`;
     }).join("");
     // Tage ohne Ausgaben zählen erst, seit das Buch geführt wird
-    const from = first > iso(1) ? first : iso(1), past = Array.from({ length: n }, (_, k) => iso(k + 1)).filter(d => d >= from && d <= now), free = past.filter(d => !D[d] || D[d].out <= 0).length, top = used.filter(d => D[d].out > 0).sort((a, b) => D[b].out - D[a].out)[0];
+    const from = first > iso(1) ? first : iso(1), past = Array.from({ length: n }, (_, k) => iso(k + 1)).filter(d => d >= from && d <= now), free = past.filter(d => !D[d] || D[d].own <= 0).length, top = used.filter(d => D[d].out > 0).sort((a, b) => D[b].out - D[a].out)[0];
     const keys = [Object.values(D).some(x => x.in) ? '<span><u class="in"></u>Geld kam herein</span>' : "", Object.keys(soon).length ? '<span><u class="soon"></u>Fixkosten kommen noch</span>' : ""].join("");
     const day = all.filter(e => e.d === UI.day), next = soon[UI.day] || [];
     return `<div class="bl-cal" role="group" aria-label="${esc(B.monthName(UI.month))}">${["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"].map(w => `<b aria-hidden="true">${w}</b>`).join("")}${cells}</div>
-      ${keys ? `<p class="bl-keys">${keys}</p>` : ""}${top ? `<p class="hint">${free ? `${words(free, "Tag", "Tage")} ohne Ausgaben, am` : "Am"} teuersten war ${esc(long(top))} mit ${eur(D[top].out)}.</p>` : ""}
+      ${keys ? `<p class="bl-keys">${keys}</p>` : ""}${top ? `<p class="hint">${free ? `${words(free, "Tag", "Tage")} ohne Ausgaben${Object.values(D).some(x => x.out > 0 && x.own <= 0) ? " (Fixkosten nicht gezählt)" : ""}, am` : "Am"} teuersten war ${esc(long(top))} mit ${eur(D[top].out)}.</p>` : ""}
       <div class="bl-day"><h3>${esc(near(UI.day) || long(UI.day))}</h3>${rows(day, { how: "day", open })}${next.length ? `<p class="muted small">Kommt noch: ${next.map(f => `${esc(name(f))} ${eur2(f.a)}`).join(", ")}</p>` : day.length ? "" : `<p class="muted small">Keine Einträge.</p>`}${UI.day <= now ? `<button type="button" class="link-btn small" data-bl="add:${UI.day}">Für diesen Tag eintragen</button>` : ""}</div>${foot(used.length, used.length)}`;
   }
   // Treffer mit Summe, Schnitt und den letzten Monaten; alle auf einmal einer Kategorie zuordnen
@@ -113,8 +114,9 @@
   // Auffälliges aus den Einträgen für die Karte „Das fällt auf“
   const checks = month => B.checks(month).map(c => {
     const [text, tip] = c.kind === "double" ? [`zweimal ${eur2(c.a)}, ${c.d === c.d2 ? `am ${short(c.d)}` : `am ${short(c.d)} und ${short(c.d2)}`}`, "Zwei gleiche Zahlungen kurz hintereinander. War das nur einmal gewollt, beim Geschäft oder bei der Bank nachfragen. Steht dieselbe Zahlung doppelt im Buch, hier eine löschen."]
+      : c.kind === "ended" ? [`trotz Kündigung ${eur2(c.a)} abgebucht, am ${short(c.d)}`, `Laut Ihrer Angabe lief der Vertrag bis ${short(c.to)}. Zuerst beim Anbieter nachfragen. Eine Lastschrift können Sie bei der Bank acht Wochen lang ohne Begründung zurückholen; was laut Vertrag offen ist, bleibt aber zu zahlen.`]
       : [`kostet jetzt ${eur2(c.a)} statt ${eur2(c.was)}`, `Das sind ${eur(c.more)} mehr im Jahr. Brauchen Sie es noch? Ein Wechsel oder eine Kündigung dauert meist nur ein paar Minuten.`];
-    return `<details class="w-ev acc" data-keep="ck-${c.id}"><summary><span class="w-ev-title">${esc(c.n)}<small class="warn-t">${text}</small></span></summary><p>${tip}</p><div class="btn-row"><button type="button" class="btn ghost" data-bl="ok:${c.id}">Passt so</button>${c.kind === "double" ? `<button type="button" class="btn ghost bd-x" data-bl="del:${c.id}">Eine löschen</button>` : ""}</div></details>`;
+    return `<details class="w-ev acc" data-keep="ck-${c.id}"><summary><span class="w-ev-title">${esc(c.n)}<small class="${c.kind === "ended" ? "down" : "warn-t"}">${text}</small></span></summary><p>${tip}</p><div class="btn-row"><button type="button" class="btn ghost" data-bl="ok:${c.id}">Passt so</button>${c.kind === "double" ? `<button type="button" class="btn ghost bd-x" data-bl="del:${c.id}">Eine löschen</button>` : ""}</div></details>`;
   });
   function excel() {
     const R = UI.q.trim() ? B.find(UI.q) : null, l = R ? R.items : inMonth(), a = document.createElement("a"), year = UI.month.slice(0, 4);
@@ -153,12 +155,20 @@
       const was = keep(t, () => B.setCat([old.id], t.value));
       return;
     }
-    const v = k === "a" ? amountOf(t.value) : t.value;
+    const v = k === "a" ? amountOf(t.value) : k === "x" ? (t.checked ? 1 : 0) : t.value;
     if (k === "a" && !v) { toast("Betrag fehlt", "Bitte einen Betrag eintragen, z. B. 45,90.", 3000); return; }
     const neu = keep(t, () => B.update(old.id, { [k]: v }));
     if (!neu) { toast("Nicht gespeichert", "Diese Angabe passt nicht.", 3000); return; }
+    if (k === "n") sameToo(old, neu);
     if (k === "d" && neu.d.slice(0, 7) !== old.d.slice(0, 7)) toast("Verschoben", `${name(neu)} steht jetzt im ${B.monthName(neu.d.slice(0, 7))}.`, 3500);
   });
+  // Umbenannt: dieselben Zahlungen heißen überall so, auch beim nächsten Einlesen – aber nur auf Wunsch
+  function sameToo(old, neu) {
+    const k = B.ruleKey(old.n), n = B.list().filter(x => x.id !== old.id && B.ruleKey(x.n) === k).length;
+    if (k.length < 2 || k === B.ruleKey(neu.n) || !neu.n || B.generic(old.n) || !(n || old.h)) return;
+    UI.undo = { id: old.id, act: n ? "Auch umbenennen" : "Merken", text: n ? `${n === 1 ? "Ein weiterer Eintrag heißt" : `${n} weitere heißen`} „${old.n}“` : `„${old.n}“ künftig immer so nennen?`,
+      run: () => { const was = B.rename(old.n, neu.n); UI.undo = { id: old.id, text: n ? `${n + 1} Einträge heißen jetzt „${neu.n}“, neue auch` : `Gemerkt: „${neu.n}“`, run: () => B.put(was) }; } };
+  }
   document.addEventListener("focusout", e => {
     if (!UI.stale || !e.target.closest || !e.target.closest("#blBody")) return;
     setTimeout(() => { if (UI.stale) paint(); }, 350);   // erst nach dem Klick, der das Feld verlassen hat

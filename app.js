@@ -447,7 +447,7 @@ const ALIAS = { hot: "ideen", swing: "ideen", tools: "suchen", theorie: "wissen"
 const CARDS = {
   portfolio: "pfForm pfImport pfMix pfHist pfRisk pfVol", watchlist: "alarme hinweise erinnerungen", journal: "pfTax",
   ideen: "ideenListe bald neuheute abwarten rueckenwind bilanz auswahl", suchen: "screener vergleich insider notebilanz", markt: "branchen kalender boersen", wissen: "zukunft moon strategien theorien termine lexikon",
-  budget: "bdAnalysis bdZiele bdFix bdListe bdImport", vermoegen: "netto wProfil wPortfolio wAusblick wRebal wForschung wZinsen wSteuer",
+  budget: "bdFlags bdAnalysis bdZiele bdFix bdMonate bdListe bdImport", vermoegen: "netto wProfil wPortfolio wAusblick wRebal wForschung wZinsen wSteuer",
   rechner: "sparplan zeitmaschine rc-verkauf rc-nachkauf rc-dividende rc-kauf rc-kredit rc-kurs", einstellungen: "pfBackup pfPush neues",
 };
 const LAZY = Object.fromEntries(Object.entries(CARDS).flatMap(([v, l]) => l.split(" ").map(id => [id, v])));

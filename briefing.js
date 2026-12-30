@@ -69,8 +69,15 @@
       add(o.light === "red" ? 1 : 3, o.light === "red" ? "down" : o.light === "green" ? "up" : "warn",
         `Marktlage: ${LIGHT_TXT[o.light]}${size !== null && size < 100 ? ` – neue Positionen mit ${size} % der üblichen Größe` : o.light === "green" ? " – Trendfolge-Regeln erlauben volle Positionen" : ""}.`, { href: "#markt" });
     }
-    // Haushaltsbuch: selbst gesetztes Limit überschritten
-    const over = window.DTD.budget && Object.keys(window.DTD.budget.limits()).length ? window.DTD.budget.analyze().cats.filter(c => c.limit && c.over) : [];
+    // Haushaltsbuch: trotz Kündigung abgebucht, Konto vor dem Gehalt leer, große Zahlung morgen, selbst gesetztes Limit überschritten
+    const B = window.DTD.budget, k0 = v => `${fmt(v, 0)}\u00a0€`;
+    if (B) {
+      const o = B.outlook(), E = B.checks().filter(x => x.kind === "ended"), miss = o.bal ? o.out - o.inc - o.bal.v : 0, next = B.plusDays(B.today(), 1), T = o.list.filter(f => f.t === "out" && f.d === next).sort((a, b) => b.a - a.a), t = T.reduce((a, f) => a + f.a, 0);
+      if (E.length) add(1, "down", `${E[0].n} hat ${fmt(E[0].a, E[0].a % 1 ? 2 : 0)}\u00a0€ abgebucht, obwohl gekündigt ist.`, { href: "#bdFlags" });
+      if (o.bal && !o.bal.old && (miss > 0 || o.short)) add(miss > 0 ? 1 : 2, "warn", miss > 0 ? `Am Konto fehlen ${k0(miss)} für alles, was bis zum Gehalt abgeht.` : `Beim üblichen Tempo ist das Konto am ${new Date(`${o.short}T12:00:00`).toLocaleDateString("de-AT", { day: "numeric", month: "long" })} leer.`, { href: "#bdFix" });
+      if (t >= 100) add(3, "info", `Morgen geht ab: ${T[0].n || B.label("out", T[0].c)}${T.length > 1 ? ` und ${T.length - 1} mehr` : ""}, ${k0(t)}.`, { href: "#bdFix" });
+    }
+    const over = B && Object.keys(B.limits()).length ? B.analyze().cats.filter(c => c.limit && c.over) : [];
     if (over.length) add(2, "warn", `${over.length === 1 ? `${over[0].n}: ${fmt(over[0].sum, 0)}\u00a0€ von ${fmt(over[0].limit, 0)}\u00a0€ – Limit` : `${over.slice(0, 3).map(c => c.n).join(", ")}: Limits`} in diesem Monat überschritten.`, { href: "#budget" });
     // Sicherung
     if (window.DTD.backupDue && window.DTD.backupDue()) add(3, "info", `${window.DTD.backupAge() === null ? "Noch keine Sicherung" : `Letzte Sicherung vor ${fmt(window.DTD.backupAge(), 0)} Tagen`} – Ihre Daten liegen nur in diesem Browser. Als Datei sichern.`, { href: "#pfBackup" });

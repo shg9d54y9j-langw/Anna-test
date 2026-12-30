@@ -47,13 +47,19 @@ const fx = n => (FX[n] ? path.join(__dirname, 'fixtures', FX[n]) : path.join(pro
     check(st.ok && right && (st.top === null || st.top < 400), `${href} → Seite ${st.view}, Ziel oben bei ${st.top}px`);
   }
   // Einträge mit eigener Aktion: öffnen Fenster, Mia oder die Schnellsuche
-  const ACTS = { import: /Einlesen/, guide: /Kurze Anleitung/, layout: /Startseite und Bereiche/, account: /Konto|teilen/i, status: /Datenstand/ };
+  const ACTS = { plan: /Monat planen/, import: /Einlesen/, guide: /Kurze Anleitung/, layout: /Startseite und Bereiche/, account: /Konto|teilen/i, status: /Datenstand/ };
   for (const [act, want] of Object.entries(ACTS)) {
     await list(); await tap(p, `#neues [data-wn-act="${act}"]`); await p.waitForTimeout(450);
     const t = await p.evaluate(() => (document.getElementById('drawer').hidden ? '' : document.getElementById('drawerTitle').textContent));
     check(want.test(t), `Aktion „${act}“ öffnet „${t}“`);
     await p.keyboard.press('Escape'); await p.waitForTimeout(450);
   }
+  // Rückblick: ohne Einträge gibt es die Karte noch nicht, dann führt der Tipp ins Haushaltsbuch
+  await list(); await tap(p, '#neues [data-wn-act="review"]'); await p.waitForTimeout(500);
+  check(await p.evaluate(() => location.hash === '#budget' && !document.getElementById('budget').hidden) && /ab drei Einträgen/.test(await p.evaluate(() => document.body.innerText)), 'Rückblick ohne Einträge: Haushaltsbuch und ein Hinweis');
+  await p.evaluate(() => window.DTD.budget.addMany([1, 2, 3].map(d => ({ d: window.DTD.budget.plusDays(window.DTD.budget.today(), -d), t: 'out', a: 10 + d, c: 'food', n: 'Billa' }))));
+  await list(); await tap(p, '#neues [data-wn-act="review"]'); await p.waitForTimeout(1300);
+  check(await p.evaluate(() => { const e = document.getElementById('bdMonate'), t = e && e.getBoundingClientRect().top; return t !== null && t > -5 && t < 400; }), 'mit Einträgen springt er zur Karte „Rückblick“');
   await list(); await tap(p, '#neues [data-wn-act="search"]'); await p.waitForTimeout(250);
   check(await p.evaluate(() => document.activeElement && document.activeElement.id === 'qsInput'), 'Schnellsuche öffnet sich mit Fokus');
   await p.keyboard.press('Escape'); await p.waitForTimeout(250);

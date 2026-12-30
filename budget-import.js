@@ -153,7 +153,7 @@
       const t = v < 0 ? "out" : "in", who = tr ? tr.who : (t === "in" ? cell(r, "from") : cell(r, "who")) || cell(r, "who") || cell(r, "from"), full = `${who} ${cell(r, "text")}`.trim(), a = Math.abs(v);
       const base = `${d}|${t}|${Math.round(a * 100)}|${B.fold(full).replace(/\s+/g, " ")}`, k = (seen.get(base) || 0) + 1;
       seen.set(base, k);
-      const h = hash(`${base}|${k}`), n = merchant(who, cell(r, "text")) || B.NONAME;
+      const h = hash(`${base}|${k}`), n = B.nameFor(merchant(who, cell(r, "text")) || B.NONAME);   // eigene Namen gelten auch hier
       const plan = !!tr && tr.plan && t === "out", paper = !plan && r.some(c => T.isinOk(c)) && !/dividend|distribution|aussch|zins|interest/i.test(r.join(" "));   // Wertpapierkauf im Auszug eines Brokers: Umbuchung ins Depot
       const code = tr ? mccCat(tr.mcc) : null, rc = t === "in" && !paper ? backCat(n, full, a) || (tr && tr.card ? code : null) : null;
       const e = { t: rc ? "out" : t, a, d, n, h, own: paper || (!!tr && tr.own && t === "in") || (!plan && OWN.test(B.fold(full))), c: rc || (tr && tr.yield && t === "in" ? "kapital" : null) || (paper ? (t === "in" ? "sonst" : "save") : plan ? "save" : B.catOf(n, t, true) || (t === "out" && code) || B.catOf(n, t) || B.catOf(full, t, true)), ...(rc ? { r: 1 } : {}) };
@@ -176,7 +176,7 @@
   // Gesammelte oder eingefügte Mitteilungen (mitteilungen.js) → Buchungen in derselben Form; Orders des Brokers kommen fürs Depot dazu.
   // app: alle stammen von dieser App; from: was davor war, bleibt draußen; hit: Prüfwerte von Zahlungen, die schon von Hand drinstehen
   const OWN_NOTE = /\b(einzahlung|sparkonto|referenzkonto|verrechnungskonto|deposit)\b/;
-  const noteName = x => (x.plan ? x.who : merchant(x.who, "") || x.who || B.NONAME), noteCat = x => (x.plan ? "save" : B.catOf(x.who, x.t) || B.catOf(x.rest, x.t, true));
+  const noteName = x => (x.plan ? x.who : B.nameFor(merchant(x.who, "") || x.who || B.NONAME)), noteCat = x => (x.plan ? "save" : B.catOf(x.who, x.t) || B.catOf(x.rest, x.t, true));
   function notes(text, have = B.list(), { app = "", from = "" } = {}) {
     const N = window.DTD.notices, D = N.digest(text, app), known = matcher(have, "note"), seen = new Set([...N.info().seen, ...have.map(e => e.h).filter(Boolean)]), count = new Map(), list = [], orders = [], hit = [], left = D.left.filter(x => !from || x.d >= from || x.loose), skip = { bad: 0, cur: 0, state: 0, own: 0, known: 0 };
     const mark = (x, p, what) => { const b = `${x.d}|${x.hm}|${what}|${B.fold(x.text)}`, k = (count.get(b) || 0) + 1; count.set(b, k); return `${p}${hash(`${b}|${k}`).padStart(12, "0")}`; };
