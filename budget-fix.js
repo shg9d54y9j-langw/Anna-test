@@ -22,10 +22,14 @@
         <p class="bx-bal"><span>Kontostand <b class="num">${eur(o.bal.v, 2)}</b><small class="${o.bal.old ? "warn-t" : "muted"}">${o.bal.old ? "schon länger nicht erneuert" : `eingetragen am ${day(o.bal.day)}${o.bal.n ? `, ${words(o.bal.n, "Buchung", "Buchungen")} seither` : ""}`}</small></span><button type="button" class="link-btn" data-bf="bal">Ändern</button></p>`
       : `<div class="pf-total"><span>Geht ${esc(until)} noch ab</span><b class="num">${eur(o.out)}</b><p>${o.bal ? "Den neuen Stand eintragen." : "Mit dem Kontostand dazu steht hier, was davon wirklich frei ist. Er läuft dann mit jedem Eintrag mit."}</p></div>${ask}${o.bal ? '<p class="bx-bal"><button type="button" class="link-btn" data-bf="nobal">Kontostand entfernen</button></p>' : ""}`;
     const row = (f, i) => `<li><span class="bx-d">${i && L[i - 1].d === f.d ? `<span class="sr-only">${wday(f.d)}</span>` : wday(f.d)}</span>${B.icon(f.c, f.t)}<span class="bx-n">${esc(name(f))}</span><b class="num${f.t === "in" ? " up" : ""}">${f.t === "in" ? "+" : "−"}${cent(f.a)}</b></li>`;
-    const R = B.reserve(), r0 = R.list[0];
+    // Seltene Zahlungen: gleich nach dem Gehalt fällig, noch Zeit zum Ansparen, oder schon in der Liste oben
+    const R = B.reserve(), r0 = R.later[0], soon = R.list.find(f => f.left === 1 && !L.some(x => x.id === f.id)), due = f => `${cent(f.a)} am ${day(f.next)}${f.next.slice(0, 4) === B.today().slice(0, 4) ? "" : ` ${f.next.slice(0, 4)}`}`;
+    const rare = [soon && `Kurz danach kommt noch <b>${esc(name(soon))}</b>: ${due(soon)}.`,
+      r0 ? `Für ${R.later.length === 1 ? `<b>${esc(name(r0))}</b>` : `${R.later.length} seltene Zahlungen`} ab jetzt <b>${eur(Math.ceil(R.need))}</b> im Monat zurücklegen, dann ist das Geld da, wenn es fällig wird: ${R.later.length === 1 ? "" : `${esc(name(r0))} `}${due(r0)}.`
+        : R.list.length && !soon ? `${R.list.length === 1 ? `Ist <b>${esc(name(R.list[0]))}</b> bezahlt` : "Sind die seltenen Zahlungen bezahlt"}, im Monat <b>${eur(Math.ceil(R.v))}</b> zurücklegen. Dann ist das Geld beim nächsten Mal schon da.` : ""].filter(Boolean).join(" ");
     return `${head}${L.length ? `<ul class="bx-list">${L.slice(0, n).map(row).join("")}</ul>` : `<p class="muted">Bis dahin ist nichts mehr fällig.</p>`}
       <div class="bl-foot">${L.length > 6 ? `<button type="button" class="link-btn" data-bf="more">${UI.more ? "Weniger zeigen" : `Alle ${L.length} zeigen`}</button>` : "<span></span>"}<button type="button" class="link-btn" data-bf="ics">In den Kalender</button></div>
-      ${r0 ? `<p class="bd-tip">Für ${R.list.length === 1 ? `<b>${esc(name(r0))}</b>` : `${R.list.length} seltene Zahlungen`} im Monat <b>${eur(Math.ceil(R.v))}</b> zurücklegen, dann ist das Geld da, wenn es fällig wird: ${esc(name(r0))} ${cent(r0.a)} am ${day(r0.next)}${r0.next.slice(0, 4) === B.today().slice(0, 4) ? "" : ` ${r0.next.slice(0, 4)}`}.</p>` : ""}`;
+      ${rare ? `<p class="bd-tip">${rare}</p>` : ""}`;
   }
 
   // ---------- Alle ----------

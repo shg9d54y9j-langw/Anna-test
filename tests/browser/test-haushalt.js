@@ -75,6 +75,11 @@ const stocks = fs.readFileSync(path.join(__dirname, 'fixtures', 'stocks.json'), 
   const ics = fs.readFileSync(path.join(out, 'fixkosten.ics'), 'utf8');
   check(dl.suggestedFilename() === 'Fixkosten.ics' && (ics.match(/BEGIN:VEVENT/g) || []).length === 5 && /SUMMARY:Netflix −13\\,99 €/.test(ics) && /DTSTART;VALUE=DATE:20261220/.test(ics), 'Kalender-Datei mit allen fünf Terminen');
 
+  // Seltene Zahlung: Der Rat zum Zurücklegen passt zur Zeit, die noch bleibt
+  const rare = async (day, from) => { const id = await B((b, [d, m]) => { const f = b.addFix({ t: 'out', a: 312, c: 'health', n: 'Haushaltsversicherung', day: d, every: 12, from: m }); window.dispatchEvent(new Event('dtd:budget-draw')); return f.fix.id; }, [day, from]); await p.waitForTimeout(200); const t = await text(p, '#bdFix .bd-tip'); await B((b, x) => { b.removeFix(x); window.dispatchEvent(new Event('dtd:budget-draw')); }, id); return t; };
+  const r = [await rare(20, '2026-12'), await rare(5, '2027-01'), await rare(10, '2027-06')];
+  check(/^Ist Haushaltsversicherung bezahlt, im Monat 26 € zurücklegen/.test(r[0]) && /^Kurz danach kommt noch Haushaltsversicherung: 312 € am 5\. Jän/.test(r[1]) && /^Für Haushaltsversicherung ab jetzt 52 € im Monat zurücklegen.* 312 € am 10\. Juni 2027\.$/.test(r[2]), `Rat zu seltenen Zahlungen nach verbleibender Zeit (${r.map(x => x.slice(0, 60)).join(' | ')})`);
+
   // 3) Kündigen: offizieller Weg, Brief, Vertragsende merken; danach fällt eine Abbuchung auf, auch auf der Startseite
   await press('[data-bf="all"]');
   await p.evaluate(() => { [...document.querySelectorAll('#bdFix .bx-row')].forEach(r => { r.open = /Netflix/.test(r.textContent); }); });
