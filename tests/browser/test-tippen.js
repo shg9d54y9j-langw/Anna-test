@@ -76,6 +76,11 @@ const seed = () => {
     check(f === 'neu', 'langes Drücken: nach 0,9 Sekunden geht es weiter');
     const [rx, ry] = await at('#pR'); await p.mouse.move(rx, ry); await p.mouse.down(); await put('neu'); await p.waitForTimeout(1050); const g = await seen(); await p.mouse.move(rx + 30, ry); await p.mouse.up(); await p.waitForTimeout(450);
     const h = await seen(); check(g === '' && h === 'neu', 'Schieberegler: erst beim Loslassen');
+    // Rahmen um den angewählten Knopf: nach einem Tipp keiner, auch wenn der Browser ihn zeigen würde (Safari), mit der Tastatur schon
+    await cdp.send('DOM.enable'); await cdp.send('CSS.enable');
+    const ring = async sel => { const { root } = await cdp.send('DOM.getDocument'), { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector: sel }); await cdp.send('CSS.forcePseudoState', { nodeId, forcedPseudoClasses: ['focus', 'focus-visible'] }); const s = await p.$eval(sel, e => getComputedStyle(e).outlineStyle); await cdp.send('CSS.forcePseudoState', { nodeId, forcedPseudoClasses: [] }); return s !== 'none'; };
+    await touch('touchStart', bx, by); await touch('touchEnd'); await p.waitForTimeout(60); const i = await ring('#pB'); await p.keyboard.press('Tab'); const j = await ring('#pB');
+    check(!i && j, `Rahmen nur mit der Tastatur (getippt ${i}, Tastatur ${j})`);
     await ctx.close();
   }
   await gate().catch(e => fails.push(`Schranke: ${e.message.slice(0, 300)}`));

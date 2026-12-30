@@ -43,6 +43,8 @@ const store = {
   set(k, val) { try { localStorage.setItem(k, JSON.stringify(val)); } catch {} },
 };
 window.DTD = window.DTD || {};
+// Zuletzt getippt (oder geklickt) oder mit der Tastatur bedient? Danach richtet sich der Rahmen um angewählte Knöpfe (style.css, data-by)
+for (const [ev, by] of [["pointerdown", "tap"], ["keydown", "key"]]) window.addEventListener(ev, () => { document.documentElement.dataset.by = by; }, { capture: true, passive: true });
 // Cursor nach dem Neuzeichnen zurück an dieselbe Stelle, damit beim Tippen kein Buchstabe verloren geht
 const caretOf = el => (el && /^(text|search|tel|url|password|textarea)$/.test(el.type) ? [el.selectionStart, el.selectionEnd] : null);
 function caretBack(el, pos) {
