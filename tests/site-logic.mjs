@@ -273,6 +273,69 @@ const plain = x => JSON.parse(JSON.stringify(x));
   ok(B.list()[0].c === "other" && JSON.stringify(B.opt()) === "{}" && B.own().length === 1 && B.own()[0].n === "iGut/i" && B.CATS.save.n === "Sparen & Investieren" && !B.movesOf("food").length && !("to" in B.fixed()[0]), "unbrauchbare Angaben werden verworfen");
 }
 
+// ---------- 1d. Rückblick, Geldfluss, Kalender-Datei, Kündigen, Mia im Haushalt, Kacheln ----------
+{
+  // Montag, 14. Dezember: gebucht sind November und Dezember, Miete und Gehalt als Fixkosten
+  const { D, mem, at } = site(["budget.js", "budget-icons.js", "budget-look.js", "budget-fix.js", "kuendigen.js", "mia-haushalt.js"], { now: "2026-12-14T10:00:00" }), B = D.budget, L = D.budgetLook;
+  const put = l => B.addMany(l.map(([d, a, c, n, x = {}]) => ({ d, t: "out", a, c, n, ...x })));
+  B.addFix({ t: "in", a: 2000, c: "gehalt", n: "Gehalt", day: 1, every: 1, from: "2026-11" }); B.addFix({ t: "out", a: 700, c: "wohnen", n: "Miete", day: 2, every: 1, from: "2026-11" });
+  put([["2026-11-05", 50, "food", "Billa"], ["2026-11-10", 30, "food", "Hofer"], ["2026-11-20", 100, "shop", "Zalando"], ["2026-12-03", 60, "food", "Billa"], ["2026-12-05", 30, "out", "Kaffeehaus"], ["2026-12-05", 20, "food", "Billa", { r: 1 }], ["2026-12-10", 90, "shop", "Zalando", { x: 1 }], ["2026-12-12", 100, "save", "Sparplan"]]);
+  const r = L.review("m");
+  same([r.title, r.running, r.end, r.before, r.out, r.in, r.save, r.fix, r.back, r.tax, r.taxN], ["Dezember 2026", true, "2026-12-14", "im November", 860, 2000, 100, 700, 0, 90, 1], "Rückblick Dezember: Ausgaben, Einnahmen, Gespartes und Fixkosten getrennt, Absetzbares gezählt");
+  ok(r.was.out === 780 && r.was.in === 2000, `verglichen wird mit November bis zum 14. (${r.was && r.was.out})`);
+  same(r.cats.map(c => [c.id, c.v, c.was]), [["wohnen", 700, 700], ["shop", 90, 0], ["food", 40, 80], ["out", 30, 0]], "Kategorien der Größe nach, Erstattung abgezogen");
+  same(r.shops.map(g => [g.name, g.v, g.n]), [["Zalando", 90, 1], ["Billa", 40, 1], ["Kaffeehaus", 30, 1]], "Geschäfte ohne Fixkosten, die Erstattung zählt nicht als Einkauf");
+  same([r.days, r.quiet, plain(r.streak), plain(r.top)], [14, 11, { n: 4, from: "2026-12-06", to: "2026-12-09" }, { d: "2026-12-10", v: 90 }], "14 Tage, 11 ohne eigene Ausgaben, längste Serie 6. bis 9. Dezember");
+  const v = L.review("m", -1);
+  ok(!v.running && v.out === 880 && v.was === null && v.title === "November 2026", "November: ganzer Monat; ohne Vergleich, weil das Buch erst da beginnt");
+  same([L.span("w"), L.span("w", -1), L.span("q", -1), L.span("m", -10), L.span("y", -1)].map(s => [s.from, s.to]), [["2026-12-14", "2026-12-20"], ["2026-12-07", "2026-12-13"], ["2026-07-01", "2026-09-30"], ["2026-02-01", "2026-02-28"], ["2025-01-01", "2025-12-31"]], "Zeiträume: Woche ab Montag, Quartal, Monat, Jahr");
+  same(plain(L.periods("m")).map(x => [x.l, x.v]), [["Nov", 880], ["Dez", 860]], "Säulen beginnen mit dem ersten geführten Monat");
+  // Geldfluss: links und rechts gleich viel
+  const M = L.money(r), sum = l => l.reduce((a, x) => a + x.v, 0);
+  ok(sum(M.left) === 2000 && sum(M.right) === 2000 && M.right.at(-1).n === "Noch da" && M.right.at(-1).v === 1040, `Geldfluss geht auf, 1.040 € sind noch da (${JSON.stringify(M.right.at(-1))})`);
+  const S = L.money({ cats: [{ id: "food", n: "Essen", v: 600 }, { id: "out", n: "Auswärts", v: -20 }], in: 500, out: 580, save: 0, inc: { gehalt: 500 }, running: false });
+  same(plain(S.left).map(x => [x.n, x.v]), [["Gehalt & Lohn", 500], ["Geld zurück", 20], ["Vom Ersparten", 80]], "mehr ausgegeben als eingenommen: der Rest kommt vom Ersparten");
+  ok(sum(S.left) === sum(S.right), "auch dann sind beide Seiten gleich groß");
+  // Am 31. März zählt der ganze Februar als „bis zum gleichen Tag“
+  put([["2027-02-28", 25, "food", "Spar"]]); at("2027-03-31T10:00:00"); ok(L.review("m").was.cats.food === 25, "31. März gegen Februar: bis zum 28.");
+  at("2026-12-14T10:00:00");
+
+  // Kalender-Datei: Tag davor erinnern, kurze Monate, Kündigung, Sonderzeichen
+  const F = (n, day, next, x = {}) => ({ id: `f${n.length}`, t: "out", a: 780, c: "wohnen", n, day, every: 1, next, ...x }), ics = D.budgetFix.ics([F("Miete; Haus, 1", 1, "2027-01-01"), F("Letzter", 31, "2026-12-31"), F("Dreißigster", 30, "2026-12-30"), F("Bald aus", 9, "2027-01-09", { to: "2027-02-09" })]);
+  ok(ics.startsWith("BEGIN:VCALENDAR\r\nVERSION:2.0\r\n") && ics.endsWith("END:VCALENDAR\r\n") && (ics.match(/BEGIN:VEVENT/g) || []).length === 4 && !/[^\r]\n/.test(ics), "Kalender-Datei: Aufbau und Zeilenenden");
+  ok(ics.includes("SUMMARY:Miete\\; Haus\\, 1 −780\\,00 €") && ics.includes("DTSTART;VALUE=DATE:20261231\r\nDTEND;VALUE=DATE:20270101"), "Kalender-Datei: Sonderzeichen geschützt, Ende am Folgetag");
+  ok(ics.includes("BYMONTHDAY=1\r\n") && ics.includes("BYMONTHDAY=-1\r\n") && ics.includes("BYMONTHDAY=28,29,30;BYSETPOS=-1\r\n") && ics.includes("BYMONTHDAY=9;UNTIL=20270208"), "Kalender-Datei: Monatsende und Vertragsende");
+  same(["Gehalt", "Pension PVA", "Lohn November", "Muster GmbH", ""].map(n => D.budgetFix.till({ n })), ["bis zum Gehalt", "bis zur Pension", "bis zum Lohn", "bis zum nächsten Geldeingang", "bis zum Gehalt"], "der nächste Geldeingang heißt, wie er ist");
+
+  // Kündigen: Anbieter erkennen, ohne auf ähnliche Namen hereinzufallen
+  const K = D.kuendigen;
+  for (const [n, want] of [["Netflix International B.V.", "Netflix"], ["A1 Telekom Austria", "A1"], ["HoT", "HoT"], ["Hotel Sacher", "Hotel Sacher"], ["SPOTIFY P1234", "Spotify"], ["Sky Österreich", "Sky"], ["Skyscanner", "Skyscanner"], ["Max Mustermann", "Max Mustermann"], ["HBO Max", "HBO Max"], ["Drei", "Drei"], ["Dreier Tischlerei", "Dreier Tischlerei"]]) ok(K.find(n).n === want, `Kündigen: „${n}“ → ${K.find(n).n}`);
+  same(["Wien Energie", "Gasthaus Post", "Wiener Städtische", "Handy", "Clever fit", "Zeitung"].map(n => K.find(n).k), ["kwh", "", "ins", "tel", "fit", ""], "Kündigen: Art des Vertrags");
+  same([["out", "abo", "Netflix"], ["out", "wohnen", "Miete"], ["out", "save", "Sparplan"], ["out", "wohnen", "Kredit Bank"], ["in", "gehalt", "Gehalt"]].map(([t, c, n]) => K.can({ t, c, n })), [true, false, false, false, false], "Miete, Kredit und Sparplan sind keine Abos");
+  ok(K.find("Unbekannt").u === "" && K.find("Unbekannt").how.length === 3 && !K.known("Unbekannt"), "ohne geprüften Weg kein erfundener Link");
+
+  // Mia versteht die Fragen
+  const low = t => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ß/g, "ss"), P = (t, day = "2026-12-14") => { const x = D.miaHaushalt.parse(t, low(t), day); return x ? [x.a, ...("q" in x ? [x.q] : []), ...("kind" in x ? [x.kind, x.k] : []), ...(x.done ? ["done"] : [])] : null; };
+  for (const [t, want, day] of [
+    ["Was kommt noch bis zum Gehalt?", ["ahead"]], ["Was geht diesen Monat noch ab?", ["ahead"]], ["Reicht mein Geld bis zum Gehalt?", ["ahead"]], ["Wann kommt mein Gehalt?", ["ahead"]], ["Welche Zahlungen kommen noch?", ["ahead"]], ["Wie lange reicht mein Geld?", null], ["Gehalt 2.300 bekommen", null],
+    ["Wie kündige ich Netflix?", ["cancel", "Netflix"]], ["Wie kündige ich mein Netflix-Abo?", ["cancel", "Netflix"]], ["Handyvertrag kündigen", ["cancel", "Handyvertrag"]], ["Wie kündige ich mein Zeitungsabo bei der Presse?", ["cancel", "Presse"]], ["Ich will ein Abo loswerden", ["cancel", ""]], ["Ich habe Netflix gekündigt", ["cancel", "Netflix", "done"]],
+    ["Wie war mein Monat?", ["review", "m", 0]], ["Wie war mein Monat?", ["review", "m", -1], "2027-01-03"], ["Wie war der letzte Monat?", ["review", "m", -1]], ["Wie war der Oktober?", ["review", "m", -2]], ["Wie war der Dezember?", ["review", "m", -1], "2027-01-20"], ["Rückblick auf das Jahr", ["review", "y", 0]], ["Wie war mein Jahr?", ["review", "y", -1], "2027-01-10"], ["Wie war 2025?", ["review", "y", -1]], ["Quartalsrückblick", ["review", "q", 0]], ["Wie war Apple im Dezember?", null], ["Wie war mein Depot im Dezember?", null],
+    ["Monat planen", ["plan"]], ["Hilf mir ein Budget zu erstellen", ["plan"]], ["Was kann ich absetzen?", ["deduct"]], ["Kann ich Verluste absetzen?", null], ["45 Euro bei Billa", null], ["Wann soll ich Apple kaufen?", null]]) same(P(t, day), want, `Mia im Haushalt „${t}“`);
+
+  // Kacheln: jede Fläche entspricht dem Anteil, nichts überlappt, nichts ragt hinaus
+  const T = site(["depot-tiles.js"], { now: "2026-12-14T10:00:00", extra: { innerWidth: 390 } }).D.depotTiles, vals = [6, 6, 4, 3, 2, 2, 1], R = T.squarify(vals.map(x => ({ v: x })), 600, 400), hit = (a, b) => Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 1e-6 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 1e-6;
+  ok(R.length === 7 && R.every((q, i) => Math.abs(q.w * q.h - vals[i] / 24 * 240000) < 1e-6) && R.every(q => q.x > -1e-6 && q.y > -1e-6 && q.x + q.w < 600 + 1e-6 && q.y + q.h < 400 + 1e-6) && !R.some((a, i) => R.some((b, k) => k > i && hit(a, b))), "Kacheln: Fläche gleich Anteil, ohne Überlappung");
+  ok(R.every(q => Math.max(q.w / q.h, q.h / q.w) < 4) && !T.squarify([], 600, 400).length && !T.squarify([{ v: 1 }], 0, 0).length, "Kacheln: keine schmalen Streifen, leer bleibt leer");
+
+  // Alle Limits auf einmal, 0 nimmt eines weg und mit ihm die Umschichtung
+  B.setLimits({ food: 300, out: 100, shop: 80 }); ok(B.move("food", "shop", 10), "umgeschichtet"); B.setLimits({ food: 0, out: 120, shop: 80 });
+  ok(JSON.stringify(plain(B.limits())) === JSON.stringify({ out: 120, shop: 80 }) && !B.movesOf("shop").length, `Limits in einem Schritt (${JSON.stringify(B.limits())})`);
+  // Umbenennen in Ketten; Sammelnamen lassen sich nicht umbenennen
+  put([["2026-12-11", 9, "out", "SUMUP *CAFE X 01"]]); B.rename("SUMUP *CAFE X 01", "Cafe X"); B.rename("Cafe X", "Stammcafé");
+  ok(B.nameFor("SUMUP *CAFE X 02") === "Stammcafé" && B.generic("Lebensmittel & Drogerie") && !B.generic("Billa") && !B.rename("Lebensmittel & Drogerie", "Essen").length, `zweimal umbenannt gilt beim nächsten Einlesen der letzte Name (${B.nameFor("SUMUP *CAFE X 02")})`);
+  ok(JSON.parse(mem["dtd-budget"]).v === 2, "Format der Daten unverändert");
+}
+
 // ---------- 2. Kontoauszug ----------
 {
   const { D } = site(["budget.js", "trimport.js", "budget-import.js"], { now: "2026-12-28T10:00:00", extra: { $: () => null, openDrawer() {}, closeDrawer() {} } }), I = D.budgetImport;

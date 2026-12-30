@@ -15,7 +15,9 @@
   function next(o) {
     const P = o.pay, until = P ? `${till(P)} am ${day(P.d)}` : `bis ${day(o.end)}`, L = o.list, n = UI.more ? L.length : Math.min(L.length, 6);
     const known = o.bal && !UI.bal, ask = `<form class="bd-pay" id="bdBal" autocomplete="off"><label>Kontostand jetzt (€)<input type="text" inputmode="decimal" id="bdBalV" value="${o.bal ? fmt(o.bal.v, 2) : ""}" placeholder="1.250" required></label><button type="submit" class="btn">Übernehmen</button></form>`;
-    const head = known ? `<div class="pf-total"><span>${o.free >= 0 ? "Frei" : "Es fehlen"} ${esc(until)}</span><b class="num${o.free < 0 ? " down" : ""}">${eur(Math.abs(o.free))}</b><p>${o.free > 0 ? `Das sind <b class="num">${eur(o.perDay)}</b> am Tag${o.days > 1 ? ` für ${o.days} Tage` : ""}. ` : ""}Vom Konto gehen noch <b class="num">${eur(o.out)}</b> ab${o.inc ? `, <b class="num">${eur(o.inc)}</b> kommen dazu` : ""}${o.buf ? `, ${eur(o.buf)} bleiben als Puffer` : ""}.${o.short && o.use ? ` <span class="warn-t">Beim üblichen Alltag (${eur(o.use)} am Tag) wäre es am ${day(o.short)} leer.</span>` : ""}</p></div>
+    // was sich am Konto noch tut – nur, was es auch gibt
+    const moves = known ? [o.out >= .5 && `Vom Konto gehen noch <b class="num">${eur(o.out)}</b> ab`, o.inc >= .5 && (o.out >= .5 ? `<b class="num">${eur(o.inc)}</b> kommen dazu` : `Aufs Konto kommen noch <b class="num">${eur(o.inc)}</b>`), o.buf && `${eur(o.buf)} bleiben als Puffer`].filter(Boolean) : [], flow = moves.length ? `${moves.join(", ")}.` : "";
+    const head = known ? `<div class="pf-total"><span>${o.free >= 0 ? "Frei" : "Es fehlen"} ${esc(until)}</span><b class="num${o.free < 0 ? " down" : ""}">${eur(Math.abs(o.free))}</b><p>${o.free > 0 ? `Das sind <b class="num">${eur(o.perDay)}</b> am Tag${o.days > 1 ? ` für ${o.days} Tage` : ""}. ` : ""}${flow}${o.short && o.use ? ` <span class="warn-t">Beim üblichen Alltag (${eur(o.use)} am Tag) wäre es am ${day(o.short)} leer.</span>` : ""}</p></div>
         ${window.DTD.budgetLook.forecast(o)}
         <p class="bx-bal"><span>Kontostand <b class="num">${eur(o.bal.v, 2)}</b><small class="${o.bal.old ? "warn-t" : "muted"}">${o.bal.old ? "schon länger nicht erneuert" : `eingetragen am ${day(o.bal.day)}${o.bal.n ? `, ${words(o.bal.n, "Buchung", "Buchungen")} seither` : ""}`}</small></span><button type="button" class="link-btn" data-bf="bal">Ändern</button></p>`
       : `<div class="pf-total"><span>Geht ${esc(until)} noch ab</span><b class="num">${eur(o.out)}</b><p>${o.bal ? "Den neuen Stand eintragen." : "Mit dem Kontostand dazu steht hier, was davon wirklich frei ist. Er läuft dann mit jedem Eintrag mit."}</p></div>${ask}${o.bal ? '<p class="bx-bal"><button type="button" class="link-btn" data-bf="nobal">Kontostand entfernen</button></p>' : ""}`;
@@ -52,7 +54,9 @@
   const text = s => String(s).replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\n/g, "\\n");
   function ics(F) {
     const stamp = new Date().toISOString().replace(/[-:]/g, "").slice(0, 15), flat = iso => iso.replace(/-/g, "");
-    const one = f => ["BEGIN:VEVENT", `UID:${f.id}@rojkomoney`, `DTSTAMP:${stamp}Z`, `DTSTART;VALUE=DATE:${flat(f.next)}`, `DTEND;VALUE=DATE:${flat(B.plusDays(f.next, 1))}`, `RRULE:FREQ=MONTHLY;INTERVAL=${f.every};BYMONTHDAY=${f.day > 28 ? -1 : f.day}${f.to ? `;UNTIL=${flat(B.plusDays(f.to, -1))}` : ""}`, `SUMMARY:${text(`${name(f)} ${f.t === "in" ? "+" : "−"}${fmt(f.a, 2)} €`)}`, "TRANSP:TRANSPARENT",
+    // Am 29. oder 30.: In kürzeren Monaten zählt der letzte Tag, sonst genau dieser Tag
+    const on = d => (d > 30 ? "-1" : d > 28 ? `${[28, 29, 30].filter(x => x <= d).join(",")};BYSETPOS=-1` : d);
+    const one = f => ["BEGIN:VEVENT", `UID:${f.id}@rojkomoney`, `DTSTAMP:${stamp}Z`, `DTSTART;VALUE=DATE:${flat(f.next)}`, `DTEND;VALUE=DATE:${flat(B.plusDays(f.next, 1))}`, `RRULE:FREQ=MONTHLY;INTERVAL=${f.every};BYMONTHDAY=${on(f.day)}${f.to ? `;UNTIL=${flat(B.plusDays(f.to, -1))}` : ""}`, `SUMMARY:${text(`${name(f)} ${f.t === "in" ? "+" : "−"}${fmt(f.a, 2)} €`)}`, "TRANSP:TRANSPARENT",
       "BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${text(`${name(f)}, morgen`)}`, "TRIGGER:-PT15H", "END:VALARM", "END:VEVENT"].join("\r\n");
     return `${["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//RojkoMoney//Fixkosten//DE", ...F.map(one), "END:VCALENDAR"].join("\r\n")}\r\n`;
   }

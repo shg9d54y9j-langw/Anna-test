@@ -17,7 +17,7 @@
   const amountOf = s => { const a = B.amounts(/€|euro/i.test(s) ? s : `${s} €`)[0]; return a ? a.v : null; };
 
   // ---------- Ein Eintrag ----------
-  const sub = e => [e.q ? '<span class="warn-t">Kategorie offen</span>' : e.r ? `Geld zurück, ${esc(B.label(e.t, e.c))}` : e.n ? esc(B.label(e.t, e.c)) : "", e.f ? "fix" : "", e.o > e.a ? `von ${eur2(e.o)}` : "", e.x ? "absetzbar" : ""].filter(Boolean).join(" · ");
+  const sub = e => [e.q ? '<span class="warn-t">Kategorie offen</span>' : e.r ? `Geld zurück, ${esc(B.label(e.t, e.c))}` : e.n ? esc(e.x ? B.short(e.c, e.t) : B.label(e.t, e.c)) : "", e.f ? "fix" : "", e.o > e.a ? `von ${eur2(e.o)}` : "", e.x ? "absetzbar" : ""].filter(Boolean).join(" · ");
   const who = e => `<span class="bd-e-n"><b>${esc(name(e))}</b>${sub(e) ? `<small>${sub(e)}</small>` : ""}</span><b class="num${B.plus(e) ? " up" : ""}">${B.plus(e) ? "+" : "−"}${eur2(e.a)}</b>`;
   function edit(e) {
     const out = e.t === "out" && !e.r && e.c !== "save";

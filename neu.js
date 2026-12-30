@@ -9,7 +9,7 @@
     { id: "2026-12-30-planen", t: "Monat planen in drei Schritten", d: "Einkommen, feste Zahlungen, Limits. Vorschläge kommen aus Ihren letzten Monaten, und Sie sehen laufend, was übrig bleibt.", act: "plan" },
     { id: "2026-12-30-waskommt", t: "Was kommt bis zum Gehalt?", d: "Alle festen Zahlungen der Reihe nach. Mit dem Kontostand dazu steht dort, was davon wirklich frei ist und ob das Geld reicht.", href: "#bdFix" },
     { id: "2026-12-30-kuendigen", t: "Abos kündigen", d: "Zu jedem Abo der offizielle Weg und ein Brief zum Kopieren. Wird trotz Kündigung abgebucht, meldet es die App. Oder Mia fragen: „Wie kündige ich Netflix?“", href: "#bdFix" },
-    { id: "2026-12-30-rueckblick", t: "Rückblick: Woche, Monat, Quartal, Jahr", d: "Wohin das Geld geflossen ist, Ihre Geschäfte und die größten Ausgaben. Monat und Jahr gibt es auch zum Durchblättern.", href: "#bdMonate" },
+    { id: "2026-12-30-rueckblick", t: "Rückblick: Woche, Monat, Quartal, Jahr", d: "Wohin das Geld geflossen ist, Ihre Geschäfte und die größten Ausgaben. Monat und Jahr gibt es auch zum Durchblättern.", act: "review" },
     { id: "2026-12-30-kacheln", t: "Depot als Kacheln", d: "Je größer die Kachel, desto mehr Geld steckt darin. Die Farbe zeigt den letzten Tag oder das Ergebnis seit dem Kauf.", href: "#portfolio" },
     { id: "2026-12-30-kategorien", t: "Eigene Kategorien, Namen und Steuer-Merker", d: "Kategorien selbst anlegen, Geschäfte umbenennen (gilt dann auch für neue Einträge) und Ausgaben für die Steuer markieren.", href: "#bdListe" },
     { id: "2026-12-30-kurszeit", t: "Oben steht, von wann die Kurse sind", d: "Statt „Live“ steht dort jetzt die Uhrzeit. Neue Kurse kommen an Börsentagen meist zweimal. Für Alarme auf die Minute nehmen Sie die App Ihres Brokers.", act: "status" },
@@ -75,6 +75,11 @@
     if (a && a.dataset.wnAct === "account" && window.DTD.openAccount) return window.DTD.openAccount();
     if (a && a.dataset.wnAct === "guide" && window.DTD.showGuide) return window.DTD.showGuide();
     if (a && a.dataset.wnAct === "plan" && window.DTD.budgetSetup) return window.DTD.budgetSetup.open();
+    if (a && a.dataset.wnAct === "review" && window.DTD.budget) {   // die Karte gibt es erst ab drei Einträgen
+      const few = window.DTD.budget.list().length < 3;
+      location.hash = few ? "budget" : "bdMonate";
+      return few ? toast("Noch zu wenig Einträge", "Den Rückblick gibt es ab drei Einträgen im Haushaltsbuch.", 4000) : undefined;
+    }
     if (a && a.dataset.wnAct === "import" && window.DTD.budgetImport) return window.DTD.budgetImport.open();
     if (a && a.dataset.wnAct === "traderepublic") return window.DTD.budgetAuto.setup();
     if (a && a.dataset.wnAct === "mia" && window.DTD.openMia) return window.DTD.openMia();

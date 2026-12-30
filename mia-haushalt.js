@@ -28,6 +28,8 @@
     const own = W.filter(x => !/[a-z](?:abo|abos|vertrag|vertrage|mitgliedschaft)$/.test(fold(x.w)));
     return (own.length ? own : W).map(x => x.w).join(" ").slice(0, 60);
   }
+  // „Handyvertrag“, „Fitnessabo“, „Strom“: eine Art von Vertrag, noch kein Anbieter
+  const ART = /^(handy|mobilfunk|internet|festnetz|strom|gas|energie|fitness|gym|versicherung)s?(vertrag|abo|tarif|anbieter|studio|center|rechnung|mitgliedschaft)?$/;
   /** Was gemeint ist → { a: "ahead"|"cancel"|"review"|"plan"|"deduct", … } oder null */
   function parse(t, low, today) {
     const num = /\d/.test(low.replace(/\b20\d\d\b/g, ""));
@@ -68,11 +70,18 @@
     // ---------- Kündigen ----------
     function cancelView(q = "", done = false, ask = false) {
       const words = ` ${fold(q).replace(/[^a-z0-9+]+/g, " ").trim()} `, F = B.fixed().filter(f => K().can(f)).sort((x, y) => y.monthly - x.monthly);
-      const f = q.trim() ? F.find(x => { const k = fold(x.n).replace(/[^a-z0-9+]+/g, " ").trim(); return k && (words.includes(` ${k} `) || (k.length > 3 && words.includes(k)) || k.split(" ").some(w => w.length > 3 && words.includes(` ${w} `))); }) : null;
+      let f = q.trim() ? F.find(x => { const k = fold(x.n).replace(/[^a-z0-9+]+/g, " ").trim(); return k && (words.includes(` ${k} `) || (k.length > 3 && words.includes(k)) || k.split(" ").some(w => w.length > 3 && words.includes(` ${w} `))); }) : null;
+      const pick = S => reply(`Welches soll weg? Zusammen kosten sie ${e0(S.reduce((s, x) => s + x.monthly, 0) * 12)} im Jahr.`, "", { p: PR.bars(S.map(x => ({ name: name(x), v: x.monthly, t: `${e0(x.monthly * 12)} im Jahr` }))), btn: S.slice(0, 4).map(x => act(`data-kd="open:${esc(x.id)}"`, esc(name(x)), true)), ...SRC, m: "strict" });
       if (!q.trim()) {
         const open = F.filter(x => !x.to && !["kwh", "orf", "ins"].includes(K().find(name(x)).k)).slice(0, 5);
-        if (!open.length) return reply("Welches Abo soll weg? Ich zeige den offiziellen Weg.", fills("Wie kündige ich Netflix?", "Wie kündige ich A1?"), { m: "wink" });
-        return reply(`Welches soll weg? Zusammen kosten sie ${e0(open.reduce((s, x) => s + x.monthly, 0) * 12)} im Jahr.`, "", { p: PR.bars(open.map(x => ({ name: name(x), v: x.monthly, t: `${e0(x.monthly * 12)} im Jahr` }))), btn: open.slice(0, 4).map(x => act(`data-kd="open:${esc(x.id)}"`, esc(name(x)), true)), ...SRC, m: "strict" });
+        return open.length ? pick(open) : reply("Welches Abo soll weg? Ich zeige den offiziellen Weg.", fills("Wie kündige ich Netflix?", "Wie kündige ich A1?"), { m: "wink" });
+      }
+      // Nur die Art genannt: Steht genau ein passender Vertrag in den Fixkosten, ist der gemeint
+      if (!f && ART.test(fold(q).trim())) {
+        const kind = K().find(q).k, S = F.filter(x => !x.to && K().find(name(x)).k === kind), W = kind === "tel" ? ["A1", "Magenta", "Drei", "spusu"] : kind === "fit" ? ["FITINN", "McFIT"] : [];
+        if (S.length > 1) return pick(S.slice(0, 5));
+        if (S.length) f = S[0];
+        else if (W.length) return reply(kind === "tel" ? "Bei welchem Anbieter?" : "In welchem Studio?", "", { btn: W.map(n => act(`data-kd="name:${n}"`, n, true)), m: "wink" });
       }
       if (done && !f) return reply("Gut. In den Fixkosten steht es nicht, dort ist nichts weiter zu tun.", "", { m: "happy", end: [["Fixkosten", "fix"]] });
       if (done) return reply(f.to ? `${name(f)} ist schon vermerkt, es läuft bis ${day(f.to).replace(/^am /, "")}.` : `Gut gemacht, das spart ${e0(f.monthly * 12)} im Jahr. Bis wann läuft ${name(f)} noch?`, "", { btn: [act(`data-kd="open:${esc(f.id)}"`, f.to ? "Ansehen" : "Ende eintragen")], ...SRC, m: "happy", end: [["Fixkosten", "fix"]] });
@@ -80,7 +89,7 @@
       const p = K().find(f ? f.n : q), known = f ? true : K().known(q), n = f ? name(f) : p.n, sw = p.k === "kwh", cost = f ? `${n} kostet ${e0(f.monthly * 12)} im Jahr. ` : "";
       const steps = `<ol class="steps">${p.how.map(s => `<li>${s}</li>`).join("")}</ol>${p.u ? `<p class="small">${a(p.u, p.k === "orf" ? "Voraussetzungen ansehen" : "Offizielle Seite öffnen")}. ${p.w ? `${p.w} ` : ""}Der Weg kann sich ändern, es gilt, was dort steht.</p>` : ""}`;
       return reply(known ? `${cost}${f && f.to ? `Gekündigt ist es schon, es läuft bis ${day(f.to).replace(/^am /, "")}.` : sw ? `Hier ${T("kündigen Sie", "kündigst du")} nicht selbst, das macht der neue Anbieter.` : ask && f ? `Der einfache Test: Im letzten Monat nicht benutzt? Dann weg damit.` : "So geht es."}` : `Zu „${n}“ habe ich keinen geprüften Weg. Meistens klappt es so.`, steps,
-        { btn: [f ? act(`data-kd="open:${esc(f.id)}"`, sw ? "Tarife vergleichen" : "Brief und Vertragsende") : p.k === "orf" ? "" : act(`data-kd="name:${esc(q)}"`, sw ? "Tarife vergleichen" : "Brief zum Kopieren")], k: "rat", src: "Stand Dezember 2026", m: known ? "wink" : "neutral", end: [["Fixkosten", "fix"], ["Erinnern", `fill:Erinnere mich am Montag an ${n} kündigen`]] });
+        { btn: [f ? act(`data-kd="open:${esc(f.id)}"`, sw ? "Tarife vergleichen" : "Brief und Vertragsende") : p.k === "orf" ? "" : act(`data-kd="name:${esc(n)}"`, sw ? "Tarife vergleichen" : "Brief zum Kopieren")], k: "rat", src: "Stand Dezember 2026", m: known ? "wink" : "neutral", end: [["Fixkosten", "fix"], ["Erinnern", `fill:Erinnere mich am Montag an ${n} kündigen`]] });
     }
 
     // ---------- Rückblick ----------

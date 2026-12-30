@@ -10,7 +10,7 @@
   const B = window.DTD.budget, SEEN = "dtd-look-seen";
   const UI = { kind: "m", k: 0 };
   const STEP = { m: 1, q: 3, y: 12 }, KINDS = { w: "Woche", m: "Monat", q: "Quartal", y: "Jahr" };
-  const eur = (v, d = 0) => `${fmt(v, d)}\u00a0€`, words = (n, one, many) => `${n} ${n === 1 ? one : many}`, pad = n => String(n).padStart(2, "0"), pct = v => `${fmt(v, 0)}\u00a0%`;
+  const eur = (v, d = 0) => `${fmt(v, d)}\u00a0€`, words = (n, one, many) => `${n} ${n === 1 ? one : many}`, mal = n => (n === 1 ? "einmal" : `${n}-mal`), pad = n => String(n).padStart(2, "0"), pct = v => `${fmt(v, 0)}\u00a0%`;
   const at = iso => new Date(`${iso}T12:00:00`), day = iso => at(iso).toLocaleDateString("de-AT", { day: "numeric", month: "short" }).replace(/\.$/, "");
   const month = m => B.monthName(m).split(" ")[0], short = c => c.n.split(/ & | /)[0];
 
@@ -156,7 +156,7 @@
         <div class="bk-nav"><button type="button" class="mia-ico" data-bk="step:-1" aria-label="Zeitraum davor"${older ? "" : " disabled"}>‹</button><button type="button" class="mia-ico" data-bk="step:1" aria-label="Zeitraum danach"${UI.k < 0 ? "" : " disabled"}>›</button></div></div>
       ${L.length > 1 ? bars(L, UI.k) : ""}
       ${r.n ? `<h3>Wohin das Geld geflossen ist</h3>${flow(r)}
-      <div class="w-evs">${s0 ? more("bkShops", "Geschäfte", `${esc(s0.name)}, ${s0.n}-mal, ${eur(s0.v)}`, `<ul class="bk-list">${r.shops.slice(0, 6).map(g => line(esc(g.name), eur(g.v), `${g.n}-mal, im Schnitt ${eur(g.v / g.n)}`)).join("")}</ul>`) : ""}
+      <div class="w-evs">${s0 ? more("bkShops", "Geschäfte", `${esc(s0.name)}, ${mal(s0.n)}, ${eur(s0.v)}`, `<ul class="bk-list">${r.shops.slice(0, 6).map(g => line(esc(g.name), eur(g.v), g.n > 1 ? `${mal(g.n)}, im Schnitt ${eur(g.v / g.n)}` : mal(1))).join("")}</ul>`) : ""}
         ${b0 ? more("bkBig", "Größte Ausgaben", `${esc(b0.n || B.label("out", b0.c))}, ${eur(b0.a)}`, `<ul class="bk-list">${r.big.map(e => line(esc(e.n || B.label("out", e.c)), eur(e.a), `${esc(day(e.d))}, ${esc(B.label("out", e.c))}`)).join("")}</ul>`) : ""}
         ${r.days >= 5 ? more("bkQuiet", "Tage ohne Ausgaben", `${r.quiet} von ${r.days}`, `<p>${r.streak.n > 1 ? `Die längste Serie dauerte ${words(r.streak.n, "Tag", "Tage")}, vom ${esc(day(r.streak.from))} bis ${esc(day(r.streak.to))}. ` : ""}${r.top ? `Der teuerste Tag war der ${esc(day(r.top.d))} mit ${eur(r.top.v)}. ` : ""}Fixkosten zählen hier nicht mit.</p>`) : ""}
         ${r.taxN ? more("bkTax", "Für die Steuer gemerkt", `${words(r.taxN, "Beleg", "Belege")}, ${eur(r.tax)}`, `<ul class="bk-list">${r.list.filter(e => e.x).slice(0, 12).map(e => line(esc(e.n || B.label(e.t, e.c)), eur(B.val(e), 2), esc(day(e.d)))).join("")}</ul><p class="btn-row"><button type="button" class="btn ghost" data-bk="find:absetzbar${r.kind === "y" ? ` ${r.from.slice(0, 4)}` : ""}">Einträge und Excel-Datei</button></p><p class="hint">Arbeitsmittel und Fortbildung zählen erst, soweit sie zusammen über der Pauschale von 132 € im Jahr liegen. Kirchenbeitrag und Spenden werden meist von selbst gemeldet (<a href="https://www.arbeiterkammer.at/10steuertipps" target="_blank" rel="noopener noreferrer">Arbeiterkammer</a>).</p>`) : ""}</div>
@@ -180,7 +180,7 @@
     if (T.length) out.push(slide(B.icon(T[0].id), "Wofür am meisten", esc(short(T[0])), `<b class="num">${eur(T[0].v)}</b>, das sind ${pct(T[0].v / all * 100)} aller Ausgaben.`, `<ul class="bk-top">${T.slice(0, 4).map(c => `<li>${B.icon(c.id)}<span>${esc(short(c))}</span><i style="width:${(c.v / T[0].v * 100).toFixed(1)}%"></i><b class="num">${eur(c.v)}</b></li>`).join("")}</ul>`));
     // 4. Das Geschäft mit den meisten Besuchen
     const S = r.shops.slice().sort((a, b) => b.n - a.n || b.v - a.v)[0];
-    if (S && S.n > 2) out.push(slide(B.icon("shop"), "Am öftesten", esc(S.name), `${S.n}-mal, zusammen <b class="num">${eur(S.v)}</b>. Im Schnitt <b class="num">${eur(S.v / S.n)}</b> je Einkauf.`));
+    if (S && S.n > 2) out.push(slide(B.icon("shop"), "Am öftesten", esc(S.name), `${mal(S.n)}, zusammen <b class="num">${eur(S.v)}</b>. Im Schnitt <b class="num">${eur(S.v / S.n)}</b> je Einkauf.`));
     // 5. Abos im Jahr
     const abo = B.fixed().filter(f => f.t === "out" && f.c === "abo").reduce((a, f) => a + f.monthly, 0);
     if (y && abo >= 5) out.push(slide(B.icon("abo"), "Abos und Handy", `${eur(abo * 12)}`, `So viel kosten sie zusammen in einem Jahr, <b class="num">${eur(abo)}</b> im Monat. Ist eines dabei, das Sie kaum nutzen?`, `<div class="btn-row"><button type="button" class="btn ghost" data-bk="fix">Abos ansehen</button></div>`));

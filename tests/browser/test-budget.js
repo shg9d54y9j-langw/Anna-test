@@ -42,8 +42,9 @@ const stocks = fs.readFileSync(path.join(__dirname, 'fixtures', 'stocks.json'), 
 
   // 2) unbekannter Name: Kategorie fragen und merken
   await p.fill('#bdLine', '20 Huberbräu');
-  check(await p.$eval('[data-pick="c"]', e => e.value === '' && e.classList.contains('ask')), 'unbekannter Name: die App fragt nach der Kategorie');
-  await p.selectOption('[data-pick="c"]', 'out'); await p.press('#bdLine', 'Enter'); await p.waitForTimeout(150);
+  check(await p.$('[data-pick="c"]') === null && await p.isVisible('[data-bd-pick="out"]'), 'unbekannter Name: die App fragt nach der Kategorie');
+  await p.click('[data-bd-pick="out"]'); await p.waitForTimeout(150);
+  check((await data()).items.some(e => e.a === 20 && e.c === 'out'), 'ein Tipp auf die Kategorie trägt ein');
   await p.fill('#bdLine', '30 Huberbräu');
   check(await p.$eval('[data-pick="c"]', e => e.value) === 'out', 'beim nächsten Mal weiß sie es');
   await p.fill('#bdLine', '');
