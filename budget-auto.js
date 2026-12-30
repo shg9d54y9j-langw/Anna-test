@@ -2,7 +2,8 @@
 // Das iPhone schreibt die Mitteilungen von Trade Republic selbst in die Datei TradeRepublic.txt (App „Kurzbefehle“, Anleitung unten). Heißt
 // eine gewählte Datei so, trägt die App alle neuen Zahlungen sofort ein und zeigt danach, was sie eingetragen hat. Gelesen wird nur diese
 // Datei und nur auf diesem Gerät: keine Anmeldung, kein Zugriff auf Konto oder Depot, nichts wird hochgeladen. Eine Webseite darf fremde
-// Mitteilungen und Dateien nicht ohne einen Tipp lesen, das sperrt Apple – darum der Knopf „Einlesen“. Nie von selbst übernommen werden
+// Mitteilungen und Dateien nicht ohne einen Tipp lesen, das sperrt Apple – darum der Knopf „Einlesen“. Bequemer geht es im Browser mit einem
+// Symbol: Ein zweiter Kurzbefehl öffnet die App und gibt ihr den Text gleich mit (Adresse #einlesen=…). Nie von selbst übernommen werden
 // ausgeführte Orders und Texte, die vielleicht keine Zahlung sind; Umbuchungen zwischen eigenen Konten zählen nicht. Vor dem Starttag (dtd-notice,
 // auto.from) wird nichts eingetragen. Die Datei darf beliebig oft gelesen werden, jede Zahlung zählt einmal, und alles lässt sich zurücknehmen.
 (() => {
@@ -27,30 +28,56 @@
   }
   const due = () => live() && since() !== 0;
 
+  // ---------- Symbol am Home-Bildschirm: Der Kurzbefehl öffnet …/#einlesen=Schlüssel;Text ----------
+  // Was hinter dem # steht, schickt kein Browser an einen Server, und hier verschwindet es sofort aus der Adresse. Den Schlüssel kennen nur
+  // dieser Browser und der Kurzbefehl: Ohne ihn könnte jede fremde Seite mit einem Link Zahlungen eintragen.
+  const LONG = 60000;   // Adressen mit mehr als etwa 80.000 Zeichen gelten in Safari als unsicher; vorher kommt ein Hinweis
+  function secret() {
+    let k = N.info().auto.key;
+    if (!k) N.setAuto({ key: k = Array.from(crypto.getRandomValues(new Uint8Array(20)), b => "abcdefghijkmnpqrstuvwxyz23456789"[b % 32]).join("") });
+    return k;
+  }
+  const address = () => `${location.origin}${location.pathname}#einlesen=${secret()};`;
+  function fromAddress(hash) {
+    const m = /^#einlesen=([a-z0-9]*)(?:;|%3B)?([\s\S]*)$/i.exec(hash || "");
+    if (!m) return null;
+    let text = m[2];
+    for (let i = 0; i < 2 && /%[0-9a-f]{2}/i.test(text); i++) { try { text = decodeURIComponent(text); } catch { break; } }   // auch doppelt codiert
+    return { key: m[1], text: text.trim(), long: hash.length > LONG };
+  }
+  async function arrive(P) {
+    const key = N.info().auto.key, say = html => openDrawer("Trade Republic", `${html}<div class="btn-row"><button type="button" class="btn" data-ba="setup">Einrichten</button><button type="button" class="btn ghost" data-ba="close">Schließen</button></div>`);
+    if (!key || P.key !== key) return say("<p><b>Nichts eingetragen.</b> Dieser Kurzbefehl passt nicht zu diesem Browser. Safari und die App vom Home-Bildschirm speichern getrennt, vielleicht liegt Ihr Haushaltsbuch dort.</p><p>Liegt es hier, holen Sie unter „Einrichten“ die passende Adresse für den Kurzbefehl.</p>");
+    if (!P.text) return toast("Trade Republic", "Noch keine Mitteilung in der Datei.", 4000);
+    if (mine(P.text) && !/[;\n]/.test(P.text)) return say("<p><b>Nichts eingetragen.</b> Angekommen ist nur der Name der Datei, nicht ihr Text. Im Kurzbefehl vor „URL codieren“ eine Aktion einsetzen, die den Text aus der Datei holt (nach „Text aus“ suchen).</p>");
+    await take(P.text, { link: true, long: P.long });
+  }
+
   // ---------- Eintragen ----------
   // job: der letzte Lauf, solange sein Fenster offen ist
   let job = null;
-  async function take(text) {
+  async function take(text, { link = false, long = false } = {}) {
     await I.needs(text, APP);
     const from = start(), last = N.info().auto.at.slice(0, 10), limit = new Date(Date.now() - KEEP * 864e5).toISOString().slice(0, 10);
     const R = I.notes(text, B.list(), { app: APP, from: from > limit ? from : limit }), put = R.list.filter(e => !e.own && !e.mine && !e.vague), fresh = x => !last || x.d >= last || !!x.loose;
     const E = I.enter(put.map(e => B.withCat(e, B.valOf(e)))), hs = [...R.hit, ...put.map(e => e.h)], ids = new Set(E.ids);
     N.setAuto({ on: true, from, n: E.n });
     N.remember(hs, true);
-    job = { from, first: !last, ids: E.ids, taken: E.taken, hs, back: [E.undo], known: R.skip.known, orders: R.orders, entry: null, asked: new Set(B.list().filter(e => ids.has(e.id) && e.q).map(e => e.id)), say: new Map(put.map(e => [e.h, e.text])),
+    job = { from, link, long, first: !last, ids: E.ids, taken: E.taken, hs, back: [E.undo], known: R.skip.known, orders: R.orders, entry: null, asked: new Set(B.list().filter(e => ids.has(e.id) && e.q).map(e => e.id)), say: new Map(put.map(e => [e.h, e.text])),
       unsure: R.list.filter(e => e.vague && !e.own && !e.mine), left: [...R.list.filter(e => e.own || e.mine).map(e => ({ ...e, skip: e.mine ? "mine" : "own" })), ...R.left].filter(fresh).sort((a, b) => (a.d < b.d ? 1 : a.d > b.d ? -1 : 0)).slice(0, 60) };
     if (E.n) stack(E.n);
     window.dispatchEvent(new CustomEvent("dtd:budget", { detail: { imported: E.n } }));
-    if (E.n || job.unsure.length || job.orders.length || has("early") || has("empty") || (job.first && !job.known)) return show();
+    if (E.n || job.unsure.length || job.orders.length || has("early") || has("empty") || (job.first && !job.known) || long) return show();
     job = null;
     toast("Trade Republic", "Nichts Neues seit dem letzten Einlesen.", 4000);
   }
   const has = k => job.left.filter(x => x.skip === k).length;
-  // Rückgängig nimmt den ganzen Lauf zurück, auch was im Fenster noch dazukam
+  // Rückgängig nimmt den ganzen Lauf zurück, auch was im Fenster noch dazukam. Beim Symbol bleibt Zurückgenommenes draußen, sonst stünde
+  // es beim nächsten Öffnen von selbst wieder da; wer eine Datei wählt, will sie noch einmal lesen.
   function stack(n) {
     if (job.entry) { job.entry.n += n; return; }
     const j = job;
-    I.push(j.entry = { n, o: 0, undo() { j.back.slice().reverse().forEach(f => f()); N.forget(j.hs); N.setAuto({ n: 0 }); } });
+    I.push(j.entry = { n, o: 0, undo() { j.back.slice().reverse().forEach(f => f()); if (!j.link) N.forget(j.hs); N.setAuto({ n: 0 }); } });
   }
   // „Eintragen“ bei Unsicherem oder „Doch eintragen“ bei Ausgelassenem: ohne Kategorie, sie wird gleich darunter gewählt
   function yes(h) {
@@ -89,6 +116,7 @@
       ${job.unsure.length ? `<h3>Nicht sicher eine Zahlung</h3><ul class="bi-list ba-ask">${job.unsure.map(maybe).join("")}</ul>` : ""}
       ${known.length ? `<details class="scr-more" data-keep="baKnown"${open.length || job.unsure.length ? "" : " open"}><summary>Erkannt: ${words(known.length, "Geschäft oder Name", "Geschäfte und Namen")}</summary><ul class="bi-list">${known.map(g => row(g)).join("")}</ul></details>` : ""}
       ${O.length ? `<h3>Für Ihr Depot</h3><p>${O.slice(0, 4).map(o => `${o.side === "sell" ? "Verkauf" : "Kauf"}: ${fmt(o.q, o.q % 1 ? Math.min(6, (String(o.q).split(".")[1] || "").length) : 0)} Stück ${esc(o.name)}`).join("; ")}${O.length > 4 ? ` und ${O.length - 4} weitere` : ""}.</p><div class="btn-row"><button type="button" class="btn ghost" data-ba="orders">Prüfen und übernehmen</button><button type="button" class="link-btn" data-ba="noorders">Weglassen</button></div>` : ""}
+      ${job.long ? `<p class="bd-tip"><b>Die Datei ist schon sehr lang.</b> Bitte in beiden Kurzbefehlen einen neuen Dateinamen eintragen, zum Beispiel „TradeRepublic2.txt“. Alles Bisherige bleibt im Haushaltsbuch.</p>` : ""}
       ${job.left.length ? `<details class="scr-more" data-keep="baLeft"><summary>Ausgelassen: ${job.left.length}</summary><ul class="bi-left">${job.left.map(gone).join("")}</ul></details>` : ""}
       <div class="btn-row bi-go"><button type="button" class="btn" data-ba="close">Fertig</button>${job.entry ? '<button type="button" class="btn ghost" data-ba="undo">Rückgängig</button>' : ""}</div>`;
   }
@@ -96,6 +124,18 @@
   const paint = () => { const host = $("drawerBody"), y = host.scrollTop; redraw(host, body()); host.scrollTop = y; };
 
   // ---------- Fenster: einrichten ----------
+  const inApp = () => navigator.standalone === true || !!(window.matchMedia && matchMedia("(display-mode: standalone)").matches);
+  // Die App vom Home-Bildschirm hat ihren eigenen Speicher, ein Kurzbefehl öffnet aber den Browser: Dort hilft das Symbol nicht
+  const icon = () => `<details class="scr-more" data-keep="baIcon"><summary>Bequemer: ein Symbol, das alles einträgt</summary>${inApp()
+    ? "<p>Das geht nur, wenn Sie RojkoMoney in Safari benutzen. Ein Kurzbefehl öffnet nämlich Safari, und Safari speichert getrennt von dieser App. Hier bleibt „Einlesen“ der richtige Weg.</p>"
+    : `<p>Ein Tipp auf das Symbol öffnet die App, und alle neuen Zahlungen sind eingetragen. Die Datei müssen Sie dann nicht mehr suchen.</p>
+      <ol class="steps">
+        <li>In <b>Kurzbefehle</b> einen neuen Kurzbefehl anlegen (oben „+“) und <b>Haushaltsbuch</b> nennen.</li>
+        <li>Die Aktion <b>Datei abrufen</b> hinzufügen (nach „Datei“ suchen): derselbe Ordner, Dateiname <b>${FILE}</b>.</li>
+        <li>Die Aktion <b>URL codieren</b> hinzufügen (nach „codieren“ suchen).</li>
+        <li>Die Aktion <b>URLs öffnen</b> hinzufügen. Zuerst diese Adresse einsetzen, direkt dahinter das Ergebnis von Schritt 3. <button type="button" class="link-btn" data-bn-copy="${esc(address())}" data-bn-say="Jetzt bei „URLs öffnen“ einsetzen.">Adresse kopieren</button></li>
+        <li>In den Details des Kurzbefehls <b>Zum Home-Bildschirm</b> wählen. Beim ersten Mal das Öffnen erlauben.</li>
+      </ol><p>Der Text steht nur hinter dem # der Adresse, und diesen Teil schickt Ihr Browser an keinen Server. Die Adresse enthält Ihren eigenen Schlüssel. Bitte nicht weitergeben.</p>`}</details>`;
   function setup() {
     const on = N.info().auto.on, link = (u, t) => `<a href="${u}" target="_blank" rel="noopener noreferrer">${t}</a>`;
     job = null;
@@ -103,7 +143,8 @@
       <label class="ba-from">Eintragen ab<input type="date" id="baFrom" value="${start()}" min="2020-01-01" max="2099-12-31"></label>
       <h3>Einmal einrichten (ab iOS 27)</h3>${N.guide("Trade Republic, sonst keine", FILE, "Fertig. Ab dem Starttag genügt hier „Einlesen“.", "Trade Republic")}
       <div class="btn-row"><button type="button" class="btn" data-ba="${on ? "file" : "on"}">${on ? live() ? "Einlesen" : "Datei testen" : "Fertig eingerichtet"}</button>${on ? "" : '<button type="button" class="btn ghost" data-ba="file">Datei testen</button>'}</div>
-      <details class="scr-more" data-keep="baSee"><summary>Was die App sieht und was nicht</summary><p>Nur den Text der Mitteilungen, die das iPhone in diese Datei schreibt. Keine Anmeldung bei Trade Republic, kein Zugriff auf Konto oder Depot, keine Order. Gelesen wird auf diesem Gerät, nichts wird hochgeladen.</p><p>Ganz ohne Tipp geht es nicht: Apple lässt keine Webseite fremde Mitteilungen oder Dateien von selbst lesen.</p></details>
+      ${icon()}
+      <details class="scr-more" data-keep="baSee"><summary>Was die App sieht und was nicht</summary><p>Nur den Text der Mitteilungen, die das iPhone in diese Datei schreibt. Keine Anmeldung bei Trade Republic, kein Zugriff auf Konto oder Depot, keine Order. Gelesen wird auf diesem Gerät, nichts wird hochgeladen.</p><p>Ganz ohne Tipp geht es nicht: Apple lässt keine Webseite fremde Mitteilungen oder Dateien von selbst lesen. Mit dem Symbol genügt es, die App zu öffnen.</p></details>
       <details class="scr-more" data-keep="baGap"><summary>Damit nichts fehlt</summary><p>Kommen zwei Mitteilungen fast gleichzeitig, kann iOS eine auslassen. Einmal im Monat schließt der Transaktionsexport solche Lücken: in Trade Republic unter „Profil“ und „Kontoauszüge“ speichern, hier über „Datei testen“ oder „Einlesen“ wählen. Doppelt wird dabei nichts.</p></details>
       <details class="scr-more" data-keep="baOld"><summary>Noch kein iOS 27?</summary><p>Dann gehen nur Zahlungen mit Apple Pay (ab iOS 17): als Auslöser „Transaktion“ und die Karte von Trade Republic wählen, als Text Datum; Händler; Betrag, dieselbe Datei.</p><p class="small muted">Quelle: ${link("https://support.apple.com/en-ca/guide/shortcuts/apd932ff833f/ios", "Apple, Auslöser")}, ${link("https://support.apple.com/guide/shortcuts/add-automations-apdfbdbd7123/ios", "Automationen")}.</p></details>
       <p class="btn-row"><button type="button" class="link-btn" data-ba="remind">Jeden Sonntag erinnern</button>${on ? '<button type="button" class="link-btn" data-ba="off">Abschalten</button>' : ""}</p>`);
@@ -136,7 +177,7 @@
     if (a === "setup") return setup();
     if (a === "file") { const f = $("bdFile"); if (f) f.click(); return; }
     if (a === "on") { N.setAuto({ on: true, from: fromField() }); closeDrawer(); again(); toast("Eingerichtet", live() ? "Ab jetzt genügt „Einlesen“." : `Trade Republic startet am ${long(start())}.`, 5000); return; }
-    if (a === "off") { N.setAuto({ on: false }); closeDrawer(); again(); toast("Abgeschaltet", "Was eingetragen ist, bleibt. Die Automation am iPhone bitte in „Kurzbefehle“ löschen.", 6000); return; }
+    if (a === "off") { N.setAuto({ on: false, key: "" }); closeDrawer(); again(); toast("Abgeschaltet", "Was eingetragen ist, bleibt. Die Automation am iPhone bitte in „Kurzbefehle“ löschen.", 6000); return; }
     if (a === "remind") return remind();
     if (!job) { if (a === "close") closeDrawer(); return; }
     const [act, h] = a.split(":");
@@ -147,5 +188,10 @@
     if (a === "undo") { job = null; closeDrawer(); return I.undo(); }
     if (a === "close") { if (job.unsure.length) drop(job.unsure); job = null; closeDrawer(); again(); }
   });
-  window.DTD.budgetAuto = { mine, take, line, due, live, state, setup, start, row, FILE };
+  window.DTD.budgetAuto = { mine, take, line, due, live, state, setup, start, row, fromAddress, FILE };
+
+  // Beim Öffnen gleich lesen und aus der Adresse nehmen; ist die Seite schon offen, ändert sich nur der Teil hinter dem #
+  const P0 = fromAddress(location.hash);
+  if (P0) { window.DTD.readdress("budget"); document.addEventListener("DOMContentLoaded", () => setTimeout(() => arrive(P0), 0)); }
+  window.addEventListener("hashchange", () => { const P = fromAddress(location.hash); if (P) { window.DTD.readdress("budget"); setTimeout(() => arrive(P), 0); } });
 })();

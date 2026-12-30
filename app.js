@@ -612,6 +612,7 @@ function route() {
   if (sym) return showView("aktie", { sym, y });
   if (VIEWS.includes(h)) return showView(h, { y });
   if (/^depot=/.test(h)) return showView("portfolio");   // Depot-Link (depotlink.js): Adresse bleibt bis zur Bestätigung stehen
+  if (/^einlesen=/.test(h)) return showView("budget");   // Kurzbefehl mit dem Text der Mitteilungen (budget-auto.js)
   if (GROUPS[h]) return showView(lastOf(h), { y });
   const el = h && document.getElementById(h), view = el && el.closest(".view");
   if (view) return showView(view.id, { scrollTo: h, y });
