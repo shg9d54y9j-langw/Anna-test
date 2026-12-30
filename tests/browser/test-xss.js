@@ -1,13 +1,14 @@
 // Browser-Test (Playwright) – läuft in der Rechenkontrolle über tests/browser/run.sh
 // Sicherheit: präparierte Texte – HTML-Tags und Anführungszeichen – in allen Datenquellen (Aktien-Daten, Kennzahlen,
 // Swing-Planer, Theorie-Firmen, Vermögen, Nachrichten, Datenstand, Tagesempfehlung) und im Browser-Speicher (Portfolio,
-// Journal, Kursalarme, Watchlist, Einstellungen) dürfen nirgends als HTML wirken: kein eingeschleustes Element, kein
+// Journal, Kursalarme, Watchlist, Haushaltsbuch, Einstellungen) dürfen nirgends als HTML wirken: kein eingeschleustes Element, kein
 // eingeschleustes Attribut, kein javascript:-Link – in allen Bereichen, im Aktien-Check, in den Vorschlägen und im Datenstand.
 // Dazu: Die Schutzregel (Content Security Policy) blockt eingeschleuste Skripte, selbst wenn doch einmal HTML durchrutschte.
 // node test-xss.js <port> <ausgabe>
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
+const { tellMia, speech } = require('./helpers.js');
 const root = path.join(__dirname, '..', '..');
 const fixture = n => JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', n), 'utf8'));
 const repo = n => JSON.parse(fs.readFileSync(path.join(root, 'data', n), 'utf8'));
@@ -43,6 +44,7 @@ const json = body => ({ status: 200, contentType: 'application/json', body: JSON
   const b = await chromium.launch(), errs = [], fails = [];
   const check = (ok, msg) => { console.log(`${ok ? '✓' : '✗'} ${msg}`); if (!ok) fails.push(msg); };
   const ctx = await b.newContext({ viewport: { width: 1280, height: 900 } });
+  await speech(ctx);
   const p = await ctx.newPage();
   p.on('pageerror', e => errs.push(e.message));
   // Browser-Speicher: eigene Einträge mit präpariertem Text (wie aus einer manipulierten Sicherungsdatei)
@@ -57,6 +59,12 @@ const json = body => ({ status: 200, contentType: 'application/json', body: JSON
     set('dtd-stock-recent', ['NVDA', `<b data-xss="7">`]);
     set('dtd-layout', { v: 2, hide: [`<b data-xss="8">`], homeHide: [`<b data-xss="8">`], top: [`x${bad}`] });
     set('dtd-swipe-hint', true);
+    // Haushaltsbuch: Namen kommen aus Bank-Datei, Mitteilungen und Eingaben
+    const day = k => new Date(Date.now() - k * 864e5).toLocaleDateString('sv-SE'), mon = day(35).slice(0, 7), short = '<b data-xss="9">';
+    const E = (i, d, a, c, o = {}) => ({ id: `bxss000${i}`, d, t: 'out', a, c, n: `${i}${bad}`, ...o }), F = (i, t, a, c, dd, o = {}) => ({ id: `fxss000${i}`, t, a, c, n: `${i}${bad}`, day: dd, every: 1, from: mon, last: day(0).slice(0, 7), ...o });
+    set('dtd-budget', { v: 2, own: [{ id: 'own1', n: short, i: short }], names: { [`1${bad}`.toLowerCase()]: bad }, limits: { food: 50 }, rules: {}, nofix: [], goals: [{ id: 'gxss0001', n: bad, goal: 500, by: '2099-06', start: 100, at: day(20) }],
+      items: [E(1, day(0), 120, 'food', { x: 1 }), E(1, day(1), 120, 'food'), E(3, day(1), 40, 'own1'), E(4, day(33), 20, 'abo', { f: 'fxss0003' }), E(5, day(2), 25, 'mobil'), E(6, day(35), 70, 'food'), E(7, day(3), 30, 'out'), ...[11, 12, 13, 14, 15, 16, 17].map(k => E(k, day(0), k, 'food'))].map((e, i) => ({ ...e, id: `bxss0${i + 10}0` })),
+      fix: [F(1, 'in', 2100, 'gehalt', 28), F(2, 'out', 700, 'wohnen', 5), F(3, 'out', 20, 'abo', 10), F(4, 'out', 300, 'health', 5, { every: 12 }), F(5, 'out', 15, 'abo', 12, { to: day(4) })], set: { bal: { v: 300, at: Date.now() } } });
   }, BAD);
   // GitHub-Daten: alles abweisen, was nicht präpariert geliefert wird; die präparierten zuletzt (gelten zuerst)
   await p.route(/raw\.githubusercontent\.com/, r => r.fulfill({ status: 404, body: '' }));
@@ -103,6 +111,18 @@ const json = body => ({ status: 200, contentType: 'application/json', body: JSON
           await p.keyboard.press('Escape'); await p.waitForTimeout(200);
         }
       }
+    }
+    if (v === 'budget') {   // alles aufgeklappt, dazu die Fenster: Kündigen, Rückblick zum Durchblättern, Monat planen
+      const open = () => p.evaluate(() => { window.DTD.folds.setAll(true); document.querySelectorAll('#budget details').forEach(d => { d.open = true; }); });
+      await open(); await scan('Haushalt aufgeklappt');
+      for (const [s, t] of [['[data-bf="all"]', 'alle Fixkosten'], ['[data-kd^="open:"]', 'Kündigen'], ['[data-bk="kind:y"]', 'Rückblick Jahr'], ['[data-bk^="story:"]', 'Durchblättern'], ['[data-bs="open"]', 'Monat planen']]) {
+        await open(); const ok = await p.evaluate(q => { const e = document.querySelector(q); if (e) e.click(); return !!e; }, s); await p.waitForTimeout(350);
+        if (!ok) check(false, `Haushalt, ${t}: Knopf nicht gefunden`); else await scan(`Haushalt, ${t}`);
+        await p.keyboard.press('Escape'); await p.waitForTimeout(200);
+      }
+      await p.evaluate(() => window.DTD.openMia('')); await p.waitForTimeout(400);
+      for (const q of ['Was kommt noch bis zum Gehalt?', 'Wie war mein Monat?', 'Welches Abo soll ich kündigen?', 'Was kann ich absetzen?']) { await tellMia(p, q); await scan(`Mia: ${q}`); }
+      await p.keyboard.press('Escape'); await p.waitForTimeout(300);
     }
     const r = await scan(`Bereich ${v}`);
     seen = seen || r.shown;

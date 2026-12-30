@@ -219,6 +219,7 @@ const plain = x => JSON.parse(JSON.stringify(x));
   B.setOpt({ bal: null, buf: 0 }); ok(B.balance() === null && !("buf" in B.opt()), "Kontostand und Puffer entfernt");
   // Rücklage für seltene Zahlungen
   same([B.reserve().list.length, B.reserve().v], [1, 26], "Jahresbetrag 312 €: 26 € im Monat zurücklegen");
+  same([B.reserve().list[0].left, B.reserve().later.length, B.reserve().need], [1, 0, 0], "in zehn Tagen fällig: Ansparen geht sich nicht mehr aus, also kein Rat dazu");
   // Gekündigt: Am letzten Tag des Vertrags wird nicht mehr gebucht, danach fällt jede Abbuchung auf
   B.updateFix(nf.id, { to: "2027-02-09" });
   same(plain(B.ahead("2027-06-30")).filter(f => f.n === "Netflix").map(f => f.d), ["2027-01-09"], "gekündigt zum 9. Februar: nur noch die Abbuchung im Jänner");
@@ -229,6 +230,10 @@ const plain = x => JSON.parse(JSON.stringify(x));
   same(plain(B.checks("2027-02")).map(c => [c.kind, c.n, c.to]), [["ended", "Netflix", "2027-02-09"]], "trotz Kündigung abgebucht: gemeldet");
   B.update(B.checks("2027-02")[0].id, { y: 1 }); ok(!B.checks("2027-02").length, "„Passt so“ gilt auch hier");
   B.updateFix(nf.id, { to: "" }); ok(B.fixed().some(f => f.n === "Netflix"), "Kündigung zurückgenommen");
+  const rate = d => { at(`${d}T09:00:00`); const r = B.reserve(); return [r.list[0].next, r.list[0].left, Math.round(r.need * 100) / 100]; };
+  same([rate("2027-01-13").length, ...rate("2027-02-11")], [3, "2028-01-12", 12, 26], "gerade bezahlt: zwölf Raten zu 26 €");
+  same(rate("2027-07-15"), ["2028-01-12", 6, 52], "ein halbes Jahr vorher: sechs Raten zu 52 €");
+  same(rate("2027-12-01"), ["2028-01-12", 2, 156], "sechs Wochen vorher: zwei Raten zu 156 €");
 }
 {
   // Tempo: Alltag gegen gleichmäßig verteilt; der Abstand zum Ende ist genau „noch frei“

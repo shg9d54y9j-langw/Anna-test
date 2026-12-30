@@ -390,7 +390,12 @@
     return { pay: P, end, days, list: L, out, inc, buf, bal, use, free, perDay: free === null ? null : free / days, line, short };
   }
   // Jahres-, Halbjahres- und Quartalsbeträge: was dafür im Monat zur Seite gehört
-  function reserve() { const l = read().fix.filter(f => f.t === "out" && f.every > 1 && !over(f)).map(f => ({ ...f, next: nextDue(f), monthly: perMonth(f) })).sort((a, b) => (a.next < b.next ? -1 : 1)); return { list: l, v: l.reduce((a, f) => a + f.monthly, 0) }; }
+  // Seltene Zahlungen: v = im Schnitt je Monat; later = noch Zeit zum Ansparen (left = Raten ab heute bis zur Fälligkeit, need = Rate dafür)
+  function reserve() {
+    const now = todayIso(), l = read().fix.filter(f => f.t === "out" && f.every > 1 && !over(f)).map(f => { const next = nextDue(f), left = Math.min(f.every, Math.floor(gapDays(next, now) / 30.4) + 1); return { ...f, next, monthly: perMonth(f), left, need: f.a / left }; }).sort((a, b) => (a.next < b.next ? -1 : 1));
+    const later = l.filter(f => f.left > 1), sum = (L, k) => L.reduce((a, f) => a + f[k], 0);
+    return { list: l, v: sum(l, "monthly"), later, need: sum(later, "need") };
+  }
 
   // ---------- Limits je Kategorie ----------
   // Umschichten gilt nur für einen Monat: „45 € von Shopping“. Das eigentliche Limit bleibt, wie es ist

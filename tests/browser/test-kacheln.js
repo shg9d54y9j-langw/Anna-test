@@ -60,10 +60,21 @@ const fix = f => fs.readFileSync(path.join(__dirname, 'fixtures', f), 'utf8');
   await p.context().close();
 
   const q = await open(1280, HOLD, true); await press(q, '[data-pt="tiles"]');
-  check((await tiles(q)).length === 5, 'am großen Bildschirm, dunkel'); await q.screenshot({ path: path.join(out, 'kacheln-dunkel.png') }); await q.context().close();
+  check((await tiles(q)).length === 5, 'am großen Bildschirm, dunkel'); await q.screenshot({ path: path.join(out, 'kacheln-dunkel.png') }); const n0 = q;
   // Ohne Wechselkurse bleiben Dollar-Aktien als Zeile stehen, nichts verschwindet
   const n = await open(390, HOLD, false, false); await press(n, '[data-pt="tiles"]');
   const seen = `${(await tiles(n)).map(t => t.id).join('')}+${await rows(n)}`; check(seen === 'e+abcdf', `ohne Wechselkurse: was sich nicht in Euro rechnen lässt, bleibt als Zeile (${seen})`); await n.context().close();
+  // Lange Namen in flachen Kacheln: lieber eine ganze Zeile mit „…“ als halbe Buchstaben
+  const halves = q => q.evaluate(() => [...document.querySelectorAll('#ptMap .pt.big')].filter(t => { const b = t.querySelector('b'), n = b.offsetHeight / parseFloat(getComputedStyle(b).lineHeight), box = t.firstElementChild.getBoundingClientRect(); return Math.abs(n - Math.round(n)) > .1 || [...t.firstElementChild.children].some(x => x.getBoundingClientRect().bottom > box.bottom + .5 || (x.nextElementSibling && x.getBoundingClientRect().bottom > x.nextElementSibling.getBoundingClientRect().top + .5)); }).map(t => t.innerText.replace(/\s+/g, ' ')));
+  const bad = [];
+  for (const q of [40, 55, 70, 90]) { const f = await open(320, [['a', 'MSFT', 9], ['b', 'AAPL', 14], ['c', 'KO', q], ['d', 'NVDA', q / 3], ['e', 'BRK.B', q / 9], ['h', 'JNJ', q / 5]].map(([id, sym, qty]) => ({ id, sym, buy: 50, qty, date: '2026-03-02' }))); await press(f, '[data-pt="tiles"]'); bad.push(...await halves(f)); await f.context().close(); }
+  check(!bad.length, `lange Namen sind nirgends halb abgeschnitten (${bad.join(' | ') || 'keiner'})`);
+  // Winzige Positionen: Der Name passt nicht in die Kachel, darum steht er darunter und lässt sich antippen
+  const s = await open(390, [...HOLD.slice(0, 5), { id: 'g', sym: 'PFE', buy: 30, qty: .5, date: '2026-03-02' }]); await press(s, '[data-pt="tiles"]');
+  const line = await text(s, '#ptRest'), blank = await s.evaluate(() => [...document.querySelectorAll('#ptMap .pt')].filter(t => !t.innerText.trim()).map(t => t.dataset.pt.slice(4)).join(''));
+  await press(s, '#ptRest [data-pt="sel:g"]');
+  check(/^Zu klein für Text: Pfizer [+−]\d+,\d %$/.test(line) && blank === 'g' && await rows(s) === 'g', `winzige Position steht darunter, ein Tipp zeigt sie (${line})`); await s.context().close();
+  check(await n0.evaluate(() => document.getElementById('ptRest').hidden), 'sonst gibt es diese Zeile nicht'); await n0.context().close();
   const one = await open(390, HOLD.slice(0, 1)); check(await one.$('[data-pt="tiles"]') === null, 'bei einer Position gibt es nichts umzuschalten'); await one.context().close();
 
   await b.close();

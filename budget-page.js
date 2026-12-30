@@ -148,7 +148,9 @@
   }
   function stateOf(c, an) {
     if (c.limit && c.over) return [`${eur(c.sum - c.limit)} über dem Limit`, "down"];
-    if (c.limit) return [`noch ${eur(Math.max(0, c.limit - c.sum))} bis zum Limit`, c.tight ? "warn-t" : "muted"];
+    const left = Math.max(0, c.limit - c.sum);
+    if (c.limit) return [c.soon > left + .5 ? `mit Fixkosten ${eur(c.soon - left)} über dem Limit` : c.soon ? `noch ${eur(left)}, davon ${eur(c.soon)} fix` : `noch ${eur(left)} bis zum Limit`, c.tight ? "warn-t" : "muted"];
+    if (!c.sum && c.soon) return [`${eur(c.soon)} kommen noch`, "muted"];
     if (c.id === "save") return [`${fmt(c.share, 0)} % ${an.base ? "vom Einkommen" : "aller Beträge"}`, "muted"];
     if (c.over) return ["über dem Richtwert", "down"];
     if (c.more) return ["mehr als sonst", "warn-t"];
@@ -176,10 +178,13 @@
   function catsCard(an) {
     const rows = an.cats.filter(c => c.sum || c.limit || c.soon).sort((a, b) => (a.id === "save") - (b.id === "save") || b.sum - a.sum);
     if (!rows.length) return "";
+    // Noch ohne Ausgabe und ohne Limit: Da kommen nur Fixkosten – zusammengefasst in einer Zeile
+    const wait = rows.filter(c => !c.sum && !c.limit), late = wait.length > 1 ? wait : [], main = rows.filter(c => !late.includes(c));
     const max = Math.max(...rows.map(c => Math.max(c.sum, c.mark || 0)), 1), g = an.groups;
     const rule = g ? [["Grundbedarf", g.need, 50, "höchstens"], ["Wünsche", g.want, 30, "höchstens"], ["Sparen und übrig", Math.max(0, g.save || 0), 20, "mindestens"]] : null;
     return `<article class="card" id="bdAnalysis"><div class="card-head"><h2 class="card-title">Wo geht das Geld hin?</h2><span class="muted small">${eur(an.out)}${an.running ? " bisher" : ""}</span></div>
-      <div class="bd-cats">${rows.map(c => catRow(c, an, max)).join("")}</div>
+      ${main.length ? `<div class="bd-cats">${main.map(c => catRow(c, an, max)).join("")}</div>` : ""}
+      ${late.length ? `<details class="scr-more" data-keep="bdLate"><summary>Kommt noch in ${late.length} Kategorien: ${eur(late.reduce((a, c) => a + c.soon, 0))}</summary><div class="bd-cats">${late.map(c => catRow(c, an, max)).join("")}</div></details>` : ""}
       <p class="hint">Strich: das eigene Limit${rows.some(c => c.mark && !c.limit) ? `, sonst ${an.base ? "die Faustregel" : "der Schnitt der Haushalte in Österreich"}` : ""}.</p>
       ${rule ? `<details class="scr-more" data-keep="bdRule"><summary>Vergleich mit 50/30/20</summary><div class="bd-rule">${rule.map(([n, v, r, w]) => { const bad = w === "höchstens" ? v > r * 1.1 : v < r * .5; return `<div><span>${n}</span><b class="num ${bad ? "down" : ""}">${fmt(v, 0)} %</b><span class="bd-track"><i class="bd-fill" style="width:${Math.min(100, v).toFixed(1)}%"></i><i class="bd-ref" style="left:${r}%"></i></span><small class="muted">${w} ${r} %</small></div>`; }).join("")}</div><p class="hint">Faustregel, kein Gesetz: höchstens die Hälfte des Einkommens für das Nötige, 30 % für Wünsche, mindestens 20 % sparen.</p></details>` : ""}${ownCats()}<div class="btn-row bd-plan"><button type="button" class="btn ghost" data-bs="open">Monat planen</button></div></article>`;
   }
@@ -286,7 +291,7 @@
     if (d.bdMove) { const [from, to, v] = d.bdMove.split(":"); if (B.move(from, to, Number(v))) toast("Ausgeglichen", `${eur(Number(v))} von ${B.label("out", from)}, nur für diesen Monat`, 3000); return; }
     if (d.bdUnmove) { B.unmove(d.bdUnmove); return; }
     if (d.bdOwndel) { const n = B.label("out", d.bdOwndel); if (B.removeOwn(d.bdOwndel)) toast("Kategorie gelöscht", `Einträge von „${n}“ zählen jetzt zu „Sonstiges“.`, 4000); return; }
-    if (d.bdCat) { const el = $(`bdc-${d.bdCat}`); if (el) { el.open = true; el.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" }); const r = el.querySelector('input[type="range"]'); if (r) r.focus({ preventScroll: true }); } return; }
+    if (d.bdCat) { const el = $(`bdc-${d.bdCat}`); if (el) { for (let x = el; x; x = x.parentElement.closest("details")) x.open = true; el.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" }); const r = el.querySelector('input[type="range"]'); if (r) r.focus({ preventScroll: true }); } return; }
     if (d.bdTake) { const [c, v] = d.bdTake.split(":"); if (B.setLimit(c, Number(v))) toast("Limit gesetzt", `${B.label("out", c)}: ${eur(Number(v))} im Monat`, 2600); return; }
     if (d.bdGdel) { B.removeGoal(d.bdGdel); return; }
     if (d.bdFdel) { B.removeFix(d.bdFdel); toast("Aus der Liste genommen", "Schon gebuchte Einträge bleiben.", 2600); return; }

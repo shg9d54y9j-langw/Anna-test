@@ -32,7 +32,7 @@
     UI.T = [...T].sort((a, b) => b.v - a.v);
     if (!UI.T.some(t => t.id === UI.sel)) UI.sel = "";
     const by = opt().by, cap = CAP[by], ends = [-1, -.5, 0, .5, 1].map(f => `<i class="${f < 0 ? "dn" : f > 0 ? "up" : ""}" style="--o:${Math.abs(f)}"></i>`).join("");
-    return UI.T.length ? `<div class="pt-map" id="ptMap"></div>
+    return UI.T.length ? `<div class="pt-map" id="ptMap"></div><p class="small muted pt-rest" id="ptRest" hidden></p>
       <div class="pt-key"><span class="pt-by" role="group" aria-label="Farbe zeigt"><button type="button" class="link-btn" data-pt="day" aria-pressed="${by === "day"}">Letzter Tag</button><button type="button" class="link-btn" data-pt="all" aria-pressed="${by === "all"}">Seit Kauf</button></span><span class="pt-scale" role="img" aria-label="Farbe von minus ${cap} Prozent, rot, bis plus ${cap} Prozent, grün">−${cap}\u00a0%<span>${ends}</span>+${cap}\u00a0%</span></div>
       <p class="hint">Je größer, desto mehr Geld steckt darin. Antippen zeigt die Position.${missing ? ` ${missing === 1 ? "Eine Position ohne Stückzahl oder Kurs steht" : `${missing} Positionen ohne Stückzahl oder Kurs stehen`} darunter.` : ""}</p>` : `<p class="muted">Für Kacheln braucht es Stückzahlen. Tragen Sie sie in der Liste nach.</p>`;
   }
@@ -40,11 +40,15 @@
     const el = $("ptMap"), list = document.querySelector("#portfolioBody .pf-list"), tiled = new Set(el ? UI.T.map(t => t.id) : []);
     if (list) list.querySelectorAll(":scope > .pf-card").forEach(c => { c.hidden = tiled.has(c.dataset.id) && c.dataset.id !== UI.sel; });   // was keine Kachel hat, bleibt als Zeile stehen
     if (!el) return;
-    const W = el.clientWidth || 330, H = el.clientHeight || 310, R = squarify(UI.T, W, H), by = opt().by, sum = UI.T.reduce((a, t) => a + t.v, 0);
+    const W = el.clientWidth || 330, H = el.clientHeight || 310, R = squarify(UI.T, W, H), by = opt().by, sum = UI.T.reduce((a, t) => a + t.v, 0), val = t => (by === "all" ? t.pct : t.day), named = r => r.w >= 44 && r.h >= 20;
     el.innerHTML = tie(UI.T.map((t, i) => {
-      const r = R[i], v = by === "all" ? t.pct : t.day, o = Number.isFinite(v) && Math.abs(v) >= .05 ? Math.min(1, .2 + .8 * Math.abs(v) / CAP[by]) : 0, big = r.w >= 92 && r.h >= 62, mid = r.w >= 52 && r.h >= 38, tiny = r.w >= 44 && r.h >= 20;
-      return `<button type="button" class="pt${big ? " big" : ""}${v < 0 ? " dn" : v > 0 ? " up" : ""}" data-pt="sel:${esc(t.id)}" aria-pressed="${t.id === UI.sel}" style="left:${(r.x / W * 100).toFixed(2)}%;top:${(r.y / H * 100).toFixed(2)}%;width:${(r.w / W * 100).toFixed(2)}%;height:${(r.h / H * 100).toFixed(2)}%;--o:${o.toFixed(2)}" aria-label="${esc(`${t.n}, ${eur(t.v)}, ${fmt(t.v / sum * 100, 0)} % vom Depot, ${by === "all" ? "seit Kauf" : "letzter Tag"} ${pc(v)}`)}"><span>${tiny ? `<b>${esc(big ? t.n : t.sym.split(".")[0])}</b>` : ""}${mid ? `<em class="num">${pc(v)}</em>` : ""}${big && r.h >= 84 ? `<small class="num">${eur(t.v)}</small>` : ""}</span></button>`;
+      const r = R[i], v = val(t), o = Number.isFinite(v) && Math.abs(v) >= .05 ? Math.min(1, .2 + .8 * Math.abs(v) / CAP[by]) : 0, big = r.w >= 92 && r.h >= 62, mid = r.w >= 52 && r.h >= 38, amount = big && r.h >= 84;
+      const lines = r.h - (amount ? 61 : 45) >= 35 ? 2 : 1;   // Platz für den Namen: Höhe ohne Rand, Prozent und Betrag, je Zeile 17,4 px
+      return `<button type="button" class="pt${big ? " big" : ""}${v < 0 ? " dn" : v > 0 ? " up" : ""}" data-pt="sel:${esc(t.id)}" aria-pressed="${t.id === UI.sel}" style="left:${(r.x / W * 100).toFixed(2)}%;top:${(r.y / H * 100).toFixed(2)}%;width:${(r.w / W * 100).toFixed(2)}%;height:${(r.h / H * 100).toFixed(2)}%;--o:${o.toFixed(2)};--n:${lines}" aria-label="${esc(`${t.n}, ${eur(t.v)}, ${fmt(t.v / sum * 100, 0)} % vom Depot, ${by === "all" ? "seit Kauf" : "letzter Tag"} ${pc(v)}`)}"><span>${named(r) ? `<b>${esc(big ? t.n : t.sym.split(".")[0])}</b>` : ""}${mid ? `<em class="num">${pc(v)}</em>` : ""}${amount ? `<small class="num">${eur(t.v)}</small>` : ""}</span></button>`;
     }).join(""));
+    // Kleine Positionen: Für einen Namen reicht die Kachel nicht, darum stehen sie darunter – auch zum Antippen
+    const rest = $("ptRest"), small = UI.T.filter((t, i) => !named(R[i]));
+    if (rest) { rest.hidden = !small.length; rest.innerHTML = tie(`Zu klein für Text: ${small.map(t => `<button type="button" class="link-btn" data-pt="sel:${esc(t.id)}">${esc(t.n)}</button> ${pc(val(t))}`).join(", ")}`); }
   }
   document.addEventListener("click", e => {
     const b = e.target.closest("[data-pt]");

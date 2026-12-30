@@ -53,7 +53,7 @@
 
     // ---------- Was bis zum Gehalt noch kommt ----------
     function aheadView() {
-      const o = B.outlook(), P = o.pay, L = o.list.filter(f => f.t === "out"), until = P ? `${window.DTD.budgetFix.till(P)} ${day(P.d)}` : "bis Monatsende", later = B.reserve().list.filter(f => f.next > o.end), beats = [];
+      const o = B.outlook(), P = o.pay, L = o.list.filter(f => f.t === "out"), until = P ? `${window.DTD.budgetFix.till(P)} ${day(P.d)}` : "bis Monatsende", R = B.reserve(), later = R.later, soon = R.list.find(f => f.left === 1 && !L.some(x => x.id === f.id)), beats = [];
       if (!B.fixed().length && !o.bal) return reply(`Dafür brauche ich die festen Zahlungen: Gehalt, Miete, Abos. ${T("Sagen Sie", "Sag")} sie mir, oder ${T("planen Sie", "plan")} den Monat in drei Schritten.`, fills("Gehalt 2.300 jeden Monat am 28.", "Miete 750 jeden Monat am 1."), { btn: [act('data-bs="open"', "Monat planen")], m: "wink" });
       const rows = L.slice(0, 5).map(f => ({ name: `${name(f)}, ${day(f.d)}`, v: f.a, t: eur(f.a, false, f.a % 1 ? 2 : 0) }));
       beats.push(L.length ? { s: `${cap(until)} gehen noch ${e0(o.out)} ab${L.length > 1 ? `, in ${zahl(L.length)} Zahlungen` : ""}. Als Nächstes kommt ${name(L[0])}, ${day(L[0].d)}.`, p: PR.bars(rows), ...SRC }
@@ -63,7 +63,8 @@
         beats.push({ s: low ? `Am Konto fehlen dafür ${e0(-o.free)}.${o.buf ? ` Der Puffer von ${e0(o.buf)} ist dabei schon eingerechnet.` : ""}` : `Frei sind damit ${e0(o.free)}, das sind ${e0(o.perDay)} am Tag${o.days > 1 ? ` für ${zahl(o.days)} Tage` : ""}.${o.short ? ` Beim üblichen Tempo ist das Konto ${day(o.short)} leer.` : ""}`, p: w ? `<div class="mp">${w}</div>` : "",
           h: o.bal.old ? `<p class="small muted">Der Kontostand ist schon länger nicht erneuert.</p>` : "", ...SRC, m: low || o.short ? "strict" : "happy" });
       } else beats.push({ s: `Was davon wirklich frei ist, weiß ich erst mit dem Kontostand. ${T("Sagen Sie", "Sag")} ihn mir einmal, danach läuft er mit jedem Eintrag mit.`, h: fills("Auf dem Girokonto liegen 1.200 Euro"), m: "wink" });
-      if (later.length) beats.push({ s: `Für ${later.length === 1 ? name(later[0]) : "seltene Zahlungen"} gehören ${e0(Math.ceil(later.reduce((s, f) => s + f.monthly, 0)))} im Monat zur Seite. ${later.length === 1 ? "Fällig" : `Zuerst ${name(later[0])}, fällig`} ${day(later[0].next)} mit ${e0(later[0].a)}.`, k: "rat" });
+      if (soon) beats.push({ s: `Kurz danach kommt noch ${name(soon)}, ${day(soon.next)}, mit ${e0(soon.a)}.`, m: "concern", ...SRC });
+      if (later.length) beats.push({ s: `Für ${later.length === 1 ? name(later[0]) : "seltene Zahlungen"} gehören ab jetzt ${e0(Math.ceil(R.need))} im Monat zur Seite. ${later.length === 1 ? "Fällig" : `Zuerst ${name(later[0])}, fällig`} ${day(later[0].next)} mit ${e0(later[0].a)}.`, k: "rat" });
       return scene(beats, { ask: [["Was ist noch frei?", "free"], ["Fixkosten", "fix"], ["Zum Haushalt", "go:bdFix"]] });
     }
 

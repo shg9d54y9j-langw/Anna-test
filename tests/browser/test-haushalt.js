@@ -75,6 +75,11 @@ const stocks = fs.readFileSync(path.join(__dirname, 'fixtures', 'stocks.json'), 
   const ics = fs.readFileSync(path.join(out, 'fixkosten.ics'), 'utf8');
   check(dl.suggestedFilename() === 'Fixkosten.ics' && (ics.match(/BEGIN:VEVENT/g) || []).length === 5 && /SUMMARY:Netflix −13\\,99 €/.test(ics) && /DTSTART;VALUE=DATE:20261220/.test(ics), 'Kalender-Datei mit allen fünf Terminen');
 
+  // Seltene Zahlung: Der Rat zum Zurücklegen passt zur Zeit, die noch bleibt
+  const rare = async (day, from) => { const id = await B((b, [d, m]) => { const f = b.addFix({ t: 'out', a: 312, c: 'health', n: 'Haushaltsversicherung', day: d, every: 12, from: m }); window.dispatchEvent(new Event('dtd:budget-draw')); return f.fix.id; }, [day, from]); await p.waitForTimeout(200); const t = await text(p, '#bdFix .bd-tip'); await B((b, x) => { b.removeFix(x); window.dispatchEvent(new Event('dtd:budget-draw')); }, id); return t; };
+  const r = [await rare(20, '2026-12'), await rare(5, '2027-01'), await rare(10, '2027-06')];
+  check(/^Ist Haushaltsversicherung bezahlt, im Monat 26 € zurücklegen/.test(r[0]) && /^Kurz danach kommt noch Haushaltsversicherung: 312 € am 5\. Jän/.test(r[1]) && /^Für Haushaltsversicherung ab jetzt 52 € im Monat zurücklegen.* 312 € am 10\. Juni 2027\.$/.test(r[2]), `Rat zu seltenen Zahlungen nach verbleibender Zeit (${r.map(x => x.slice(0, 60)).join(' | ')})`);
+
   // 3) Kündigen: offizieller Weg, Brief, Vertragsende merken; danach fällt eine Abbuchung auf, auch auf der Startseite
   await press('[data-bf="all"]');
   await p.evaluate(() => { [...document.querySelectorAll('#bdFix .bx-row')].forEach(r => { r.open = /Netflix/.test(r.textContent); }); });
@@ -169,7 +174,21 @@ const stocks = fs.readFileSync(path.join(__dirname, 'fixtures', 'stocks.json'), 
   await p.goto(`http://localhost:${port}/?3#budget`, { waitUntil: 'load' }); await p.waitForSelector('#bdLine'); await p.waitForTimeout(600);
   await p.screenshot({ path: path.join(out, 'haushalt-dunkel.png'), fullPage: true });
 
-  // 9) nichts davon geht hinaus
+  // 9) Erster Tag im neuen Jahr: Die Seite bleibt kurz, auch wenn erst die Miete gebucht ist
+  await ctx.clock.setFixedTime(new Date('2027-01-01T09:00:00+01:00'));
+  await p.evaluate(() => {
+    const F = (i, t, a, c, n, day) => ({ id: `fdemo000${i}`, t, a, c, n, day, every: 1, from: '2026-12', last: '2026-12' }), E = (i, d, a, c, n) => ({ id: `bdemo000${i}`, d, t: 'out', a, c, n });
+    localStorage.setItem('dtd-budget', JSON.stringify({ v: 2, items: [E(1, '2026-12-05', 60, 'food', 'Hofer'), E(2, '2026-12-01', 700, 'wohnen', 'Miete'), E(3, '2026-12-18', 25, 'out', 'Pizzeria')], limits: { food: 300, wohnen: 800, abo: 10 }, goals: [], rules: {}, nofix: [],
+      fix: [F(1, 'in', 2100, 'gehalt', 'Gehalt', 28), F(2, 'out', 700, 'wohnen', 'Miete', 1), F(3, 'out', 60, 'wohnen', 'Wien Energie', 5), F(4, 'out', 14, 'abo', 'Netflix', 20), F(5, 'out', 30, 'fun', 'Fitness', 3), F(6, 'out', 25, 'health', 'Versicherung', 12)] }));
+  });
+  await p.goto(`http://localhost:${port}/?4#budget`, { waitUntil: 'load' }); await p.waitForSelector('#bdLine'); await p.waitForTimeout(600);
+  await open('bdMonate'); await p.waitForTimeout(200);
+  const jan = await text(p, '#bdAnalysis'), late = await text(p, '#bdAnalysis [data-keep="bdLate"] summary'), h1 = await p.$eval('#bdMonate .bk-river', e => e.offsetHeight);
+  check(/Jänner 2027/.test(await text(p, '#bdTopHost')) && late === 'Kommt noch in 2 Kategorien: 55 €' && !/ 0 % /.test(jan), `1. Jänner: Kategorien ohne Ausgabe in einer Zeile (${late})`);
+  check(/noch 100 €, davon 60 € fix/.test(await text(p, '#bdc-wohnen summary')) && /mit Fixkosten 4 € über dem Limit/.test(await text(p, '#bdc-abo summary')), `Limit rechnet mit, was noch fix abgeht (${await text(p, '#bdc-wohnen summary')} | ${await text(p, '#bdc-abo summary')})`);
+  check(h1 < 70 && /Ausgaben 700 €/.test(await text(p, '#bdMonate .bk-src')), `Geldfluss mit einer Kategorie bleibt niedrig (${h1} px)`);
+
+  // 10) nichts davon geht hinaus
   const leak = sent.filter(r => r.method !== 'GET' || r.body || /netflix|spotify|billa|moser|haustier|miete|budget|kuendig/i.test(r.url));
   check(!leak.length, `nichts aus dem Haushaltsbuch verlässt den Browser (${sent.length} Anfragen nach draußen, verdächtig: ${leak.map(r => r.url).join(', ') || 'keine'})`);
   await b.close();
