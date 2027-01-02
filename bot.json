@@ -1,0 +1,257 @@
+{
+ "version": 1,
+ "managed": [],
+ "pending": null,
+ "starts": [],
+ "blocked": {},
+ "refused": {
+  "TiuBuletaire2": {
+   "day": "2027-01-02",
+   "code": 972
+  },
+  "Kevin_Pando": {
+   "day": "2027-01-02",
+   "code": 972
+  },
+  "Space-Investor": {
+   "day": "2027-01-02",
+   "code": 972
+  },
+  "iliescu2605": {
+   "day": "2027-01-02",
+   "code": 972
+  },
+  "Drcmart": {
+   "day": "2027-01-02",
+   "code": 972
+  }
+ },
+ "substitute": null,
+ "notices": {
+  "elig:TiuBuletaire2": "2027-01-02",
+  "elig:Kevin_Pando": "2027-01-02",
+  "elig:iliescu2605": "2027-01-02",
+  "elig:Space-Investor": "2027-01-02",
+  "allrefused": "2027-01-02",
+  "elig:Drcmart": "2027-01-02"
+ },
+ "events": [
+  {
+   "at": "2026-12-26T00:02:31.060Z",
+   "kind": "abgelehnt",
+   "text": "eToro lässt die Kopie von MCGINTYE mit 1.000 € Spielgeld nicht zu (Antwort: 972)."
+  },
+  {
+   "at": "2026-12-26T00:02:31.060Z",
+   "kind": "abgelehnt",
+   "text": "eToro lässt heute keine Kopie zu – weder TiuBuletaire2 noch 4 geprüfte Ersatz-Trader (Fehlercode 972). Mögliche Gründe: Ihr Konto ist für CFDs gesperrt, und die Trader halten auch CFD-Positionen – oder eToro lässt das Kopieren im Demokonto über die Schnittstelle zurzeit nicht zu. Klären lässt es sich in der eToro-App: im virtuellen Portfolio einen dieser Trader einmal von Hand kopieren – die Meldung dort nennt den Grund. Der Bot versucht es jeden Tag wieder und meldet sich erst wieder, wenn sich etwas ändert (spätestens nach einer Woche)."
+  },
+  {
+   "at": "2026-12-28T16:15:30.582Z",
+   "kind": "abgelehnt",
+   "text": "eToro lässt die Kopie von TiuBuletaire2 mit 1.000 € Spielgeld nicht zu (Antwort: 972). Der Bot prüft die nächstbesten geprüften Trader."
+  },
+  {
+   "at": "2026-12-28T16:15:30.582Z",
+   "kind": "abgelehnt",
+   "text": "eToro lässt die Kopie von Kevin_Pando mit 1.000 € Spielgeld nicht zu (Antwort: 972)."
+  },
+  {
+   "at": "2026-12-28T16:15:30.582Z",
+   "kind": "abgelehnt",
+   "text": "eToro lässt die Kopie von iliescu2605 mit 1.000 € Spielgeld nicht zu (Antwort: 972)."
+  },
+  {
+   "at": "2026-12-28T16:15:30.582Z",
+   "kind": "abgelehnt",
+   "text": "eToro lässt die Kopie von Space-Investor mit 1.000 € Spielgeld nicht zu (Antwort: 972)."
+  },
+  {
+   "at": "2026-12-28T16:15:30.582Z",
+   "kind": "abgelehnt",
+   "text": "eToro lässt die Kopie von MCGINTYE mit 1.000 € Spielgeld nicht zu (Antwort: 972)."
+  },
+  {
+   "at": "2026-12-28T16:15:30.582Z",
+   "kind": "abgelehnt",
+   "text": "eToro lässt heute keine Kopie zu – weder TiuBuletaire2 noch 4 geprüfte Ersatz-Trader (Fehlercode 972). Mögliche Gründe: Ihr Konto ist für CFDs gesperrt, und die Trader halten auch CFD-Positionen – oder eToro lässt das Kopieren im Demokonto über die Schnittstelle zurzeit nicht zu. Klären lässt es sich in der eToro-App: im virtuellen Portfolio einen dieser Trader einmal von Hand kopieren – die Meldung dort nennt den Grund. Der Bot versucht es jeden Tag wieder und meldet sich erst wieder, wenn sich etwas ändert (spätestens nach einer Woche)."
+  },
+  {
+   "at": "2026-12-29T00:39:37.703Z",
+   "kind": "abgelehnt",
+   "text": "eToro lässt die Kopie von TiuBuletaire2 mit 1.000 € Spielgeld nicht zu (Antwort: 972). Der Bot prüft die nächstbesten geprüften Trader."
+  },
+  {
+   "at": "2026-12-29T00:39:37.703Z",
+   "kind": "abgelehnt",
+   "text": "eToro lässt die Kopie von Kevin_Pando mit 1.000 € Spielgeld nicht zu (Antwort: 972)."
+  },
+  {
+   "at": "2026-12-29T00:39:37.703Z",
+   "kind": "abgelehnt",
+   "text": "eToro lässt die Kopie von iliescu2605 mit 1.000 € Spielgeld nicht zu (Antwort: 972)."
+  },
+  {
+   "at": "2026-12-29T00:39:37.703Z",
+   "kind": "abgelehnt",
+   "text": "eToro lässt die Kopie von Space-Investor mit 1.000 € Spielgeld nicht zu (Antwort: 972)."
+  },
+  {
+   "at": "2026-12-29T00:39:37.703Z",
+   "kind": "abgelehnt",
+   "text": "eToro lässt die Kopie von MCGINTYE mit 1.000 € Spielgeld nicht zu (Antwort: 972)."
+  },
+  {
+   "at": "2026-12-29T00:39:37.703Z",
+   "kind": "abgelehnt",
+   "text": "eToro lässt heute keine Kopie zu – weder TiuBuletaire2 noch 4 geprüfte Ersatz-Trader (Fehlercode 972). Mögliche Gründe: Ihr Konto ist für CFDs gesperrt, und die Trader halten auch CFD-Positionen – oder eToro lässt das Kopieren im Demokonto über die Schnittstelle zurzeit nicht zu. Klären lässt es sich in der eToro-App: im virtuellen Portfolio einen dieser Trader einmal von Hand kopieren – die Meldung dort nennt den Grund. Der Bot versucht es jeden Tag wieder und meldet sich erst wieder, wenn sich etwas ändert (spätestens nach einer Woche)."
+  },
+  {
+   "at": "2026-12-30T02:18:04.460Z",
+   "kind": "abgelehnt",
+   "text": "eToro lässt die Kopie von TiuBuletaire2 mit 1.000 € Spielgeld nicht zu (Antwort: 972). Der Bot prüft die nächstbesten geprüften Trader."
+  },
+  {
+   "at": "2026-12-30T02:18:04.460Z",
+   "kind": "abgelehnt",
+   "text": "eToro lässt die Kopie von Kevin_Pando mit 1.000 € Spielgeld nicht zu (Antwort: 972)."
+  },
+  {
+   "at": "2026-12-30T02:18:04.460Z",
+   "kind": "abgelehnt",
+   "text": "eToro lässt die Kopie von iliescu2605 mit 1.000 € Spielgeld nicht zu (Antwort: 972)."
+  },
+  {
+   "at": "2026-12-30T02:18:04.460Z",
+   "kind": "abgelehnt",
+   "text": "eToro lässt die Kopie von Space-Investor mit 1.000 € Spielgeld nicht zu (Antwort: 972)."
+  },
+  {
+   "at": "2026-12-30T02:18:04.460Z",
+   "kind": "abgelehnt",
+   "text": "eToro lässt die Kopie von MCGINTYE mit 1.000 € Spielgeld nicht zu (Antwort: 972)."
+  },
+  {
+   "at": "2026-12-30T02:18:04.460Z",
+   "kind": "abgelehnt",
+   "text": "eToro lässt heute keine Kopie zu – weder TiuBuletaire2 noch 4 geprüfte Ersatz-Trader (Fehlercode 972). Mögliche Gründe: Ihr Konto ist für CFDs gesperrt, und die Trader halten auch CFD-Positionen – oder eToro lässt das Kopieren im Demokonto über die Schnittstelle zurzeit nicht zu. Klären lässt es sich in der eToro-App: im virtuellen Portfolio einen dieser Trader einmal von Hand kopieren – die Meldung dort nennt den Grund. Der Bot versucht es jeden Tag wieder und meldet sich erst wieder, wenn sich etwas ändert (spätestens nach einer Woche)."
+  },
+  {
+   "at": "2026-12-31T01:22:07.111Z",
+   "kind": "abgelehnt",
+   "text": "eToro lässt die Kopie von TiuBuletaire2 mit 1.000 € Spielgeld nicht zu (Antwort: 972). Der Bot prüft die nächstbesten geprüften Trader."
+  },
+  {
+   "at": "2026-12-31T01:22:07.111Z",
+   "kind": "abgelehnt",
+   "text": "eToro lässt die Kopie von Kevin_Pando mit 1.000 € Spielgeld nicht zu (Antwort: 972)."
+  },
+  {
+   "at": "2026-12-31T01:22:07.111Z",
+   "kind": "abgelehnt",
+   "text": "eToro lässt die Kopie von iliescu2605 mit 1.000 € Spielgeld nicht zu (Antwort: 972)."
+  },
+  {
+   "at": "2026-12-31T01:22:07.111Z",
+   "kind": "abgelehnt",
+   "text": "eToro lässt die Kopie von Space-Investor mit 1.000 € Spielgeld nicht zu (Antwort: 972)."
+  },
+  {
+   "at": "2026-12-31T01:22:07.111Z",
+   "kind": "abgelehnt",
+   "text": "eToro lässt die Kopie von MCGINTYE mit 1.000 € Spielgeld nicht zu (Antwort: 972)."
+  },
+  {
+   "at": "2026-12-31T01:22:07.111Z",
+   "kind": "abgelehnt",
+   "text": "eToro lässt heute keine Kopie zu – weder TiuBuletaire2 noch 4 geprüfte Ersatz-Trader (Fehlercode 972). Mögliche Gründe: Ihr Konto ist für CFDs gesperrt, und die Trader halten auch CFD-Positionen – oder eToro lässt das Kopieren im Demokonto über die Schnittstelle zurzeit nicht zu. Klären lässt es sich in der eToro-App: im virtuellen Portfolio einen dieser Trader einmal von Hand kopieren – die Meldung dort nennt den Grund. Der Bot versucht es jeden Tag wieder und meldet sich erst wieder, wenn sich etwas ändert (spätestens nach einer Woche)."
+  },
+  {
+   "at": "2026-12-31T14:17:19.624Z",
+   "kind": "warten",
+   "text": "Die Tageswahl ist 42 Stunden alt – der Bot startet keine neue Kopie."
+  },
+  {
+   "at": "2027-01-01T01:51:46.083Z",
+   "kind": "abgelehnt",
+   "text": "eToro lässt die Kopie von TiuBuletaire2 mit 1.000 € Spielgeld nicht zu (Antwort: 972). Der Bot prüft die nächstbesten geprüften Trader."
+  },
+  {
+   "at": "2027-01-01T01:51:46.083Z",
+   "kind": "abgelehnt",
+   "text": "eToro lässt die Kopie von Kevin_Pando mit 1.000 € Spielgeld nicht zu (Antwort: 972)."
+  },
+  {
+   "at": "2027-01-01T01:51:46.083Z",
+   "kind": "abgelehnt",
+   "text": "eToro lässt die Kopie von iliescu2605 mit 1.000 € Spielgeld nicht zu (Antwort: 972)."
+  },
+  {
+   "at": "2027-01-01T01:51:46.083Z",
+   "kind": "abgelehnt",
+   "text": "eToro lässt die Kopie von Space-Investor mit 1.000 € Spielgeld nicht zu (Antwort: 972)."
+  },
+  {
+   "at": "2027-01-01T01:51:46.083Z",
+   "kind": "abgelehnt",
+   "text": "eToro lässt die Kopie von MCGINTYE mit 1.000 € Spielgeld nicht zu (Antwort: 972)."
+  },
+  {
+   "at": "2027-01-01T01:51:46.083Z",
+   "kind": "abgelehnt",
+   "text": "eToro lässt heute keine Kopie zu – weder TiuBuletaire2 noch 4 geprüfte Ersatz-Trader (Fehlercode 972). Mögliche Gründe: Ihr Konto ist für CFDs gesperrt, und die Trader halten auch CFD-Positionen – oder eToro lässt das Kopieren im Demokonto über die Schnittstelle zurzeit nicht zu. Klären lässt es sich in der eToro-App: im virtuellen Portfolio einen dieser Trader einmal von Hand kopieren – die Meldung dort nennt den Grund. Der Bot versucht es jeden Tag wieder und meldet sich erst wieder, wenn sich etwas ändert (spätestens nach einer Woche)."
+  },
+  {
+   "at": "2027-01-01T14:50:12.914Z",
+   "kind": "abgelehnt",
+   "text": "eToro lässt die Kopie von Drcmart mit 1.000 € Spielgeld nicht zu (Antwort: 972)."
+  },
+  {
+   "at": "2027-01-02T02:15:57.139Z",
+   "kind": "abgelehnt",
+   "text": "eToro lässt die Kopie von TiuBuletaire2 mit 1.000 € Spielgeld nicht zu (Antwort: 972). Der Bot prüft die nächstbesten geprüften Trader."
+  },
+  {
+   "at": "2027-01-02T02:15:57.139Z",
+   "kind": "abgelehnt",
+   "text": "eToro lässt die Kopie von Kevin_Pando mit 1.000 € Spielgeld nicht zu (Antwort: 972)."
+  },
+  {
+   "at": "2027-01-02T02:15:57.139Z",
+   "kind": "abgelehnt",
+   "text": "eToro lässt die Kopie von Space-Investor mit 1.000 € Spielgeld nicht zu (Antwort: 972)."
+  },
+  {
+   "at": "2027-01-02T02:15:57.139Z",
+   "kind": "abgelehnt",
+   "text": "eToro lässt die Kopie von iliescu2605 mit 1.000 € Spielgeld nicht zu (Antwort: 972)."
+  },
+  {
+   "at": "2027-01-02T02:15:57.139Z",
+   "kind": "abgelehnt",
+   "text": "eToro lässt die Kopie von Drcmart mit 1.000 € Spielgeld nicht zu (Antwort: 972)."
+  },
+  {
+   "at": "2027-01-02T02:15:57.139Z",
+   "kind": "abgelehnt",
+   "text": "eToro lässt heute keine Kopie zu – weder TiuBuletaire2 noch 4 geprüfte Ersatz-Trader (Fehlercode 972). Mögliche Gründe: Ihr Konto ist für CFDs gesperrt, und die Trader halten auch CFD-Positionen – oder eToro lässt das Kopieren im Demokonto über die Schnittstelle zurzeit nicht zu. Klären lässt es sich in der eToro-App: im virtuellen Portfolio einen dieser Trader einmal von Hand kopieren – die Meldung dort nennt den Grund. Der Bot versucht es jeden Tag wieder und meldet sich erst wieder, wenn sich etwas ändert (spätestens nach einer Woche)."
+  }
+ ],
+ "mode": "demo",
+ "updated": "2027-01-02T03:00:34.009Z",
+ "newEvents": [],
+ "active": true,
+ "setup": true,
+ "checkedAt": "2027-01-02T03:00:34.009Z",
+ "copies": [],
+ "budgetEur": 1000,
+ "fx": {
+  "value": 1.0711,
+  "asOf": "2026-12-24",
+  "at": "2027-01-02T03:00:34.009Z"
+ },
+ "allRefused": {
+  "codes": "972",
+  "notified": "2027-01-01"
+ }
+}
